@@ -3840,148 +3840,138 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Row(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(
-                        width: 90,
-                        height: 90,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          alignment: Alignment.center,
-                          children: [
-                            // DP is the base layer. Transparent frame artwork is
-                            // painted above it so the full decorative border remains visible.
-                            Container(
-                              width: hasEquippedFrame && hasFrameImageMedia ? 60 : 70,
-                              height: hasEquippedFrame && hasFrameImageMedia ? 60 : 70,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: const Color(0xFF293B49),
-                                gradient: hasEquippedFrame && !hasFrameImageMedia
-                                    ? LinearGradient(colors: frameColors, begin: Alignment.topLeft, end: Alignment.bottomRight)
-                                    : null,
-                                border: Border.all(
-                                  color: hasEquippedFrame
-                                      ? (isSovereignOwnerFrame ? const Color(0xFFFFF3C1) : const Color(0xFF8CEBFF))
-                                      : const Color(0xFF526779),
-                                  width: hasEquippedFrame ? 2 : 1,
-                                ),
-                                boxShadow: hasEquippedFrame ? [
-                                  BoxShadow(
-                                    color: isSovereignOwnerFrame
-                                        ? const Color(0x99E6BE63)
-                                        : const Color(0x668CEBFF),
-                                    blurRadius: isSovereignOwnerFrame ? 18 : 10,
-                                    spreadRadius: 1,
-                                  ),
-                                ] : const [],
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: avatarUrl.startsWith('http')
-                                  ? Image.network(
-                                      avatarUrl,
-                                      width: 70,
-                                      height: 70,
-                                      fit: BoxFit.cover,
-                                      errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 36, color: Color(0xFFB9AEFF)),
-                                    )
-                                  : const Icon(Icons.person, size: 36, color: Color(0xFFB9AEFF)),
+                  SizedBox(
+                    width: 90,
+                    height: 90,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
+                      children: [
+                        // DP is the base layer. Transparent frame artwork is
+                        // painted above it so the full decorative border remains visible.
+                        Container(
+                          width: hasEquippedFrame && hasFrameImageMedia ? 60 : 70,
+                          height: hasEquippedFrame && hasFrameImageMedia ? 60 : 70,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFF293B49),
+                            gradient: hasEquippedFrame && !hasFrameImageMedia
+                                ? LinearGradient(colors: frameColors, begin: Alignment.topLeft, end: Alignment.bottomRight)
+                                : null,
+                            border: Border.all(
+                              color: hasEquippedFrame
+                                  ? (isSovereignOwnerFrame ? const Color(0xFFFFF3C1) : const Color(0xFF8CEBFF))
+                                  : const Color(0xFF526779),
+                              width: hasEquippedFrame ? 2 : 1,
                             ),
-                            if (hasEquippedFrame && hasFrameImageMedia && frameMediaUrl.startsWith('http'))
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: Image.network(
-                                    frameMediaUrl,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                                  ),
-                                ),
+                            boxShadow: hasEquippedFrame ? [
+                              BoxShadow(
+                                color: isSovereignOwnerFrame
+                                    ? const Color(0x99E6BE63)
+                                    : const Color(0x668CEBFF),
+                                blurRadius: isSovereignOwnerFrame ? 18 : 10,
+                                spreadRadius: 1,
                               ),
-                            if (isSovereignOwnerFrame)
-                              const Positioned(
-                                top: -2,
-                                child: Icon(Icons.workspace_premium, size: 25,
-                                  color: Color(0xFFFFE7A0),
-                                  shadows: [Shadow(color: Color(0xFFFFD45F), blurRadius: 14)],
-                                ),
-                              ),
-                          ],
+                            ] : const [],
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: avatarUrl.startsWith('http')
+                              ? Image.network(
+                                  avatarUrl,
+                                  width: 70,
+                                  height: 70,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.person, size: 36, color: Color(0xFFB9AEFF)),
+                                )
+                              : const Icon(Icons.person, size: 36, color: Color(0xFFB9AEFF)),
                         ),
-                      ),
-                      const SizedBox(height: 5),
-                      Wrap(
-                        spacing: 5,
-                        runSpacing: 4,
-                        children: [
-                          ZoonlMiniLevelBadge(
-                            onTap: () => Navigator.of(context).push<void>(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const ProgressionCenterScreen(),
+                        if (hasEquippedFrame && hasFrameImageMedia && frameMediaUrl.startsWith('http'))
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: Image.network(
+                                frameMediaUrl,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                               ),
                             ),
                           ),
-                          ZoonlCrownDemonBadge(
-                            onTap: () => Navigator.of(context).push<void>(
-                              MaterialPageRoute<void>(
-                                builder: (_) => const ProgressionCenterScreen(initialTab: 1),
-                              ),
+                        if (isSovereignOwnerFrame)
+                          const Positioned(
+                            top: -2,
+                            child: Icon(Icons.workspace_premium, size: 25,
+                              color: Color(0xFFFFE7A0),
+                              shadows: [Shadow(color: Color(0xFFFFD45F), blurRadius: 14)],
                             ),
                           ),
-                          const ZoonlChatRibbonBadge(),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          displayName,
-                          style: const TextStyle(
-                            color: Color(0xFFD6B46A),
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        if (hasSovereignOwnerBadge)
-                          Container(
-                            margin: const EdgeInsets.only(top: 5, bottom: 4),
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(colors: [Color(0xFFFFF3C4), Color(0xFFD5A84B), Color(0xFF8B5B18)]),
-                              borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: const Color(0xFFFFF9DE), width: 1),
-                              boxShadow: const [BoxShadow(color: Color(0x88D6A84A), blurRadius: 12)],
-                            ),
-                            child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                              Icon(Icons.workspace_premium, size: 12, color: Color(0xFF3B2509)),
-                              SizedBox(width: 5),
-                              Text('SOVEREIGN OWNER • PRIME V',
-                                style: TextStyle(color: Color(0xFF3B2509), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
-                            ]),
-                          ),
-                        const SizedBox(height: 4),
-                        Text('User ID: ${userId.isEmpty ? 'Not assigned' : userId}'),
-                        Text(
-                          isLive ? 'LIVE NOW' : 'OFFLINE',
-                          style: TextStyle(
-                            color: isLive ? Colors.greenAccent : Colors.white60,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
                       ],
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Edit profile',
-                    onPressed: openProfileEditor,
-                    icon: const Icon(Icons.edit, color: Color(0xFFD6B46A)),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Text(
+                      displayName,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Color(0xFF27D6C3),
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  if (hasSovereignOwnerBadge)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF173D49),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFF27D6C3)),
+                        ),
+                        child: const Text('SOVEREIGN OWNER • PRIME V',
+                          style: TextStyle(color: Color(0xFF27D6C3), fontSize: 10, fontWeight: FontWeight.w900)),
+                      ),
+                    ),
+                  const SizedBox(height: 5),
+                  Text('User ID: ${userId.isEmpty ? 'Not assigned' : userId}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 5),
+                      const SizedBox(height: 8),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: [
+                      ZoonlMiniLevelBadge(
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(builder: (_) => const ProgressionCenterScreen()),
+                        ),
+                      ),
+                      ZoonlCrownDemonBadge(
+                        onTap: () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(builder: (_) => const ProgressionCenterScreen(initialTab: 1)),
+                        ),
+                      ),
+                      const ZoonlChatRibbonBadge(),
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(isLive ? 'LIVE NOW' : 'OFFLINE',
+                    style: TextStyle(color: isLive ? Colors.greenAccent : Colors.white60, fontWeight: FontWeight.w600)),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: IconButton(
+                      tooltip: 'Edit profile',
+                      onPressed: openProfileEditor,
+                      icon: const Icon(Icons.edit, color: Color(0xFF27D6C3)),
+                    ),
                   ),
                 ],
               ),
