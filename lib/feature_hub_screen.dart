@@ -544,46 +544,74 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
               _panelCard(child: const Text('Gift catalog is empty or unavailable.', style: TextStyle(color: _muted, fontSize: 12)))
             else
               _panelCard(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _gifts.map((gift) {
-                    return Chip(
-                      backgroundColor: _panelRaised,
-                      side: const BorderSide(color: Color(0xFF354653)),
-                      label: Text(
-                        '${gift['gift_name']}  •  ${gift['coin_price']} Coins',
-                        style: const TextStyle(color: _gold, fontSize: 10),
+                padding: const EdgeInsets.all(10),
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _gifts.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    childAspectRatio: 1.65,
+                  ),
+                  itemBuilder: (context, index) {
+                    final gift = _gifts[index];
+                    return Container(
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: _panelRaised,
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(color: const Color(0xFF285362)),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            (gift['gift_name'] ?? 'Gift').toString(),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: _teal, fontSize: 10, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${gift['coin_price']} Coins',
+                            maxLines: 1,
+                            style: const TextStyle(color: _muted, fontSize: 9),
+                          ),
+                        ],
                       ),
                     );
-                  }).toList(),
+                  },
                 ),
               ),
             _sectionTitle('Platform Portals'),
-            Row(
+            GridView.count(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              crossAxisCount: 3,
+              crossAxisSpacing: 9,
+              mainAxisSpacing: 9,
+              childAspectRatio: 0.98,
               children: [
-                Expanded(
-                  child: _portalButton(
-                    icon: Icons.business_center_rounded,
-                    title: 'AGENCY',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AgencyPortalScreen())),
-                  ),
+                _portalButton(
+                  icon: Icons.business_center_rounded,
+                  title: 'AGENCY',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AgencyPortalScreen())),
                 ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: _portalButton(
-                    icon: Icons.admin_panel_settings_rounded,
-                    title: 'OWNER / ADMIN',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RolePortalGateScreen())),
-                  ),
+                _portalButton(
+                  icon: Icons.admin_panel_settings_rounded,
+                  title: 'OWNER / ADMIN',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RolePortalGateScreen())),
+                ),
+                _portalButton(
+                  icon: Icons.settings_rounded,
+                  title: 'SETTINGS',
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen())),
                 ),
               ],
-            ),
-            const SizedBox(height: 9),
-            _portalButton(
-              icon: Icons.settings_rounded,
-              title: 'SETTINGS CENTER',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen())),
             ),
           ],
         ),
@@ -599,17 +627,24 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         onTap: onTap,
         borderRadius: BorderRadius.circular(15),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 9),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: const Color(0xFF354653)),
+            color: _panelRaised,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: const Color(0xFF285362)),
           ),
-          child: Row(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, color: _gold, size: 20),
-              const SizedBox(width: 8),
-              Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
-              const Icon(Icons.chevron_right_rounded, color: _teal, size: 18),
+              Icon(icon, color: _teal, size: 25),
+              const SizedBox(height: 7),
+              Text(
+                title,
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+              ),
             ],
           ),
         ),
