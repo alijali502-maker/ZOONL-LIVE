@@ -725,7 +725,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
                   _buildGlobalGiftBanner(
                     store.activeGlobalGiftBanner!,
                   ),
-                if (bottomIndex == 0) _buildTopSectionTabs(),
+                if (bottomIndex == 0) ...[_buildHomeSearchBar(), _buildTopSectionTabs()],
                 Expanded(
                   child: ZoonlCompleteBody(
                     topTabIndex: topTabIndex,
@@ -917,6 +917,139 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
     } catch (error) {
       _showMessage('Notifications unavailable: $error');
     }
+  }
+
+  Future<void> _searchZoonlId() async {
+    final controller = TextEditingController();
+    final id = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF101923),
+        title: const Text('Find a ZOONL Member', style: TextStyle(color: Colors.white)),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            hintText: 'Enter numeric ZOONL ID',
+            hintStyle: const TextStyle(color: Colors.white54),
+            prefixIcon: const Icon(Icons.search, color: Color(0xFF27D6C3)),
+            filled: true,
+            fillColor: const Color(0xFF172B39),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('SEARCH'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (id == null || id.isEmpty || !mounted) return;
+    if (!RegExp(r'^[0-9]+$').hasMatch(id)) {
+      _showMessage('Enter the numeric ZOONL ID.');
+      return;
+    }
+    try {
+      final row = await Backend.client
+          .from('user_public_profiles')
+          .select('user_id,zoonl_id,username,avatar_url,bio')
+          .eq('zoonl_id', id)
+          .maybeSingle();
+      if (!mounted) return;
+      if (row == null) {
+        _showMessage('No public profile found for ID $id.');
+        return;
+      }
+      final profile = Map<String, dynamic>.from(row);
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF101923),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (sheetContext) {
+          final avatar = (profile['avatar_url'] ?? '').toString();
+          final username = (profile['username'] ?? 'ZOONL Member').toString();
+          final bio = (profile['bio'] ?? '').toString();
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(width: 42, height: 4,
+                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8))),
+                  const SizedBox(height: 18),
+                  CircleAvatar(
+                    radius: 42,
+                    backgroundColor: const Color(0xFF173D49),
+                    backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                    child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF27D6C3), size: 38),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(username, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 5),
+                  Text('ZOONL ID: ${profile['zoonl_id']}',
+                    style: const TextStyle(color: Color(0xFF27D6C3), fontWeight: FontWeight.w700)),
+                  if (bio.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(bio, textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70, height: 1.4)),
+                  ],
+                  const SizedBox(height: 18),
+                  SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    icon: const Icon(Icons.check_circle_outline),
+                    label: const Text('CLOSE PROFILE'),
+                  )),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    } catch (error) {
+      _showMessage('Member search failed. Please try again.');
+    }
+  }
+
+  Widget _buildHomeSearchBar() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+      child: Material(
+        color: const Color(0xFF172B39),
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          onTap: _searchZoonlId,
+          borderRadius: BorderRadius.circular(22),
+          child: Container(
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 15),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0xFF285362)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.search_rounded, color: Color(0xFF27D6C3), size: 22),
+                SizedBox(width: 10),
+                Expanded(child: Text('Search by ZOONL ID', style: TextStyle(color: Colors.white70, fontSize: 14))),
+                Icon(Icons.qr_code_scanner_rounded, color: Colors.white54, size: 19),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildTopSectionTabs() {
