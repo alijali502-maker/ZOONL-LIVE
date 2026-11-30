@@ -1610,6 +1610,8 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
     'send_notifications':false,'view_reports':false,'manage_rooms':false,
   };
   List<Map<String,dynamic>> adminRoles=[],hostQueue=[],auditRows=[];
+  Map<String,Map<String,dynamic>> adminIdentity={};
+  Map<String,Map<String,String>> hostDocumentUrls={};
   int coins=0,diamonds=0;
   double usd=10;
   XFile? receipt;
@@ -1666,6 +1668,8 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       var loadedAdmins=<Map<String,dynamic>>[];
       var loadedHostQueue=<Map<String,dynamic>>[];
       var loadedAudit=<Map<String,dynamic>>[];
+      var loadedAdminIdentity=<String,Map<String,dynamic>>{};
+      var loadedHostDocs=<String,Map<String,String>>{};
       String? loadedMyAdminId;
       var reviewHosts=false;
       var sendNotices=false,manageUsers=false,viewReports=false,manageRooms=false;
@@ -1675,6 +1679,13 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
           var roleQuery=db.from('admin_roles').select('user_id,official_admin_id,is_active,admin_role').eq('is_active',true);
           if(!o) roleQuery=roleQuery.eq('user_id',uid);
           loadedAdmins=rows(await roleQuery.order('created_at',ascending:false).limit(100));
+          final adminUserIds=loadedAdmins.map((x)=>(x['user_id']??'').toString()).where((x)=>x.isNotEmpty).toSet().toList();
+          if(adminUserIds.isNotEmpty){
+            final adminProfiles=rows(await db.from('profiles').select('id,display_name,username,avatar_url').inFilter('id',adminUserIds));
+            final adminPublic=rows(await db.from('user_public_profiles').select('user_id,zoonl_id').inFilter('user_id',adminUserIds));
+            for(final p in adminProfiles){final k=(p['id']??'').toString();loadedAdminIdentity[k]=p;}
+            for(final p in adminPublic){final k=(p['user_id']??'').toString();loadedAdminIdentity[k]=<String,dynamic>{...?loadedAdminIdentity[k],...p};}
+          }
           final myRoles=loadedAdmins.where((x)=>(x['user_id']??'').toString()==uid).toList();
           if(myRoles.isNotEmpty) loadedMyAdminId=(myRoles.first['official_admin_id']??'').toString();
           var permissionQuery=db.from('owner_admin_permissions').select('admin_user_id,permission_key,is_allowed,max_coins_per_transaction,daily_coin_limit,granted_by');
@@ -1691,13 +1702,25 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
           manageRooms=o||await Backend.isZoonlAdminAllowed('manage_rooms');
           if(viewReports) loadedReports=rows(await db.from('user_reports').select('id,reporter_id,reported_user_id,report_type,description,status,created_at').eq('status','pending').order('created_at').limit(100));
           if(manageRooms) loadedLiveRooms=rows(await db.from('live_rooms').select('id,room_name,owner_id').eq('is_live',true).eq('is_private',false).order('created_at',ascending:false).limit(100));
-          if(reviewHosts) loadedHostQueue=rows(await db.from('host_verification_submissions').select('id,user_id,legal_name,country,date_of_birth,verification_status,created_at').eq('verification_status','pending').order('created_at').limit(50));
+          if(reviewHosts){
+            loadedHostQueue=rows(await db.from('host_verification_submissions').select('id,user_id,legal_name,country,date_of_birth,id_front_path,id_back_path,selfie_with_id_path,verification_status,created_at').eq('verification_status','pending').order('created_at').limit(50));
+            for(final h in loadedHostQueue){
+              final hid=(h['id']??'').toString();
+              final docs=<String,String>{};
+              for(final key in ['id_front_path','id_back_path','selfie_with_id_path']){
+                final path=(h[key]??'').toString();
+                if(path.isNotEmpty){try{docs[key]=await db.storage.from('host-kyc-private').createSignedUrl(path,1800);}catch(_){}}
+              }
+              loadedHostDocs[hid]=docs;
+            }
+          }
           if(o) loadedAudit=rows(await db.from('admin_audit_logs').select('admin_id,action_type,target_table,target_id,action_details,created_at').order('created_at',ascending:false).limit(50));
         } catch (_) {}
       }
       if(!mounted)return;
       setState(() {
         adminRoles=loadedAdmins;hostQueue=loadedHostQueue;auditRows=loadedAudit;
+        adminIdentity=loadedAdminIdentity;hostDocumentUrls=loadedHostDocs;
         myOfficialAdminId=loadedMyAdminId;canReviewHosts=reviewHosts;canSendNotices=sendNotices;
         canManageUsers=manageUsers;canViewReports=viewReports;reportQueue=loadedReports;
         canManageRooms=manageRooms;liveRoomsForModeration=loadedLiveRooms;
@@ -1988,7 +2011,11 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
         if(adminRoles.isEmpty)const Text('No active Admin accounts.',style:TextStyle(color:Colors.white60))
         else ...adminRoles.map((r)=>ListTile(contentPadding:EdgeInsets.zero,
           title:Text((r['official_admin_id']??'OFFICIAL ADMIN').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
-          subtitle:Text('Account: '+(r['user_id']??'').toString()+' • '+(r['admin_role']??'admin').toString(),style:const TextStyle(color:Colors.white60,fontSize:10))))
+          subtitle:Text(
+            (adminIdentity[(r['user_id']??'').toString()]?['display_name']??'Admin').toString()+
+            ' • ZOONL ID: '+(adminIdentity[(r['user_id']??'').toString()]?['zoonl_id']??'—').toString()+
+            ' • '+(r['admin_role']??'admin').toString(),
+            style:const TextStyle(color:Colors.white60,fontSize:10))))
       ])),
       if(admin&&!owner)section('OFFICIAL ADMIN ID & AUTHORITY',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         Text(myOfficialAdminId??'Official Admin ID not assigned',style:const TextStyle(color:Colors.redAccent,fontSize:18,fontWeight:FontWeight.w900)),
@@ -2006,6 +2033,12 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
               Text((h['legal_name']??'Host applicant').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
               Text('Country: '+(h['country']??'-').toString()+' • DOB: '+(h['date_of_birth']??'-').toString(),style:const TextStyle(color:Colors.white70,fontSize:11)),
               Text('Submitted: '+(h['created_at']??'-').toString(),style:const TextStyle(color:Colors.white54,fontSize:10)),
+              Wrap(spacing:8,children:[
+                for(final docKey in ['id_front_path','id_back_path','selfie_with_id_path'])
+                  if(hostDocumentUrls[id]?[docKey]!=null)
+                    SizedBox(width:86,height:92,child:Image.network(hostDocumentUrls[id]![docKey]!,fit:BoxFit.cover,
+                      errorBuilder:(_,__,___)=>const Center(child:Text('Preview unavailable',style:TextStyle(color:Colors.white54,fontSize:9))))),
+              ]),
               Wrap(spacing:6,children:[
                 OutlinedButton(onPressed:busy?null:()=>reviewHostApplication(id,'rejected'),child:const Text('REJECT')),
                 FilledButton(onPressed:busy?null:()=>reviewHostApplication(id,'approved'),child:const Text('APPROVE')),
