@@ -1600,7 +1600,8 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
   final officialAdminId=TextEditingController(), adminMaxTx=TextEditingController(), adminDaily=TextEditingController();
   final noticeTarget=TextEditingController(), noticeTitle=TextEditingController(), noticeBody=TextEditingController();
   bool loading=true,busy=false,owner=false,admin=false;
-  bool canReviewHosts=false,canSendNotices=false;
+  bool canReviewHosts=false,canSendNotices=false,canManageUsers=false,canViewReports=false;
+  List<Map<String,dynamic>> reportQueue=[];
   String? myOfficialAdminId;
   final Map<String,bool> adminPermissionDraft={
     'manage_topups':false,'review_hosts':false,'manage_users':false,
@@ -1665,7 +1666,8 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       var loadedAudit=<Map<String,dynamic>>[];
       String? loadedMyAdminId;
       var reviewHosts=false;
-      var sendNotices=false;
+      var sendNotices=false,manageUsers=false,viewReports=false;
+      var loadedReports=<Map<String,dynamic>>[];
       if(o||a){
         try {
           var roleQuery=db.from('admin_roles').select('user_id,official_admin_id,is_active,admin_role').eq('is_active',true);
@@ -1682,6 +1684,9 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
           }
           reviewHosts=o||await Backend.isZoonlAdminAllowed('review_hosts');
           sendNotices=o||await Backend.isZoonlAdminAllowed('send_notifications');
+          manageUsers=o||await Backend.isZoonlAdminAllowed('manage_users');
+          viewReports=o||await Backend.isZoonlAdminAllowed('view_reports')||manageUsers;
+          if(viewReports) loadedReports=rows(await db.from('user_reports').select('id,reporter_id,reported_user_id,report_type,description,status,created_at').eq('status','pending').order('created_at').limit(100));
           if(reviewHosts) loadedHostQueue=rows(await db.from('host_verification_submissions').select('id,user_id,legal_name,country,date_of_birth,verification_status,created_at').eq('verification_status','pending').order('created_at').limit(50));
           if(o) loadedAudit=rows(await db.from('admin_audit_logs').select('admin_id,action_type,target_table,target_id,action_details,created_at').order('created_at',ascending:false).limit(50));
         } catch (_) {}
@@ -1690,6 +1695,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       setState(() {
         adminRoles=loadedAdmins;hostQueue=loadedHostQueue;auditRows=loadedAudit;
         myOfficialAdminId=loadedMyAdminId;canReviewHosts=reviewHosts;canSendNotices=sendNotices;
+        canManageUsers=manageUsers;canViewReports=viewReports;reportQueue=loadedReports;
         owner=o; admin=a;
         coins=(w?['coins'] as num?)?.toInt()??0;
         diamonds=(w?['diamonds'] as num?)?.toInt()??0;
@@ -1831,6 +1837,24 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
     });
   }
 
+  Future<void> sendUserWarning() async {
+    if(!RegExp(r'^[0-9]+$').hasMatch(noticeTarget.text.trim())||noticeTitle.text.trim().length<2||noticeBody.text.trim().length<5){
+      setState(()=>error='Enter recipient ID, warning title and full reason.');return;
+    }
+    await run(()async{
+      await db.rpc('admin_warn_user',params:{
+        'p_target_zoonl_id':noticeTarget.text.trim(),'p_title':noticeTitle.text.trim(),
+        'p_warning_message':noticeBody.text.trim()});
+      noticeTitle.clear();noticeBody.clear();
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Official warning delivered to user notifications.')));
+    });
+  }
+
+  Future<void> reviewUserReport(String id,String status) async {
+    await run(()async{await db.rpc('admin_review_user_report',params:{
+      'p_report_id':id,'p_status':status,'p_review_note':'Reviewed by Official ZOONL Admin.'});});
+  }
+
   Future<void> reviewHostApplication(String id,String decision) async {
     await run(()async{await db.rpc('owner_review_host_verification',params:{
       'p_submission_id':id,'p_decision':decision,
@@ -1966,12 +1990,34 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
               ])
             ]));
         }).toList())),
+      if(canManageUsers)section('OFFICIAL USER WARNING',Column(children:[
+        field(noticeTarget,'Recipient ZOONL ID',number:true),field(noticeTitle,'Warning title'),
+        TextField(controller:noticeBody,minLines:3,maxLines:6,style:const TextStyle(color:Colors.white),
+          decoration:const InputDecoration(labelText:'Write warning reason and required correction')),
+        SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:sendUserWarning,child:const Text('SEND OFFICIAL WARNING'))),
+      ])),
       if(canSendNotices)section('OFFICIAL USER NOTIFICATION',Column(children:[
         field(noticeTarget,'Recipient ZOONL ID',number:true),field(noticeTitle,'Official notification title'),
         TextField(controller:noticeBody,minLines:3,maxLines:6,style:const TextStyle(color:Colors.white),
           decoration:const InputDecoration(labelText:'Write full message / warning / action required')),
         SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:sendOfficialNotice,child:const Text('SEND OFFICIAL NOTIFICATION'))),
       ])),
+      if(canViewReports)section('USER REPORTS INBOX',reportQueue.isEmpty
+        ?const Text('No pending user reports.',style:TextStyle(color:Colors.white60))
+        :Column(children:reportQueue.map((r){
+          final id=(r['id']??'').toString();
+          return Container(margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(10),
+            decoration:BoxDecoration(color:ZoonlTheme.surfaceRaised,borderRadius:BorderRadius.circular(12)),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text((r['report_type']??'User report').toString().toUpperCase(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+              Text((r['description']??'No description supplied').toString(),style:const TextStyle(color:Colors.white70,fontSize:11)),
+              Text('Reported user UUID: '+(r['reported_user_id']??'Not specified').toString(),style:const TextStyle(color:Colors.white54,fontSize:10)),
+              Wrap(spacing:6,children:[
+                OutlinedButton(onPressed:busy?null:()=>reviewUserReport(id,'rejected'),child:const Text('DISMISS')),
+                FilledButton(onPressed:busy?null:()=>reviewUserReport(id,'resolved'),child:const Text('RESOLVE')),
+              ])
+            ]));
+        }).toList())),
       if(owner)section('ADMIN AUDIT HISTORY',auditRows.isEmpty
         ?const Text('No Admin actions recorded yet.',style:TextStyle(color:Colors.white60))
         :Column(children:auditRows.map((r)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,
