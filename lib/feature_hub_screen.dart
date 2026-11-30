@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'core/backend.dart';
+import 'core/zoonl_theme.dart';
 import 'features/live_screen.dart';
 import 'role_portals_screen.dart';
 import 'settings_center_screen.dart';
@@ -16,12 +17,12 @@ class FeatureHubScreen extends StatefulWidget {
 }
 
 class _FeatureHubScreenState extends State<FeatureHubScreen> {
-  static const Color _bg = Color(0xFFFFF8F2);
-  static const Color _panel = Color(0xFF0D2635);
-  static const Color _panelRaised = Color(0xFF12384A);
-  static const Color _gold = Color(0xFF18D6C3);
-  static const Color _teal = Color(0xFF18D6C3);
-  static const Color _muted = Color(0xFFA9C0CB);
+  static const Color _bg = ZoonlTheme.background;
+  static const Color _panel = ZoonlTheme.surface;
+  static const Color _panelRaised = ZoonlTheme.surfaceRaised;
+  static const Color _gold = ZoonlTheme.primary;
+  static const Color _teal = ZoonlTheme.teal;
+  static const Color _muted = ZoonlTheme.textSecondary;
 
   bool _loading = true;
   bool _canHost = false;
