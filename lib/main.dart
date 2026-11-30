@@ -1600,8 +1600,10 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
   final officialAdminId=TextEditingController(), adminMaxTx=TextEditingController(), adminDaily=TextEditingController();
   final noticeTarget=TextEditingController(), noticeTitle=TextEditingController(), noticeBody=TextEditingController();
   bool loading=true,busy=false,owner=false,admin=false;
-  bool canReviewHosts=false,canSendNotices=false,canManageUsers=false,canViewReports=false;
-  List<Map<String,dynamic>> reportQueue=[];
+  bool canReviewHosts=false,canSendNotices=false,canManageUsers=false,canViewReports=false,canManageRooms=false;
+  List<Map<String,dynamic>> reportQueue=[],liveRoomsForModeration=[];
+  String? selectedModerationRoom;
+  final muteTarget=TextEditingController(),muteDuration=TextEditingController(text:'10'),muteReason=TextEditingController();
   String? myOfficialAdminId;
   final Map<String,bool> adminPermissionDraft={
     'manage_topups':false,'review_hosts':false,'manage_users':false,
@@ -1666,8 +1668,8 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       var loadedAudit=<Map<String,dynamic>>[];
       String? loadedMyAdminId;
       var reviewHosts=false;
-      var sendNotices=false,manageUsers=false,viewReports=false;
-      var loadedReports=<Map<String,dynamic>>[];
+      var sendNotices=false,manageUsers=false,viewReports=false,manageRooms=false;
+      var loadedReports=<Map<String,dynamic>>[],loadedLiveRooms=<Map<String,dynamic>>[];
       if(o||a){
         try {
           var roleQuery=db.from('admin_roles').select('user_id,official_admin_id,is_active,admin_role').eq('is_active',true);
@@ -1686,7 +1688,9 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
           sendNotices=o||await Backend.isZoonlAdminAllowed('send_notifications');
           manageUsers=o||await Backend.isZoonlAdminAllowed('manage_users');
           viewReports=o||await Backend.isZoonlAdminAllowed('view_reports')||manageUsers;
+          manageRooms=o||await Backend.isZoonlAdminAllowed('manage_rooms');
           if(viewReports) loadedReports=rows(await db.from('user_reports').select('id,reporter_id,reported_user_id,report_type,description,status,created_at').eq('status','pending').order('created_at').limit(100));
+          if(manageRooms) loadedLiveRooms=rows(await db.from('live_rooms').select('id,room_name,owner_id').eq('is_live',true).eq('is_private',false).order('created_at',ascending:false).limit(100));
           if(reviewHosts) loadedHostQueue=rows(await db.from('host_verification_submissions').select('id,user_id,legal_name,country,date_of_birth,verification_status,created_at').eq('verification_status','pending').order('created_at').limit(50));
           if(o) loadedAudit=rows(await db.from('admin_audit_logs').select('admin_id,action_type,target_table,target_id,action_details,created_at').order('created_at',ascending:false).limit(50));
         } catch (_) {}
@@ -1696,6 +1700,8 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
         adminRoles=loadedAdmins;hostQueue=loadedHostQueue;auditRows=loadedAudit;
         myOfficialAdminId=loadedMyAdminId;canReviewHosts=reviewHosts;canSendNotices=sendNotices;
         canManageUsers=manageUsers;canViewReports=viewReports;reportQueue=loadedReports;
+        canManageRooms=manageRooms;liveRoomsForModeration=loadedLiveRooms;
+        if(selectedModerationRoom==null&&loadedLiveRooms.isNotEmpty)selectedModerationRoom=(loadedLiveRooms.first['id']??'').toString();
         owner=o; admin=a;
         coins=(w?['coins'] as num?)?.toInt()??0;
         diamonds=(w?['diamonds'] as num?)?.toInt()??0;
@@ -1847,6 +1853,22 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
         'p_warning_message':noticeBody.text.trim()});
       noticeTitle.clear();noticeBody.clear();
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Official warning delivered to user notifications.')));
+    });
+  }
+
+  Future<void> muteRoomUser() async {
+    final room=selectedModerationRoom;
+    final targetId=muteTarget.text.trim();
+    final minutes=int.tryParse(muteDuration.text.trim())??0;
+    if(room==null||!RegExp(r'^[0-9]+$').hasMatch(targetId)||minutes<1||muteReason.text.trim().length<4){
+      setState(()=>error='Select a live room and enter user ID, duration and reason.');return;
+    }
+    await run(()async{
+      await db.rpc('admin_mute_room_chat_user',params:{
+        'p_room_id':room,'p_target_zoonl_id':targetId,
+        'p_duration_minutes':minutes,'p_reason':muteReason.text.trim()});
+      muteTarget.clear();muteReason.clear();
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Room chat restriction applied and user notified.')));
     });
   }
 
@@ -2002,6 +2024,20 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
           decoration:const InputDecoration(labelText:'Write full message / warning / action required')),
         SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:sendOfficialNotice,child:const Text('SEND OFFICIAL NOTIFICATION'))),
       ])),
+      if(canManageRooms)section('LIVE ROOM MODERATION',Column(children:[
+        DropdownButtonFormField<String>(
+          value:selectedModerationRoom,
+          dropdownColor:ZoonlTheme.surface,
+          decoration:const InputDecoration(labelText:'Select active public Live Room'),
+          items:liveRoomsForModeration.map((r)=>DropdownMenuItem<String>(
+            value:(r['id']??'').toString(),
+            child:Text((r['room_name']??'Live Room').toString(),overflow:TextOverflow.ellipsis))).toList(),
+          onChanged:busy?null:(v)=>setState(()=>selectedModerationRoom=v)),
+        if(liveRoomsForModeration.isEmpty)const Text('No active public rooms to moderate.',style:TextStyle(color:Colors.white60)),
+        field(muteTarget,'Member ZOONL ID',number:true),field(muteDuration,'Mute duration in minutes',number:true),
+        field(muteReason,'Moderation reason'),
+        SizedBox(width:double.infinity,child:FilledButton(onPressed:busy||liveRoomsForModeration.isEmpty?null:muteRoomUser,child:const Text('MUTE MEMBER CHAT'))),
+      ])),
       if(canViewReports)section('USER REPORTS INBOX',reportQueue.isEmpty
         ?const Text('No pending user reports.',style:TextStyle(color:Colors.white60))
         :Column(children:reportQueue.map((r){
@@ -2033,7 +2069,8 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
   void dispose(){target.dispose();amount.dispose();adminId.dispose();reference.dispose();
     channel.dispose();country.dispose();method.dispose();holder.dispose();account.dispose();
     whatsapp.dispose();instructions.dispose();officialAdminId.dispose();adminMaxTx.dispose();adminDaily.dispose();
-    noticeTarget.dispose();noticeTitle.dispose();noticeBody.dispose();super.dispose();}
+    noticeTarget.dispose();noticeTitle.dispose();noticeBody.dispose();
+    muteTarget.dispose();muteDuration.dispose();muteReason.dispose();super.dispose();}
 }
 
 class _ProfileSocialPanel extends StatefulWidget {
