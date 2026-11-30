@@ -4324,6 +4324,34 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           ),
         ),
         _ProfileWalletAdminPanel(vipTier: (store.currentUser['vipTier'] ?? 'NONE').toString(), onOpenPrime: widget.onOpenPrime),
+        _luxuryCard(
+          title: 'CONTROL & SETTINGS',
+          child: Column(
+            children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF9B8CFF)),
+                title: const Text('OWNER / ADMIN CONTROL'),
+                subtitle: const Text('Official access and assigned permissions'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const RolePortalGateScreen()),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.settings_rounded, color: Color(0xFF25D6C5)),
+                title: const Text('SETTINGS CENTER'),
+                subtitle: const Text('Account, privacy and app preferences'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen()),
+                ),
+              ),
+            ],
+          ),
+        ),
         _ProfileSocialPanel(
           userId: Backend.currentUserId ?? '',
           onOpenShortVideos: widget.onOpenShortVideos,
