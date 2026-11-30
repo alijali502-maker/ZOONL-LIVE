@@ -1970,7 +1970,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text(fullName,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
               Text('ZOONL ID: $zoonlId',style:const TextStyle(color:Colors.white70,fontSize:11)),
-              Text('\$\${r['amount_usd']} • ${r['coins']} Coins',
+              Text("\$${r['amount_usd']} • ${r['coins']} Coins",
                 style:const TextStyle(color:Colors.white70,fontSize:11)),
               Text('Transaction: ${r['payment_reference']}',
                 style:const TextStyle(color:Colors.white70,fontSize:11)),
