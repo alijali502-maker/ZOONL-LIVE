@@ -4177,11 +4177,37 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                       ),
                     ),
                   const SizedBox(height: 5),
-                  Text('User ID: ${userId.isEmpty ? 'Not assigned' : userId}',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 5),
-                      const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'ZOONL ID: ${userId.isEmpty ? 'Not assigned' : userId}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          country,
+                          textAlign: TextAlign.right,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xFFB9B1FF), fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (bio.isNotEmpty) ...[
+                    const SizedBox(height: 7),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(bio, maxLines: 3, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white70, height: 1.35)),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
                   Wrap(
                     alignment: WrapAlignment.center,
                     spacing: 7,
@@ -4240,9 +4266,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                   child: Text('Room entry equipped: ${store.currentUser['activeEntryCode']}',
                     style: const TextStyle(color: Color(0xFFB9AEFF), fontSize: 11, fontWeight: FontWeight.w700)),
                 ),
-              _profileInfoRow(Icons.flag_outlined, 'Country', country),
-              _profileInfoRow(Icons.info_outline, 'Bio',
-                  bio.isEmpty ? 'Add a short introduction' : bio),
               const SizedBox(height: 12),
               SizedBox(
                 width: double.infinity,
