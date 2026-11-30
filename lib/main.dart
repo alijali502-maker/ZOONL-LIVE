@@ -924,7 +924,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
     final id = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF101923),
+        backgroundColor: const Color(0xFF171A35),
         title: const Text('Find a ZOONL Member', style: TextStyle(color: Colors.white)),
         content: TextField(
           controller: controller,
@@ -932,11 +932,11 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
           keyboardType: TextInputType.number,
           style: const TextStyle(color: Colors.white),
           decoration: InputDecoration(
-            hintText: 'Enter numeric ZOONL ID',
+            hintText: 'Enter ZOONL ID (e.g. 10003)',
             hintStyle: const TextStyle(color: Colors.white54),
-            prefixIcon: const Icon(Icons.search, color: Color(0xFF27D6C3)),
+            prefixIcon: const Icon(Icons.search, color: Color(0xFF9B8CFF)),
             filled: true,
-            fillColor: const Color(0xFF172B39),
+            fillColor: const Color(0xFF202344),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
           onSubmitted: (value) => Navigator.pop(dialogContext, value.trim()),
@@ -953,7 +953,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
     controller.dispose();
     if (id == null || id.isEmpty || !mounted) return;
     if (!RegExp(r'^[0-9]+$').hasMatch(id)) {
-      _showMessage('Enter the numeric ZOONL ID.');
+      _showMessage('Enter your numeric ZOONL ID, not a Supabase account ID.');
       return;
     }
     try {
@@ -964,62 +964,167 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
           .maybeSingle();
       if (!mounted) return;
       if (row == null) {
-        _showMessage('No public profile found for ID $id.');
+        _showMessage('No public ZOONL profile found for ID $id.');
         return;
       }
-      final profile = Map<String, dynamic>.from(row);
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: const Color(0xFF101923),
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        builder: (sheetContext) {
-          final avatar = (profile['avatar_url'] ?? '').toString();
-          final username = (profile['username'] ?? 'ZOONL Member').toString();
-          final bio = (profile['bio'] ?? '').toString();
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(22, 22, 22, 28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(width: 42, height: 4,
-                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(8))),
-                  const SizedBox(height: 18),
-                  CircleAvatar(
-                    radius: 42,
-                    backgroundColor: const Color(0xFF173D49),
-                    backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                    child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF27D6C3), size: 38),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(username, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 5),
-                  Text('ZOONL ID: ${profile['zoonl_id']}',
-                    style: const TextStyle(color: Color(0xFF27D6C3), fontWeight: FontWeight.w700)),
-                  if (bio.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    Text(bio, textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70, height: 1.4)),
-                  ],
-                  const SizedBox(height: 18),
-                  SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                    onPressed: () => Navigator.pop(sheetContext),
-                    icon: const Icon(Icons.check_circle_outline),
-                    label: const Text('CLOSE PROFILE'),
-                  )),
-                ],
-              ),
-            ),
-          );
-        },
-      );
+      await _openPublicMemberProfile(Map<String, dynamic>.from(row));
     } catch (error) {
       _showMessage('Member search failed. Please try again.');
     }
+  }
+
+  Future<void> _openPublicMemberProfile(Map<String, dynamic> profile) async {
+    final memberAuthId = (profile['user_id'] ?? '').toString();
+    final zoonlId = (profile['zoonl_id'] ?? '').toString();
+    if (memberAuthId.isEmpty || zoonlId.isEmpty) {
+      _showMessage('This public profile is incomplete.');
+      return;
+    }
+    Map<String, dynamic>? liveRoom;
+    try {
+      liveRoom = await Backend.client
+          .from('live_rooms')
+          .select('id,room_name,room_type')
+          .eq('owner_id', memberAuthId)
+          .eq('is_live', true)
+          .eq('is_private', false)
+          .eq('is_locked', false)
+          .order('created_at', ascending: false)
+          .limit(1)
+          .maybeSingle();
+    } catch (_) {
+      // A public profile remains viewable if live presence cannot be read.
+    }
+    if (!mounted) return;
+    final avatar = (profile['avatar_url'] ?? '').toString();
+    final rawName = (profile['username'] ?? '').toString().trim();
+    final displayName = rawName.isEmpty || rawName.startsWith('user_')
+        ? 'ZOONL Member'
+        : rawName;
+    final bio = (profile['bio'] ?? '').toString().trim();
+    final room = liveRoom;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (profileContext) => Scaffold(
+          backgroundColor: const Color(0xFF0B1020),
+          appBar: AppBar(
+            title: const Text('ZOONL PROFILE'),
+            backgroundColor: const Color(0xFF0B1020),
+          ),
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(22),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF292653), Color(0xFF123C4B)],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFF7668C9)),
+                  ),
+                  child: Column(
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          CircleAvatar(
+                            radius: 52,
+                            backgroundColor: const Color(0xFF202344),
+                            backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                            child: avatar.startsWith('http')
+                                ? null
+                                : const Icon(Icons.person, color: Color(0xFFB9B1FF), size: 48),
+                          ),
+                          Positioned(
+                            right: 0,
+                            bottom: 2,
+                            child: Container(
+                              width: 19,
+                              height: 19,
+                              decoration: BoxDecoration(
+                                color: room != null ? const Color(0xFF27D17F) : const Color(0xFF8993A8),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: const Color(0xFF0B1020), width: 3),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 7),
+                      Text('ZOONL ID: $zoonlId',
+                        style: const TextStyle(color: Color(0xFFB9B1FF), fontSize: 15, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 10),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: room != null ? const Color(0xFF123D32) : const Color(0xFF30364A),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(room != null ? '● ONLINE • LIVE NOW' : '● OFFLINE',
+                          style: TextStyle(
+                            color: room != null ? const Color(0xFF61E6A7) : Colors.white70,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12,
+                          )),
+                      ),
+                      if (bio.isNotEmpty) ...[
+                        const SizedBox(height: 16),
+                        Text(bio, textAlign: TextAlign.center,
+                          style: const TextStyle(color: Colors.white70, height: 1.45)),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                if (room != null)
+                  SizedBox(
+                    height: 52,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF27C9B5),
+                        foregroundColor: const Color(0xFF08131D),
+                      ),
+                      onPressed: () {
+                        Navigator.of(profileContext).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => LiveScreen(
+                              userName: displayName,
+                              userId: memberAuthId,
+                              joinRoomId: room['id'].toString(),
+                              roomType: (room['room_type'] ?? 'video').toString(),
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.play_circle_fill),
+                      label: const Text('JOIN LIVE ROOM'),
+                    ),
+                  )
+                else
+                  Container(
+                    padding: const EdgeInsets.all(15),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF171A35),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFF37345D)),
+                    ),
+                    child: const Text('This member is currently offline. You can still view their public profile.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Colors.white70)),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildHomeSearchBar() {
