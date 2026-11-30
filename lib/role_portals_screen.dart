@@ -23,6 +23,8 @@ class RolePortalGateScreen extends StatefulWidget {
 class _RolePortalGateScreenState extends State<RolePortalGateScreen> {
   bool loading = true;
   bool owner = false;
+  bool officialAdmin = false;
+  String? officialAdminId;
   final Map<String, bool> adminPermissions = {};
   String? error;
 
@@ -44,8 +46,14 @@ class _RolePortalGateScreenState extends State<RolePortalGateScreen> {
   Future<void> _verifyAccess() async {
     try {
       final bool isOwner = await Backend.isZoonlOwner();
+      Map<String, dynamic>? role;
       final Map<String, bool> permissions = {};
       if (!isOwner) {
+        role = await Backend.client.from('admin_roles')
+            .select('official_admin_id,is_active')
+            .eq('user_id', Backend.currentUserId!)
+            .eq('is_active', true)
+            .maybeSingle();
         for (final key in permissionLabels.keys) {
           permissions[key] = await Backend.isZoonlAdminAllowed(key);
         }
@@ -53,6 +61,8 @@ class _RolePortalGateScreenState extends State<RolePortalGateScreen> {
       if (!mounted) return;
       setState(() {
         owner = isOwner;
+        officialAdmin = !isOwner && role != null;
+        officialAdminId = role?['official_admin_id']?.toString();
         adminPermissions.addAll(permissions);
         loading = false;
       });
@@ -77,8 +87,8 @@ class _RolePortalGateScreenState extends State<RolePortalGateScreen> {
               ? _message('Verification unavailable', error!)
               : owner
                   ? const OwnerMasterPortalScreen()
-                  : admin
-                      ? AdminOperationsPortalScreen(permissions: adminPermissions)
+                  : officialAdmin
+                      ? AdminOperationsPortalScreen(permissions: adminPermissions, officialAdminId: officialAdminId)
                       : _message(
                           'No privileged access',
                           'This account has no Owner or Admin permission. Public ZOONL ID is not used to grant portal access.',
@@ -433,17 +443,18 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
 
 class AdminOperationsPortalScreen extends StatelessWidget {
   final Map<String, bool> permissions;
-  const AdminOperationsPortalScreen({super.key, required this.permissions});
+  final String? officialAdminId;
+  const AdminOperationsPortalScreen({super.key, required this.permissions, required this.officialAdminId});
 
   @override
   Widget build(BuildContext context) {
     final granted = permissions.entries.where((e) => e.value).toList();
     return Column(children: [
-      _portalHeader('ADMIN OPERATIONS PORTAL', 'ONLY OWNER-GRANTED PERMISSIONS', Icons.admin_panel_settings),
+      _portalHeader('ADMIN OPERATIONS PORTAL', 'OFFICIAL ID: ${officialAdminId ?? 'PENDING'} • OWNER-GRANTED PERMISSIONS', Icons.admin_panel_settings),
       Expanded(child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _portalCard('YOUR ACCESS SCOPE', 'Only permissions confirmed by is_zoonl_admin_allowed() are shown. Missing permissions remain unavailable.', Icons.verified_user),
+          _portalCard('YOUR ACCESS SCOPE', granted.isEmpty ? 'Your Official Admin appointment is active, but the Owner has not granted an operational permission yet. Your badge and Official Admin ID remain valid; operational actions stay locked.' : 'Only permissions confirmed by is_zoonl_admin_allowed() are shown. Missing permissions remain unavailable.', Icons.verified_user),
           const SizedBox(height: 12),
           for (final item in granted)
             Card(
