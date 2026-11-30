@@ -22,8 +22,6 @@ dependencies:
   just_audio: ^0.9.42
   image_picker: ^1.1.2
   filmkit: ^0.7.1
-  utd_video_effects_kit: ^0.16.2
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
