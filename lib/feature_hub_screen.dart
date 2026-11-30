@@ -587,29 +587,19 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                   },
                 ),
               ),
-            _sectionTitle('Platform Portals'),
+            _sectionTitle('Agency Portal'),
             GridView.count(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 3,
+              crossAxisCount: 1,
               crossAxisSpacing: 9,
               mainAxisSpacing: 9,
-              childAspectRatio: 0.98,
+              childAspectRatio: 4.0,
               children: [
                 _portalButton(
                   icon: Icons.business_center_rounded,
                   title: 'AGENCY',
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AgencyPortalScreen())),
-                ),
-                _portalButton(
-                  icon: Icons.admin_panel_settings_rounded,
-                  title: 'OWNER / ADMIN',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RolePortalGateScreen())),
-                ),
-                _portalButton(
-                  icon: Icons.settings_rounded,
-                  title: 'SETTINGS',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen())),
                 ),
               ],
             ),
