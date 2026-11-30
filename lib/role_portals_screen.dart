@@ -4,14 +4,15 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/backend.dart';
+import 'core/zoonl_theme.dart';
 import 'event_control_screen.dart';
 
-const Color _bg = Color(0xFF06141F);
-const Color _panel = Color(0xFF0D2635);
-const Color _raised = Color(0xFF12384A);
-const Color _gold = Color(0xFF18D6C3);
-const Color _teal = Color(0xFF18D6C3);
-const Color _muted = Color(0xFFA9C0CB);
+const Color _bg = ZoonlTheme.background;
+const Color _panel = ZoonlTheme.surface;
+const Color _raised = ZoonlTheme.surfaceRaised;
+const Color _gold = ZoonlTheme.primary;
+const Color _teal = ZoonlTheme.teal;
+const Color _muted = ZoonlTheme.textSecondary;
 
 class RolePortalGateScreen extends StatefulWidget {
   const RolePortalGateScreen({super.key});
@@ -27,13 +28,11 @@ class _RolePortalGateScreenState extends State<RolePortalGateScreen> {
 
   static const Map<String, String> permissionLabels = {
     'manage_users': 'User Management',
-    'manage_agencies': 'Agency Management',
-    'manage_hosts': 'Host Management',
-    'manage_withdrawals': 'Withdrawal Review',
+    'manage_topups': 'Top-up & Coin Management',
+    'review_hosts': 'Host Verification Review',
+    'send_notifications': 'Official Notifications',
     'view_reports': 'Reports & Analytics',
-    'manage_live_rooms': 'Live Room Moderation',
-    'moderate_live_chat': 'Mute / Unmute Live Chat Users',
-    'manage_gifts': 'Gift Catalogue',
+    'manage_rooms': 'Live Room Moderation',
   };
 
   @override
