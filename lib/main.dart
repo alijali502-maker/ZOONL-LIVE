@@ -1683,15 +1683,13 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
     try{
       final uid=Backend.currentUserId!;
       final o=await Backend.isZoonlOwner();
+      final ownAdminRole=o?null:await db.from('admin_roles')
+          .select('official_admin_id,is_active')
+          .eq('user_id',uid)
+          .eq('is_active',true)
+          .maybeSingle();
+      final a=!o&&ownAdminRole!=null;
       final topupAuthority=o||await Backend.isZoonlAdminAllowed('manage_topups');
-      final a=o?false:(
-        topupAuthority ||
-        await Backend.isZoonlAdminAllowed('review_hosts') ||
-        await Backend.isZoonlAdminAllowed('manage_users') ||
-        await Backend.isZoonlAdminAllowed('send_notifications') ||
-        await Backend.isZoonlAdminAllowed('view_reports') ||
-        await Backend.isZoonlAdminAllowed('manage_rooms')
-      );
       final r=await Future.wait<dynamic>([
         db.from('wallets').select('coins,diamonds').eq('user_id',uid).maybeSingle(),
         db.from('manual_topup_payment_channels').select('id,label,payment_method,account_name,account_number,instructions').eq('is_active',true).order('created_at'),
