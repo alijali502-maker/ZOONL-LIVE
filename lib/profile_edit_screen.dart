@@ -153,6 +153,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       if (updated == null) throw Exception('Profile update नहीं हुई।');
 
       await supabase.from('user_public_profiles').update({
+        'username': _nameController.text.trim(),
         'avatar_url': _avatarUrl,
         'bio': _bioController.text.trim(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
