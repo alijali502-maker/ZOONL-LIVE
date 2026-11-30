@@ -56,9 +56,9 @@ jobs:
                   continue
               source = path.read_text()
               if path.suffix == ".kts":
-                  source, count = re.subn(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", source)
+                  source, count = re.subn(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 24", source)
               else:
-                  source, count = re.subn(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 23", source)
+                  source, count = re.subn(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", source)
               if count:
                   path.write_text(source)
                   print(f"Set ML Kit minimum Android SDK to 23 in {path}")
@@ -459,13 +459,13 @@ jobs:
               raise SystemExit("Android app Gradle file was not generated.")
           source = target.read_text()
           if target.suffix == ".kts":
-              source, count = re.subn(r"minSdk\s*=\s*(?:flutter\.minSdkVersion|\d+)", "minSdk = 23", source, count=1)
+              source, count = re.subn(r"minSdk\s*=\s*(?:flutter\.minSdkVersion|\d+)", "minSdk = 24", source, count=1)
           else:
-              source, count = re.subn(r"minSdkVersion\s+(?:flutter\.minSdkVersion|\d+)", "minSdkVersion 23", source, count=1)
+              source, count = re.subn(r"minSdkVersion\s+(?:flutter\.minSdkVersion|\d+)", "minSdkVersion 24", source, count=1)
           if count:
               target.write_text(source)
           if not re.search(r"minSdk\s*=\s*23", source) and not re.search(r"minSdkVersion\s+23", source):
-              raise SystemExit(f"Could not verify minSdkVersion 23 in {target}")
+              raise SystemExit(f"Could not verify minSdkVersion 24 in {target}")
           print(f"Android minSdkVersion verified at 23 in {target}")
           PY
 
