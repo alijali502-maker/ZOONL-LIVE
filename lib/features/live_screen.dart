@@ -749,7 +749,11 @@ class _LiveScreenState extends State<LiveScreen> {
       _showMessage('इस डिवाइस पर दूसरा Camera उपलब्ध नहीं है।');
       return;
     }
-    setState(() => _frontCamera = !_frontCamera);
+    setState(() {
+      _frontCamera = !_frontCamera;
+      // Keep the LiveKit camera direction identical to the preview selection.
+      _frontLiveCamera = _frontCamera;
+    });
     await _disposePreviewCamera();
     await _initializePreviewCamera();
   }
@@ -908,7 +912,11 @@ class _LiveScreenState extends State<LiveScreen> {
           uploadedPosterPath = Uri.parse(posterUrl).pathSegments.skipWhile((part) => part != 'live-room-posters').skip(1).join('/');
         }
       }
-      if (_selectedRoomType == 'video') await _disposePreviewCamera();
+      if (_selectedRoomType == 'video') {
+        // Carry the exact preview lens into the LiveKit capture session.
+        _frontLiveCamera = _frontCamera;
+        await _disposePreviewCamera();
+      }
       // Close any old room of mine that is stuck as live.
       await _supabase
           .from('live_rooms')
@@ -2749,10 +2757,9 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                   child: Stack(fit: StackFit.expand, children: [
                     if (_isLive && _isHost && _activeVideoTrack() != null)
-                      ColorFiltered(
-                        colorFilter: _filterThumbnailEffect(selected),
-                        child: VideoTrackRenderer(_activeVideoTrack()!),
-                      )
+                      // LiveKit already renders the native processed track.
+                      // Do not stack a second preview tint on top of it.
+                      VideoTrackRenderer(_activeVideoTrack()!)
                     else if (_previewCamera != null && _previewCamera!.value.isInitialized)
                       ColorFiltered(
                         colorFilter: _filterThumbnailEffect(selected),
