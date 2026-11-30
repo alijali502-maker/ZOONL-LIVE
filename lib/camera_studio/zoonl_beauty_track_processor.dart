@@ -1,11 +1,9 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart';
 import 'package:livekit_client/livekit_client.dart';
-import 'package:utd_video_effects_kit/utd_video_effects_kit.dart'
-    show EffectsState;
 
-/// Bridges UTD's native effects channel to LiveKit's flutter_webrtc camera
-/// track while retaining ZOONL's existing color-look processor.
+/// Controls ZOONL's native face-aware skin processor on the LiveKit camera
+/// track. The Android frame processor is installed by the APK workflow.
 class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
   ZoonlBeautyTrackProcessor({
     required this.look,
@@ -16,10 +14,7 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
     required this.warmth,
   });
 
-  static const MethodChannel _utdChannel =
-      MethodChannel('utd_video_effects_kit/control');
-  static const MethodChannel _legacyChannel =
-      MethodChannel('zoonl.live/beauty');
+  static const MethodChannel _channel = MethodChannel('zoonl.live/beauty');
 
   String look;
   double intensity;
@@ -29,64 +24,30 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
   double warmth;
 
   String? _trackId;
-  String? _utdSessionId;
-  bool _legacyAttached = false;
 
   @override
-  String get name => 'zoonl_live_natural_beauty';
+  String get name => 'zoonl_live_face_beauty';
 
   @override
   MediaStreamTrack? get processedTrack => null;
 
-  EffectsState get _utdState => EffectsState(
-        enabled: true,
-        smoothing: smoothing.clamp(0.0, 1.0),
-        whitening: (0.15 + brightness.clamp(-1.0, 1.0) * 0.15)
-            .clamp(0.0, 1.0),
-        glow: glow.clamp(0.0, 1.0),
-        textureDetail: 0.62,
-      );
-
-  Map<String, Object> get _legacySettings => <String, Object>{
+  Map<String, Object> get _settings => <String, Object>{
         'look': look,
         'intensity': intensity.clamp(0.0, 1.0),
-        // UTD now owns skin smoothing/glow. Keep the legacy processor for
-        // ZOONL's existing color looks without stacking beauty twice.
-        'smoothing': 0.0,
-        'glow': 0.0,
+        // Keep these enabled: setting them to zero made the old processor
+        // behave like a colour-only LUT instead of actual skin retouching.
+        'smoothing': smoothing.clamp(0.0, 1.0),
+        'glow': glow.clamp(0.0, 1.0),
         'brightness': brightness.clamp(-1.0, 1.0),
         'warmth': warmth.clamp(-1.0, 1.0),
       };
 
   Future<void> _attach(String trackId) async {
     _trackId = trackId;
-
-    // Keep the established ZOONL color pipeline active.
-    await _legacyChannel.invokeMethod<void>(
+    await _channel.invokeMethod<void>(
       'addBeauty',
-      <String, Object>{'trackId': trackId, ..._legacySettings},
+      <String, Object>{'trackId': trackId, ..._settings},
     );
-    _legacyAttached = true;
-
-    // UTD attaches its own native skin-retouch processor to this same
-    // flutter_webrtc LocalVideoTrack. If the device/plugin reports
-    // unsupported, the legacy ZOONL color pipeline remains available.
-    try {
-      final response = await _utdChannel.invokeMapMethod<String, dynamic>(
-        'attach',
-        <String, dynamic>{
-          'trackId': trackId,
-          'state': _utdState.toMap(),
-        },
-      );
-      if (response?['supported'] == true) {
-        _utdSessionId = response?['sessionId']?.toString();
-      }
-    } on MissingPluginException {
-      _utdSessionId = null;
-    } on PlatformException {
-      _utdSessionId = null;
-    }
   }
 
   Future<void> update({
@@ -106,54 +67,20 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
 
     final id = _trackId;
     if (id == null) return;
-
-    if (_legacyAttached) {
-      await _legacyChannel.invokeMethod<void>(
-        'addBeauty',
-        <String, Object>{'trackId': id, ..._legacySettings},
-      );
-    }
-
-    final sessionId = _utdSessionId;
-    if (sessionId != null) {
-      await _utdChannel.invokeMethod<void>(
-        'setEffects',
-        <String, dynamic>{
-          'sessionId': sessionId,
-          'state': _utdState.toMap(),
-        },
-      );
-    }
+    await _channel.invokeMethod<void>(
+      'addBeauty',
+      <String, Object>{'trackId': id, ..._settings},
+    );
   }
 
   Future<void> _detachCurrent() async {
-    final sessionId = _utdSessionId;
-    _utdSessionId = null;
-    if (sessionId != null) {
-      try {
-        await _utdChannel.invokeMethod<void>(
-          'detach',
-          <String, dynamic>{'sessionId': sessionId},
-        );
-      } on PlatformException {
-        // Continue cleanup of the existing ZOONL processor.
-      } on MissingPluginException {
-        // The package's native plugin may be absent on unsupported targets.
-      }
-    }
-
     final id = _trackId;
     _trackId = null;
-    if (id != null && _legacyAttached) {
-      try {
-        await _legacyChannel.invokeMethod<void>(
-          'removeBeauty',
-          <String, Object>{'trackId': id},
-        );
-      } finally {
-        _legacyAttached = false;
-      }
-    }
+    if (id == null) return;
+    await _channel.invokeMethod<void>(
+      'removeBeauty',
+      <String, Object>{'trackId': id},
+    );
   }
 
   @override
