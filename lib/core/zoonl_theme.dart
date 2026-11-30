@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 class ZoonlTheme {
   ZoonlTheme._();
 
-  static const Color background = Color(0xFF06141F);
-  static const Color backgroundRaised = Color(0xFF0A1F2C);
-  static const Color surface = Color(0xFF0D2635);
-  static const Color surfaceRaised = Color(0xFF12384A);
-  static const Color border = Color(0xFF1C5967);
-  static const Color primary = Color(0xFF18D6C3);
+  static const Color background = Color(0xFF0A0D20);
+  static const Color backgroundRaised = Color(0xFF121735);
+  static const Color surface = Color(0xFF191F40);
+  static const Color surfaceRaised = Color(0xFF242B55);
+  static const Color border = Color(0xFF45436F);
+  static const Color primary = Color(0xFF927BFF);
   static const Color champagne = primary;
   static const Color champagneLight = primary;
-  static const Color teal = primary;
+  static const Color teal = Color(0xFF25D6C5);
   static const Color textPrimary = Color(0xFFF4F6FF);
-  static const Color textSecondary = Color(0xFFA9C0CB);
+  static const Color textSecondary = Color(0xFFB5BED7);
   static const Color danger = Color(0xFFFF5368);
 
   static ThemeData get dark {
