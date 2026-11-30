@@ -28,7 +28,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   String? _error;
   Map<String, dynamic> _profile = {};
   List<Map<String, dynamic>> _rooms = [];
-  List<Map<String, dynamic>> _gifts = [];
   List<Map<String, dynamic>> _guestInvites = [];
   List<Map<String, dynamic>> _privateInvites = [];
   List<Map<String, dynamic>> _shortVideos = [];
@@ -138,13 +137,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
               .compareTo((b['username'] ?? '').toString().toLowerCase());
         });
 
-      final giftsRaw = await Backend.client
-          .from('gifts')
-          .select('id, gift_name, coin_price')
-          .eq('is_active', true)
-          .order('coin_price', ascending: true)
-          .limit(8);
-
       if (!mounted) return;
       setState(() {
         _profile = <String, dynamic>{
@@ -154,9 +146,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         };
         _canHost = owner || profile?['is_verified'] == true;
         _rooms = (roomsRaw as List)
-            .map((row) => _map(row))
-            .toList();
-        _gifts = (giftsRaw as List)
             .map((row) => _map(row))
             .toList();
         _guestInvites = (guestInvitesRaw as List)
@@ -408,10 +397,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = (_profile['display_name'] ?? 'ZOONL Member').toString();
-    final publicId = (_profile['zoonl_id'] ?? '').toString();
-    final level = (_profile['server_level'] as num?)?.toInt() ?? 1;
-
     return Scaffold(
       backgroundColor: _bg,
       body: RefreshIndicator(
@@ -580,54 +565,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                 ),
               )),
             ],
-            _sectionTitle('Gift Collection'),
-            if (_gifts.isEmpty && !_loading)
-              _panelCard(child: const Text('Gift catalog is empty or unavailable.', style: TextStyle(color: _muted, fontSize: 12)))
-            else
-              _panelCard(
-                padding: const EdgeInsets.all(10),
-                child: GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: _gifts.length,
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                    childAspectRatio: 1.65,
-                  ),
-                  itemBuilder: (context, index) {
-                    final gift = _gifts[index];
-                    return Container(
-                      alignment: Alignment.center,
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: _panelRaised,
-                        borderRadius: BorderRadius.circular(11),
-                        border: Border.all(color: const Color(0xFF285362)),
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            (gift['gift_name'] ?? 'Gift').toString(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: _teal, fontSize: 10, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 3),
-                          Text(
-                            '${gift['coin_price']} Coins',
-                            maxLines: 1,
-                            style: const TextStyle(color: _muted, fontSize: 9),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
 
           ],
         ),
