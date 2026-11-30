@@ -1963,7 +1963,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
     return section('VIP • COINS • TOP-UP • ADMIN',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[
         _profileAction(title:'TOP-UP',icon:Icons.add_card_rounded,color:ZoonlTheme.teal,onTap:_scrollToTopup),
-        _profileAction(title:'ADMIN',icon:Icons.admin_panel_settings_rounded,color:Colors.redAccent,onTap:_openAdminControlCenter),
+        _profileAction(title:'ADMIN',icon:Icons.admin_panel_settings_rounded,color:Colors.redAccent,onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const RolePortalGateScreen()))),
         _profileAction(title:'WALLET',icon:Icons.account_balance_wallet_rounded,color:ZoonlTheme.primary,onTap:widget.onOpenWallet),
       ]),
       const SizedBox(height:8),
