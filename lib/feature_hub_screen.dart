@@ -32,6 +32,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   List<Map<String, dynamic>> _guestInvites = [];
   List<Map<String, dynamic>> _privateInvites = [];
   List<Map<String, dynamic>> _shortVideos = [];
+  List<Map<String, dynamic>> _members = [];
 
   @override
   void initState() {
@@ -106,12 +107,36 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           .gt('expires_at', DateTime.now().toUtc().toIso8601String())
           .order('created_at', ascending: false);
 
+      final membersRaw = await Backend.client
+          .from('user_public_profiles')
+          .select('user_id,zoonl_id,username,avatar_url,bio')
+          .order('created_at', ascending: false)
+          .limit(100);
+
       final shortsRaw = await Backend.client
           .from('short_videos')
           .select('id,user_id,video_url,caption,duration_seconds,likes_count,created_at')
           .eq('is_public', true)
           .order('created_at', ascending: false)
           .limit(5);
+
+      final liveByOwner = <String, Map<String, dynamic>>{};
+      for (final room in (roomsRaw as List)) {
+        final roomMap = _map(room);
+        liveByOwner[(roomMap['owner_id'] ?? '').toString()] = roomMap;
+      }
+      final members = (membersRaw as List).map((row) {
+        final member = _map(row);
+        final liveRoom = liveByOwner[(member['user_id'] ?? '').toString()];
+        return <String, dynamic>{...member, 'live_room': liveRoom};
+      }).toList()
+        ..sort((a, b) {
+          final aLive = a['live_room'] != null;
+          final bLive = b['live_room'] != null;
+          if (aLive != bLive) return aLive ? -1 : 1;
+          return (a['username'] ?? '').toString().toLowerCase()
+              .compareTo((b['username'] ?? '').toString().toLowerCase());
+        });
 
       final giftsRaw = await Backend.client
           .from('gifts')
@@ -143,6 +168,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         _shortVideos = (shortsRaw as List)
             .map((row) => _map(row))
             .toList();
+        _members = members;
         _loading = false;
       });
     } catch (error) {
@@ -193,6 +219,70 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
       ),
     );
     await _loadDashboard();
+  }
+
+  Future<void> _openMemberCard(Map<String, dynamic> member) async {
+    final room = member['live_room'] is Map
+        ? Map<String, dynamic>.from(member['live_room'] as Map)
+        : null;
+    final avatar = (member['avatar_url'] ?? '').toString();
+    final rawName = (member['username'] ?? '').toString().trim();
+    final displayName = rawName.isEmpty || rawName.startsWith('user_')
+        ? 'ZOONL Member'
+        : rawName;
+    final zoonlId = (member['zoonl_id'] ?? '').toString();
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _panel,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: 48,
+                backgroundColor: _panelRaised,
+                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 42, color: _muted),
+              ),
+              const SizedBox(height: 12),
+              Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text('ZOONL ID: $zoonlId', style: const TextStyle(color: _teal, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              Text(room != null ? '● ONLINE • LIVE NOW' : '● OFFLINE',
+                style: TextStyle(color: room != null ? const Color(0xFF4DE6A2) : _muted, fontWeight: FontWeight.w800)),
+              if ((member['bio'] ?? '').toString().trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(member['bio'].toString(), textAlign: TextAlign.center,
+                  style: const TextStyle(color: _muted)),
+              ],
+              const SizedBox(height: 18),
+              if (room != null)
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    _joinRoom(room);
+                  },
+                  icon: const Icon(Icons.play_circle_fill),
+                  label: const Text('JOIN LIVE'),
+                ))
+              else
+                SizedBox(width: double.infinity, child: OutlinedButton(
+                  onPressed: () => Navigator.pop(sheetContext),
+                  child: const Text('CLOSE PROFILE'),
+                )),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _respondGuestInvite(
@@ -332,83 +422,77 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
           children: [
-            _panelCard(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.diamond_outlined, color: _gold, size: 27),
-                      const SizedBox(width: 9),
-                      const Expanded(
-                        child: Text(
-                          'ZOONL LIVE',
-                          style: TextStyle(
-                            color: _gold,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.4,
+            _sectionTitle('ZOONL MEMBERS', trailing: 'REFRESH', onTap: _loadDashboard),
+            if (_loading && _members.isEmpty)
+              const Center(child: Padding(padding: EdgeInsets.all(18), child: CircularProgressIndicator(color: _teal)))
+            else if (_members.isEmpty)
+              _panelCard(child: const Text(
+                'New ZOONL accounts will appear here automatically after registration.',
+                style: TextStyle(color: _muted, fontSize: 12),
+              ))
+            else
+              ..._members.map((member) {
+                final room = member['live_room'] is Map
+                    ? Map<String, dynamic>.from(member['live_room'] as Map)
+                    : null;
+                final avatar = (member['avatar_url'] ?? '').toString();
+                final rawName = (member['username'] ?? '').toString().trim();
+                final displayName = rawName.isEmpty || rawName.startsWith('user_')
+                    ? 'ZOONL Member'
+                    : rawName;
+                final zoonlId = (member['zoonl_id'] ?? '').toString();
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: _panelCard(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    child: ListTile(
+                      onTap: () => _openMemberCard(member),
+                      contentPadding: EdgeInsets.zero,
+                      leading: Stack(
+                        children: [
+                          CircleAvatar(
+                            radius: 25,
+                            backgroundColor: _panelRaised,
+                            backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                            child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: _muted),
                           ),
-                        ),
+                          Positioned(
+                            right: 0, bottom: 0,
+                            child: Container(
+                              width: 13, height: 13,
+                              decoration: BoxDecoration(
+                                color: room != null ? const Color(0xFF20D58A) : const Color(0xFF8993A8),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: _panel, width: 2),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      IconButton(
-                        onPressed: _loading ? null : _loadDashboard,
-                        icon: const Icon(Icons.refresh_rounded, color: _teal),
+                      title: Text(displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                      subtitle: Text(
+                        'ZOONL ID: $zoonlId  •  ${room != null ? 'ONLINE • LIVE' : 'OFFLINE'}',
+                        style: TextStyle(color: room != null ? const Color(0xFF4DE6A2) : _muted, fontSize: 11),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 7),
-                  Text(
-                    'Welcome, $name',
-                    style: const TextStyle(color: const Color(0xFF352B3D), fontSize: 18, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'User ID: ${publicId.isEmpty ? 'Not assigned' : publicId}  •  Level $level',
-                    style: const TextStyle(color: _muted, fontSize: 11),
-                  ),
-                  const SizedBox(height: 15),
-                  if (widget.roomTypeFilter == 'video')
-                    SizedBox(width: double.infinity, child: FilledButton.icon(
-                      onPressed: _canHost ? () => _startLive(roomType: 'video') : null,
-                      icon: const Icon(Icons.videocam_rounded),
-                      label: const Text('START VIDEO LIVE'),
-                      style: FilledButton.styleFrom(backgroundColor: _teal, foregroundColor: const Color(0xFF071713)),
-                    ))
-                  else if (widget.roomTypeFilter == 'audio')
-                    SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                      onPressed: _canHost ? () => _startLive(roomType: 'audio') : null,
-                      icon: const Icon(Icons.mic_rounded),
-                      label: const Text('START AUDIO LIVE'),
-                    ))
-                  else
-                    Row(children: [
-                      Expanded(child: FilledButton.icon(
-                        onPressed: _canHost ? () => _startLive(roomType: 'video') : null,
-                        icon: const Icon(Icons.videocam_rounded),
-                        label: const Text('VIDEO LIVE'),
-                        style: FilledButton.styleFrom(backgroundColor: _teal, foregroundColor: const Color(0xFF071713)),
-                      )),
-                      const SizedBox(width: 9),
-                      Expanded(child: OutlinedButton.icon(
-                        onPressed: _canHost ? () => _startLive(roomType: 'audio') : null,
-                        icon: const Icon(Icons.mic_rounded),
-                        label: const Text('AUDIO LIVE'),
-                      )),
-                    ]),
-                  if (!_canHost)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Live publishing unlocks after Host approval. Owner accounts can broadcast.',
-                        style: TextStyle(color: _muted, fontSize: 10),
-                      ),
+                      trailing: Icon(room != null ? Icons.play_circle_fill_rounded : Icons.chevron_right,
+                        color: room != null ? _teal : _muted, size: 27),
                     ),
-                ],
-              ),
+                  ),
+                );
+              }),
+            Row(
+              children: [
+                const Expanded(child: Text('SHORT VIDEOS', style: TextStyle(
+                  color: _teal, fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 1.1))),
+                TextButton.icon(
+                  onPressed: _openShortStudio,
+                  icon: const Icon(Icons.add_circle_outline, size: 18),
+                  label: const Text('CREATE'),
+                ),
+                TextButton(onPressed: () => _openShortFeed(), child: const Text('SEE ALL')),
+              ],
             ),
-            _sectionTitle('For You • Published Videos', trailing: 'SEE ALL', onTap: () => _openShortFeed()),
             _panelCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -420,7 +504,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                   if (_shortVideos.isEmpty)
                     const Padding(
                       padding: EdgeInsets.only(top: 10),
-                      child: Text('No public Shorts yet. Be the first to publish.',
+                      child: Text('No public Shorts yet. Videos uploaded by ZOONL members will appear here.',
                           style: TextStyle(color: _muted, fontSize: 11)),
                     )
                   else
@@ -446,49 +530,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                 ],
               ),
             ),
-            _sectionTitle('Live Now', trailing: 'REFRESH', onTap: _loadDashboard),
-            if (_loading)
-              const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(color: _gold)))
-            else if (_error != null)
-              _panelCard(
-                child: Text('Dashboard data could not load: $_error', style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
-              )
-            else if (_rooms.isEmpty)
-              _panelCard(
-                child: const Row(
-                  children: [
-                    Icon(Icons.live_tv_outlined, color: _muted, size: 28),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'No public rooms are live right now. Approved Hosts can start a broadcast from this page.',
-                        style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              ..._rooms.map((room) {
-                final audio = (room['room_type'] ?? '').toString().toLowerCase() == 'audio';
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: _panelCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        backgroundColor: _panelRaised,
-                        child: Icon(audio ? Icons.graphic_eq : Icons.videocam_rounded, color: _gold),
-                      ),
-                      title: Text((room['room_name'] ?? 'ZOONL LIVE Room').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                      subtitle: Text('${audio ? 'Audio' : 'Video'}  •  ${room['viewer_count'] ?? 0} viewers', style: const TextStyle(color: _muted, fontSize: 11)),
-                      trailing: const Icon(Icons.play_circle_fill_rounded, color: _teal, size: 30),
-                      onTap: () => _joinRoom(room),
-                    ),
-                  ),
-                );
-              }),
             if (_privateInvites.isNotEmpty) ...[
               _sectionTitle('Private Live Invitations'),
               ..._privateInvites.map((invite) => _panelCard(
@@ -587,22 +628,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                   },
                 ),
               ),
-            _sectionTitle('Agency Portal'),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 1,
-              crossAxisSpacing: 9,
-              mainAxisSpacing: 9,
-              childAspectRatio: 4.0,
-              children: [
-                _portalButton(
-                  icon: Icons.business_center_rounded,
-                  title: 'AGENCY',
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AgencyPortalScreen())),
-                ),
-              ],
-            ),
+
           ],
         ),
       ),
