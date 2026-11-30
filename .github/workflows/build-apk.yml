@@ -215,7 +215,7 @@ jobs:
 
               @Override public VideoFrame onFrame(VideoFrame input) {
                 final double amount = Math.max(0.0, Math.min(1.0, intensity));
-                final double smooth = Math.max(0.0, Math.min(1.0, smoothing)) * amount * 0.42;
+                final double smooth = Math.max(0.0, Math.min(1.0, smoothing)) * 0.42;
                 double light = Math.max(0.0, Math.min(1.0, glow)) * amount;
                 final double lift = Math.max(-1.0, Math.min(1.0, brightness)) * amount * 34.0;
                 final double warm = Math.max(-1.0, Math.min(1.0, warmth)) * amount;
