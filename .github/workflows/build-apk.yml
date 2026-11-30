@@ -464,9 +464,9 @@ jobs:
               source, count = re.subn(r"minSdkVersion\s+(?:flutter\.minSdkVersion|\d+)", "minSdkVersion 24", source, count=1)
           if count:
               target.write_text(source)
-          if not re.search(r"minSdk\s*=\s*23", source) and not re.search(r"minSdkVersion\s+23", source):
+          if not re.search(r"minSdk\s*=\s*24", source) and not re.search(r"minSdkVersion\s+24", source):
               raise SystemExit(f"Could not verify minSdkVersion 24 in {target}")
-          print(f"Android minSdkVersion verified at 23 in {target}")
+          print(f"Android minSdkVersion verified at 24 in {target}")
           PY
 
       - name: Add Android Internet Permission
