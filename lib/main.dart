@@ -1583,9 +1583,14 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
 
 
 class _ProfileWalletAdminPanel extends StatefulWidget {
-  const _ProfileWalletAdminPanel({required this.vipTier, required this.onOpenPrime});
+  const _ProfileWalletAdminPanel({
+    required this.vipTier,
+    required this.onOpenPrime,
+    required this.onOpenWallet,
+  });
   final String vipTier;
   final VoidCallback onOpenPrime;
+  final VoidCallback onOpenWallet;
   @override
   State<_ProfileWalletAdminPanel> createState() => _ProfileWalletAdminPanelState();
 }
@@ -1593,6 +1598,52 @@ class _ProfileWalletAdminPanel extends StatefulWidget {
 class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
   final db=Backend.client;
   final picker=ImagePicker();
+  final GlobalKey _topupPackagesKey = GlobalKey();
+
+  void _scrollToTopup() {
+    final targetContext = _topupPackagesKey.currentContext;
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 350),
+        curve: Curves.easeInOut,
+        alignment: 0.08,
+      );
+    }
+  }
+
+  Widget _profileAction({
+    required String title,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: Material(
+          color: color.withOpacity(.16),
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 3),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, color: color, size: 22),
+                  const SizedBox(height: 5),
+                  Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
   final target=TextEditingController(), amount=TextEditingController(), adminId=TextEditingController();
   final reference=TextEditingController(), channel=TextEditingController(), country=TextEditingController(text:'UAE');
   final method=TextEditingController(), holder=TextEditingController(), account=TextEditingController();
@@ -1758,6 +1809,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
         : key.contains('review') || key.contains('request') ? Icons.receipt_long_rounded
         : Icons.folder_rounded;
     return Container(
+      key: title == 'OFFICIAL TOP-UP PACKAGES' ? _topupPackagesKey : null,
       width: double.infinity,
       margin: const EdgeInsets.only(top: 10),
       padding: const EdgeInsets.all(13),
@@ -1911,11 +1963,21 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
   Widget build(BuildContext context){
     if(loading)return const Padding(padding:EdgeInsets.all(18),child:Center(child:CircularProgressIndicator()));
     return section('VIP • COINS • TOP-UP • ADMIN',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[
+        _profileAction(title:'TOP-UP',icon:Icons.add_card_rounded,color:ZoonlTheme.teal,onTap:_scrollToTopup),
+        _profileAction(title:'ADMIN',icon:Icons.admin_panel_settings_rounded,color:Colors.redAccent,onTap:(){
+          Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const RolePortalGateScreen()));
+        }),
+        _profileAction(title:'WALLET',icon:Icons.account_balance_wallet_rounded,color:ZoonlTheme.primary,onTap:widget.onOpenWallet),
+      ]),
+      const SizedBox(height:8),
       ListTile(contentPadding:EdgeInsets.zero,leading:const Icon(Icons.workspace_premium,color:ZoonlTheme.primary),
         title:const Text('VIP / PRIME MEMBERSHIP'),subtitle:Text('VIP: '+widget.vipTier+' • Prime tiers and benefits'),
         trailing:const Icon(Icons.chevron_right),onTap:widget.onOpenPrime),
       Row(children:[
-        Expanded(child:Text('COINS  '+coins.toString()+'\\nDIAMONDS  '+diamonds.toString(),
+        const Icon(Icons.monetization_on_rounded,color:Color(0xFFFFD45F),size:24),
+        const SizedBox(width:7),
+        Expanded(child:Text(coins.toString()+' Coins  •  '+diamonds.toString()+' Diamonds',
           style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800))),
         if(owner||admin)Container(padding:const EdgeInsets.all(9),
           decoration:BoxDecoration(color:Colors.red.shade900,borderRadius:BorderRadius.circular(9),
@@ -4610,23 +4672,31 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                   ),
                 ),
               ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.crop_portrait, color: Color(0xFFE6C47A)),
-                title: const Text('Profile Frames'),
-                subtitle: const Text('50 frame records from Supabase • view by level'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ProgressionCenterScreen(),
-                  ),
-                ),
-              ),
+
             ],
           ),
         ),
-        _ProfileWalletAdminPanel(vipTier: (store.currentUser['vipTier'] ?? 'NONE').toString(), onOpenPrime: widget.onOpenPrime),
+        _profileFolderGrid(),
+        _luxuryCard(
+          title: 'PROFILE FRAMES',
+          child: ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.crop_portrait, color: ZoonlTheme.primary),
+            title: const Text('Profile Frames'),
+            subtitle: const Text('50 frame records from Supabase • view by level'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ProgressionCenterScreen(),
+              ),
+            ),
+          ),
+        ),
+        _ProfileWalletAdminPanel(
+          vipTier: (store.currentUser['vipTier'] ?? 'NONE').toString(),
+          onOpenPrime: widget.onOpenPrime,
+          onOpenWallet: widget.onOpenWallet,
+        ),
         _luxuryCard(
           title: 'CONTROL & SETTINGS',
           child: Column(
@@ -4735,6 +4805,60 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _profileFolderGrid() {
+    final items = <({String title, IconData icon, Color color, VoidCallback onTap})>[
+      (title:'LIVE',icon:Icons.live_tv_rounded,color:ZoonlTheme.teal,onTap:widget.onSwitchToLive),
+      (title:'SHORTS',icon:Icons.play_circle_fill_rounded,color:const Color(0xFFFF75B7),onTap:widget.onOpenShortVideos),
+      (title:'CREATE',icon:Icons.video_call_rounded,color:const Color(0xFFFFB45C),onTap:()=>widget.onCreateShortVideo()),
+      (title:'AGENCY',icon:Icons.business_center_rounded,color:const Color(0xFF8BCBFF),onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AgencyPortalScreen()))),
+      (title:'ADMIN',icon:Icons.admin_panel_settings_rounded,color:Colors.redAccent,onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const RolePortalGateScreen()))),
+      (title:'LEVELS',icon:Icons.stars_rounded,color:const Color(0xFFFFD45F),onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const ProgressionCenterScreen()))),
+      (title:'SETTINGS',icon:Icons.settings_rounded,color:const Color(0xFFB69BFF),onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const SettingsCenterScreen()))),
+      (title:'WALLET',icon:Icons.account_balance_wallet_rounded,color:const Color(0xFF54E0C1),onTap:widget.onOpenWallet),
+    ];
+    return _luxuryCard(
+      title: 'ZOONL FOLDERS',
+      child: GridView.builder(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        itemCount: items.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 4,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: .82,
+        ),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          return Material(
+            color: item.color.withOpacity(.15),
+            borderRadius: BorderRadius.circular(12),
+            child: InkWell(
+              onTap: item.onTap,
+              borderRadius: BorderRadius.circular(12),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 9),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: item.color.withOpacity(.55)),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(item.icon, color: item.color, size: 25),
+                    const SizedBox(height: 7),
+                    Text(item.title, maxLines:1, overflow:TextOverflow.ellipsis,
+                      style:TextStyle(color:item.color,fontSize:9,fontWeight:FontWeight.w900)),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
