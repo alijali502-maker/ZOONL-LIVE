@@ -4330,6 +4330,17 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
             children: [
               ListTile(
                 contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.business_center_rounded, color: Color(0xFF25D6C5)),
+                title: const Text('AGENCY PORTAL'),
+                subtitle: const Text('Agency application and host services'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AgencyPortalScreen()),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF9B8CFF)),
                 title: const Text('OWNER / ADMIN CONTROL'),
                 subtitle: const Text('Official access and assigned permissions'),
