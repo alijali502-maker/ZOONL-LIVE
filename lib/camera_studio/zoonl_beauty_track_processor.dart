@@ -42,7 +42,8 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
         'warmth': warmth.clamp(-1.0, 1.0),
       };
 
-  Future<void> _attach(String trackId) async {
+  Future<void> _attach(String? trackId) async {
+    if (trackId == null || trackId.isEmpty) return;
     _trackId = trackId;
     await _channel.invokeMethod<void>(
       'addBeauty',
