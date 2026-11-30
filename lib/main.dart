@@ -1603,6 +1603,8 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
   XFile? receipt;
   String? error;
   List<Map<String,dynamic>> channels=[],requests=[];
+  Map<String,Map<String,dynamic>> requestProfiles={};
+  Map<String,String> receiptUrls={};
   static const packages=[10,20,30,40,50,60];
 
   List<Map<String,dynamic>> rows(dynamic v)=>(v as List? ?? const [])
@@ -1620,15 +1622,29 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       final r=await Future.wait<dynamic>([
         db.from('wallets').select('coins,diamonds').eq('user_id',uid).maybeSingle(),
         db.from('manual_topup_payment_channels').select('id,label,payment_method,account_name,account_number,instructions').eq('is_active',true).order('created_at'),
-        db.from('manual_topup_requests').select('id,amount_usd,coins,request_status,payment_reference').order('created_at',ascending:false).limit(20)
+        db.from('manual_topup_requests').select('id,user_id,amount_usd,coins,request_status,payment_reference,receipt_path,created_at,review_note').order('created_at',ascending:false).limit(20)
       ]);
       final w=r[0] as Map<String,dynamic>?;
+      final loadedRequests=rows(r[2]);
+      final userIds=loadedRequests.map((e)=>(e['user_id']??'').toString()).where((e)=>e.isNotEmpty).toSet().toList();
+      final profileRows=userIds.isEmpty? <Map<String,dynamic>>[] : rows(await db.from('profiles').select('id,display_name,username,avatar_url').inFilter('id',userIds));
+      final profilesByUser=<String,Map<String,dynamic>>{for(final p in profileRows)(p['id']??'').toString():p};
+      final signedReceipts=<String,String>{};
+      for(final request in loadedRequests){
+        final path=(request['receipt_path']??'').toString();
+        final requestId=(request['id']??'').toString();
+        if(path.isNotEmpty&&requestId.isNotEmpty){
+          try{signedReceipts[requestId]=await db.storage.from('topup-receipts-private').createSignedUrl(path,3600);}catch(_){}
+        }
+      }
       if(!mounted)return;
       setState(() {
         owner=o; admin=a;
         coins=(w?['coins'] as num?)?.toInt()??0;
         diamonds=(w?['diamonds'] as num?)?.toInt()??0;
-        channels=rows(r[1]); requests=rows(r[2]); loading=false; error=null;
+        channels=rows(r[1]); requests=loadedRequests;
+        requestProfiles=profilesByUser; receiptUrls=signedReceipts;
+        loading=false; error=null;
       });
     }catch(e){if(mounted)setState((){loading=false;error=e.toString();});}
   }
@@ -1783,14 +1799,40 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       ])),
       if(owner||admin)section('TOP-UP REQUEST REVIEW',requests.isEmpty
         ?const Text('No requests.',style:TextStyle(color:Colors.white60))
-        :Column(children:requests.map((r){final status=(r['request_status']??'pending').toString();
-          return ListTile(dense:true,contentPadding:EdgeInsets.zero,
-            title:Text('\$'+r['amount_usd'].toString()+' • '+r['coins'].toString()+' Coins',style:const TextStyle(color:Colors.white)),
-            subtitle:Text(r['payment_reference'].toString()+' • '+status,style:const TextStyle(color:Colors.white60,fontSize:10)),
-            trailing:status=='pending'?Wrap(children:[
-              IconButton(icon:const Icon(Icons.check_circle,color:Colors.greenAccent),onPressed:busy?null:()=>review(r['id'].toString(),'approved')),
-              IconButton(icon:const Icon(Icons.cancel,color:Colors.redAccent),onPressed:busy?null:()=>review(r['id'].toString(),'rejected'))
-            ]):Text(status.toUpperCase(),style:const TextStyle(color:Colors.white54,fontSize:9)));
+        :Column(children:requests.map((r){
+          final status=(r['request_status']??'pending').toString();
+          final rid=(r['id']??'').toString();
+          final uid=(r['user_id']??'').toString();
+          final profile=requestProfiles[uid]??const <String,dynamic>{};
+          final fullName=(profile['display_name']??profile['username']??'ZOONL User').toString();
+          final receiptUrl=receiptUrls[rid];
+          return Container(
+            margin:const EdgeInsets.only(bottom:10),
+            padding:const EdgeInsets.all(10),
+            decoration:BoxDecoration(color:ZoonlTheme.surfaceRaised,borderRadius:BorderRadius.circular(12)),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(fullName,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+              Text('\$\${r['amount_usd']} • ${r['coins']} Coins',
+                style:const TextStyle(color:Colors.white70,fontSize:11)),
+              Text('Transaction: ${r['payment_reference']}',
+                style:const TextStyle(color:Colors.white70,fontSize:11)),
+              Text('Receipt No: $rid • $status'.toUpperCase(),
+                style:const TextStyle(color:Colors.white54,fontSize:10)),
+              if(receiptUrl!=null)TextButton.icon(
+                onPressed:()=>showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+                  backgroundColor:ZoonlTheme.surface,
+                  title:const Text('PAYMENT RECEIPT',style:TextStyle(color:Colors.white)),
+                  content:InteractiveViewer(child:Image.network(receiptUrl,errorBuilder:(_,__,___)=>const Text('Receipt preview unavailable',style:TextStyle(color:Colors.white)))),
+                  actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('CLOSE'))],
+                )),
+                icon:const Icon(Icons.receipt_long),label:const Text('VIEW ORIGINAL RECEIPT'))
+              else const Text('Receipt image unavailable',style:TextStyle(color:Colors.orangeAccent,fontSize:10)),
+              if(status=='pending')Row(mainAxisAlignment:MainAxisAlignment.end,children:[
+                TextButton.icon(onPressed:busy?null:()=>review(rid,'rejected'),icon:const Icon(Icons.cancel,color:Colors.redAccent),label:const Text('REJECT')),
+                FilledButton.icon(onPressed:busy?null:()=>review(rid,'approved'),icon:const Icon(Icons.check_circle),label:const Text('APPROVE')),
+              ]),
+            ]),
+          );
         }).toList())),
       if(error!=null)Text(error!,style:const TextStyle(color:Colors.redAccent,fontSize:11)),
       Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:busy?null:load,icon:const Icon(Icons.refresh),label:const Text('REFRESH'))),
