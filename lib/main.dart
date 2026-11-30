@@ -1199,7 +1199,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
             decoration: BoxDecoration(
               color: const Color(0xFF211735),
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFD6B46A), width: 1),
+              border: Border.all(color: ZoonlTheme.primary, width: 1),
               boxShadow: const [BoxShadow(color: Color(0x445C3C91), blurRadius: 12)],
             ),
             child: IconButton(
@@ -1348,7 +1348,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
         child: Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF17232E),
+            color: ZoonlTheme.surface,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: const Color(0xFFD6B46A),
@@ -1599,7 +1599,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
   final whatsapp=TextEditingController(), instructions=TextEditingController();
   final officialAdminId=TextEditingController(), adminMaxTx=TextEditingController(), adminDaily=TextEditingController();
   final noticeTarget=TextEditingController(), noticeTitle=TextEditingController(), noticeBody=TextEditingController();
-  bool loading=true,busy=false,owner=false,admin=false;
+  bool loading=true,busy=false,owner=false,admin=false,canManageTopups=false;
   bool canReviewHosts=false,canSendNotices=false,canManageUsers=false,canViewReports=false,canManageRooms=false;
   List<Map<String,dynamic>> reportQueue=[],liveRoomsForModeration=[];
   String? selectedModerationRoom;
@@ -1632,8 +1632,9 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
     try{
       final uid=Backend.currentUserId!;
       final o=await Backend.isZoonlOwner();
+      final topupAuthority=o||await Backend.isZoonlAdminAllowed('manage_topups');
       final a=o?false:(
-        await Backend.isZoonlAdminAllowed('manage_topups') ||
+        topupAuthority ||
         await Backend.isZoonlAdminAllowed('review_hosts') ||
         await Backend.isZoonlAdminAllowed('manage_users') ||
         await Backend.isZoonlAdminAllowed('send_notifications') ||
@@ -1643,7 +1644,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       final r=await Future.wait<dynamic>([
         db.from('wallets').select('coins,diamonds').eq('user_id',uid).maybeSingle(),
         db.from('manual_topup_payment_channels').select('id,label,payment_method,account_name,account_number,instructions').eq('is_active',true).order('created_at'),
-        db.from('manual_topup_requests').select('id,user_id,amount_usd,coins,request_status,payment_reference,receipt_path,created_at,review_note').order('created_at',ascending:false).limit(20)
+        (topupAuthority ? db.from('manual_topup_requests').select('id,user_id,amount_usd,coins,request_status,payment_reference,receipt_path,created_at,review_note') : db.from('manual_topup_requests').select('id,user_id,amount_usd,coins,request_status,payment_reference,receipt_path,created_at,review_note').eq('user_id',uid)).order('created_at',ascending:false).limit(20)
       ]);
       final w=r[0] as Map<String,dynamic>?;
       final loadedRequests=rows(r[2]);
@@ -1725,7 +1726,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
         canManageUsers=manageUsers;canViewReports=viewReports;reportQueue=loadedReports;
         canManageRooms=manageRooms;liveRoomsForModeration=loadedLiveRooms;
         if(selectedModerationRoom==null&&loadedLiveRooms.isNotEmpty)selectedModerationRoom=(loadedLiveRooms.first['id']??'').toString();
-        owner=o; admin=a;
+        owner=o; admin=a; canManageTopups=topupAuthority;
         coins=(w?['coins'] as num?)?.toInt()??0;
         diamonds=(w?['diamonds'] as num?)?.toInt()??0;
         channels=rows(r[1]); requests=loadedRequests;
@@ -1935,7 +1936,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
           FilledButton(onPressed:busy?null:submit,child:const Text('SUBMIT TOP-UP REQUEST'))
         ]
       ])),
-      if(owner||admin)section('ADMIN COIN CREDIT',Column(children:[
+      if(owner||canManageTopups)section('ADMIN COIN CREDIT',Column(children:[
         field(target,'Recipient ZOONL ID',number:true),field(amount,'Coins to add',number:true),
         SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:addCoins,child:const Text('ADD COINS TO USER'))),
         const Text('Supabase verifies Owner or Owner-granted manage_topups and enforces Admin limits.',style:TextStyle(color:Colors.white54,fontSize:10))
@@ -1953,7 +1954,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
         field(whatsapp,'WhatsApp'),field(instructions,'Payment instructions'),
         FilledButton(onPressed:busy?null:saveChannel,child:const Text('SAVE OFFICIAL PAYMENT CHANNEL'))
       ])),
-      section(owner||admin?'TOP-UP REQUEST REVIEW':'MY TOP-UP RECEIPTS',requests.isEmpty
+      section(owner||canManageTopups?'TOP-UP REQUEST REVIEW':'MY TOP-UP RECEIPTS',requests.isEmpty
         ?const Text('No requests.',style:TextStyle(color:Colors.white60))
         :Column(children:requests.map((r){
           final status=(r['request_status']??'pending').toString();
@@ -4851,7 +4852,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
               )
             : null,
         border: Border.all(
-          color: const Color(0xFF354653),
+          color: ZoonlTheme.border,
         ),
       ),
       child: Column(
