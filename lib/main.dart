@@ -1627,7 +1627,14 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
     try{
       final uid=Backend.currentUserId!;
       final o=await Backend.isZoonlOwner();
-      final a=o?false:await Backend.isZoonlAdminAllowed('manage_topups');
+      final a=o?false:(
+        await Backend.isZoonlAdminAllowed('manage_topups') ||
+        await Backend.isZoonlAdminAllowed('review_hosts') ||
+        await Backend.isZoonlAdminAllowed('manage_users') ||
+        await Backend.isZoonlAdminAllowed('send_notifications') ||
+        await Backend.isZoonlAdminAllowed('view_reports') ||
+        await Backend.isZoonlAdminAllowed('manage_rooms')
+      );
       final r=await Future.wait<dynamic>([
         db.from('wallets').select('coins,diamonds').eq('user_id',uid).maybeSingle(),
         db.from('manual_topup_payment_channels').select('id,label,payment_method,account_name,account_number,instructions').eq('is_active',true).order('created_at'),
@@ -1661,10 +1668,14 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       var sendNotices=false;
       if(o||a){
         try {
-          loadedAdmins=rows(await db.from('admin_roles').select('user_id,official_admin_id,is_active,admin_role').eq('is_active',true).order('created_at',ascending:false).limit(100));
+          var roleQuery=db.from('admin_roles').select('user_id,official_admin_id,is_active,admin_role').eq('is_active',true);
+          if(!o) roleQuery=roleQuery.eq('user_id',uid);
+          loadedAdmins=rows(await roleQuery.order('created_at',ascending:false).limit(100));
           final myRoles=loadedAdmins.where((x)=>(x['user_id']??'').toString()==uid).toList();
           if(myRoles.isNotEmpty) loadedMyAdminId=(myRoles.first['official_admin_id']??'').toString();
-          final perms=rows(await db.from('owner_admin_permissions').select('admin_user_id,permission_key,is_allowed,max_coins_per_transaction,daily_coin_limit,granted_by'));
+          var permissionQuery=db.from('owner_admin_permissions').select('admin_user_id,permission_key,is_allowed,max_coins_per_transaction,daily_coin_limit,granted_by');
+          if(!o) permissionQuery=permissionQuery.eq('admin_user_id',uid);
+          final perms=rows(await permissionQuery);
           for(final p in perms.where((x)=>(x['admin_user_id']??'').toString()==uid)){
             final k=(p['permission_key']??'').toString();
             if(adminPermissionDraft.containsKey(k)) adminPermissionDraft[k]=p['is_allowed']==true;
