@@ -1963,9 +1963,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
     return section('VIP • COINS • TOP-UP • ADMIN',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       Row(children:[
         _profileAction(title:'TOP-UP',icon:Icons.add_card_rounded,color:ZoonlTheme.teal,onTap:_scrollToTopup),
-        _profileAction(title:'ADMIN',icon:Icons.admin_panel_settings_rounded,color:Colors.redAccent,onTap:(){
-          Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const RolePortalGateScreen()));
-        }),
+        _profileAction(title:'ADMIN',icon:Icons.admin_panel_settings_rounded,color:Colors.redAccent,onTap:_openAdminControlCenter),
         _profileAction(title:'WALLET',icon:Icons.account_balance_wallet_rounded,color:ZoonlTheme.primary,onTap:widget.onOpenWallet),
       ]),
       const SizedBox(height:8),
@@ -4806,13 +4804,34 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     );
   }
 
+  Future<void> _openAdminControlCenter() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          backgroundColor: ZoonlTheme.background,
+          appBar: AppBar(title: const Text('Official Admin Control Center')),
+          body: ListView(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+            children: [
+              _ProfileWalletAdminPanel(
+                vipTier: (store.currentUser['vipTier'] ?? 'NONE').toString(),
+                onOpenPrime: widget.onOpenPrime,
+                onOpenWallet: widget.onOpenWallet,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _profileFolderGrid() {
     final items = <({String title, IconData icon, Color color, VoidCallback onTap})>[
       (title:'LIVE',icon:Icons.live_tv_rounded,color:ZoonlTheme.teal,onTap:widget.onSwitchToLive),
       (title:'SHORTS',icon:Icons.play_circle_fill_rounded,color:const Color(0xFFFF75B7),onTap:widget.onOpenShortVideos),
       (title:'CREATE',icon:Icons.video_call_rounded,color:const Color(0xFFFFB45C),onTap:()=>widget.onCreateShortVideo()),
       (title:'AGENCY',icon:Icons.business_center_rounded,color:const Color(0xFF8BCBFF),onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const AgencyPortalScreen()))),
-      (title:'ADMIN',icon:Icons.admin_panel_settings_rounded,color:Colors.redAccent,onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const RolePortalGateScreen()))),
+      (title:'ADMIN',icon:Icons.admin_panel_settings_rounded,color:Colors.redAccent,onTap:_openAdminControlCenter),
       (title:'LEVELS',icon:Icons.stars_rounded,color:const Color(0xFFFFD45F),onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const ProgressionCenterScreen()))),
       (title:'SETTINGS',icon:Icons.settings_rounded,color:const Color(0xFFB69BFF),onTap:()=>Navigator.of(context).push(MaterialPageRoute<void>(builder:(_)=>const SettingsCenterScreen()))),
       (title:'WALLET',icon:Icons.account_balance_wallet_rounded,color:const Color(0xFF54E0C1),onTap:widget.onOpenWallet),
