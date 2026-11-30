@@ -277,8 +277,8 @@ class _LiveScreenState extends State<LiveScreen> {
   String _previewFilter = 'Natural';
   bool _filterConfirmed = true;
   double _filterStrength = 0.35;
-  double _beautySmoothing = 0.45;
-  double _beautyGlow = 0.30;
+  double _beautySmoothing = 0.55;
+  double _beautyGlow = 0.15;
   double _beautyBrightness = 0.0;
   double _beautyWarmth = 0.0;
   final ImagePicker _roomPosterPicker = ImagePicker();
