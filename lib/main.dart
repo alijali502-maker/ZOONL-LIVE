@@ -1597,7 +1597,16 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
   final reference=TextEditingController(), channel=TextEditingController(), country=TextEditingController(text:'UAE');
   final method=TextEditingController(), holder=TextEditingController(), account=TextEditingController();
   final whatsapp=TextEditingController(), instructions=TextEditingController();
+  final officialAdminId=TextEditingController(), adminMaxTx=TextEditingController(), adminDaily=TextEditingController();
+  final noticeTarget=TextEditingController(), noticeTitle=TextEditingController(), noticeBody=TextEditingController();
   bool loading=true,busy=false,owner=false,admin=false;
+  bool canReviewHosts=false,canSendNotices=false;
+  String? myOfficialAdminId;
+  final Map<String,bool> adminPermissionDraft={
+    'manage_topups':false,'review_hosts':false,'manage_users':false,
+    'send_notifications':false,'view_reports':false,'manage_rooms':false,
+  };
+  List<Map<String,dynamic>> adminRoles=[],hostQueue=[],auditRows=[];
   int coins=0,diamonds=0;
   double usd=10;
   XFile? receipt;
@@ -1644,8 +1653,32 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
           try{signedReceipts[requestId]=await db.storage.from('topup-receipts-private').createSignedUrl(path,3600);}catch(_){}
         }
       }
+      var loadedAdmins=<Map<String,dynamic>>[];
+      var loadedHostQueue=<Map<String,dynamic>>[];
+      var loadedAudit=<Map<String,dynamic>>[];
+      String? loadedMyAdminId;
+      var reviewHosts=false;
+      var sendNotices=false;
+      if(o||a){
+        try {
+          loadedAdmins=rows(await db.from('admin_roles').select('user_id,official_admin_id,is_active,admin_role').eq('is_active',true).order('created_at',ascending:false).limit(100));
+          final myRoles=loadedAdmins.where((x)=>(x['user_id']??'').toString()==uid).toList();
+          if(myRoles.isNotEmpty) loadedMyAdminId=(myRoles.first['official_admin_id']??'').toString();
+          final perms=rows(await db.from('owner_admin_permissions').select('admin_user_id,permission_key,is_allowed,max_coins_per_transaction,daily_coin_limit,granted_by'));
+          for(final p in perms.where((x)=>(x['admin_user_id']??'').toString()==uid)){
+            final k=(p['permission_key']??'').toString();
+            if(adminPermissionDraft.containsKey(k)) adminPermissionDraft[k]=p['is_allowed']==true;
+          }
+          reviewHosts=o||await Backend.isZoonlAdminAllowed('review_hosts');
+          sendNotices=o||await Backend.isZoonlAdminAllowed('send_notifications');
+          if(reviewHosts) loadedHostQueue=rows(await db.from('host_verification_submissions').select('id,user_id,legal_name,country,date_of_birth,verification_status,created_at').eq('verification_status','pending').order('created_at').limit(50));
+          if(o) loadedAudit=rows(await db.from('admin_audit_logs').select('admin_id,action_type,target_table,target_id,action_details,created_at').order('created_at',ascending:false).limit(50));
+        } catch (_) {}
+      }
       if(!mounted)return;
       setState(() {
+        adminRoles=loadedAdmins;hostQueue=loadedHostQueue;auditRows=loadedAudit;
+        myOfficialAdminId=loadedMyAdminId;canReviewHosts=reviewHosts;canSendNotices=sendNotices;
         owner=o; admin=a;
         coins=(w?['coins'] as num?)?.toInt()??0;
         diamonds=(w?['diamonds'] as num?)?.toInt()??0;
@@ -1757,6 +1790,42 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       'p_request_id':id,'p_decision':decision,'p_review_note':null});});
   }
 
+  Future<void> saveOfficialAdmin(String action) async {
+    final id=officialAdminId.text.trim();
+    if(!RegExp(r'^[0-9]+$').hasMatch(id)){setState(()=>error='Enter a valid numeric ZOONL ID.');return;}
+    final maxTx=int.tryParse(adminMaxTx.text.trim())??0;
+    final daily=int.tryParse(adminDaily.text.trim())??0;
+    if(adminPermissionDraft['manage_topups']==true&&(maxTx<=0||daily<maxTx)){
+      setState(()=>error='Daily limit must be at least the transaction limit.');return;
+    }
+    await run(()async{
+      final result=await db.rpc('owner_manage_official_admin',params:{
+        'p_zoonl_id':id,'p_action':action,'p_permissions':adminPermissionDraft,
+        'p_max_coins_per_transaction':maxTx,'p_daily_coin_limit':daily});
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content:Text(action=='revoke'?'Admin access revoked.':'Official Admin saved: '+(result is Map?(result['official_admin_id']??'').toString():''))));
+    });
+  }
+
+  Future<void> sendOfficialNotice() async {
+    if(!RegExp(r'^[0-9]+$').hasMatch(noticeTarget.text.trim())||noticeTitle.text.trim().length<2||noticeBody.text.trim().length<2){
+      setState(()=>error='Enter recipient ID, title and message.');return;
+    }
+    await run(()async{
+      await db.rpc('admin_send_official_notification',params:{
+        'p_target_zoonl_id':noticeTarget.text.trim(),'p_title':noticeTitle.text.trim(),
+        'p_body':noticeBody.text.trim(),'p_type':'official_message'});
+      noticeTitle.clear();noticeBody.clear();
+      if(mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Official notification sent.')));
+    });
+  }
+
+  Future<void> reviewHostApplication(String id,String decision) async {
+    await run(()async{await db.rpc('owner_review_host_verification',params:{
+      'p_submission_id':id,'p_decision':decision,
+      'p_review_note':decision=='approved'?'Your host verification has been approved.':'Please review your submitted documents and contact Official Support.'});});
+  }
+
   @override
   Widget build(BuildContext context){
     if(loading)return const Padding(padding:EdgeInsets.all(18),child:Center(child:CircularProgressIndicator()));
@@ -1843,6 +1912,60 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
             ]),
           );
         }).toList())),
+      if(owner)section('OFFICIAL ADMIN REGISTRY',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        field(officialAdminId,'User ZOONL ID to appoint / update / revoke',number:true),
+        const Text('OWNER-GRANTED PERMISSIONS',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,fontSize:11)),
+        ...adminPermissionDraft.keys.map((key)=>SwitchListTile(
+          dense:true,contentPadding:EdgeInsets.zero,
+          title:Text(key.replaceAll('_',' ').toUpperCase(),style:const TextStyle(color:Colors.white,fontSize:11)),
+          value:adminPermissionDraft[key]??false,
+          onChanged:busy?null:(v)=>setState(()=>adminPermissionDraft[key]=v))),
+        field(adminMaxTx,'Max Coins per transaction',number:true),
+        field(adminDaily,'Daily Coins limit',number:true),
+        Wrap(spacing:6,runSpacing:6,children:[
+          FilledButton(onPressed:busy?null:()=>saveOfficialAdmin('create'),child:const Text('CREATE OFFICIAL ADMIN')),
+          OutlinedButton(onPressed:busy?null:()=>saveOfficialAdmin('update'),child:const Text('UPDATE PERMISSIONS')),
+          OutlinedButton(onPressed:busy?null:()=>saveOfficialAdmin('revoke'),style:OutlinedButton.styleFrom(foregroundColor:Colors.redAccent),child:const Text('REVOKE ACCESS')),
+        ]),
+        const Divider(color:Colors.white24),
+        if(adminRoles.isEmpty)const Text('No active Admin accounts.',style:TextStyle(color:Colors.white60))
+        else ...adminRoles.map((r)=>ListTile(contentPadding:EdgeInsets.zero,
+          title:Text((r['official_admin_id']??'OFFICIAL ADMIN').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+          subtitle:Text('Account: '+(r['user_id']??'').toString()+' • '+(r['admin_role']??'admin').toString(),style:const TextStyle(color:Colors.white60,fontSize:10))))
+      ])),
+      if(admin&&!owner)section('OFFICIAL ADMIN ID & AUTHORITY',Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Text(myOfficialAdminId??'Official Admin ID not assigned',style:const TextStyle(color:Colors.redAccent,fontSize:18,fontWeight:FontWeight.w900)),
+        ...adminPermissionDraft.entries.where((e)=>e.value).map((e)=>Padding(
+          padding:const EdgeInsets.symmetric(vertical:3),
+          child:Text('✓ '+e.key.replaceAll('_',' ').toUpperCase(),style:const TextStyle(color:Colors.white,fontSize:11)))),
+      ])),
+      if(canReviewHosts)section('HOST VERIFICATION INBOX',hostQueue.isEmpty
+        ?const Text('No pending Host applications.',style:TextStyle(color:Colors.white60))
+        :Column(children:hostQueue.map((h){
+          final id=(h['id']??'').toString();
+          return Container(margin:const EdgeInsets.only(bottom:8),padding:const EdgeInsets.all(10),
+            decoration:BoxDecoration(color:ZoonlTheme.surfaceRaised,borderRadius:BorderRadius.circular(12)),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text((h['legal_name']??'Host applicant').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+              Text('Country: '+(h['country']??'-').toString()+' • DOB: '+(h['date_of_birth']??'-').toString(),style:const TextStyle(color:Colors.white70,fontSize:11)),
+              Text('Submitted: '+(h['created_at']??'-').toString(),style:const TextStyle(color:Colors.white54,fontSize:10)),
+              Wrap(spacing:6,children:[
+                OutlinedButton(onPressed:busy?null:()=>reviewHostApplication(id,'rejected'),child:const Text('REJECT')),
+                FilledButton(onPressed:busy?null:()=>reviewHostApplication(id,'approved'),child:const Text('APPROVE')),
+              ])
+            ]));
+        }).toList())),
+      if(canSendNotices)section('OFFICIAL USER NOTIFICATION',Column(children:[
+        field(noticeTarget,'Recipient ZOONL ID',number:true),field(noticeTitle,'Official notification title'),
+        TextField(controller:noticeBody,minLines:3,maxLines:6,style:const TextStyle(color:Colors.white),
+          decoration:const InputDecoration(labelText:'Write full message / warning / action required')),
+        SizedBox(width:double.infinity,child:FilledButton(onPressed:busy?null:sendOfficialNotice,child:const Text('SEND OFFICIAL NOTIFICATION'))),
+      ])),
+      if(owner)section('ADMIN AUDIT HISTORY',auditRows.isEmpty
+        ?const Text('No Admin actions recorded yet.',style:TextStyle(color:Colors.white60))
+        :Column(children:auditRows.map((r)=>ListTile(dense:true,contentPadding:EdgeInsets.zero,
+          title:Text((r['action_type']??'Action').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+          subtitle:Text((r['target_table']??'').toString()+' • '+(r['created_at']??'').toString(),style:const TextStyle(color:Colors.white60,fontSize:10)))).toList())),
       if(error!=null)Text(error!,style:const TextStyle(color:Colors.redAccent,fontSize:11)),
       Align(alignment:Alignment.centerRight,child:TextButton.icon(onPressed:busy?null:load,icon:const Icon(Icons.refresh),label:const Text('REFRESH'))),
       if(busy)const LinearProgressIndicator(minHeight:2)
@@ -1852,7 +1975,8 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
   @override
   void dispose(){target.dispose();amount.dispose();adminId.dispose();reference.dispose();
     channel.dispose();country.dispose();method.dispose();holder.dispose();account.dispose();
-    whatsapp.dispose();instructions.dispose();super.dispose();}
+    whatsapp.dispose();instructions.dispose();officialAdminId.dispose();adminMaxTx.dispose();adminDaily.dispose();
+    noticeTarget.dispose();noticeTitle.dispose();noticeBody.dispose();super.dispose();}
 }
 
 class _ProfileSocialPanel extends StatefulWidget {
