@@ -1628,7 +1628,14 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
       final loadedRequests=rows(r[2]);
       final userIds=loadedRequests.map((e)=>(e['user_id']??'').toString()).where((e)=>e.isNotEmpty).toSet().toList();
       final profileRows=userIds.isEmpty? <Map<String,dynamic>>[] : rows(await db.from('profiles').select('id,display_name,username,avatar_url').inFilter('id',userIds));
-      final profilesByUser=<String,Map<String,dynamic>>{for(final p in profileRows)(p['id']??'').toString():p};
+      final publicRows=userIds.isEmpty? <Map<String,dynamic>>[] : rows(await db.from('user_public_profiles').select('user_id,zoonl_id').inFilter('user_id',userIds));
+      final profilesByUser=<String,Map<String,dynamic>>{
+        for(final p in profileRows)(p['id']??'').toString():p,
+      };
+      for(final p in publicRows){
+        final uid=(p['user_id']??'').toString();
+        profilesByUser[uid]=<String,dynamic>{...?profilesByUser[uid],...p};
+      }
       final signedReceipts=<String,String>{};
       for(final request in loadedRequests){
         final path=(request['receipt_path']??'').toString();
@@ -1797,7 +1804,7 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
         field(whatsapp,'WhatsApp'),field(instructions,'Payment instructions'),
         FilledButton(onPressed:busy?null:saveChannel,child:const Text('SAVE OFFICIAL PAYMENT CHANNEL'))
       ])),
-      if(owner||admin)section('TOP-UP REQUEST REVIEW',requests.isEmpty
+      section(owner||admin?'TOP-UP REQUEST REVIEW':'MY TOP-UP RECEIPTS',requests.isEmpty
         ?const Text('No requests.',style:TextStyle(color:Colors.white60))
         :Column(children:requests.map((r){
           final status=(r['request_status']??'pending').toString();
@@ -1806,12 +1813,14 @@ class _ProfileWalletAdminPanelState extends State<_ProfileWalletAdminPanel> {
           final profile=requestProfiles[uid]??const <String,dynamic>{};
           final fullName=(profile['display_name']??profile['username']??'ZOONL User').toString();
           final receiptUrl=receiptUrls[rid];
+          final zoonlId=(profile['zoonl_id']??'Not available').toString();
           return Container(
             margin:const EdgeInsets.only(bottom:10),
             padding:const EdgeInsets.all(10),
             decoration:BoxDecoration(color:ZoonlTheme.surfaceRaised,borderRadius:BorderRadius.circular(12)),
             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               Text(fullName,style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w900)),
+              Text('ZOONL ID: $zoonlId',style:const TextStyle(color:Colors.white70,fontSize:11)),
               Text('\$\${r['amount_usd']} • ${r['coins']} Coins',
                 style:const TextStyle(color:Colors.white70,fontSize:11)),
               Text('Transaction: ${r['payment_reference']}',
