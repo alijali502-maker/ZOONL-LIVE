@@ -9,6 +9,7 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
     required this.look,
     required this.intensity,
     required this.smoothing,
+    required this.whitening,
     required this.glow,
     required this.brightness,
     required this.warmth,
@@ -19,6 +20,7 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
   String look;
   double intensity;
   double smoothing;
+  double whitening;
   double glow;
   double brightness;
   double warmth;
@@ -37,6 +39,7 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
         // Keep these enabled: setting them to zero made the old processor
         // behave like a colour-only LUT instead of actual skin retouching.
         'smoothing': smoothing.clamp(0.0, 1.0),
+        'whitening': whitening.clamp(0.0, 1.0),
         'glow': glow.clamp(0.0, 1.0),
         'brightness': brightness.clamp(-1.0, 1.0),
         'warmth': warmth.clamp(-1.0, 1.0),
@@ -55,6 +58,7 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
     required String look,
     required double intensity,
     required double smoothing,
+    required double whitening,
     required double glow,
     required double brightness,
     required double warmth,
@@ -62,6 +66,7 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
     this.look = look;
     this.intensity = intensity;
     this.smoothing = smoothing;
+    this.whitening = whitening;
     this.glow = glow;
     this.brightness = brightness;
     this.warmth = warmth;
