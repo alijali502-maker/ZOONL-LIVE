@@ -2642,7 +2642,7 @@ class _LiveScreenState extends State<LiveScreen> {
       }
       _showMessage('Active camera track not found.');
     } catch (error) {
-      _showMessage('Camera switch failed: \${_readable(error)}');
+      _showMessage('Camera switch failed: ${_readable(error)}');
     }
   }
 
