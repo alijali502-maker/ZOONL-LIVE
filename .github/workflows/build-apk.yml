@@ -171,11 +171,11 @@ jobs:
                           };
                           float minX = 1f, minY = 1f, maxX = 0f, maxY = 0f;
                           for (float[] point : corners) {
-                            float x = point[0], y = point[1], ux, uy;
-                            if (frameRotation == 90) { ux = y; uy = 1f - x; }
-                            else if (frameRotation == 180) { ux = 1f - x; uy = 1f - y; }
-                            else if (frameRotation == 270) { ux = 1f - y; uy = x; }
-                            else { ux = x; uy = y; }
+                            float pointX = point[0], pointY = point[1], ux, uy;
+                            if (frameRotation == 90) { ux = pointY; uy = 1f - pointX; }
+                            else if (frameRotation == 180) { ux = 1f - pointX; uy = 1f - pointY; }
+                            else if (frameRotation == 270) { ux = 1f - pointY; uy = pointX; }
+                            else { ux = pointX; uy = pointY; }
                             minX = Math.min(minX, ux); minY = Math.min(minY, uy);
                             maxX = Math.max(maxX, ux); maxY = Math.max(maxY, uy);
                           }
