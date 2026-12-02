@@ -276,6 +276,7 @@ class _LiveScreenState extends State<LiveScreen> {
   };
   String _previewFilter = 'Natural';
   bool _filterConfirmed = true;
+  bool _showPreliveFilters = false;
   double _filterStrength = 0.35;
   double _beautySmoothing = 0.55;
   double _beautyWhitening = 0.45;
@@ -363,6 +364,7 @@ class _LiveScreenState extends State<LiveScreen> {
       _joinAsViewer();
     } else if (_selectedRoomType == 'video') {
       unawaited(_initializePreviewCamera());
+      unawaited(_loadLastRoomPoster());
     }
     if (_isHost) unawaited(_loadMyLevel());
     if (_isHost) unawaited(_loadAudioThemeCatalog());
@@ -821,6 +823,25 @@ class _LiveScreenState extends State<LiveScreen> {
     return ColorFilter.matrix(matrix);
   }
 
+  Future<void> _loadLastRoomPoster() async {
+    final userId = _myId;
+    if (userId == null || _roomPosterFile != null || (_roomPosterUrl ?? '').isNotEmpty) return;
+    try {
+      final rows = await _supabase
+          .from('live_rooms')
+          .select('poster_url')
+          .eq('owner_id', userId)
+          .not('poster_url', 'is', null)
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (!mounted || rows.isEmpty) return;
+      final savedUrl = rows.first['poster_url']?.toString() ?? '';
+      if (savedUrl.isNotEmpty) setState(() => _roomPosterUrl = savedUrl);
+    } catch (error) {
+      debugPrint('Last room poster could not be restored: $error');
+    }
+  }
+
   Future<void> _pickRoomPoster() async {
     if (_busy || _posterUploading) return;
     try {
@@ -853,7 +874,15 @@ class _LiveScreenState extends State<LiveScreen> {
         fileOptions: FileOptions(contentType: extension == 'png' ? 'image/png' : 'image/jpeg', upsert: false),
       );
       final url = _supabase.storage.from('live-room-posters').getPublicUrl(path);
-      _roomPosterUrl = url;
+      if (mounted) {
+        setState(() {
+          _roomPosterUrl = url;
+          _roomPosterFile = null;
+        });
+      } else {
+        _roomPosterUrl = url;
+        _roomPosterFile = null;
+      }
       return url;
     } finally {
       if (mounted) setState(() => _posterUploading = false);
@@ -902,16 +931,10 @@ class _LiveScreenState extends State<LiveScreen> {
 
     if (!mounted) return;
     setState(() => _busy = true);
-    String? uploadedPosterPath;
-
     try {
       String? posterUrl = _roomPosterUrl;
       if (_selectedRoomType == 'video' && _roomPosterFile != null) {
-        final before = _roomPosterUrl;
         posterUrl = await _uploadRoomPoster(myId);
-        if (posterUrl != null && posterUrl != before) {
-          uploadedPosterPath = Uri.parse(posterUrl).pathSegments.skipWhile((part) => part != 'live-room-posters').skip(1).join('/');
-        }
       }
       if (_selectedRoomType == 'video') {
         // Carry the exact preview lens into the LiveKit capture session.
@@ -963,9 +986,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
       _showMessage('आप Live हैं।');
     } catch (error) {
-      if (uploadedPosterPath != null) {
-        try { await _supabase.storage.from('live-room-posters').remove([uploadedPosterPath]); } catch (_) {}
-      }
+      // Preserve the selected cover if LiveKit connection fails, so retry does not require reselecting it.
       final roomId = _roomId;
       _roomId = null;
       if (roomId != null) await _markRoomEnded(roomId);
@@ -3193,7 +3214,7 @@ class _LiveScreenState extends State<LiveScreen> {
         Positioned(
           left: 10, right: 10, bottom: 10,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: constraints.maxHeight * .62),
+            constraints: BoxConstraints(maxHeight: constraints.maxHeight * (_showPreliveFilters ? .78 : .58)),
             child: _startGlass(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: SingleChildScrollView(child: Column(
@@ -3218,20 +3239,21 @@ class _LiveScreenState extends State<LiveScreen> {
                   ]),
                   if (_selectedRoomType == 'video') ...[
                     const SizedBox(height: 10),
-                    const Text('FILTER LOOK', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
-                        onPressed: _busy ? null : _openLiveFilterSettings,
-                        icon: const Icon(Icons.auto_awesome),
-                        label: const Text('OPEN BEAUTY STUDIO • ALL FILTER SETTINGS'),
+                        onPressed: _busy ? null : () => setState(() => _showPreliveFilters = !_showPreliveFilters),
+                        icon: Icon(_showPreliveFilters ? Icons.expand_less : Icons.auto_awesome),
+                        label: Text(_showPreliveFilters ? 'HIDE FILTERS' : 'SHOW FILTERS & BEAUTY'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFFE6C47A),
                           side: const BorderSide(color: Color(0xFFE6C47A)),
                         ),
                       ),
                     ),
+                    if (_showPreliveFilters) ...[
+                    const Text('FILTER LOOK', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
                     SizedBox(
                       height: 82,
                       child: ListView.separated(
@@ -3282,8 +3304,9 @@ class _LiveScreenState extends State<LiveScreen> {
                       Expanded(child: Slider(value: _filterStrength, onChanged: _busy ? null : (v) => setState(() => _filterStrength = v))),
                       Text('${(_filterStrength * 100).round()}%', style: const TextStyle(color: Colors.white, fontSize: 10)),
                     ]),
-                    const Text('Preview shows the selected colour look. ZOONL Beauty Studio applies smoothing, glow, brightness and tone to the outgoing LiveKit camera after GO LIVE.',
+                    const Text('Preview shows the selected colour look. Face smoothing and whitening are processed on the outgoing LiveKit camera after GO LIVE.',
                       style: TextStyle(color: Colors.white70, fontSize: 9)),
+                    ],
                   ] else
                     Align(alignment: Alignment.centerLeft, child: TextButton.icon(
                       onPressed: _busy ? null : _openAudioThemePicker,
