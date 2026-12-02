@@ -108,6 +108,7 @@ jobs:
               private final AtomicBoolean faceDetectionBusy = new AtomicBoolean(false);
               private volatile float[] faceContourX = new float[0];
               private volatile float[] faceContourY = new float[0];
+              private volatile float faceLeft = 0f, faceTop = 0f, faceRight = 0f, faceBottom = 0f;
               private volatile long lastFaceDetectionNs = 0L;
 
               BeautyProcessor() {
@@ -154,10 +155,35 @@ jobs:
                           int area = Math.max(0, bounds.width()) * Math.max(0, bounds.height());
                           if (area > largestArea) { largestArea = area; largest = face; }
                         }
-                        if (largest == null || largest.getContour(FaceContour.FACE) == null) {
+                        if (largest == null) {
                           faceContourX = new float[0];
                           faceContourY = new float[0];
+                          faceLeft = faceTop = faceRight = faceBottom = 0f;
                         } else {
+                          // Keep a face-box fallback: ML Kit can omit FACE contour points
+                          // on some devices/frames even when it has detected a face.
+                          Rect bounds = largest.getBoundingBox();
+                          final float bw = (frameRotation == 90 || frameRotation == 270) ? height : width;
+                          final float bh = (frameRotation == 90 || frameRotation == 270) ? width : height;
+                          float[][] corners = new float[][] {
+                            {bounds.left / bw, bounds.top / bh}, {bounds.right / bw, bounds.top / bh},
+                            {bounds.right / bw, bounds.bottom / bh}, {bounds.left / bw, bounds.bottom / bh}
+                          };
+                          float minX = 1f, minY = 1f, maxX = 0f, maxY = 0f;
+                          for (float[] point : corners) {
+                            float x = point[0], y = point[1], ux, uy;
+                            if (frameRotation == 90) { ux = y; uy = 1f - x; }
+                            else if (frameRotation == 180) { ux = 1f - x; uy = 1f - y; }
+                            else if (frameRotation == 270) { ux = 1f - y; uy = x; }
+                            else { ux = x; uy = y; }
+                            minX = Math.min(minX, ux); minY = Math.min(minY, uy);
+                            maxX = Math.max(maxX, ux); maxY = Math.max(maxY, uy);
+                          }
+                          faceLeft = minX; faceTop = minY; faceRight = maxX; faceBottom = maxY;
+                          if (largest.getContour(FaceContour.FACE) == null) {
+                            faceContourX = new float[0];
+                            faceContourY = new float[0];
+                          } else {
                           java.util.List<PointF> points = largest.getContour(FaceContour.FACE).getPoints();
                           float[] xs = new float[points.size()];
                           float[] ys = new float[points.size()];
@@ -176,6 +202,7 @@ jobs:
                           }
                           faceContourX = xs;
                           faceContourY = ys;
+                          }
                         }
                       })
                       .addOnCompleteListener(task -> faceDetectionBusy.set(false));
@@ -184,8 +211,16 @@ jobs:
                 }
               }
 
-              private static boolean insideFaceContour(float x, float y, float[] xs, float[] ys) {
-                if (xs.length < 3 || xs.length != ys.length) return false;
+              private boolean insideFace(float x, float y, float[] xs, float[] ys) {
+                if (xs.length < 3 || xs.length != ys.length) {
+                  float left = faceLeft, top = faceTop, right = faceRight, bottom = faceBottom;
+                  if (right <= left || bottom <= top) return false;
+                  float cx = (left + right) * 0.5f, cy = (top + bottom) * 0.5f;
+                  float rx = Math.max(0.001f, (right - left) * 0.5f);
+                  float ry = Math.max(0.001f, (bottom - top) * 0.5f);
+                  float dx = (x - cx) / rx, dy = (y - cy) / ry;
+                  return dx * dx + dy * dy <= 1.0f;
+                }
                 boolean inside = false;
                 for (int i = 0, j = xs.length - 1; i < xs.length; j = i++) {
                   boolean crosses = ((ys[i] > y) != (ys[j] > y))
@@ -215,7 +250,7 @@ jobs:
 
               @Override public VideoFrame onFrame(VideoFrame input) {
                 final double amount = Math.max(0.0, Math.min(1.0, intensity));
-                final double smooth = Math.max(0.0, Math.min(1.0, smoothing)) * 0.42;
+                final double smooth = Math.max(0.0, Math.min(1.0, smoothing)) * 0.68;
                 double light = Math.max(0.0, Math.min(1.0, glow)) * amount;
                 final double lift = Math.max(-1.0, Math.min(1.0, brightness)) * amount * 34.0;
                 final double warm = Math.max(-1.0, Math.min(1.0, warmth)) * amount;
@@ -254,29 +289,29 @@ jobs:
                     int skinU = src.getDataU().get(chromaIndex) & 255;
                     int skinV = src.getDataV().get(chromaIndex) & 255;
                     float nx = col / (float) width, ny = row / (float) height;
-                    boolean inFace = insideFaceContour(nx, ny, contourX, contourY);
-                    boolean skinPixel = inFace && center > 48 && center < 238
-                        && skinU >= 72 && skinU <= 142 && skinV >= 128 && skinV <= 190;
+                    boolean inFace = insideFace(nx, ny, contourX, contourY);
+                    // Wider chroma bounds support varied lighting and skin tones;
+                    // the face mask still prevents background smoothing.
+                    boolean skinPixel = inFace && center > 42 && center < 244
+                        && skinU >= 62 && skinU <= 158 && skinV >= 116 && skinV <= 204;
                     if (smooth > 0.001 && skinPixel) {
-                      // Edge-preserving local smoothing, limited to skin-toned pixels.
-                      int sum = center * 2, count = 2;
-                      if (col > 0) {
-                        int neighbor = sy.get(row * ss + col - 1) & 255;
-                        if (Math.abs(neighbor - center) < 22) { sum += neighbor; count++; }
+                      // 3x3 edge-preserving bilateral-style smoothing, restricted to detected facial skin.
+                      int sum = center * 4, weight = 4;
+                      for (int oy = -1; oy <= 1; oy++) {
+                        for (int ox = -1; ox <= 1; ox++) {
+                          if (ox == 0 && oy == 0) continue;
+                          int px = col + ox, py = row + oy;
+                          if (px < 0 || px >= width || py < 0 || py >= height) continue;
+                          int neighbor = sy.get(py * ss + px) & 255;
+                          int difference = Math.abs(neighbor - center);
+                          if (difference < 26) {
+                            int w = (ox == 0 || oy == 0) ? 2 : 1;
+                            sum += neighbor * w;
+                            weight += w;
+                          }
+                        }
                       }
-                      if (col + 1 < width) {
-                        int neighbor = sy.get(row * ss + col + 1) & 255;
-                        if (Math.abs(neighbor - center) < 22) { sum += neighbor; count++; }
-                      }
-                      if (row > 0) {
-                        int neighbor = sy.get((row - 1) * ss + col) & 255;
-                        if (Math.abs(neighbor - center) < 22) { sum += neighbor; count++; }
-                      }
-                      if (row + 1 < height) {
-                        int neighbor = sy.get((row + 1) * ss + col) & 255;
-                        if (Math.abs(neighbor - center) < 22) { sum += neighbor; count++; }
-                      }
-                      value = center * (1.0 - smooth) + (sum / (double) count) * smooth;
+                      value = center * (1.0 - smooth) + (sum / (double) weight) * smooth;
                     }
                     value += lift;
                     if (skinPixel) {
