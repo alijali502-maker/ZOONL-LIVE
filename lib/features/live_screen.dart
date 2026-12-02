@@ -922,15 +922,24 @@ class _LiveScreenState extends State<LiveScreen> {
 
     final requestedPermissions = <Permission>[Permission.microphone];
     if (_selectedRoomType == 'video') requestedPermissions.add(Permission.camera);
-    final permissions = await requestedPermissions.request();
+    if (!mounted) return;
+    setState(() => _busy = true);
+    Map<Permission, PermissionStatus> permissions;
+    try {
+      permissions = await requestedPermissions.request();
+    } catch (error) {
+      if (mounted) setState(() => _busy = false);
+      _showMessage('Camera/Microphone permission check failed: ${_readable(error)}');
+      return;
+    }
     if (permissions[Permission.microphone]?.isGranted != true ||
         (_selectedRoomType == 'video' && permissions[Permission.camera]?.isGranted != true)) {
+      if (mounted) setState(() => _busy = false);
       _showMessage('इस Room के लिए जरूरी Microphone/Camera permission दें।');
       return;
     }
 
     if (!mounted) return;
-    setState(() => _busy = true);
     try {
       String? posterUrl = _roomPosterUrl;
       if (_selectedRoomType == 'video' && _roomPosterFile != null) {
@@ -3229,6 +3238,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   Row(children: [
                     Expanded(child: _startModeButton('VIDEO LIVE', _selectedRoomType == 'video', () {
                       setState(() => _selectedRoomType = 'video');
+                      unawaited(_loadLastRoomPoster());
                       unawaited(_initializePreviewCamera());
                     })),
                     const SizedBox(width: 8),
