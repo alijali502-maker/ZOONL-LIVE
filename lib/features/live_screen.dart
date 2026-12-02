@@ -2744,7 +2744,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   const Icon(Icons.auto_awesome, color: Color(0xFFE6C47A)),
                   const SizedBox(width: 8),
                   const Expanded(child: Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900))),
-                  Switch(value: selected != 'Natural' || smoothing > 0 || glow > 0,
+                  Switch(value: selected != 'Natural' || smoothing > 0 || whitening > 0 || glow > 0,
                     onChanged: saving ? null : (v) => setSheetState(() {
                       if (!v) { selected='Natural'; strength=0; smoothing=0; whitening=0; glow=0; brightness=0; warmth=0; }
                       else { selected='Natural'; strength=.65; smoothing=.25; whitening=.45; glow=.2; }
