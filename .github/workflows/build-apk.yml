@@ -102,7 +102,7 @@ jobs:
           /** Native YUV frame processor attached to flutter_webrtc's camera source. */
           public final class VideoProcessorSample implements MethodChannel.MethodCallHandler {
             private static final class BeautyProcessor implements LocalVideoTrack.ExternalVideoFrameProcessing {
-              volatile double smoothing, glow, brightness, warmth, intensity;
+              volatile double smoothing, whitening, glow, brightness, warmth, intensity;
               volatile String look = "Natural";
               private final FaceDetector faceDetector;
               private final AtomicBoolean faceDetectionBusy = new AtomicBoolean(false);
@@ -236,6 +236,7 @@ jobs:
               void configure(MethodCall call) {
                 smoothing = number(call, "smoothing", 0.15);
                 glow = number(call, "glow", 0.1);
+                whitening = number(call, "whitening", 0.0);
                 brightness = number(call, "brightness", 0.0);
                 warmth = number(call, "warmth", 0.0);
                 intensity = number(call, "intensity", 0.35);
@@ -315,8 +316,10 @@ jobs:
                     }
                     value += lift;
                     if (skinPixel) {
-                      // Face-only skin brightening: never lift the whole frame to fake whitening.
-                      value += (255.0 - value) * Math.min(0.16, amount * 0.12);
+                      // Dedicated face-only whitening, independent of global exposure.
+                      // Bound the lift to preserve natural highlights and avoid bleaching.
+                      double white = Math.max(0.0, Math.min(1.0, whitening));
+                      value += (255.0 - value) * Math.min(0.30, white * amount * 0.30);
                     }
                     value += Math.max(0.0, value - 112.0) * light * 0.075;
                     value = 128.0 + (value - 128.0) * contrast;
