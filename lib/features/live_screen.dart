@@ -278,6 +278,7 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _filterConfirmed = true;
   double _filterStrength = 0.35;
   double _beautySmoothing = 0.55;
+  double _beautyWhitening = 0.45;
   double _beautyGlow = 0.15;
   double _beautyBrightness = 0.0;
   double _beautyWarmth = 0.0;
@@ -1053,6 +1054,7 @@ class _LiveScreenState extends State<LiveScreen> {
       look: look,
       intensity: strength,
       smoothing: _beautySmoothing,
+      whitening: _beautyWhitening,
       glow: _beautyGlow,
       brightness: _beautyBrightness,
       warmth: _beautyWarmth,
@@ -1067,6 +1069,7 @@ class _LiveScreenState extends State<LiveScreen> {
       look: look,
       intensity: strength,
       smoothing: _beautySmoothing,
+      whitening: _beautyWhitening,
       glow: _beautyGlow,
       brightness: _beautyBrightness,
       warmth: _beautyWarmth,
@@ -2719,6 +2722,7 @@ class _LiveScreenState extends State<LiveScreen> {
     var selected = _previewFilter;
     var strength = _filterStrength;
     var smoothing = _beautySmoothing;
+    var whitening = _beautyWhitening;
     var glow = _beautyGlow;
     var brightness = _beautyBrightness;
     var warmth = _beautyWarmth;
@@ -2742,8 +2746,8 @@ class _LiveScreenState extends State<LiveScreen> {
                   const Expanded(child: Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900))),
                   Switch(value: selected != 'Natural' || smoothing > 0 || glow > 0,
                     onChanged: saving ? null : (v) => setSheetState(() {
-                      if (!v) { selected='Natural'; strength=0; smoothing=0; glow=0; brightness=0; warmth=0; }
-                      else { selected='Natural'; strength=.65; smoothing=.25; glow=.2; }
+                      if (!v) { selected='Natural'; strength=0; smoothing=0; whitening=0; glow=0; brightness=0; warmth=0; }
+                      else { selected='Natural'; strength=.65; smoothing=.25; whitening=.45; glow=.2; }
                     })),
                 ]),
                 Container(
@@ -2828,7 +2832,8 @@ class _LiveScreenState extends State<LiveScreen> {
                   : tab == 'Beauty'
                     ? ListView(children: [
                         _beautySliderRow('Skin Smoothing', smoothing, (v) => setSheetState(() => smoothing=v), Icons.face_retouching_natural),
-                        _beautySliderRow('Skin Glow', glow, (v) => setSheetState(() => glow=v), Icons.water_drop),
+                        _beautySliderRow('Skin Whitening', whitening, (v) => setSheetState(() => whitening=v), Icons.wb_sunny_outlined),
+                        _beautySliderRow('Skin Glow', (v) => setSheetState(() => glow=v), Icons.water_drop),
                         _beautySliderRow('Brightness', (brightness+1)/2, (v) => setSheetState(() => brightness=v*2-1), Icons.wb_sunny),
                         _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
                         _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
@@ -2847,7 +2852,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () => setSheetState(() {
-                    selected='Natural'; strength=.35; smoothing=.15; glow=.15; brightness=0; warmth=0;
+                    selected='Natural'; strength=.35; smoothing=.15; whitening=.45; glow=.15; brightness=0; warmth=0;
                   }), icon: const Icon(Icons.refresh), label: const Text('RESET'))),
                   const SizedBox(width: 8),
                   Expanded(child: FilledButton.icon(
@@ -2862,7 +2867,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         }
                         if (mounted) setState(() {
                           _previewFilter=selected; _filterStrength=strength; _beautySmoothing=smoothing;
-                          _beautyGlow=glow; _beautyBrightness=brightness; _beautyWarmth=warmth; _filterConfirmed=true;
+                          _beautyWhitening=whitening; _beautyGlow=glow; _beautyBrightness=brightness; _beautyWarmth=warmth; _filterConfirmed=true;
                         });
                         if (liveNow) await _updateLiveBeautyProcessor(look: selected, strength: strength);
                         if (sheetContext.mounted) Navigator.of(sheetContext).pop();
