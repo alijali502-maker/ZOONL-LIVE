@@ -955,6 +955,7 @@ class _LiveScreenState extends State<LiveScreen> {
       if (roomId != null) await _markRoomEnded(roomId);
       await _closeChannel();
       await _disconnectLiveKit();
+      await _disposePreviewCamera();
       _showMessage('Live शुरू नहीं हुआ: ${_readable(error)}');
     } finally {
       if (mounted) {
@@ -1236,16 +1237,18 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<void> _disconnectLiveKit() async {
     final room = _lk;
     _lk = null;
-    if (room == null) return;
-
-    room.removeListener(_onRoomChanged);
-    try {
-      await room.disconnect();
-    } catch (_) {}
-    room.dispose();
+    if (room != null) {
+      room.removeListener(_onRoomChanged);
+      try {
+        await room.disconnect();
+      } catch (_) {}
+      room.dispose();
+    }
     final fx = _liveBeautyProcessor;
     _liveBeautyProcessor = null;
-    if (fx != null) { try { await fx.destroy(); } catch (_) {} }
+    if (fx != null) {
+      try { await fx.destroy(); } catch (_) {}
+    }
   }
 
   VideoTrack? _activeVideoTrack() {
