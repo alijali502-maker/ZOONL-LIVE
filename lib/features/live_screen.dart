@@ -276,7 +276,6 @@ class _LiveScreenState extends State<LiveScreen> {
   };
   String _previewFilter = 'Natural';
   bool _filterConfirmed = true;
-  bool _showPreliveFilters = false;
   double _filterStrength = 0.35;
   double _beautySmoothing = 0.55;
   double _beautyWhitening = 0.45;
@@ -3214,7 +3213,7 @@ class _LiveScreenState extends State<LiveScreen> {
         Positioned(
           left: 10, right: 10, bottom: 10,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: constraints.maxHeight * (_showPreliveFilters ? .78 : .58)),
+            constraints: BoxConstraints(maxHeight: constraints.maxHeight * .58),
             child: _startGlass(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: SingleChildScrollView(child: Column(
@@ -3242,71 +3241,15 @@ class _LiveScreenState extends State<LiveScreen> {
                     SizedBox(
                       width: double.infinity,
                       child: OutlinedButton.icon(
-                        onPressed: _busy ? null : () => setState(() => _showPreliveFilters = !_showPreliveFilters),
-                        icon: Icon(_showPreliveFilters ? Icons.expand_less : Icons.auto_awesome),
-                        label: Text(_showPreliveFilters ? 'HIDE FILTERS' : 'SHOW FILTERS & BEAUTY'),
+                        onPressed: _busy ? null : _openLiveFilterSettings,
+                        icon: const Icon(Icons.auto_awesome),
+                        label: const Text('OPEN FILTERS & BEAUTY STUDIO'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFFE6C47A),
                           side: const BorderSide(color: Color(0xFFE6C47A)),
                         ),
                       ),
                     ),
-                    if (_showPreliveFilters) ...[
-                    const Text('FILTER LOOK', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    SizedBox(
-                      height: 82,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: _previewFilters.length,
-                        separatorBuilder: (_, __) => const SizedBox(width: 8),
-                        itemBuilder: (context, index) {
-                          final filter = _previewFilters[index];
-                          final active = _previewFilter == filter;
-                          final tint = switch (filter) {
-                            'Warm' => const Color(0xFFFFA45C), 'Sunset' => const Color(0xFFFF806B),
-                            'Cool' => const Color(0xFF70BFFF), 'Rose' => const Color(0xFFFF78B7),
-                            'Peach' => const Color(0xFFFFB58D), 'Mint' => const Color(0xFF78D9B2),
-                            'Lavender' => const Color(0xFFB69AFF), 'Ice' => const Color(0xFFB8E6FF),
-                            'Vivid' => const Color(0xFFFFC85A), 'Cinema' => const Color(0xFF6C9FC6),
-                            'Mono' => const Color(0xFFB8BEC8), _ => const Color(0xFFE6C47A),
-                          };
-                          return InkWell(
-                            onTap: _busy ? null : () => setState(() { _previewFilter = filter; _filterConfirmed = true; }),
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              width: 76,
-                              decoration: BoxDecoration(
-                                color: const Color(0xCC21152F),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: active ? const Color(0xFFE6C47A) : Colors.white24, width: active ? 2 : 1),
-                              ),
-                              clipBehavior: Clip.antiAlias,
-                              child: Column(children: [
-                                Expanded(child: ClipRect(child: Stack(fit: StackFit.expand, children: [
-                                  if (camera != null && camera.value.isInitialized)
-                                    ColorFiltered(colorFilter: _filterThumbnailEffect(filter), child: CameraPreview(camera))
-                                  else
-                                    ColoredBox(color: tint.withOpacity(.45), child: const Icon(Icons.face, color: Colors.white, size: 28)),
-                                  if (active) const Positioned(right: 3, top: 3, child: Icon(Icons.check_circle, color: Color(0xFFE6C47A), size: 15)),
-                                ]))),
-                                Padding(padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
-                                  child: Text(filter, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: active ? const Color(0xFFFFD98B) : Colors.white, fontSize: 9, fontWeight: FontWeight.w800))),
-                              ]),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    Row(children: [
-                      const Text('Strength', style: TextStyle(color: Colors.white70, fontSize: 10)),
-                      Expanded(child: Slider(value: _filterStrength, onChanged: _busy ? null : (v) => setState(() => _filterStrength = v))),
-                      Text('${(_filterStrength * 100).round()}%', style: const TextStyle(color: Colors.white, fontSize: 10)),
-                    ]),
-                    const Text('Preview shows the selected colour look. Face smoothing and whitening are processed on the outgoing LiveKit camera after GO LIVE.',
-                      style: TextStyle(color: Colors.white70, fontSize: 9)),
-                    ],
                   ] else
                     Align(alignment: Alignment.centerLeft, child: TextButton.icon(
                       onPressed: _busy ? null : _openAudioThemePicker,
