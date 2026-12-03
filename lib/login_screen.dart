@@ -30,6 +30,12 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   final _countryCode = TextEditingController(text: '+971');
+  static const List<String> _countries = [
+    'United Arab Emirates', 'Pakistan', 'Saudi Arabia', 'India',
+    'United Kingdom', 'United States', 'Other',
+  ];
+  String _country = 'United Arab Emirates';
+  String? _gender;
   DateTime? _dateOfBirth;
 
   final _formKey = GlobalKey<FormState>();
@@ -73,6 +79,54 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (value != null && mounted) setState(() => _dateOfBirth = value);
   }
+
+  Widget _registrationDetails() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextFormField(
+        initialValue: _country,
+        readOnly: true,
+        style: const TextStyle(color: Colors.white),
+        decoration: _input('Country', Icons.public).copyWith(
+          suffixIcon: PopupMenuButton<String>(
+            icon: const Icon(Icons.arrow_drop_down, color: Colors.white70),
+            onSelected: (value) => setState(() => _country = value),
+            itemBuilder: (context) => _countries.map((value) => PopupMenuItem(
+              value: value, child: Text(value),
+            )).toList(),
+          ),
+        ),
+        onTap: _loading ? null : () async {
+          final selected = await showModalBottomSheet<String>(
+            context: context,
+            builder: (context) => SafeArea(child: ListView(
+              shrinkWrap: true,
+              children: _countries.map((value) => ListTile(
+                title: Text(value),
+                trailing: value == _country ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(context, value),
+              )).toList(),
+            )),
+          );
+          if (selected != null && mounted) setState(() => _country = selected);
+        },
+      ),
+      const SizedBox(height: 12),
+      DropdownButtonFormField<String>(
+        value: _gender,
+        dropdownColor: const Color(0xFF0D2635),
+        style: const TextStyle(color: Colors.white),
+        decoration: _input('Gender', Icons.person_outline),
+        items: const [
+          DropdownMenuItem(value: 'Male', child: Text('Male')),
+          DropdownMenuItem(value: 'Female', child: Text('Female')),
+        ],
+        onChanged: _loading ? null : (value) => setState(() => _gender = value),
+        validator: (value) => value == null ? 'Gender चुनें' : null,
+      ),
+      const SizedBox(height: 12),
+    ],
+  );
 
   Widget _dateOfBirthField() => InkWell(
     onTap: _loading ? null : _pickDateOfBirth,
@@ -118,8 +172,8 @@ class _LoginScreenState extends State<LoginScreen> {
       final password = _password.text;
 
       if (_register) {
-        if (_name.text.trim().isEmpty || _dateOfBirth == null) {
-          _show('Full Name और Date of Birth भरें।');
+        if (_name.text.trim().isEmpty || _dateOfBirth == null || _gender == null) {
+          _show('Full Name, Country, Gender और Date of Birth भरें।');
           return;
         }
         final result = await _supabase.auth.signUp(
@@ -129,6 +183,10 @@ class _LoginScreenState extends State<LoginScreen> {
           data: {
             'display_name': _name.text.trim(),
             'date_of_birth': _dobValue,
+            'country': _country,
+            'gender': _gender,
+            'country': _country,
+            'gender': _gender,
           },
         );
 
@@ -182,8 +240,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _sendPhoneOtp() async {
     if (_loading) return;
 
-    if (_register && (_name.text.trim().isEmpty || _dateOfBirth == null)) {
-      _show('Full Name और Date of Birth भरें।');
+    if (_register && (_name.text.trim().isEmpty || _dateOfBirth == null || _gender == null)) {
+      _show('Full Name, Country, Gender और Date of Birth भरें।');
       return;
     }
 
@@ -491,6 +549,7 @@ class _LoginScreenState extends State<LoginScreen> {
               validator: (value) => (value ?? '').trim().isNotEmpty ? null : 'Full Name जरूरी है',
             ),
             const SizedBox(height: 12),
+            _registrationDetails(),
             _dateOfBirthField(),
             const SizedBox(height: 16),
           ],
@@ -567,6 +626,7 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: _input('Full Name', Icons.person_outline),
             ),
             const SizedBox(height: 12),
+            _registrationDetails(),
             _dateOfBirthField(),
             const SizedBox(height: 16),
           ],
