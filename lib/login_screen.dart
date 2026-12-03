@@ -83,33 +83,20 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _registrationDetails() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      TextFormField(
-        initialValue: _country,
-        readOnly: true,
+      DropdownButtonFormField<String>(
+        value: _country,
+        dropdownColor: const Color(0xFF0D2635),
         style: const TextStyle(color: Colors.white),
-        decoration: _input('Country', Icons.public).copyWith(
-          suffixIcon: PopupMenuButton<String>(
-            icon: const Icon(Icons.arrow_drop_down, color: Colors.white70),
-            onSelected: (value) => setState(() => _country = value),
-            itemBuilder: (context) => _countries.map((value) => PopupMenuItem(
-              value: value, child: Text(value),
-            )).toList(),
-          ),
-        ),
-        onTap: _loading ? null : () async {
-          final selected = await showModalBottomSheet<String>(
-            context: context,
-            builder: (context) => SafeArea(child: ListView(
-              shrinkWrap: true,
-              children: _countries.map((value) => ListTile(
-                title: Text(value),
-                trailing: value == _country ? const Icon(Icons.check) : null,
-                onTap: () => Navigator.pop(context, value),
-              )).toList(),
-            )),
-          );
-          if (selected != null && mounted) setState(() => _country = selected);
+        decoration: _input('Country', Icons.public),
+        items: _countries.map((value) => DropdownMenuItem<String>(
+          value: value,
+          child: Text(value),
+        )).toList(),
+        onChanged: _loading ? null : (value) {
+          if (value != null) setState(() => _country = value);
         },
+        validator: (value) => value == null || value.isEmpty
+            ? 'Country चुनें' : null,
       ),
       const SizedBox(height: 12),
       DropdownButtonFormField<String>(
