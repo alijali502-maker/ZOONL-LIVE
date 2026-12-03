@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
+import '../camera_studio/zoonl_beauty_track_processor.dart';
 import '../event_control_screen.dart';
 import '../streamer_progress_screen.dart';
 import '../core/zoonl_theme.dart';
@@ -291,7 +291,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   RealtimeChannel? _channel;
   Room? _lk;
-  VideoEffectsProcessor? _liveBeautyProcessor;
+  ZoonlBeautyTrackProcessor? _liveBeautyProcessor;
   Timer? _guestPoller;
   bool _isGuest = false;
   bool _guestAudioAllowed = true;
@@ -703,52 +703,43 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
-  Future<VideoEffectsProcessor> _createBeautyEngine() async {
-    final fx = VideoEffectsProcessor.create();
-    await fx.setEnabled(true);
-    await fx.setSmoothing(_beautySmoothing.clamp(0.0, 1.0));
-    await fx.setWhitening(_beautyWhitening.clamp(0.0, 1.0));
-    await fx.setGlow(_beautyGlow.clamp(0.0, 1.0));
-    await fx.setSkinToneShift(_beautyWarmth.clamp(-1.0, 1.0));
-    await _applyBeautyLook(fx, _previewFilter, _filterStrength);
-    return fx;
+  ZoonlBeautyTrackProcessor _createBeautyEngine() {
+    return ZoonlBeautyTrackProcessor(
+      look: _previewFilter,
+      intensity: _filterStrength,
+      smoothing: _beautySmoothing,
+      whitening: _beautyWhitening,
+      glow: _beautyGlow,
+      brightness: 0.0,
+      warmth: _beautyWarmth,
+    );
   }
 
-  static const Map<String, String> _beautyLookKeys = <String, String>{
-    'Soft Glow': 'clean_glow', 'Vivid': 'ibiza_pop',
-    'Cinema': 'classic_cinema', 'Warm': 'golden_hour',
-    'Sunset': 'peach_soda', 'Cool': 'icy_blue', 'Ice': 'icy_blue',
-    'Rose': 'rosewood', 'Peach': 'peach_soda', 'Mint': 'malibu',
-    'Lavender': 'paris', 'Mono': 'film_noir',
-  };
-
-  Future<void> _applyBeautyLook(VideoEffectsProcessor fx, String look, double intensity) async {
-    final key = _beautyLookKeys[look];
-    if (key == null) {
-      await fx.applyPreset(null);
-    } else {
-      await fx.applyPreset(VideoEffectsPresets.byKey(key));
-      final current = fx.state.value.copyWith(
-        filterIntensity: intensity.clamp(0.0, 1.0),
-      );
-      await fx.apply(current);
-    }
-    await fx.setEnabled(true);
-    await fx.setSmoothing(_beautySmoothing.clamp(0.0, 1.0));
-    await fx.setWhitening(_beautyWhitening.clamp(0.0, 1.0));
-    await fx.setGlow(_beautyGlow.clamp(0.0, 1.0));
-    await fx.setSkinToneShift(_beautyWarmth.clamp(-1.0, 1.0));
+  Future<void> _applyBeautyLook(
+    ZoonlBeautyTrackProcessor processor,
+    String look,
+    double intensity,
+  ) async {
+    await processor.update(
+      look: look,
+      intensity: intensity,
+      smoothing: _beautySmoothing,
+      whitening: _beautyWhitening,
+      glow: _beautyGlow,
+      brightness: 0.0,
+      warmth: _beautyWarmth,
+    );
   }
 
   Future<void> _initializePreviewCamera() async {
     if (!mounted || !_isHost || _isLive || _busy || _selectedRoomType != 'video' || _previewLoading || _preliveVideoTrack != null) return;
     setState(() { _previewLoading = true; _previewError = null; });
-    VideoEffectsProcessor? fx;
+    ZoonlBeautyTrackProcessor? fx;
     LocalVideoTrack? track;
     try {
       final permission = await Permission.camera.request();
       if (!permission.isGranted) throw StateError('Camera permission is required.');
-      fx = await _createBeautyEngine();
+      fx = _createBeautyEngine();
       track = await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
         cameraPosition: _frontCamera ? CameraPosition.front : CameraPosition.back,
         maxFrameRate: 24,
@@ -756,7 +747,7 @@ class _LiveScreenState extends State<LiveScreen> {
       ));
       if (!mounted || _busy || _isLive || _selectedRoomType != 'video') {
         await track.dispose();
-        fx.dispose();
+        await fx.destroy();
         return;
       }
       _preliveVideoTrack = track;
@@ -765,7 +756,7 @@ class _LiveScreenState extends State<LiveScreen> {
       fx = null;
     } catch (error) {
       await track?.dispose();
-      fx?.dispose();
+      if (fx != null) await fx.destroy();
       if (mounted) _previewError = error.toString();
     } finally {
       if (mounted) setState(() => _previewLoading = false);
@@ -781,7 +772,7 @@ class _LiveScreenState extends State<LiveScreen> {
       try { await track.stop(); } catch (_) {}
       try { await track.dispose(); } catch (_) {}
     }
-    if (fx != null) { try { fx.dispose(); } catch (_) {} }
+    if (fx != null) { try { await fx.destroy(); } catch (_) {} }
   }
 
   Future<void> _flipPreviewCamera() async {
@@ -1041,11 +1032,15 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
-  Future<VideoEffectsProcessor> _createLiveBeautyProcessor() => _createBeautyEngine();
+  ZoonlBeautyTrackProcessor _createLiveBeautyProcessor() => _createBeautyEngine();
 
-  Future<void> _updateLiveBeautyProcessor({required String look, required double strength}) async {
-    final fx = _liveBeautyProcessor;
-    if (fx != null) await _applyBeautyLook(fx, look, strength);
+  Future<void> _updateLiveBeautyProcessor({
+    required String look,
+    required double strength,
+  }) async {
+    final processor = _liveBeautyProcessor;
+    if (processor == null) return;
+    await _applyBeautyLook(processor, look, strength);
   }
 
   // ---------- LiveKit (video + audio) ----------
@@ -1094,7 +1089,7 @@ class _LiveScreenState extends State<LiveScreen> {
           await room.localParticipant?.publishVideoTrack(_preliveVideoTrack!);
           _preliveVideoTrack = null;
         } else {
-          final beautyProcessor = await _createLiveBeautyProcessor();
+          final beautyProcessor = _createLiveBeautyProcessor();
           _liveBeautyProcessor = beautyProcessor;
           await room.localParticipant?.setCameraEnabled(true,
             cameraCaptureOptions: CameraCaptureOptions(
@@ -1251,7 +1246,7 @@ class _LiveScreenState extends State<LiveScreen> {
     room.dispose();
     final fx = _liveBeautyProcessor;
     _liveBeautyProcessor = null;
-    if (fx != null) { try { fx.dispose(); } catch (_) {} }
+    if (fx != null) { try { await fx.destroy(); } catch (_) {} }
   }
 
   VideoTrack? _activeVideoTrack() {
@@ -2624,12 +2619,12 @@ class _LiveScreenState extends State<LiveScreen> {
     final next = !_cameraEnabled;
     final participant = _lk?.localParticipant;
     if (participant == null) return;
-    VideoEffectsProcessor? nextProcessor;
+    ZoonlBeautyTrackProcessor? nextProcessor;
     try {
       if (next) {
         // Recreate and attach the native processor whenever the camera is
         // re-enabled. LiveKit may destroy the previous processor on disable.
-        nextProcessor = await _createLiveBeautyProcessor();
+        nextProcessor = _createLiveBeautyProcessor();
       }
       await participant.setCameraEnabled(
         next,
@@ -2647,7 +2642,7 @@ class _LiveScreenState extends State<LiveScreen> {
       if (mounted) setState(() => _cameraEnabled = next);
     } catch (error) {
       if (nextProcessor != null && !identical(nextProcessor, _liveBeautyProcessor)) {
-        try { nextProcessor.dispose(); } catch (_) {}
+        try { await nextProcessor.destroy(); } catch (_) {}
       }
       _showMessage('Camera बदल नहीं सका: ${_readable(error)}');
     }
