@@ -12,7 +12,6 @@ dependencies:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
-  camera: ^0.11.0+2
   supabase_flutter: ^2.9.0
   livekit_client: ^2.10.0
   flutter_webrtc: ^1.6.3
@@ -22,7 +21,6 @@ dependencies:
   just_audio: ^0.9.42
   image_picker: ^1.1.2
   filmkit: ^0.7.1
-  utd_video_effects_kit: ^0.9.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -34,8 +32,6 @@ flutter:
     - assets/branding/zoonl_logo.png
 
 dependency_overrides:
-  # Keep the current app's LiveKit SDK while using the effects kit's compatible TrackProcessor API.
-  livekit_client: 2.10.0
   # 12.4.0 calls an iOS SDK selector absent from the hosted Xcode SDK used by CI.
   # Keep the compatible 12.3.x implementation until the runner SDK is aligned.
   device_info_plus: 12.3.0
