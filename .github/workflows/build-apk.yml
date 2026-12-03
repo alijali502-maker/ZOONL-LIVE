@@ -621,8 +621,7 @@ jobs:
           if "signingConfigs.create(\"release\")" not in s:
               s = s.replace(
                   "android {",
-                  """import java.util.Properties
-          val zoonlSigning = Properties()
+                  """val zoonlSigning = java.util.Properties()
           val zoonlSigningFile = rootProject.file("key.properties")
           if (!zoonlSigningFile.exists()) error("Play upload signing properties are missing")
           zoonlSigning.load(zoonlSigningFile.inputStream())
