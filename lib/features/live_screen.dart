@@ -2677,6 +2677,19 @@ class _LiveScreenState extends State<LiveScreen> {
     var warmth = _beautyWarmth;
     var tab = 'Filters';
     var saving = false;
+    Future<void> applySheetPreview() async {
+      final processor = _liveBeautyProcessor;
+      if (processor == null) return;
+      await processor.update(
+        look: selected,
+        intensity: strength,
+        smoothing: smoothing,
+        whitening: 0.0,
+        glow: glow,
+        brightness: 0.0,
+        warmth: warmth,
+      );
+    }
     const tabs = <String>['Beauty', 'Filters', 'Makeup', 'AR'];
 
     await showModalBottomSheet<void>(
@@ -2693,11 +2706,14 @@ class _LiveScreenState extends State<LiveScreen> {
                   const Icon(Icons.auto_awesome, color: Color(0xFFE6C47A)),
                   const SizedBox(width: 8),
                   const Expanded(child: Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900))),
-                  Switch(value: selected != 'Natural' || smoothing > 0 || glow > 0,
-                    onChanged: saving ? null : (v) => setSheetState(() {
-                      if (!v) { selected='Natural'; strength=0; smoothing=0; glow=0; warmth=0; }
-                      else { selected='Natural'; strength=.65; smoothing=.25; glow=.2; }
-                    })),
+                  Switch(value: selected != 'Natural' || smoothing > 0 || glow > 0 || warmth != 0,
+                    onChanged: saving ? null : (v) {
+                      setSheetState(() {
+                        if (!v) { selected='Natural'; strength=0; smoothing=0; glow=0; warmth=0; }
+                        else { selected='Natural'; strength=.65; smoothing=.55; glow=.2; }
+                      });
+                      unawaited(applySheetPreview());
+                    }),
                 ]),
                 Container(
                   height: 142,
@@ -2750,7 +2766,10 @@ class _LiveScreenState extends State<LiveScreen> {
                         };
                         final active = selected == filter;
                         return InkWell(
-                          onTap: saving ? null : () => setSheetState(() => selected = filter),
+                          onTap: saving ? null : () {
+                             setSheetState(() => selected = filter);
+                             unawaited(applySheetPreview());
+                           },
                           borderRadius: BorderRadius.circular(13),
                           child: Container(
                             decoration: BoxDecoration(color: const Color(0xFF21152F), borderRadius: BorderRadius.circular(13),
@@ -2770,10 +2789,22 @@ class _LiveScreenState extends State<LiveScreen> {
                     )
                   : tab == 'Beauty'
                     ? ListView(children: [
-                        _beautySliderRow('Skin Smoothing', smoothing, (v) => setSheetState(() => smoothing=v), Icons.face_retouching_natural),
-                        _beautySliderRow('Skin Glow', glow, (v) => setSheetState(() => glow=v), Icons.water_drop),
-                        _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
-                        _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
+                        _beautySliderRow('Skin Smoothing', smoothing, (v) {
+                          setSheetState(() => smoothing=v);
+                          unawaited(applySheetPreview());
+                        }, Icons.face_retouching_natural),
+                        _beautySliderRow('Skin Glow', glow, (v) {
+                          setSheetState(() => glow=v);
+                          unawaited(applySheetPreview());
+                        }, Icons.water_drop),
+                        _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) {
+                          setSheetState(() => warmth=v*2-1);
+                          unawaited(applySheetPreview());
+                        }, Icons.thermostat),
+                        _beautySliderRow('Filter Intensity', strength, (v) {
+                          setSheetState(() => strength=v);
+                          unawaited(applySheetPreview());
+                        }, Icons.palette),
                         const Text('Skin smoothing runs on the processed camera track, so the same result appears in preview and on the live stream. Makeup and AR are separate features and are not active yet.',
                           style: TextStyle(color: Colors.white54, fontSize: 11)),
                       ])
@@ -2788,9 +2819,12 @@ class _LiveScreenState extends State<LiveScreen> {
                         ])))),
                 const SizedBox(height: 8),
                 Row(children: [
-                  Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () => setSheetState(() {
-                    selected='Natural'; strength=.35; smoothing=.55; glow=.15; warmth=0;
-                  }), icon: const Icon(Icons.refresh), label: const Text('RESET'))),
+                  Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () {
+                    setSheetState(() {
+                      selected='Natural'; strength=.35; smoothing=.55; glow=.15; warmth=0;
+                    });
+                    unawaited(applySheetPreview());
+                  }, icon: const Icon(Icons.refresh), label: const Text('RESET'))),
                   const SizedBox(width: 8),
                   Expanded(child: FilledButton.icon(
                     onPressed: saving ? null : () async {
