@@ -451,11 +451,16 @@ class AdminOperationsPortalScreen extends StatefulWidget {
 }
 
 class _AdminOperationsPortalScreenState extends State<AdminOperationsPortalScreen> {
-  final _zoonlId = TextEditingController();
+  final _topupZoonlId = TextEditingController();
+  final _warningZoonlId = TextEditingController();
+  final _notificationZoonlId = TextEditingController();
+  final _moderationZoonlId = TextEditingController();
   final _amount = TextEditingController();
   final _description = TextEditingController();
-  final _title = TextEditingController();
-  final _message = TextEditingController();
+  final _warningTitle = TextEditingController();
+  final _warningMessage = TextEditingController();
+  final _notificationTitle = TextEditingController();
+  final _notificationMessage = TextEditingController();
   final _roomId = TextEditingController();
   final _duration = TextEditingController(text: '10');
   final _reason = TextEditingController();
@@ -466,11 +471,16 @@ class _AdminOperationsPortalScreenState extends State<AdminOperationsPortalScree
 
   @override
   void dispose() {
-    _zoonlId.dispose();
+    _topupZoonlId.dispose();
+    _warningZoonlId.dispose();
+    _notificationZoonlId.dispose();
+    _moderationZoonlId.dispose();
     _amount.dispose();
     _description.dispose();
-    _title.dispose();
-    _message.dispose();
+    _warningTitle.dispose();
+    _warningMessage.dispose();
+    _notificationTitle.dispose();
+    _notificationMessage.dispose();
     _roomId.dispose();
     _duration.dispose();
     _reason.dispose();
@@ -555,18 +565,18 @@ class _AdminOperationsPortalScreenState extends State<AdminOperationsPortalScree
             _actionCard('USER TOP-UP', 'Server enforces the Owner-granted per-transaction and daily limits.',
               Icons.account_balance_wallet,
               [
-                _field(_zoonlId, 'Target ZOONL ID', number: true),
+                _field(_topupZoonlId, 'Target ZOONL ID', number: true),
                 _field(_amount, 'Coins to add', number: true),
                 _field(_description, 'Transaction description'),
               ],
               () {
                 final amount = int.tryParse(_amount.text.trim());
-                if (_zoonlId.text.trim().isEmpty || amount == null || amount <= 0) {
+                if (_topupZoonlId.text.trim().isEmpty || amount == null || amount <= 0) {
                   setState(() => _status = 'Enter a valid ZOONL ID and positive coin amount.');
                   return;
                 }
                 _run('Top-up', 'add_zoonl_coins', {
-                  'p_zoonl_id': _zoonlId.text.trim(),
+                  'p_zoonl_id': _topupZoonlId.text.trim(),
                   'p_amount': amount,
                   'p_description': _description.text.trim(),
                 });
@@ -577,19 +587,19 @@ class _AdminOperationsPortalScreenState extends State<AdminOperationsPortalScree
             _actionCard('SEND OFFICIAL WARNING', 'Sends a recorded warning to the selected ZOONL account.',
               Icons.warning_amber,
               [
-                _field(_zoonlId, 'Target ZOONL ID', number: true),
-                _field(_title, 'Warning title'),
-                _field(_message, 'Warning message', lines: 3),
+                _field(_warningZoonlId, 'Target ZOONL ID', number: true),
+                _field(_warningTitle, 'Warning title'),
+                _field(_warningMessage, 'Warning message', lines: 3),
               ],
               () {
-                if (_zoonlId.text.trim().isEmpty || _title.text.trim().length < 2 || _message.text.trim().length < 5) {
+                if (_warningZoonlId.text.trim().isEmpty || _warningTitle.text.trim().length < 2 || _warningMessage.text.trim().length < 5) {
                   setState(() => _status = 'Complete target ID, title and warning message.');
                   return;
                 }
                 _run('Warning', 'admin_warn_user', {
-                  'p_target_zoonl_id': _zoonlId.text.trim(),
-                  'p_title': _title.text.trim(),
-                  'p_warning_message': _message.text.trim(),
+                  'p_target_zoonl_id': _warningZoonlId.text.trim(),
+                  'p_title': _warningTitle.text.trim(),
+                  'p_warning_message': _warningMessage.text.trim(),
                 });
               }),
           ],
@@ -598,19 +608,19 @@ class _AdminOperationsPortalScreenState extends State<AdminOperationsPortalScree
             _actionCard('OFFICIAL NOTIFICATION', 'Sends an in-app notification and writes an audit record.',
               Icons.notifications_active,
               [
-                _field(_zoonlId, 'Target ZOONL ID', number: true),
-                _field(_title, 'Notification title'),
-                _field(_message, 'Notification message', lines: 3),
+                _field(_notificationZoonlId, 'Target ZOONL ID', number: true),
+                _field(_notificationTitle, 'Notification title'),
+                _field(_notificationMessage, 'Notification message', lines: 3),
               ],
               () {
-                if (_zoonlId.text.trim().isEmpty || _title.text.trim().length < 2 || _message.text.trim().length < 2) {
+                if (_notificationZoonlId.text.trim().isEmpty || _notificationTitle.text.trim().length < 2 || _notificationMessage.text.trim().length < 2) {
                   setState(() => _status = 'Complete target ID, title and message.');
                   return;
                 }
                 _run('Notification', 'admin_send_official_notification', {
-                  'p_target_zoonl_id': _zoonlId.text.trim(),
-                  'p_title': _title.text.trim(),
-                  'p_body': _message.text.trim(),
+                  'p_target_zoonl_id': _notificationZoonlId.text.trim(),
+                  'p_title': _notificationTitle.text.trim(),
+                  'p_body': _notificationMessage.text.trim(),
                   'p_type': 'official_message',
                 });
               }),
@@ -621,20 +631,20 @@ class _AdminOperationsPortalScreenState extends State<AdminOperationsPortalScree
               Icons.volume_off,
               [
                 _field(_roomId, 'Live room UUID'),
-                _field(_zoonlId, 'Target ZOONL ID', number: true),
+                _field(_moderationZoonlId, 'Target ZOONL ID', number: true),
                 _field(_duration, 'Mute duration in minutes', number: true),
                 _field(_reason, 'Moderation reason'),
               ],
               () {
                 final minutes = int.tryParse(_duration.text.trim());
-                if (_roomId.text.trim().isEmpty || _zoonlId.text.trim().isEmpty ||
+                if (_roomId.text.trim().isEmpty || _moderationZoonlId.text.trim().isEmpty ||
                     minutes == null || minutes < 1 || _reason.text.trim().length < 4) {
                   setState(() => _status = 'Enter room ID, target ID, valid duration and reason.');
                   return;
                 }
                 _run('Chat moderation', 'admin_mute_room_chat_user', {
                   'p_room_id': _roomId.text.trim(),
-                  'p_target_zoonl_id': _zoonlId.text.trim(),
+                  'p_target_zoonl_id': _moderationZoonlId.text.trim(),
                   'p_duration_minutes': minutes,
                   'p_reason': _reason.text.trim(),
                 });
