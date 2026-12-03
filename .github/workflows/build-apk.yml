@@ -61,7 +61,7 @@ jobs:
                   source, count = re.subn(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", source)
               if count:
                   path.write_text(source)
-                  print(f"Set ML Kit minimum Android SDK to 23 in {path}")
+                  print(f"Set Android minimum SDK to 24 in {path}")
                   break
           else:
               raise SystemExit("Could not locate generated Android minSdk setting.")
@@ -296,23 +296,30 @@ jobs:
                     boolean skinPixel = inFace && center > 42 && center < 244
                         && skinU >= 62 && skinU <= 158 && skinV >= 116 && skinV <= 204;
                     if (smooth > 0.001 && skinPixel) {
-                      // 3x3 edge-preserving bilateral-style smoothing, restricted to detected facial skin.
-                      int sum = center * 4, weight = 4;
-                      for (int oy = -1; oy <= 1; oy++) {
-                        for (int ox = -1; ox <= 1; ox++) {
-                          if (ox == 0 && oy == 0) continue;
-                          int px = col + ox, py = row + oy;
-                          if (px < 0 || px >= width || py < 0 || py >= height) continue;
+                      // 5x5 edge-aware low-pass, limited to detected facial skin.
+                      // A small high-frequency return keeps pores and expression detail visible.
+                      double weighted = 0.0, totalWeight = 0.0;
+                      for (int oy = -2; oy <= 2; oy++) {
+                        int py = row + oy;
+                        if (py < 0 || py >= height) continue;
+                        for (int ox = -2; ox <= 2; ox++) {
+                          int px = col + ox;
+                          if (px < 0 || px >= width) continue;
                           int neighbor = sy.get(py * ss + px) & 255;
-                          int difference = Math.abs(neighbor - center);
-                          if (difference < 26) {
-                            int w = (ox == 0 || oy == 0) ? 2 : 1;
-                            sum += neighbor * w;
-                            weight += w;
-                          }
+                          int difference = neighbor - center;
+                          double spatial = (ox == 0 && oy == 0) ? 1.0
+                              : (Math.abs(ox) + Math.abs(oy) == 1 ? 0.72
+                              : (Math.abs(ox) == 2 || Math.abs(oy) == 2 ? 0.34 : 0.52));
+                          double range = 1.0 / (1.0 + (difference * difference) / 196.0);
+                          double weight = spatial * range;
+                          weighted += neighbor * weight;
+                          totalWeight += weight;
                         }
                       }
-                      value = center * (1.0 - smooth) + (sum / (double) weight) * smooth;
+                      double lowPass = weighted / Math.max(0.0001, totalWeight);
+                      double retainedDetail = (center - lowPass) * 0.32;
+                      double naturalSmooth = lowPass + retainedDetail;
+                      value = center * (1.0 - smooth) + naturalSmooth * smooth;
                     }
                     value += lift;
                     if (skinPixel) {
