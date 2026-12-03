@@ -278,7 +278,6 @@ class _LiveScreenState extends State<LiveScreen> {
   double _beautySmoothing = 0.55;
   double _beautyWhitening = 0.45;
   double _beautyGlow = 0.15;
-  double _beautyBrightness = 0.0;
   double _beautyWarmth = 0.0;
   final ImagePicker _roomPosterPicker = ImagePicker();
   XFile? _roomPosterFile;
@@ -727,10 +726,12 @@ class _LiveScreenState extends State<LiveScreen> {
     final key = _beautyLookKeys[look];
     if (key == null) {
       await fx.applyPreset(null);
-      await fx.setFilter(null, intensity: 0);
     } else {
       await fx.applyPreset(VideoEffectsPresets.byKey(key));
-      await fx.setFilter(key, intensity: intensity.clamp(0.0, 1.0));
+      final current = fx.state.value.copyWith(
+        filterIntensity: intensity.clamp(0.0, 1.0),
+      );
+      await fx.apply(current);
     }
     await fx.setEnabled(true);
     await fx.setSmoothing(_beautySmoothing.clamp(0.0, 1.0));
@@ -2680,7 +2681,6 @@ class _LiveScreenState extends State<LiveScreen> {
     var smoothing = _beautySmoothing;
     var whitening = _beautyWhitening;
     var glow = _beautyGlow;
-    var brightness = _beautyBrightness;
     var warmth = _beautyWarmth;
     var tab = 'Filters';
     var saving = false;
@@ -2780,7 +2780,6 @@ class _LiveScreenState extends State<LiveScreen> {
                         _beautySliderRow('Skin Smoothing', smoothing, (v) => setSheetState(() => smoothing=v), Icons.face_retouching_natural),
                         _beautySliderRow('Skin Whitening', whitening, (v) => setSheetState(() => whitening=v), Icons.wb_sunny_outlined),
                         _beautySliderRow('Skin Glow', glow, (v) => setSheetState(() => glow=v), Icons.water_drop),
-                        _beautySliderRow('Brightness', (brightness+1)/2, (v) => setSheetState(() => brightness=v*2-1), Icons.wb_sunny),
                         _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
                         _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
                         const Text('Live face detection now keeps skin smoothing and skin brightening inside the detected face area. AR masks and virtual makeup are separate features and are not active yet.',
@@ -2813,7 +2812,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         }
                         if (mounted) setState(() {
                           _previewFilter=selected; _filterStrength=strength; _beautySmoothing=smoothing;
-                          _beautyWhitening=whitening; _beautyGlow=glow; _beautyBrightness=brightness; _beautyWarmth=warmth; _filterConfirmed=true;
+                          _beautyWhitening=whitening; _beautyGlow=glow; _beautyWarmth=warmth; _filterConfirmed=true;
                         });
                         if (_liveBeautyProcessor != null) await _updateLiveBeautyProcessor(look: selected, strength: strength);
                         if (sheetContext.mounted) Navigator.of(sheetContext).pop();
