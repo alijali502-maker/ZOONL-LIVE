@@ -647,19 +647,6 @@ jobs:
           p.write_text(s)
           PY
 
-      - name: Build signed Play Store AAB
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
-        run: flutter build appbundle --release -t lib/app_entry.dart
-
-      - name: Upload signed Play Store AAB
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: zoonl-live-play-store-aab
-          path: build/app/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 7
-
       - name: Install Android NDK with clean retry
         shell: bash
         run: |
@@ -692,6 +679,19 @@ jobs:
             exit 1
           fi
           cat "$SDK_ROOT/ndk/$NDK_VERSION/source.properties" | grep "Pkg.Revision"
+
+      - name: Build signed Play Store AAB
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: flutter build appbundle --release -t lib/app_entry.dart
+
+      - name: Upload signed Play Store AAB
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoonl-live-play-store-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Build release APK
         run: flutter build apk --release -t lib/app_entry.dart
