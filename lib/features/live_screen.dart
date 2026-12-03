@@ -276,6 +276,7 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _filterConfirmed = true;
   double _filterStrength = 0.35;
   double _beautySmoothing = 0.55;
+  double _beautyWhitening = 0.20;
   double _beautyGlow = 0.15;
   double _beautyWarmth = 0.0;
   final ImagePicker _roomPosterPicker = ImagePicker();
@@ -707,7 +708,7 @@ class _LiveScreenState extends State<LiveScreen> {
       look: _previewFilter,
       intensity: _filterStrength,
       smoothing: _beautySmoothing,
-      whitening: 0.0,
+      whitening: _beautyWhitening,
       glow: _beautyGlow,
       brightness: 0.0,
       warmth: _beautyWarmth,
@@ -2676,6 +2677,7 @@ class _LiveScreenState extends State<LiveScreen> {
     var selected = _previewFilter;
     var strength = _filterStrength;
     var smoothing = _beautySmoothing;
+    var whitening = _beautyWhitening;
     var glow = _beautyGlow;
     var warmth = _beautyWarmth;
     var tab = 'Filters';
@@ -2796,6 +2798,10 @@ class _LiveScreenState extends State<LiveScreen> {
                           setSheetState(() => smoothing=v);
                           unawaited(applySheetPreview());
                         }, Icons.face_retouching_natural),
+                        _beautySliderRow('Skin Whitening', whitening, (v) {
+                          setSheetState(() => whitening=v);
+                          unawaited(applySheetPreview());
+                        }, Icons.wb_sunny),
                         _beautySliderRow('Skin Glow', glow, (v) {
                           setSheetState(() => glow=v);
                           unawaited(applySheetPreview());
