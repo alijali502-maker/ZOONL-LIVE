@@ -56,15 +56,17 @@ jobs:
                   continue
               source = path.read_text()
               if path.suffix == ".kts":
-                  source, count = re.subn(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 24", source)
+                  source, min_count = re.subn(r"minSdk\s*=\s*(?:flutter\.minSdkVersion|\d+)", "minSdk = 24", source, count=1)
+                  source, target_count = re.subn(r"targetSdk\s*=\s*(?:flutter\.targetSdkVersion|\d+)", "targetSdk = 36", source, count=1)
               else:
-                  source, count = re.subn(r"minSdkVersion\s+flutter\.minSdkVersion", "minSdkVersion 24", source)
-              if count:
+                  source, min_count = re.subn(r"minSdkVersion\s+(?:flutter\.minSdkVersion|\d+)", "minSdkVersion 24", source, count=1)
+                  source, target_count = re.subn(r"targetSdkVersion\s+(?:flutter\.targetSdkVersion|\d+)", "targetSdkVersion 36", source, count=1)
+              if min_count and target_count:
                   path.write_text(source)
-                  print(f"Set Android minimum SDK to 24 in {path}")
+                  print(f"Set Android minSdk 24 and targetSdk 36 in {path}")
                   break
           else:
-              raise SystemExit("Could not locate generated Android minSdk setting.")
+              raise SystemExit("Could not set Android minSdk 24 and targetSdk 36.")
           PY
 
       - name: Install ZOONL native outgoing-video Beauty processor
@@ -504,14 +506,18 @@ jobs:
               raise SystemExit("Android app Gradle file was not generated.")
           source = target.read_text()
           if target.suffix == ".kts":
-              source, count = re.subn(r"minSdk\s*=\s*(?:flutter\.minSdkVersion|\d+)", "minSdk = 24", source, count=1)
+              source, min_count = re.subn(r"minSdk\s*=\s*(?:flutter\.minSdkVersion|\d+)", "minSdk = 24", source, count=1)
+              source, target_count = re.subn(r"targetSdk\s*=\s*(?:flutter\.targetSdkVersion|\d+)", "targetSdk = 36", source, count=1)
           else:
-              source, count = re.subn(r"minSdkVersion\s+(?:flutter\.minSdkVersion|\d+)", "minSdkVersion 24", source, count=1)
-          if count:
+              source, min_count = re.subn(r"minSdkVersion\s+(?:flutter\.minSdkVersion|\d+)", "minSdkVersion 24", source, count=1)
+              source, target_count = re.subn(r"targetSdkVersion\s+(?:flutter\.targetSdkVersion|\d+)", "targetSdkVersion 36", source, count=1)
+          if min_count or target_count:
               target.write_text(source)
-          if not re.search(r"minSdk\s*=\s*24", source) and not re.search(r"minSdkVersion\s+24", source):
-              raise SystemExit(f"Could not verify minSdkVersion 24 in {target}")
-          print(f"Android minSdkVersion verified at 24 in {target}")
+          min_ok = bool(re.search(r"minSdk\s*=\s*24", source) or re.search(r"minSdkVersion\s+24", source))
+          target_ok = bool(re.search(r"targetSdk\s*=\s*36", source) or re.search(r"targetSdkVersion\s+36", source))
+          if not min_ok or not target_ok:
+              raise SystemExit(f"Could not verify Android minSdk 24 and targetSdk 36 in {target}")
+          print(f"Android minSdk 24 and targetSdk 36 verified in {target}")
           PY
 
       - name: Add Android Internet Permission
@@ -591,19 +597,6 @@ jobs:
 
       - name: Run Flutter regression tests
         run: flutter test --reporter expanded
-
-      - name: Configure Gradle lint
-        run: |
-          mkdir -p "$HOME/.gradle/init.d"
-          cat > "$HOME/.gradle/init.d/disable-release-lint.gradle" <<'EOF'
-          allprojects {
-              tasks.configureEach { task ->
-                  if (task.name == 'lintVitalAnalyzeRelease') {
-                      task.enabled = false
-                  }
-              }
-          }
-          EOF
 
       - name: Install Android NDK with clean retry
         shell: bash
