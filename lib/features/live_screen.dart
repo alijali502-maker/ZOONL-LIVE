@@ -2693,9 +2693,9 @@ class _LiveScreenState extends State<LiveScreen> {
                   const Icon(Icons.auto_awesome, color: Color(0xFFE6C47A)),
                   const SizedBox(width: 8),
                   const Expanded(child: Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900))),
-                  Switch(value: selected != 'Natural' || smoothing > 0 || whitening > 0 || glow > 0,
+                  Switch(value: selected != 'Natural' || smoothing > 0 || glow > 0,
                     onChanged: saving ? null : (v) => setSheetState(() {
-                      if (!v) { selected='Natural'; strength=0; smoothing=0; whitening=0; glow=0; brightness=0; warmth=0; }
+                      if (!v) { selected='Natural'; strength=0; smoothing=0; glow=0; warmth=0; }
                       else { selected='Natural'; strength=.65; smoothing=.25; glow=.2; }
                     })),
                 ]),
@@ -2774,7 +2774,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         _beautySliderRow('Skin Glow', glow, (v) => setSheetState(() => glow=v), Icons.water_drop),
                         _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
                         _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
-                        const Text('Live face detection now keeps skin smoothing and skin brightening inside the detected face area. AR masks and virtual makeup are separate features and are not active yet.',
+                        const Text('Skin smoothing runs on the processed camera track, so the same result appears in preview and on the live stream. Makeup and AR are separate features and are not active yet.',
                           style: TextStyle(color: Colors.white54, fontSize: 11)),
                       ])
                     : Center(child: Container(width: double.infinity, padding: const EdgeInsets.all(22),
@@ -2789,7 +2789,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () => setSheetState(() {
-                    selected='Natural'; strength=.35; smoothing=.15; glow=.15; brightness=0; warmth=0;
+                    selected='Natural'; strength=.35; smoothing=.55; glow=.15; warmth=0;
                   }), icon: const Icon(Icons.refresh), label: const Text('RESET'))),
                   const SizedBox(width: 8),
                   Expanded(child: FilledButton.icon(
