@@ -441,33 +441,218 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   }
 }
 
-class AdminOperationsPortalScreen extends StatelessWidget {
+class AdminOperationsPortalScreen extends StatefulWidget {
   final Map<String, bool> permissions;
   final String? officialAdminId;
   const AdminOperationsPortalScreen({super.key, required this.permissions, required this.officialAdminId});
 
   @override
+  State<AdminOperationsPortalScreen> createState() => _AdminOperationsPortalScreenState();
+}
+
+class _AdminOperationsPortalScreenState extends State<AdminOperationsPortalScreen> {
+  final _zoonlId = TextEditingController();
+  final _amount = TextEditingController();
+  final _description = TextEditingController();
+  final _title = TextEditingController();
+  final _message = TextEditingController();
+  final _roomId = TextEditingController();
+  final _duration = TextEditingController(text: '10');
+  final _reason = TextEditingController();
+  bool _busy = false;
+  String? _status;
+
+  bool _allowed(String key) => widget.permissions[key] == true;
+
+  @override
+  void dispose() {
+    _zoonlId.dispose();
+    _amount.dispose();
+    _description.dispose();
+    _title.dispose();
+    _message.dispose();
+    _roomId.dispose();
+    _duration.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(String label, String rpc, Map<String, dynamic> params) async {
+    if (_busy) return;
+    setState(() { _busy = true; _status = null; });
+    try {
+      final result = await Backend.client.rpc(rpc, params: params);
+      if (!mounted) return;
+      setState(() => _status = '$label successful: $result');
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _status = '$label failed: $error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _field(TextEditingController controller, String label, {bool number = false, int lines = 1}) =>
+    Padding(
+      padding: const EdgeInsets.only(top: 9),
+      child: TextField(
+        controller: controller,
+        keyboardType: number ? TextInputType.number : TextInputType.text,
+        maxLines: lines,
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(labelText: label, filled: true, fillColor: _bg),
+      ),
+    );
+
+  Widget _actionCard(String title, String detail, IconData icon, List<Widget> fields, VoidCallback action) =>
+    Card(
+      color: _panel,
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(icon, color: _gold),
+            const SizedBox(width: 8),
+            Expanded(child: Text(title, style: const TextStyle(color: _gold, fontWeight: FontWeight.w800))),
+          ]),
+          const SizedBox(height: 5),
+          Text(detail, style: const TextStyle(color: _muted, fontSize: 11)),
+          ...fields,
+          const SizedBox(height: 10),
+          FilledButton(onPressed: _busy ? null : action, child: const Text('SUBMIT SECURELY')),
+        ]),
+      ),
+    );
+
+  @override
   Widget build(BuildContext context) {
-    final granted = permissions.entries.where((e) => e.value).toList();
+    final granted = widget.permissions.entries.where((e) => e.value).toList();
+    final canDoAnything = granted.isNotEmpty;
     return Column(children: [
-      _portalHeader('ADMIN OPERATIONS PORTAL', 'OFFICIAL ID: ${officialAdminId ?? 'PENDING'} • OWNER-GRANTED PERMISSIONS', Icons.admin_panel_settings),
+      _portalHeader('ADMIN OPERATIONS PORTAL',
+        'OFFICIAL ID: ${widget.officialAdminId ?? 'PENDING'} • OWNER-GRANTED PERMISSIONS',
+        Icons.admin_panel_settings),
       Expanded(child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _portalCard('YOUR ACCESS SCOPE', granted.isEmpty ? 'Your Official Admin appointment is active, but the Owner has not granted an operational permission yet. Your badge and Official Admin ID remain valid; operational actions stay locked.' : 'Only permissions confirmed by is_zoonl_admin_allowed() are shown. Missing permissions remain unavailable.', Icons.verified_user),
+          _portalCard('YOUR ACCESS SCOPE',
+            canDoAnything
+              ? 'Only server-confirmed permissions are enabled below. Every action is checked again by Supabase.'
+              : 'Your Admin badge is active, but the Owner has not granted operational permissions. All actions remain locked.',
+            Icons.verified_user),
           const SizedBox(height: 12),
           for (final item in granted)
-            Card(
-              color: _panel,
-              child: ListTile(
-                leading: const Icon(Icons.check_circle_outline, color: _teal),
-                title: Text(item.key.replaceAll('_', ' ').toUpperCase(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                subtitle: const Text('Permission verified by Supabase', style: TextStyle(color: _muted, fontSize: 11)),
-                trailing: const Icon(Icons.lock_open, color: _teal),
-              ),
-            ),
+            Card(color: _panel, child: ListTile(
+              leading: const Icon(Icons.check_circle_outline, color: _teal),
+              title: Text(item.key.replaceAll('_', ' ').toUpperCase(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              subtitle: const Text('Permission verified by Supabase',
+                style: TextStyle(color: _muted, fontSize: 11)),
+              trailing: const Icon(Icons.lock_open, color: _teal),
+            )),
+          if (_allowed('manage_topups')) ...[
+            const SizedBox(height: 12),
+            _actionCard('USER TOP-UP', 'Server enforces the Owner-granted per-transaction and daily limits.',
+              Icons.account_balance_wallet,
+              [
+                _field(_zoonlId, 'Target ZOONL ID', number: true),
+                _field(_amount, 'Coins to add', number: true),
+                _field(_description, 'Transaction description'),
+              ],
+              () {
+                final amount = int.tryParse(_amount.text.trim());
+                if (_zoonlId.text.trim().isEmpty || amount == null || amount <= 0) {
+                  setState(() => _status = 'Enter a valid ZOONL ID and positive coin amount.');
+                  return;
+                }
+                _run('Top-up', 'add_zoonl_coins', {
+                  'p_zoonl_id': _zoonlId.text.trim(),
+                  'p_amount': amount,
+                  'p_description': _description.text.trim(),
+                });
+              }),
+          ],
+          if (_allowed('manage_users')) ...[
+            const SizedBox(height: 12),
+            _actionCard('SEND OFFICIAL WARNING', 'Sends a recorded warning to the selected ZOONL account.',
+              Icons.warning_amber,
+              [
+                _field(_zoonlId, 'Target ZOONL ID', number: true),
+                _field(_title, 'Warning title'),
+                _field(_message, 'Warning message', lines: 3),
+              ],
+              () {
+                if (_zoonlId.text.trim().isEmpty || _title.text.trim().length < 2 || _message.text.trim().length < 5) {
+                  setState(() => _status = 'Complete target ID, title and warning message.');
+                  return;
+                }
+                _run('Warning', 'admin_warn_user', {
+                  'p_target_zoonl_id': _zoonlId.text.trim(),
+                  'p_title': _title.text.trim(),
+                  'p_warning_message': _message.text.trim(),
+                });
+              }),
+          ],
+          if (_allowed('send_notifications')) ...[
+            const SizedBox(height: 12),
+            _actionCard('OFFICIAL NOTIFICATION', 'Sends an in-app notification and writes an audit record.',
+              Icons.notifications_active,
+              [
+                _field(_zoonlId, 'Target ZOONL ID', number: true),
+                _field(_title, 'Notification title'),
+                _field(_message, 'Notification message', lines: 3),
+              ],
+              () {
+                if (_zoonlId.text.trim().isEmpty || _title.text.trim().length < 2 || _message.text.trim().length < 2) {
+                  setState(() => _status = 'Complete target ID, title and message.');
+                  return;
+                }
+                _run('Notification', 'admin_send_official_notification', {
+                  'p_target_zoonl_id': _zoonlId.text.trim(),
+                  'p_title': _title.text.trim(),
+                  'p_body': _message.text.trim(),
+                  'p_type': 'official_message',
+                });
+              }),
+          ],
+          if (_allowed('manage_rooms')) ...[
+            const SizedBox(height: 12),
+            _actionCard('LIVE CHAT MODERATION', 'Mutes a member currently inside the specified live room.',
+              Icons.volume_off,
+              [
+                _field(_roomId, 'Live room UUID'),
+                _field(_zoonlId, 'Target ZOONL ID', number: true),
+                _field(_duration, 'Mute duration in minutes', number: true),
+                _field(_reason, 'Moderation reason'),
+              ],
+              () {
+                final minutes = int.tryParse(_duration.text.trim());
+                if (_roomId.text.trim().isEmpty || _zoonlId.text.trim().isEmpty ||
+                    minutes == null || minutes < 1 || _reason.text.trim().length < 4) {
+                  setState(() => _status = 'Enter room ID, target ID, valid duration and reason.');
+                  return;
+                }
+                _run('Chat moderation', 'admin_mute_room_chat_user', {
+                  'p_room_id': _roomId.text.trim(),
+                  'p_target_zoonl_id': _zoonlId.text.trim(),
+                  'p_duration_minutes': minutes,
+                  'p_reason': _reason.text.trim(),
+                });
+              }),
+          ],
+          if (_allowed('review_hosts'))
+            _portalCard('HOST REVIEW', 'Host review is restricted to the Owner review queue until the Admin review workflow is fully wired and tested.', Icons.fact_check),
+          if (_allowed('view_reports'))
+            _portalCard('REPORTS', 'Report review access is not yet exposed in this Admin screen. The database review function remains permission-checked.', Icons.analytics),
+          if (_status != null)
+            Padding(padding: const EdgeInsets.only(top: 12),
+              child: SelectableText(_status!, style: const TextStyle(color: _teal, fontSize: 12))),
+          if (_busy) const Padding(padding: EdgeInsets.all(12),
+            child: Center(child: CircularProgressIndicator(color: _gold))),
           const SizedBox(height: 12),
-          _portalCard('SECURITY RULE', 'Admin cannot grant permissions, issue Owner identity, change owner settings or exceed the limits granted by the Owner.', Icons.shield),
+          _portalCard('SECURITY RULE',
+            'Admins cannot grant permissions, issue Owner identity, change Owner settings or exceed Owner-granted limits. Every action is checked by its database RPC.',
+            Icons.shield),
         ],
       )),
     ]);
