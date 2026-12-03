@@ -193,39 +193,6 @@ jobs:
           print("Internet, Camera, Microphone, audio permissions, and Supabase OAuth deep link configured.")
           PY
 
-      - name: Expose flutter_webrtc native classes to app processor
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          candidates = [Path("android/app/build.gradle.kts"), Path("android/app/build.gradle")]
-          target = next((p for p in candidates if p.exists()), None)
-          if target is None:
-              raise SystemExit("Android app Gradle file was not generated.")
-          source = target.read_text()
-          coordinates = [
-              "io.github.webrtc-sdk:android:150.7871.04",
-              "com.google.mlkit:face-detection:16.1.7",
-          ]
-          for coordinate in coordinates:
-              if coordinate in source:
-                  print(f"Dependency already present: {coordinate}")
-                  continue
-              line = (f'    implementation("{coordinate}")' if target.suffix == ".kts"
-                      else f"    implementation '{coordinate}'")
-              match = re.search(r"dependencies\s*\{", source)
-              if match:
-                  source = source[:match.end()] + "\n" + line + "\n" + source[match.end():]
-              else:
-                  source = source.rstrip() + "\n\ndependencies {\n" + line + "\n}\n"
-          target.write_text(source)
-          for coordinate in coordinates:
-              if coordinate not in target.read_text():
-                  raise SystemExit(f"Dependency injection did not persist: {coordinate}")
-          print(f"Added WebRTC and bundled ML Kit face detection dependencies to {target}.")
-          PY
-
       - name: Clean project
         run: flutter clean
 
