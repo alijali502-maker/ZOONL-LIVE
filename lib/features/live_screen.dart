@@ -2847,7 +2847,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         }
                         if (mounted) setState(() {
                           _previewFilter=selected; _filterStrength=strength; _beautySmoothing=smoothing;
-                          _beautyGlow=glow; _beautyWarmth=warmth; _filterConfirmed=true;
+                          _beautyWhitening=whitening; _beautyGlow=glow; _beautyWarmth=warmth; _filterConfirmed=true;
                         });
                         if (_liveBeautyProcessor != null) await _updateLiveBeautyProcessor(look: selected, strength: strength);
                         if (sheetContext.mounted) Navigator.of(sheetContext).pop();
