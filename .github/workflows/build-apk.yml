@@ -598,6 +598,68 @@ jobs:
       - name: Run Flutter regression tests
         run: flutter test --reporter expanded
 
+      - name: Configure Play upload signing
+        if: \${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: \${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: \${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: \${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: \${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/zoonl-upload-key.jks
+          cat > android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=zoonl-upload-key.jks
+          EOF
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          if "signingConfigs.create(\"release\")" not in s:
+              s = s.replace(
+                  "android {",
+                  """import java.util.Properties
+          val zoonlSigning = Properties()
+          val zoonlSigningFile = rootProject.file("key.properties")
+          if (!zoonlSigningFile.exists()) error("Play upload signing properties are missing")
+          zoonlSigning.load(zoonlSigningFile.inputStream())
+
+          android {
+              signingConfigs {
+                  create("release") {
+                      keyAlias = zoonlSigning["keyAlias"] as String
+                      keyPassword = zoonlSigning["keyPassword"] as String
+                      storeFile = file(zoonlSigning["storeFile"] as String)
+                      storePassword = zoonlSigning["storePassword"] as String
+                  }
+              }""",
+                  1
+              )
+          s = s.replace(
+              'signingConfig = signingConfigs.getByName("debug")',
+              'signingConfig = signingConfigs.getByName("release")'
+          )
+          if 'signingConfig = signingConfigs.getByName("release")' not in s:
+              raise SystemExit("Release signing config was not applied.")
+          p.write_text(s)
+          PY
+
+      - name: Build signed Play Store AAB
+        if: \${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: flutter build appbundle --release -t lib/app_entry.dart
+
+      - name: Upload signed Play Store AAB
+        if: \${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoonl-live-play-store-aab
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Install Android NDK with clean retry
         shell: bash
         run: |
