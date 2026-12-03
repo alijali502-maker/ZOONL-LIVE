@@ -172,8 +172,6 @@ class _LoginScreenState extends State<LoginScreen> {
             'date_of_birth': _dobValue,
             'country': _country,
             'gender': _gender,
-            'country': _country,
-            'gender': _gender,
           },
         );
 
@@ -248,6 +246,8 @@ class _LoginScreenState extends State<LoginScreen> {
           if (_register) ...{
             'display_name': _name.text.trim(),
             'date_of_birth': _dobValue,
+            'country': _country,
+            'gender': _gender,
           },
         },
       );
