@@ -756,7 +756,7 @@ class _LiveScreenState extends State<LiveScreen> {
       ));
       if (!mounted || _busy || _isLive || _selectedRoomType != 'video') {
         await track.dispose();
-        await fx.dispose();
+        fx.dispose();
         return;
       }
       _preliveVideoTrack = track;
@@ -765,7 +765,7 @@ class _LiveScreenState extends State<LiveScreen> {
       fx = null;
     } catch (error) {
       await track?.dispose();
-      await fx?.dispose();
+      fx?.dispose();
       if (mounted) _previewError = error.toString();
     } finally {
       if (mounted) setState(() => _previewLoading = false);
@@ -781,7 +781,7 @@ class _LiveScreenState extends State<LiveScreen> {
       try { await track.stop(); } catch (_) {}
       try { await track.dispose(); } catch (_) {}
     }
-    if (fx != null) { try { await fx.dispose(); } catch (_) {} }
+    if (fx != null) { try { fx.dispose(); } catch (_) {} }
   }
 
   Future<void> _flipPreviewCamera() async {
@@ -1251,7 +1251,7 @@ class _LiveScreenState extends State<LiveScreen> {
     room.dispose();
     final fx = _liveBeautyProcessor;
     _liveBeautyProcessor = null;
-    if (fx != null) { try { await fx.dispose(); } catch (_) {} }
+    if (fx != null) { try { fx.dispose(); } catch (_) {} }
   }
 
   VideoTrack? _activeVideoTrack() {
@@ -2647,7 +2647,7 @@ class _LiveScreenState extends State<LiveScreen> {
       if (mounted) setState(() => _cameraEnabled = next);
     } catch (error) {
       if (nextProcessor != null && !identical(nextProcessor, _liveBeautyProcessor)) {
-        try { await nextProcessor.dispose(); } catch (_) {}
+        try { nextProcessor.dispose(); } catch (_) {}
       }
       _showMessage('Camera बदल नहीं सका: ${_readable(error)}');
     }
