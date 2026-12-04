@@ -508,9 +508,9 @@ class _LiveScreenState extends State<LiveScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFF100B18),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1B1225),
+        backgroundColor: Colors.transparent,
         iconTheme: const IconThemeData(color: Colors.white),
         title: const Text(
           'ZOONL LIVE ROOM',
