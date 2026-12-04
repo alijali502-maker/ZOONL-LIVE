@@ -9,6 +9,7 @@ import 'package:livekit_client/livekit_client.dart'
         RoomOptions,
         VideoTrack,
         VideoTrackRenderer;
+import '../camera_studio/zoonl_beauty_track_processor.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -53,6 +54,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   RealtimeChannel? _channel;
   Room? _lk;
+  ZoonlBeautyTrackProcessor? _beautyProcessor;
 
   final TextEditingController _titleController =
       TextEditingController();
@@ -221,17 +223,22 @@ class _LiveScreenState extends State<LiveScreen> {
     if (_isHost) {
       await room.localParticipant?.setMicrophoneEnabled(true);
       if (_selectedRoomType == 'video') {
+        final processor = _createBeautyProcessor();
+        _beautyProcessor = processor;
         try {
           await room.localParticipant?.setCameraEnabled(
             true,
-            cameraCaptureOptions: const CameraCaptureOptions(
+            cameraCaptureOptions: CameraCaptureOptions(
               cameraPosition: CameraPosition.front,
               maxFrameRate: 24,
+              processor: processor,
             ),
           );
           _cameraEnabled = true;
         } catch (error) {
           _cameraEnabled = false;
+          await processor.dispose();
+          _beautyProcessor = null;
           _showMessage(
             'Live room connected, but camera did not start: ${_readable(error)}',
           );
@@ -272,6 +279,11 @@ class _LiveScreenState extends State<LiveScreen> {
       await room.disconnect();
     } catch (_) {}
     room.dispose();
+    final beauty = _beautyProcessor;
+    _beautyProcessor = null;
+    if (beauty != null) {
+      try { await beauty.dispose(); } catch (_) {}
+    }
   }
 
   VideoTrack? _activeVideoTrack() {
@@ -447,18 +459,57 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+  ZoonlBeautyTrackProcessor _createBeautyProcessor() {
+    return ZoonlBeautyTrackProcessor(
+      look: 'Soft Glow',
+      intensity: 0.45,
+      smoothing: 0.55,
+      whitening: 0.35,
+      glow: 0.15,
+      warmth: 0.0,
+    );
+  }
+
+  Future<void> _openBeautyControls() async {
+    final processor = _beautyProcessor;
+    if (processor == null) {
+      _showMessage('Camera चालू करने के बाद Beauty controls खोलें।');
+      return;
+    }
+    try {
+      await VideoEffectsSheet.show(context, processor: processor.effects);
+    } catch (error) {
+      _showMessage('Beauty controls नहीं खुल सके: ${_readable(error)}');
+    }
+  }
+
   Future<void> _toggleCamera() async {
     final next = !_cameraEnabled;
+    final participant = _lk?.localParticipant;
+    if (participant == null) return;
+    ZoonlBeautyTrackProcessor? nextProcessor;
+    final previousProcessor = _beautyProcessor;
     try {
-      await _lk?.localParticipant?.setCameraEnabled(
+      if (next) nextProcessor = _createBeautyProcessor();
+      await participant.setCameraEnabled(
         next,
-        cameraCaptureOptions: const CameraCaptureOptions(
-          cameraPosition: CameraPosition.front,
-          maxFrameRate: 24,
-        ),
+        cameraCaptureOptions: next
+            ? CameraCaptureOptions(
+                cameraPosition: CameraPosition.front,
+                maxFrameRate: 24,
+                processor: nextProcessor,
+              )
+            : null,
       );
+      _beautyProcessor = nextProcessor;
+      if (!next && previousProcessor != null) {
+        try { await previousProcessor.dispose(); } catch (_) {}
+      }
       if (mounted) setState(() => _cameraEnabled = next);
     } catch (error) {
+      if (nextProcessor != null) {
+        try { await nextProcessor.dispose(); } catch (_) {}
+      }
       _showMessage('Camera बदल नहीं सका: ${_readable(error)}');
     }
   }
@@ -829,6 +880,11 @@ class _LiveScreenState extends State<LiveScreen> {
         icon: _cameraEnabled ? Icons.videocam : Icons.videocam_off,
         label: 'Camera',
         onTap: _toggleCamera,
+      ),
+      _control(
+        icon: Icons.face_retouching_natural,
+        label: 'Beauty',
+        onTap: _openBeautyControls,
       ),
       _control(
         icon: Icons.chat,
