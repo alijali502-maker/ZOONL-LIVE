@@ -26,6 +26,7 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
   double warmth;
 
   String? _trackId;
+  bool _nativeAttached = false;
 
   @override
   String get name => 'zoonl_live_face_beauty';
@@ -48,10 +49,18 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
   Future<void> _attach(String? trackId) async {
     if (trackId == null || trackId.isEmpty) return;
     _trackId = trackId;
-    await _channel.invokeMethod<void>(
-      'addBeauty',
-      <String, Object>{'trackId': trackId, ..._settings},
-    );
+    try {
+      await _channel.invokeMethod<void>(
+        'addBeauty',
+        <String, Object>{'trackId': trackId, ..._settings},
+      );
+      _nativeAttached = true;
+    } on PlatformException {
+      // Native beauty initialization must never abort camera creation.
+      _nativeAttached = false;
+    } on MissingPluginException {
+      _nativeAttached = false;
+    }
   }
 
   Future<void> update({
@@ -73,20 +82,35 @@ class ZoonlBeautyTrackProcessor extends TrackProcessor<VideoProcessorOptions> {
 
     final id = _trackId;
     if (id == null) return;
-    await _channel.invokeMethod<void>(
-      'addBeauty',
-      <String, Object>{'trackId': id, ..._settings},
-    );
+    try {
+      await _channel.invokeMethod<void>(
+        'addBeauty',
+        <String, Object>{'trackId': id, ..._settings},
+      );
+      _nativeAttached = true;
+    } on PlatformException {
+      _nativeAttached = false;
+    } on MissingPluginException {
+      _nativeAttached = false;
+    }
   }
 
   Future<void> _detachCurrent() async {
     final id = _trackId;
     _trackId = null;
     if (id == null) return;
-    await _channel.invokeMethod<void>(
-      'removeBeauty',
-      <String, Object>{'trackId': id},
-    );
+    try {
+      await _channel.invokeMethod<void>(
+        'removeBeauty',
+        <String, Object>{'trackId': id},
+      );
+    } on PlatformException {
+      // Native cleanup is best effort while the camera is being stopped.
+    } on MissingPluginException {
+      // The native processor is unavailable on this platform.
+    } finally {
+      _nativeAttached = false;
+    }
   }
 
   @override
