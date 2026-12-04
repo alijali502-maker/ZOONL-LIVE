@@ -131,7 +131,18 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         'date_of_birth': '${dob.year.toString().padLeft(4, '0')}-${dob.month.toString().padLeft(2, '0')}-${dob.day.toString().padLeft(2, '0')}',
         if (avatarUrl != null) 'avatar_url': avatarUrl,
       };
-      await _client.from('profiles').update(values).eq('id', user.id);
+      await _client.rpc('zoonl_complete_profile', params: {
+        'p_display_name': name,
+        'p_country': _country,
+        'p_country_code': _countryCode,
+        'p_calling_code': _callingCode,
+        'p_gender': _gender,
+        'p_date_of_birth': '${dob.year.toString().padLeft(4, '0')}-${dob.month.toString().padLeft(2, '0')}-${dob.day.toString().padLeft(2, '0')}',
+      });
+      if (avatarUrl != null) {
+        await _client.from('profiles').update({'avatar_url': avatarUrl})
+            .eq('id', user.id);
+      }
       if (avatarUrl != null) {
         await _client.from('user_public_profiles').update({'avatar_url': avatarUrl})
             .eq('user_id', user.id);
