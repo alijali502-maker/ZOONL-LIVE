@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/country_detection_service.dart';
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback? onAuthenticated;
@@ -30,21 +31,10 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   final _countryCode = TextEditingController(text: '+971');
-  static const List<String> _countries = [
-    'United Arab Emirates', 'Pakistan', 'Saudi Arabia', 'India',
-    'Bangladesh', 'Nepal', 'Sri Lanka', 'United Kingdom',
-    'United States', 'Canada', 'Australia', 'Germany', 'France',
-    'Turkey', 'Egypt', 'Indonesia', 'Malaysia', 'Philippines', 'Other',
-  ];
-  static const Map<String, String> _dialCodes = {
-    'United Arab Emirates': '+971', 'Pakistan': '+92',
-    'Saudi Arabia': '+966', 'India': '+91', 'Bangladesh': '+880',
-    'Nepal': '+977', 'Sri Lanka': '+94', 'United Kingdom': '+44',
-    'United States': '+1', 'Canada': '+1', 'Australia': '+61',
-    'Germany': '+49', 'France': '+33', 'Turkey': '+90', 'Egypt': '+20',
-    'Indonesia': '+62', 'Malaysia': '+60', 'Philippines': '+63',
-  };
-  String _country = 'United Arab Emirates';
+  String _country = '';
+  DetectedCountry? _detectedCountry;
+  String? _countryDetectionError;
+  bool _countryDetecting = true;
   String? _gender;
   DateTime? _dateOfBirth;
 
@@ -56,6 +46,32 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _hidePassword = true;
   bool _phoneMode = false;
   bool _otpSent = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _detectCountry();
+  }
+
+  Future<void> _detectCountry() async {
+    if (mounted) setState(() { _countryDetecting = true; _countryDetectionError = null; });
+    try {
+      final detected = await CountryDetectionService.detect();
+      if (!mounted) return;
+      setState(() {
+        _detectedCountry = detected;
+        _country = detected.name;
+        _countryCode.text = detected.callingCode;
+        _countryDetecting = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _countryDetecting = false;
+        _countryDetectionError = error.toString();
+      });
+    }
+  }
 
   String get _normalizedCountryCode {
     final code = _countryCode.text.trim().replaceAll(' ', '');
@@ -90,27 +106,56 @@ class _LoginScreenState extends State<LoginScreen> {
     if (value != null && mounted) setState(() => _dateOfBirth = value);
   }
 
+  Widget _countryField() => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+    decoration: BoxDecoration(
+      color: const Color(0xFF0D2635),
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: const Color(0xFF1C5967)),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.public, color: Color(0xFF18D6C3)),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Detected country (locked)', style: TextStyle(color: Colors.white54, fontSize: 11)),
+              const SizedBox(height: 3),
+              Text(
+                _countryDetecting ? 'Detecting your country…' :
+                (_detectedCountry?.name ?? 'Country could not be detected'),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              ),
+              if (_detectedCountry != null)
+                Text(
+                  '${_detectedCountry!.code}  •  ${_detectedCountry!.callingCode}',
+                  style: const TextStyle(color: Colors.white60, fontSize: 11),
+                ),
+              if (_countryDetectionError != null)
+                Text(_countryDetectionError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
+            ],
+          ),
+        ),
+        if (_countryDetecting)
+          const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+        else if (_detectedCountry == null)
+          IconButton(
+            tooltip: 'Retry country detection',
+            onPressed: _loading ? null : _detectCountry,
+            icon: const Icon(Icons.refresh, color: Color(0xFF18D6C3)),
+          )
+        else
+          const Icon(Icons.verified, color: Color(0xFF18D6C3)),
+      ],
+    ),
+  );
+
   Widget _registrationDetails() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      DropdownButtonFormField<String>(
-        value: _country,
-        dropdownColor: const Color(0xFF0D2635),
-        style: const TextStyle(color: Colors.white),
-        decoration: _input('Country', Icons.public),
-        items: _countries.map((value) => DropdownMenuItem<String>(
-          value: value,
-          child: Text(value),
-        )).toList(),
-        onChanged: _loading ? null : (value) {
-          if (value != null) setState(() {
-            _country = value;
-            _countryCode.text = _dialCodes[value] ?? _countryCode.text;
-          });
-        },
-        validator: (value) => value == null || value.isEmpty
-            ? 'Country चुनें' : null,
-      ),
+      _countryField(),
       const SizedBox(height: 12),
       DropdownButtonFormField<String>(
         value: _gender,
@@ -240,7 +285,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _sendPhoneOtp() async {
     if (_loading) return;
 
-    if (_register && (_name.text.trim().isEmpty || _dateOfBirth == null || _gender == null)) {
+    if (_detectedCountry == null) { _show('पहले आपका Country detect होना जरूरी है।'); return; }\n    if (_register && (_name.text.trim().isEmpty || _dateOfBirth == null || _gender == null)) {
       _show('Full Name, Country, Gender और Date of Birth भरें।');
       return;
     }
@@ -635,14 +680,18 @@ class _LoginScreenState extends State<LoginScreen> {
           ],
           Row(
             children: [
-              SizedBox(
+              Container(
                 width: 105,
-                child: TextField(
-                  controller: _countryCode,
-                  keyboardType: TextInputType.phone,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: _input('Code', Icons.flag),
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0D2635),
+                  borderRadius: BorderRadius.circular(15),
+                  border: Border.all(color: const Color(0xFF1C5967)),
                 ),
+                child: _countryDetecting
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : Text(_detectedCountry?.callingCode ?? 'Retry', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
               ),
               const SizedBox(width: 10),
               Expanded(
