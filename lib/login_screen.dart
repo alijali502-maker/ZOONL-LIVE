@@ -705,7 +705,13 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 child: _countryDetecting
                     ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                    : Text(_detectedCountry?.callingCode ?? 'Retry', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+                    : _detectedCountry != null
+                        ? Text(_detectedCountry!.callingCode, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600))
+                        : IconButton(
+                            tooltip: 'Retry country detection',
+                            onPressed: _loading ? null : _detectCountry,
+                            icon: const Icon(Icons.refresh, color: Color(0xFF18D6C3)),
+                          ),
               ),
               const SizedBox(width: 10),
               Expanded(
