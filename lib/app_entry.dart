@@ -245,7 +245,7 @@ class ZoonlAuthGate extends StatelessWidget {
 
   static const String _profileColumns =
       'id, username, display_name, avatar_url, country, '
-      'language, bio, is_verified, user_level, wealth_level';
+      'language, bio, is_verified, user_level';
 
   String _newZoonlId() {
     // Numeric public ID only. This value never grants Owner/Admin access.
