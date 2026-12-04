@@ -313,18 +313,18 @@ class _ShortVideoStudioScreenState extends State<ShortVideoStudioScreen> {
     _recordingTimer?.cancel();
     _caption.dispose();
     final recorder = _mediaRecorder;
-    if (recorder != null) unawaited(recorder.stop());
+    if (recorder != null) unawaited(recorder.stop().then<void>((_) {}));
     final camera = _camera;
     if (camera != null) {
-      unawaited(camera.stop());
-      unawaited(camera.dispose());
+      unawaited(camera.stop().then<void>((_) {}));
+      unawaited(camera.dispose().then<void>((_) {}));
     }
     final beauty = _beauty;
     if (beauty != null) unawaited(beauty.destroy());
     final preview = _preview;
     if (preview != null) unawaited(preview.dispose());
     final path = _recordedPath;
-    if (path != null) unawaited(File(path).delete().catchError((_) => File(path)));
+    if (path != null) unawaited(File(path).delete().then<void>((_) {}).catchError((_) {}));
     super.dispose();
   }
 
