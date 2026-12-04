@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'owner_agency_review_screen.dart';
+import 'admin_actions_panel.dart';
 
 const Color _bg = Color(0xFF080D14);
 const Color _panel = Color(0xFF17232E);
@@ -350,6 +351,7 @@ class AdminOperationsPortalScreen extends StatelessWidget {
                 trailing: const Icon(Icons.lock_open, color: _teal),
               ),
             ),
+          AdminActionsPanel(permissions: permissions),
           const SizedBox(height: 12),
           _portalCard('SECURITY RULE', 'Admin cannot grant permissions, issue Owner identity, change owner settings or exceed the limits granted by the Owner.', Icons.shield),
         ],
