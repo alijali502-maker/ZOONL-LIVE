@@ -802,7 +802,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final green = (preset.green * strength) + 128 * (1 - contrast) +
         preset.brightness * strength + beautyGlow;
     final blue = (preset.blue * strength) + 128 * (1 - contrast) +
-        preset.brightness * strength + beautyLift + beautyGlow - beautyWarmth;
+        preset.brightness * strength + beautyGlow - beautyWarmth;
     final matrix = <double>[
       (lr * (1 - saturation) + saturation) * contrast,
       (lg * (1 - saturation)) * contrast,
@@ -2862,7 +2862,7 @@ class _LiveScreenState extends State<LiveScreen> {
                     ? ListView(children: [
                         _beautySliderRow('Skin Smoothing', smoothing, (v) => setSheetState(() => smoothing=v), Icons.face_retouching_natural),
                         _beautySliderRow('Skin Whitening', whitening, (v) => setSheetState(() => whitening=v), Icons.wb_sunny_outlined),
-                        _beautySliderRow('Skin Glow', (v) => setSheetState(() => glow=v), Icons.water_drop),
+                        _beautySliderRow('Skin Glow', glow, (v) => setSheetState(() => glow=v), Icons.water_drop),
                         _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
                         _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
                         const Text('Live face detection now keeps skin smoothing and skin brightening inside the detected face area. AR masks and virtual makeup are separate features and are not active yet.',

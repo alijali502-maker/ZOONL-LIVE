@@ -1,4 +1,5 @@
 import 'package:livekit_client/livekit_client.dart' as livekit;
+import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStreamTrack;
 import 'package:utd_media_client/utd_media_client.dart' as utd;
 import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 
@@ -40,7 +41,7 @@ class ZoonlBeautyTrackProcessor
   String get name => 'zoonl-live-beauty';
 
   @override
-  dynamic get processedTrack {
+  MediaStreamTrack? get processedTrack {
     if (!_initialized || !_compatibleTrackType) return null;
     final output = effects.processedTrack;
     if (output == null || output.runtimeType != _sourceTrackType) return null;
