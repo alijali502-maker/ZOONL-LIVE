@@ -1,10 +1,10 @@
 name: zoonl_live
 description: "ZOONL LIVE — connect with people around the world."
 publish_to: 'none'
-version: 1.0.2+831
+version: 1.0.2+832
 
 environment:
-  sdk: ^3.5.0
+  sdk: ^3.6.0
 
 dependencies:
   flutter:
@@ -19,6 +19,8 @@ dependencies:
   just_audio: ^0.9.42
   image_picker: ^1.1.2
   model_viewer_plus: ^1.9.3
+  utd_media_client: ^2.12.1
+  utd_video_effects_kit: ^0.16.2
 
 dev_dependencies:
   flutter_test:
