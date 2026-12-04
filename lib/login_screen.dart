@@ -1,4 +1,6 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -30,10 +32,23 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   final _countryCode = TextEditingController(text: '+971');
+  final _imagePicker = ImagePicker();
+  XFile? _avatarFile;
+  Uint8List? _avatarBytes;
   static const List<String> _countries = [
     'United Arab Emirates', 'Pakistan', 'Saudi Arabia', 'India',
-    'United Kingdom', 'United States', 'Other',
+    'Bangladesh', 'Nepal', 'Sri Lanka', 'United Kingdom',
+    'United States', 'Canada', 'Australia', 'Germany', 'France',
+    'Turkey', 'Egypt', 'Indonesia', 'Malaysia', 'Philippines', 'Other',
   ];
+  static const Map<String, String> _dialCodes = {
+    'United Arab Emirates': '+971', 'Pakistan': '+92',
+    'Saudi Arabia': '+966', 'India': '+91', 'Bangladesh': '+880',
+    'Nepal': '+977', 'Sri Lanka': '+94', 'United Kingdom': '+44',
+    'United States': '+1', 'Canada': '+1', 'Australia': '+61',
+    'Germany': '+49', 'France': '+33', 'Turkey': '+90', 'Egypt': '+20',
+    'Indonesia': '+62', 'Malaysia': '+60', 'Philippines': '+63',
+  };
   String _country = 'United Arab Emirates';
   String? _gender;
   DateTime? _dateOfBirth;
@@ -93,7 +108,10 @@ class _LoginScreenState extends State<LoginScreen> {
           child: Text(value),
         )).toList(),
         onChanged: _loading ? null : (value) {
-          if (value != null) setState(() => _country = value);
+          if (value != null) setState(() {
+            _country = value;
+            _countryCode.text = _dialCodes[value] ?? _countryCode.text;
+          });
         },
         validator: (value) => value == null || value.isEmpty
             ? 'Country चुनें' : null,
@@ -114,6 +132,54 @@ class _LoginScreenState extends State<LoginScreen> {
       const SizedBox(height: 12),
     ],
   );
+
+
+  Future<void> _pickAvatar() async {
+    final picked = await _imagePicker.pickImage(
+      source: ImageSource.gallery, imageQuality: 86, maxWidth: 1200,
+    );
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    if (mounted) setState(() { _avatarFile = picked; _avatarBytes = bytes; });
+  }
+
+  Widget _avatarField() => Center(
+    child: InkWell(
+      onTap: _loading ? null : _pickAvatar,
+      borderRadius: BorderRadius.circular(50),
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 42,
+            backgroundColor: const Color(0xFF12384A),
+            backgroundImage: _avatarBytes == null ? null : MemoryImage(_avatarBytes!),
+            child: _avatarBytes == null
+                ? const Icon(Icons.add_a_photo_outlined, color: Color(0xFF18D6C3), size: 30)
+                : null,
+          ),
+          const SizedBox(height: 6),
+          const Text('Add profile photo (optional)', style: TextStyle(color: Colors.white70, fontSize: 12)),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _uploadAvatarIfSignedIn() async {
+    final file = _avatarFile;
+    final user = _supabase.auth.currentUser;
+    if (file == null || user == null) return;
+    final bytes = _avatarBytes ?? await file.readAsBytes();
+    final isPng = file.name.toLowerCase().endsWith('.png');
+    final ext = isPng ? 'png' : 'jpg';
+    final path = user.id + '/profile.' + ext;
+    await _supabase.storage.from('avatars').uploadBinary(
+      path, bytes,
+      fileOptions: FileOptions(upsert: true, contentType: isPng ? 'image/png' : 'image/jpeg'),
+    );
+    final url = _supabase.storage.from('avatars').getPublicUrl(path);
+    await _supabase.from('profiles').update({'avatar_url': url}).eq('id', user.id);
+    await _supabase.from('user_public_profiles').update({'avatar_url': url}).eq('user_id', user.id);
+  }
 
   Widget _dateOfBirthField() => InkWell(
     onTap: _loading ? null : _pickDateOfBirth,
@@ -180,6 +246,7 @@ class _LoginScreenState extends State<LoginScreen> {
         if (result.session == null) {
           _show('Registration सफल। पहले Email verification करें।');
         } else {
+          await _uploadAvatarIfSignedIn();
           _show('Account सफलतापूर्वक बन गया।');
           _authenticated();
         }
@@ -299,6 +366,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (!mounted) return;
+      await _uploadAvatarIfSignedIn();
       _show('Mobile Number Verification सफल हुआ।');
       _authenticated();
     } on AuthException catch (error) {
@@ -537,6 +605,9 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 12),
             _registrationDetails(),
+            const SizedBox(height: 12),
+            _avatarField(),
+            const SizedBox(height: 12),
             _dateOfBirthField(),
             const SizedBox(height: 16),
           ],
