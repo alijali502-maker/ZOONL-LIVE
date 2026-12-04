@@ -684,6 +684,14 @@ class _LoginScreenState extends State<LoginScreen> {
             _dateOfBirthField(),
             const SizedBox(height: 16),
           ],
+          if (!_register && !_countryDetecting && _detectedCountry != null)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                'Detected country: ${_detectedCountry!.name}',
+                style: const TextStyle(color: Colors.white60, fontSize: 12),
+              ),
+            ),
           Row(
             children: [
               Container(
