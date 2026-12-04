@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
+import 'owner_agency_review_screen.dart';
 
 const Color _bg = Color(0xFF080D14);
 const Color _panel = Color(0xFF17232E);
@@ -201,7 +202,13 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           ),
         ),
       ),
-      Expanded(child: selected == 0 ? _overview() : _records()),
+      Expanded(
+        child: selected == 0
+            ? _overview()
+            : selected == 2
+                ? const OwnerAgencyReviewScreen()
+                : _records(),
+      ),
     ]);
   }
 
