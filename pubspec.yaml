@@ -1,7 +1,7 @@
 name: zoonl_live
 description: "ZOONL LIVE — connect with people around the world."
 publish_to: 'none'
-version: 1.0.4+848
+version: 1.0.5+850
 
 environment:
   sdk: ^3.6.0
@@ -12,7 +12,7 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   supabase_flutter: ^2.9.0
-  livekit_client: ^2.4.9
+  livekit_client: 2.10.0
   flutter_webrtc: ^1.4.0
   flutter_dotenv: ^5.2.1
   permission_handler: ^11.3.1
