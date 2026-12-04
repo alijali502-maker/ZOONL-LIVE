@@ -726,17 +726,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
       backgroundColor: Colors.transparent,
       body: Stack(
         children: <Widget>[
-          Positioned.fill(
-            child: Image.network(
-              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/file_00000000fe5081f8b538f52cf31bbadb.png',
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) =>
-                  const ColoredBox(color: Color(0xFF080D14)),
-            ),
-          ),
-          const Positioned.fill(
-            child: ColoredBox(color: Color(0xB8000712)),
-          ),
           SafeArea(
             child: Column(
               children: <Widget>[
