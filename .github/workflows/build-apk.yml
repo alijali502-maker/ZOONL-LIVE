@@ -467,13 +467,24 @@ jobs:
           from pathlib import Path
           import re
 
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          for path in (Path("android/settings.gradle.kts"), Path("android/build.gradle.kts")):
+              if not path.exists():
+                  continue
+              lines = path.read_text().splitlines()
+              output = []
+              for line in lines:
+                  if "mavenCentral()" in line and mirror not in (output[-1] if output else ""):
+                      output.append(line[:len(line) - len(line.lstrip())] + mirror)
+                  output.append(line)
+              path.write_text("\n".join(output) + "\n")
           p = Path("android/settings.gradle.kts")
           s = p.read_text()
-          match = re.search(r"pluginManagement\s*\{", s)
+          match = re.search(r"pluginManagement\\s*\\{", s)
           if not match:
               raise SystemExit("pluginManagement block was not generated.")
           start = match.end()
-          repo_match = re.search(r"repositories\s*\{", s[start:])
+          repo_match = re.search(r"repositories\\s*\\{", s[start:])
           if not repo_match:
               raise SystemExit("pluginManagement repositories block was not generated.")
           repo_start = start + repo_match.end()
@@ -491,7 +502,9 @@ jobs:
           if additions:
               s = s[:repo_start] + "\n" + "\n".join("        " + item for item in additions) + "\n" + s[repo_start:]
               p.write_text(s)
-          print("Gradle plugin resolution repositories verified.")
+          if "maven-central.storage-download.googleapis.com/maven2" not in p.read_text():
+              raise SystemExit("Google-hosted Maven Central mirror was not configured.")
+          print("Gradle plugin and dependency repositories include the Maven Central mirror.")
           PY
 
       - name: Verify Android minimum SDK for native video filters
