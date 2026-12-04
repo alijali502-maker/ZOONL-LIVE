@@ -246,7 +246,7 @@ class _ShortVideoStudioScreenState extends State<ShortVideoStudioScreen> {
       await _db.storage.from('zoonl-shorts').upload(
         uploadedPath,
         localFile,
-        fileOptions: const FileOptions(contentType: 'video/mp4', upsert: false),
+        fileOptions: FileOptions(contentType: 'video/mp4', upsert: false),
       );
       final publicUrl = _db.storage.from('zoonl-shorts').getPublicUrl(uploadedPath);
       final beautyApplied = _beautySmoothing > 0 || _beautyWhitening > 0 || _beautyGlow > 0;
@@ -315,12 +315,14 @@ class _ShortVideoStudioScreenState extends State<ShortVideoStudioScreen> {
     final recorder = _mediaRecorder;
     if (recorder != null) unawaited(recorder.stop().then<void>((_) {}));
     final camera = _camera;
-    if (camera != null) {
-      unawaited(camera.stop().then<void>((_) {}));
-      unawaited(camera.dispose().then<void>((_) {}));
-    }
     final beauty = _beauty;
-    if (beauty != null) unawaited(beauty.destroy());
+    if (camera != null || beauty != null) {
+      unawaited(() async {
+        try { await camera?.stop(); } catch (_) {}
+        try { await camera?.dispose(); } catch (_) {}
+        try { await beauty?.destroy(); } catch (_) {}
+      }());
+    }
     final preview = _preview;
     if (preview != null) unawaited(preview.dispose());
     final path = _recordedPath;
