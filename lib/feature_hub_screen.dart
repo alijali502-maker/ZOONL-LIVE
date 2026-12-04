@@ -586,7 +586,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     final giftSendExp = (_profile['gift_send_exp'] as num?)?.toInt() ?? 0;
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         color: _gold,
         backgroundColor: _panel,
