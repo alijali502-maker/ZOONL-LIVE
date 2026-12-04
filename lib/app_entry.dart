@@ -98,7 +98,8 @@ class ZoonlAuthGate extends StatelessWidget {
             final isNewAccount = createdAt != null &&
                 DateTime.now().difference(createdAt).inDays <= 7;
             if (isNewAccount &&
-                (profileName.isEmpty || profileCountry.isEmpty ||
+                (user.userMetadata?['zoonl_profile_setup_completed'] != true ||
+                 profileName.isEmpty || profileCountry.isEmpty ||
                  profile['date_of_birth'] == null || profile['gender'] == null)) {
               return const CompleteProfileScreen();
             }
