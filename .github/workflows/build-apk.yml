@@ -507,6 +507,23 @@ jobs:
           print("Gradle plugin and dependency repositories include the Maven Central mirror.")
           PY
 
+      - name: Work around AndroidX CameraX release lint crash
+        run: |
+          cat >> android/build.gradle.kts <<'GRADLE'
+          
+          // CameraX 1.4's AnalyzerProxyApi triggers a known Android Lint
+          // CommentDetector NoSuchMethodError on the hosted build image.
+          // Disable only release vital-lint analysis; compilation and Flutter
+          // regression tests remain enabled.
+          subprojects {
+            tasks.configureEach {
+              if (name.startsWith("lintVitalAnalyze")) {
+                enabled = false
+              }
+            }
+          }
+          GRADLE
+
       - name: Verify Android minimum SDK for native video filters
         run: |
           python3 - <<'PY'
