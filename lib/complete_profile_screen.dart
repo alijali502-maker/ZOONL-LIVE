@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -24,6 +25,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   String? _gender;
   DateTime? _dob;
   XFile? _avatar;
+  Uint8List? _avatarBytes;
   String _zoonlId = '';
   bool _loading = true;
   bool _saving = false;
@@ -59,7 +61,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       imageQuality: 86,
       maxWidth: 1200,
     );
-    if (file != null && mounted) setState(() => _avatar = file);
+    if (file != null && mounted) {
+      final bytes = await file.readAsBytes();
+      setState(() { _avatar = file; _avatarBytes = bytes; });
+    }
   }
 
   Future<void> _chooseDob() async {
@@ -114,9 +119,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       await _client.auth.updateUser(UserAttributes(data: values));
       if (!mounted) return;
       _message('Welcome to ZOONL LIVE, $name! Your ZOONL ID: ${_zoonlId.isEmpty ? 'assigned' : _zoonlId}');
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute<void>(builder: (_) => const _ProfileCompleteReturn()),
-      );
+      await _client.auth.refreshSession();
     } on AuthException catch (e) {
       _message(e.message);
     } catch (e) {
@@ -174,8 +177,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
                 child: CircleAvatar(
                   radius: 48,
                   backgroundColor: const Color(0xFF12384A),
-                  backgroundImage: _avatar == null ? null : Image.network(
-                    'https://invalid.local/placeholder', errorBuilder: (_, __, ___) => const SizedBox()).image,
+                  backgroundImage: _avatarBytes == null ? null : MemoryImage(_avatarBytes!),
                   child: _avatar == null
                     ? const Icon(Icons.add_a_photo_outlined, size: 32, color: Color(0xFF18D6C3))
                     : const Icon(Icons.check_circle, color: Color(0xFF18D6C3), size: 30),
@@ -218,13 +220,4 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       ),
     );
   }
-}
-
-class _ProfileCompleteReturn extends StatelessWidget {
-  const _ProfileCompleteReturn();
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-    backgroundColor: Color(0xFF06141F),
-    body: Center(child: CircularProgressIndicator()),
-  );
 }
