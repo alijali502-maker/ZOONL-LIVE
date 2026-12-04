@@ -1,7 +1,7 @@
 name: zoonl_live
 description: "ZOONL LIVE — connect with people around the world."
 publish_to: 'none'
-version: 1.0.5+850
+version: 1.0.6+851
 
 environment:
   sdk: ^3.6.0
