@@ -315,7 +315,6 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       if (!mounted) return;
-      await _uploadAvatarIfSignedIn();
       _show('Mobile Number Verification सफल हुआ।');
       _authenticated();
     } on AuthException catch (error) {
