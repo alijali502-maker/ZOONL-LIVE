@@ -10,6 +10,7 @@ import 'package:livekit_client/livekit_client.dart'
         VideoTrack,
         VideoTrackRenderer;
 import '../camera_studio/zoonl_beauty_track_processor.dart';
+import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
