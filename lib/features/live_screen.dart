@@ -5,7 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../camera_studio/zoonl_beauty_track_processor.dart';
+import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 import '../event_control_screen.dart';
 import '../streamer_progress_screen.dart';
 import '../core/zoonl_theme.dart';
@@ -291,7 +291,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   RealtimeChannel? _channel;
   Room? _lk;
-  ZoonlBeautyTrackProcessor? _liveBeautyProcessor;
+  VideoEffectsProcessor? _liveBeautyProcessor;
   Timer? _guestPoller;
   bool _isGuest = false;
   bool _guestAudioAllowed = true;
@@ -703,38 +703,58 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
-  ZoonlBeautyTrackProcessor _createBeautyEngine() {
-    return ZoonlBeautyTrackProcessor(
-      look: _previewFilter,
-      intensity: _filterStrength,
-      smoothing: _beautySmoothing,
-      whitening: _beautyWhitening,
-      glow: _beautyGlow,
-      brightness: 0.0,
-      warmth: _beautyWarmth,
+  VideoEffectsProcessor _createBeautyEngine() {
+    return VideoEffectsProcessor.create(
+      initial: EffectsState(
+        enabled: true,
+        smoothing: _beautySmoothing,
+        whitening: _beautyWhitening,
+        glow: _beautyGlow,
+        filterIntensity: _filterStrength,
+      ),
     );
   }
 
+  String? _beautyFilterKey(String look) {
+    final candidate = switch (look) {
+      'Natural' => null,
+      'Soft Glow' => 'clean_girl',
+      'Vivid' => 'ibiza_pop',
+      'Cinema' => 'classic_cinema',
+      'Warm' => 'warm',
+      'Sunset' => 'golden_hour',
+      'Cool' => 'icy_blue',
+      'Ice' => 'icy_blue',
+      'Rose' => 'rosewood',
+      'Peach' => 'peach_soda',
+      'Mint' => 'mint',
+      'Lavender' => 'lavender',
+      'Mono' => 'noir_bw',
+      _ => null,
+    };
+    if (candidate == null) return null;
+    return VideoEffectsFilters.all.any((item) => item.key == candidate)
+        ? candidate
+        : null;
+  }
+
   Future<void> _applyBeautyLook(
-    ZoonlBeautyTrackProcessor processor,
+    VideoEffectsProcessor processor,
     String look,
     double intensity,
   ) async {
-    await processor.update(
-      look: look,
-      intensity: intensity,
-      smoothing: _beautySmoothing,
-      whitening: _beautyWhitening,
-      glow: _beautyGlow,
-      brightness: 0.0,
-      warmth: _beautyWarmth,
-    );
+    await processor.setEnabled(true);
+    await processor.setSmoothing(_beautySmoothing.clamp(0.0, 1.0));
+    await processor.setWhitening(_beautyWhitening.clamp(0.0, 1.0));
+    await processor.setGlow(_beautyGlow.clamp(0.0, 1.0));
+    await processor.setSkinToneShift(_beautyWarmth.clamp(-1.0, 1.0));
+    await processor.setFilter(_beautyFilterKey(look), intensity: intensity.clamp(0.0, 1.0));
   }
 
   Future<void> _initializePreviewCamera() async {
     if (!mounted || !_isHost || _isLive || _busy || _selectedRoomType != 'video' || _previewLoading || _preliveVideoTrack != null) return;
     setState(() { _previewLoading = true; _previewError = null; });
-    ZoonlBeautyTrackProcessor? fx;
+    VideoEffectsProcessor? fx;
     LocalVideoTrack? track;
     try {
       final permission = await Permission.camera.request();
@@ -748,6 +768,7 @@ class _LiveScreenState extends State<LiveScreen> {
       if (!mounted || _busy || _isLive || _selectedRoomType != 'video') {
         await track.dispose();
         await fx.destroy();
+          await fx.dispose();
         return;
       }
       _preliveVideoTrack = track;
@@ -772,7 +793,7 @@ class _LiveScreenState extends State<LiveScreen> {
       try { await track.stop(); } catch (_) {}
       try { await track.dispose(); } catch (_) {}
     }
-    if (fx != null) { try { await fx.destroy(); } catch (_) {} }
+    if (fx != null) { try { await fx.destroy(); await fx.dispose(); } catch (_) {} }
   }
 
   Future<void> _flipPreviewCamera() async {
@@ -1033,7 +1054,7 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
-  ZoonlBeautyTrackProcessor _createLiveBeautyProcessor() => _createBeautyEngine();
+  VideoEffectsProcessor _createLiveBeautyProcessor() => _createBeautyEngine();
 
   Future<void> _updateLiveBeautyProcessor({
     required String look,
@@ -1248,7 +1269,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final fx = _liveBeautyProcessor;
     _liveBeautyProcessor = null;
     if (fx != null) {
-      try { await fx.destroy(); } catch (_) {}
+      try { await fx.destroy(); await fx.dispose(); } catch (_) {}
     }
   }
 
@@ -2622,7 +2643,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final next = !_cameraEnabled;
     final participant = _lk?.localParticipant;
     if (participant == null) return;
-    ZoonlBeautyTrackProcessor? nextProcessor;
+    VideoEffectsProcessor? nextProcessor;
     try {
       if (next) {
         // Recreate and attach the native processor whenever the camera is
@@ -2645,7 +2666,7 @@ class _LiveScreenState extends State<LiveScreen> {
       if (mounted) setState(() => _cameraEnabled = next);
     } catch (error) {
       if (nextProcessor != null && !identical(nextProcessor, _liveBeautyProcessor)) {
-        try { await nextProcessor.destroy(); } catch (_) {}
+        try { await nextProcessor.destroy(); await nextProcessor.dispose(); } catch (_) {}
       }
       _showMessage('Camera बदल नहीं सका: ${_readable(error)}');
     }
@@ -2685,15 +2706,11 @@ class _LiveScreenState extends State<LiveScreen> {
     Future<void> applySheetPreview() async {
       final processor = _liveBeautyProcessor;
       if (processor == null) return;
-      await processor.update(
-        look: selected,
-        intensity: strength,
-        smoothing: smoothing,
-        whitening: whitening,
-        glow: glow,
-        brightness: 0.0,
-        warmth: warmth,
-      );
+      _beautySmoothing = smoothing;
+      _beautyWhitening = whitening;
+      _beautyGlow = glow;
+      _beautyWarmth = warmth;
+      await _applyBeautyLook(processor, selected, strength);
     }
     const tabs = <String>['Beauty', 'Filters', 'Makeup', 'AR'];
 
