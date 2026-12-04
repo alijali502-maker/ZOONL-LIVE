@@ -113,10 +113,14 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
         if (avatarUrl != null) 'avatar_url': avatarUrl,
       };
       await _client.from('profiles').update(values).eq('id', user.id);
-      await _client.from('user_public_profiles').update({
-        if (avatarUrl != null) 'avatar_url': avatarUrl,
-      }).eq('user_id', user.id);
-      await _client.auth.updateUser(UserAttributes(data: values));
+      if (avatarUrl != null) {
+        await _client.from('user_public_profiles').update({'avatar_url': avatarUrl})
+            .eq('user_id', user.id);
+      }
+      await _client.auth.updateUser(UserAttributes(data: {
+        ...values,
+        'zoonl_profile_setup_completed': true,
+      }));
       if (!mounted) return;
       _message('Welcome to ZOONL LIVE, $name! Your ZOONL ID: ${_zoonlId.isEmpty ? 'assigned' : _zoonlId}');
       await _client.auth.refreshSession();
