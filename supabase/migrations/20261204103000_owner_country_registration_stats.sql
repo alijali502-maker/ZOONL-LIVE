@@ -24,5 +24,5 @@ begin
 end;
 $function$;
 
-revoke all on function public.zoonl_country_registration_stats() from public;
+revoke all on function public.zoonl_country_registration_stats() from public, anon;
 grant execute on function public.zoonl_country_registration_stats() to authenticated;
