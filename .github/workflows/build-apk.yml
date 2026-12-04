@@ -1,6 +1,6 @@
 
 name: Build ZOONL LIVE APK
-# Trigger a fresh verification build for the current beauty-engine changes.
+# Trigger a fresh verification build for the current face-aware Live + Shorts pipeline.
 # Re-run after pull request was marked ready for review.
 
 on:
