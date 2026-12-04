@@ -66,7 +66,7 @@ class _RolePortalGateScreenState extends State<RolePortalGateScreen> {
   Widget build(BuildContext context) {
     final bool admin = adminPermissions.values.any((v) => v);
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Official Control Portals')),
       body: loading
           ? const Center(child: CircularProgressIndicator(color: _gold))
