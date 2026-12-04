@@ -94,13 +94,9 @@ class ZoonlAuthGate extends StatelessWidget {
             final profile = profileSnapshot.data!;
             final profileName = (profile['display_name'] ?? '').toString().trim();
             final profileCountry = (profile['country'] ?? '').toString().trim();
-            final createdAt = DateTime.tryParse(user.createdAt);
-            final isNewAccount = createdAt != null &&
-                DateTime.now().difference(createdAt).inDays <= 7;
-            if (isNewAccount &&
-                (user.userMetadata?['zoonl_profile_setup_completed'] != true ||
-                 profileName.isEmpty || profileCountry.isEmpty ||
-                 profile['date_of_birth'] == null || profile['gender'] == null)) {
+            if (user.userMetadata?['zoonl_profile_setup_completed'] == false ||
+                profileName.isEmpty || profileCountry.isEmpty ||
+                profile['date_of_birth'] == null || profile['gender'] == null) {
               return const CompleteProfileScreen();
             }
             // Owner status is checked asynchronously by the trusted
