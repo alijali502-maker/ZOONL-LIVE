@@ -1,6 +1,4 @@
-import 'dart:typed_data';
 import 'dart:ui' as ui;
-import 'package:image_picker/image_picker.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -32,9 +30,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   final _countryCode = TextEditingController(text: '+971');
-  final _imagePicker = ImagePicker();
-  XFile? _avatarFile;
-  Uint8List? _avatarBytes;
   static const List<String> _countries = [
     'United Arab Emirates', 'Pakistan', 'Saudi Arabia', 'India',
     'Bangladesh', 'Nepal', 'Sri Lanka', 'United Kingdom',
@@ -134,53 +129,6 @@ class _LoginScreenState extends State<LoginScreen> {
   );
 
 
-  Future<void> _pickAvatar() async {
-    final picked = await _imagePicker.pickImage(
-      source: ImageSource.gallery, imageQuality: 86, maxWidth: 1200,
-    );
-    if (picked == null) return;
-    final bytes = await picked.readAsBytes();
-    if (mounted) setState(() { _avatarFile = picked; _avatarBytes = bytes; });
-  }
-
-  Widget _avatarField() => Center(
-    child: InkWell(
-      onTap: _loading ? null : _pickAvatar,
-      borderRadius: BorderRadius.circular(50),
-      child: Column(
-        children: [
-          CircleAvatar(
-            radius: 42,
-            backgroundColor: const Color(0xFF12384A),
-            backgroundImage: _avatarBytes == null ? null : MemoryImage(_avatarBytes!),
-            child: _avatarBytes == null
-                ? const Icon(Icons.add_a_photo_outlined, color: Color(0xFF18D6C3), size: 30)
-                : null,
-          ),
-          const SizedBox(height: 6),
-          const Text('Add profile photo (optional)', style: TextStyle(color: Colors.white70, fontSize: 12)),
-        ],
-      ),
-    ),
-  );
-
-  Future<void> _uploadAvatarIfSignedIn() async {
-    final file = _avatarFile;
-    final user = _supabase.auth.currentUser;
-    if (file == null || user == null) return;
-    final bytes = _avatarBytes ?? await file.readAsBytes();
-    final isPng = file.name.toLowerCase().endsWith('.png');
-    final ext = isPng ? 'png' : 'jpg';
-    final path = user.id + '/profile.' + ext;
-    await _supabase.storage.from('avatars').uploadBinary(
-      path, bytes,
-      fileOptions: FileOptions(upsert: true, contentType: isPng ? 'image/png' : 'image/jpeg'),
-    );
-    final url = _supabase.storage.from('avatars').getPublicUrl(path);
-    await _supabase.from('profiles').update({'avatar_url': url}).eq('id', user.id);
-    await _supabase.from('user_public_profiles').update({'avatar_url': url}).eq('user_id', user.id);
-  }
-
   Widget _dateOfBirthField() => InkWell(
     onTap: _loading ? null : _pickDateOfBirth,
     borderRadius: BorderRadius.circular(15),
@@ -238,6 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
             'date_of_birth': _dobValue,
             'country': _country,
             'gender': _gender,
+            'zoonl_profile_setup_completed': false,
           },
         );
 
@@ -246,7 +195,6 @@ class _LoginScreenState extends State<LoginScreen> {
         if (result.session == null) {
           _show('Registration सफल। पहले Email verification करें।');
         } else {
-          await _uploadAvatarIfSignedIn();
           _show('Account सफलतापूर्वक बन गया।');
           _authenticated();
         }
@@ -315,6 +263,7 @@ class _LoginScreenState extends State<LoginScreen> {
             'date_of_birth': _dobValue,
             'country': _country,
             'gender': _gender,
+            'zoonl_profile_setup_completed': false,
           },
         },
       );
@@ -605,9 +554,6 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
             const SizedBox(height: 12),
             _registrationDetails(),
-            const SizedBox(height: 12),
-            _avatarField(),
-            const SizedBox(height: 12),
             _dateOfBirthField(),
             const SizedBox(height: 16),
           ],
