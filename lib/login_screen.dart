@@ -218,6 +218,7 @@ class _LoginScreenState extends State<LoginScreen> {
       final password = _password.text;
 
       if (_register) {
+        if (_detectedCountry == null) { _show('पहले आपका Country detect होना जरूरी है।'); return; }
         if (_name.text.trim().isEmpty || _dateOfBirth == null || _gender == null) {
           _show('Full Name, Country, Gender और Date of Birth भरें।');
           return;
@@ -230,6 +231,8 @@ class _LoginScreenState extends State<LoginScreen> {
             'display_name': _name.text.trim(),
             'date_of_birth': _dobValue,
             'country': _country,
+            'country_code': _detectedCountry!.code,
+            'calling_code': _detectedCountry!.callingCode,
             'gender': _gender,
             'zoonl_profile_setup_completed': false,
           },
@@ -285,7 +288,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _sendPhoneOtp() async {
     if (_loading) return;
 
-    if (_detectedCountry == null) { _show('पहले आपका Country detect होना जरूरी है।'); return; }\n    if (_register && (_name.text.trim().isEmpty || _dateOfBirth == null || _gender == null)) {
+    if (_detectedCountry == null) { _show('पहले आपका Country detect होना जरूरी है।'); return; }
+    if (_register && (_name.text.trim().isEmpty || _dateOfBirth == null || _gender == null)) {
       _show('Full Name, Country, Gender और Date of Birth भरें।');
       return;
     }
@@ -307,6 +311,8 @@ class _LoginScreenState extends State<LoginScreen> {
             'display_name': _name.text.trim(),
             'date_of_birth': _dobValue,
             'country': _country,
+            'country_code': _detectedCountry!.code,
+            'calling_code': _detectedCountry!.callingCode,
             'gender': _gender,
             'zoonl_profile_setup_completed': false,
           },
