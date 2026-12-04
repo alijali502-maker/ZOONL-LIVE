@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'services/country_detection_service.dart';
 
 class CompleteProfileScreen extends StatefulWidget {
   const CompleteProfileScreen({super.key});
@@ -14,14 +15,10 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   final _name = TextEditingController();
   final _picker = ImagePicker();
   final _client = Supabase.instance.client;
-  static const _countries = <String>[
-    'United Arab Emirates', 'Pakistan', 'Saudi Arabia', 'India',
-    'Bangladesh', 'Nepal', 'Sri Lanka', 'United Kingdom',
-    'United States', 'Canada', 'Australia', 'Germany', 'France',
-    'Turkey', 'Egypt', 'Indonesia', 'Malaysia', 'Philippines',
-    'Other',
-  ];
   String? _country;
+  String? _countryCode;
+  String? _callingCode;
+  String? _countryError;
   String? _gender;
   DateTime? _dob;
   XFile? _avatar;
@@ -41,8 +38,28 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
     if (user == null) return;
     final metadata = user.userMetadata ?? <String, dynamic>{};
     _name.text = (metadata['display_name'] ?? metadata['full_name'] ?? metadata['name'] ?? '').toString();
-    final country = (metadata['country'] ?? '').toString();
-    if (_countries.contains(country)) _country = country;
+    try {
+      final profile = await _client.from('profiles')
+          .select('country,country_code,calling_code')
+          .eq('id', user.id).maybeSingle();
+      _country = (profile?['country'] ?? metadata['country'] ?? '').toString().trim();
+      _countryCode = (profile?['country_code'] ?? metadata['country_code'])?.toString();
+      _callingCode = (profile?['calling_code'] ?? metadata['calling_code'])?.toString();
+    } catch (_) {
+      _country = (metadata['country'] ?? '').toString().trim();
+      _countryCode = metadata['country_code']?.toString();
+      _callingCode = metadata['calling_code']?.toString();
+    }
+    if (_country == null || _country!.isEmpty) {
+      try {
+        final detected = await CountryDetectionService.detect();
+        _country = detected.name;
+        _countryCode = detected.code;
+        _callingCode = detected.callingCode;
+      } catch (error) {
+        _countryError = error.toString();
+      }
+    }
     final gender = (metadata['gender'] ?? '').toString();
     if (gender == 'Male' || gender == 'Female') _gender = gender;
     final dob = DateTime.tryParse((metadata['date_of_birth'] ?? '').toString());
@@ -82,7 +99,7 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
   Future<void> _continue() async {
     final name = _name.text.trim();
     final dob = _dob;
-    if (name.isEmpty || _country == null || _gender == null || dob == null) {
+    if (name.isEmpty || _country == null || _country!.isEmpty || _gender == null || dob == null) {
       _message('Name, Country, Gender और Date of Birth भरें।');
       return;
     }
@@ -108,6 +125,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       final values = <String, dynamic>{
         'display_name': name,
         'country': _country,
+        if (_countryCode != null) 'country_code': _countryCode,
+        if (_callingCode != null) 'calling_code': _callingCode,
         'gender': _gender,
         'date_of_birth': '${dob.year.toString().padLeft(4, '0')}-${dob.month.toString().padLeft(2, '0')}-${dob.day.toString().padLeft(2, '0')}',
         if (avatarUrl != null) 'avatar_url': avatarUrl,
@@ -120,6 +139,8 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
       await _client.auth.updateUser(UserAttributes(data: {
         ...values,
         'zoonl_profile_setup_completed': true,
+        if (_countryCode != null) 'country_code': _countryCode,
+        if (_callingCode != null) 'calling_code': _callingCode,
       }));
       if (!mounted) return;
       _message('Welcome to ZOONL LIVE, $name! Your ZOONL ID: ${_zoonlId.isEmpty ? 'assigned' : _zoonlId}');
@@ -194,12 +215,42 @@ class _CompleteProfileScreenState extends State<CompleteProfileScreen> {
             TextField(controller: _name, style: const TextStyle(color: Colors.white), textCapitalization: TextCapitalization.words,
               decoration: _decoration('Full Name', Icons.person_outline)),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              value: _country, dropdownColor: const Color(0xFF0D2635),
-              style: const TextStyle(color: Colors.white), decoration: _decoration('Country', Icons.public),
-              items: _countries.map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-              onChanged: _saving ? null : (v) => setState(() => _country = v),
+            InputDecorator(
+              decoration: _decoration('Detected Country (locked)', Icons.public),
+              child: Row(
+                children: [
+                  Expanded(child: Text(
+                    _country ?? (_countryError == null ? 'Detecting…' : 'Country unavailable'),
+                    style: const TextStyle(color: Colors.white),
+                  )),
+                  if (_countryCode != null)
+                    Text(_countryCode!, style: const TextStyle(color: Colors.white60)),
+                  if (_countryError != null)
+                    IconButton(
+                      onPressed: _saving ? null : () async {
+                        setState(() => _countryError = null);
+                        try {
+                          final detected = await CountryDetectionService.detect();
+                          if (!mounted) return;
+                          setState(() {
+                            _country = detected.name;
+                            _countryCode = detected.code;
+                            _callingCode = detected.callingCode;
+                          });
+                        } catch (error) {
+                          if (mounted) setState(() => _countryError = error.toString());
+                        }
+                      },
+                      icon: const Icon(Icons.refresh, color: Color(0xFF18D6C3)),
+                    ),
+                ],
+              ),
             ),
+            if (_countryError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(_countryError!, style: const TextStyle(color: Colors.orangeAccent, fontSize: 11)),
+              ),
             const SizedBox(height: 14),
             DropdownButtonFormField<String>(
               value: _gender, dropdownColor: const Color(0xFF0D2635),
