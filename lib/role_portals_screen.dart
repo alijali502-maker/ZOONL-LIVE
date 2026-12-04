@@ -132,6 +132,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   final TextEditingController search = TextEditingController();
   final TextEditingController moderatorZoonlId = TextEditingController();
   bool moderatorBusy = false;
+  late Future<List<Map<String, dynamic>>> _countryStatsFuture;
 
   static const List<_PortalSection> sections = [
     _PortalSection('Overview', Icons.dashboard_outlined),
@@ -164,6 +165,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   @override
   void initState() {
     super.initState();
+    _countryStatsFuture = _fetchCountryStats();
     _loadRecords();
   }
 
@@ -173,6 +175,74 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     moderatorZoonlId.dispose();
     super.dispose();
   }
+
+  Future<List<Map<String, dynamic>>> _fetchCountryStats() async {
+    final data = await Backend.client.rpc('zoonl_country_registration_stats');
+    return (data as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
+
+  Widget _countryRegistrationStats() => Card(
+    color: _panel,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(16),
+      side: BorderSide(color: _teal.withOpacity(.35)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.all(14),
+      child: FutureBuilder<List<Map<String, dynamic>>>(
+        future: _countryStatsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const LinearProgressIndicator(color: _gold);
+          }
+          if (snapshot.hasError) {
+            return Text('Country statistics unavailable: ${snapshot.error}',
+              style: const TextStyle(color: Color(0xFFE47777), fontSize: 12));
+          }
+          final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                const Icon(Icons.public, color: _teal, size: 20),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('REGISTRATIONS BY COUNTRY',
+                  style: TextStyle(color: _teal, fontWeight: FontWeight.w900, fontSize: 12))),
+                IconButton(
+                  tooltip: 'Refresh country statistics',
+                  onPressed: () => setState(() => _countryStatsFuture = _fetchCountryStats()),
+                  icon: const Icon(Icons.refresh, color: _gold),
+                ),
+              ]),
+              const SizedBox(height: 6),
+              if (rows.isEmpty)
+                const Text('No country records yet.', style: TextStyle(color: _muted, fontSize: 12))
+              else
+                for (final row in rows.take(10))
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 5),
+                    child: Row(children: [
+                      Expanded(child: Text(
+                        '${row['country']} (${row['country_code']})',
+                        style: const TextStyle(color: Colors.white, fontSize: 12),
+                      )),
+                      Text(
+                        '${row['user_count']} users',
+                        style: const TextStyle(color: _gold, fontWeight: FontWeight.w800, fontSize: 12),
+                      ),
+                    ]),
+                  ),
+              if (rows.length > 10)
+                Text('Showing top 10 of ${rows.length} countries.',
+                  style: const TextStyle(color: _muted, fontSize: 10)),
+            ],
+          );
+        },
+      ),
+    ),
+  );
 
   Future<void> _loadRecords() async {
     if (selected == 0) {
@@ -227,6 +297,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     padding: const EdgeInsets.all(16),
     children: [
       _portalCard('PLATFORM AUTHORITY', 'Owner authority is verified through the Supabase is_zoonl_owner() function. Public ID alone never grants access.', Icons.verified_user),
+      const SizedBox(height: 12),
+      _countryRegistrationStats(),
       const SizedBox(height: 12),
       _portalGrid([
         ('Admin Registry', 'Permission rows', Icons.admin_panel_settings),
