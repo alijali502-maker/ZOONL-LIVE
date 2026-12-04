@@ -35,7 +35,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: 3.38.5
 
       - name: Check Flutter
         run: flutter doctor -v
@@ -140,17 +140,17 @@ jobs:
           EOF
 
       - name: Build release APK
-        run: flutter build apk --release -t lib/app_entry.dart --build-name=1.0.5 --build-number=850
+        run: flutter build apk --release -t lib/app_entry.dart --build-name=1.0.6 --build-number=851
 
       - name: Give APK an explicit versioned filename
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/ZOONL-LIVE-v1.0.5-850.apk
+          cp build/app/outputs/flutter-apk/app-release.apk dist/ZOONL-LIVE-v1.0.6-851.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZOONL-LIVE-v1.0.5-850
-          path: dist/ZOONL-LIVE-v1.0.5-850.apk
+          name: ZOONL-LIVE-v1.0.6-851
+          path: dist/ZOONL-LIVE-v1.0.6-851.apk
           if-no-files-found: error
           retention-days: 7
