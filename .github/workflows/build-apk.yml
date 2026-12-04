@@ -140,12 +140,17 @@ jobs:
           EOF
 
       - name: Build release APK
-        run: flutter build apk --release -t lib/app_entry.dart
+        run: flutter build apk --release -t lib/app_entry.dart --build-name=1.0.4 --build-number=848
+
+      - name: Give APK an explicit versioned filename
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/ZOONL-LIVE-v1.0.4-848.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: zoonl-live-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: ZOONL-LIVE-v1.0.4-848
+          path: dist/ZOONL-LIVE-v1.0.4-848.apk
           if-no-files-found: error
           retention-days: 7
