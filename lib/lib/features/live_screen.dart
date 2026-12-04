@@ -2,7 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:livekit_client/livekit_client.dart'
-    show Room, RoomOptions, VideoTrack, VideoTrackRenderer;
+    show
+        CameraCaptureOptions,
+        CameraPosition,
+        Room,
+        RoomOptions,
+        VideoTrack,
+        VideoTrackRenderer;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -215,7 +221,21 @@ class _LiveScreenState extends State<LiveScreen> {
     if (_isHost) {
       await room.localParticipant?.setMicrophoneEnabled(true);
       if (_selectedRoomType == 'video') {
-        await room.localParticipant?.setCameraEnabled(true);
+        try {
+          await room.localParticipant?.setCameraEnabled(
+            true,
+            cameraCaptureOptions: const CameraCaptureOptions(
+              cameraPosition: CameraPosition.front,
+              maxFrameRate: 24,
+            ),
+          );
+          _cameraEnabled = true;
+        } catch (error) {
+          _cameraEnabled = false;
+          _showMessage(
+            'Live room connected, but camera did not start: ${_readable(error)}',
+          );
+        }
       }
     }
   }
@@ -430,7 +450,13 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<void> _toggleCamera() async {
     final next = !_cameraEnabled;
     try {
-      await _lk?.localParticipant?.setCameraEnabled(next);
+      await _lk?.localParticipant?.setCameraEnabled(
+        next,
+        cameraCaptureOptions: const CameraCaptureOptions(
+          cameraPosition: CameraPosition.front,
+          maxFrameRate: 24,
+        ),
+      );
       if (mounted) setState(() => _cameraEnabled = next);
     } catch (error) {
       _showMessage('Camera बदल नहीं सका: ${_readable(error)}');
