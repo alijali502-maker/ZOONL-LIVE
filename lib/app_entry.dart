@@ -400,7 +400,7 @@ class ZoonlAuthGate extends StatelessWidget {
 
   static const String _profileColumns =
       'id, username, display_name, avatar_url, profile_background_url, country, '
-      'language, bio, is_verified, user_level';
+      'language, bio, is_verified, user_level, gender, date_of_birth';
 
   Future<Map<String, dynamic>?> _loadProfile(
     String authUserId,
