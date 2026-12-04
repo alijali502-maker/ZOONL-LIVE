@@ -123,7 +123,7 @@ class SettingsCenterScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF080D14),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
         title: const Text('Settings Center'),
       ),
