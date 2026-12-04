@@ -672,7 +672,7 @@ class _LoginScreenState extends State<LoginScreen> {
             errorBuilder: (context, error, stackTrace) =>
                 const ColoredBox(color: Color(0xFF080D14)),
           ),
-          const ColoredBox(color: Color(0xA6000712)),
+          const ColoredBox(color: Color(0x55000712)),
           SafeArea(
           child: Center(
             child: SingleChildScrollView(
