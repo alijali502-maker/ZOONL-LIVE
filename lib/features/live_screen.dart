@@ -281,7 +281,6 @@ class _LiveScreenState extends State<LiveScreen> {
   double _beautySmoothing = 0.55;
   double _beautyWhitening = 0.45;
   double _beautyGlow = 0.15;
-  double _beautyBrightness = 0.0;
   double _beautyWarmth = 0.0;
   final ImagePicker _roomPosterPicker = ImagePicker();
   XFile? _roomPosterFile;
@@ -420,7 +419,7 @@ class _LiveScreenState extends State<LiveScreen> {
         builder: (dialogContext) => AlertDialog(
           backgroundColor: ZoonlTheme.surface,
           title: Text('Unlock ${selectedTheme['theme_name']}',
-              style: const TextStyle(color: ZoonlTheme.primary)),
+              style: const TextStyle(color: ZoonlTheme.champagne)),
           content: Text('Unlock this animated audio background for $price coins?',
               style: const TextStyle(color: Colors.white70)),
           actions: [
@@ -796,13 +795,12 @@ class _LiveScreenState extends State<LiveScreen> {
     final sat = preset.saturation;
     final contrast = 1 + (preset.contrast - 1) * strength;
     final saturation = 1 + (sat - 1) * strength;
-    final beautyLift = _beautyBrightness.clamp(-1.0, 1.0) * strength * 34.0;
     final beautyGlow = _beautyGlow.clamp(0.0, 1.0) * strength * 5.0;
     final beautyWarmth = _beautyWarmth.clamp(-1.0, 1.0) * strength * 18.0;
     final red = (preset.red * strength) + 128 * (1 - contrast) +
-        preset.brightness * strength + beautyLift + beautyGlow + beautyWarmth;
+        preset.brightness * strength + beautyGlow + beautyWarmth;
     final green = (preset.green * strength) + 128 * (1 - contrast) +
-        preset.brightness * strength + beautyLift + beautyGlow;
+        preset.brightness * strength + beautyGlow;
     final blue = (preset.blue * strength) + 128 * (1 - contrast) +
         preset.brightness * strength + beautyLift + beautyGlow - beautyWarmth;
     final matrix = <double>[
@@ -1086,7 +1084,6 @@ class _LiveScreenState extends State<LiveScreen> {
       smoothing: _beautySmoothing,
       whitening: _beautyWhitening,
       glow: _beautyGlow,
-      brightness: _beautyBrightness,
       warmth: _beautyWarmth,
     );
   }
@@ -1101,7 +1098,6 @@ class _LiveScreenState extends State<LiveScreen> {
       smoothing: _beautySmoothing,
       whitening: _beautyWhitening,
       glow: _beautyGlow,
-      brightness: _beautyBrightness,
       warmth: _beautyWarmth,
     );
   }
@@ -1307,7 +1303,11 @@ class _LiveScreenState extends State<LiveScreen> {
       await room.disconnect();
     } catch (_) {}
     room.dispose();
+    final processor = _liveBeautyProcessor;
     _liveBeautyProcessor = null;
+    if (processor != null) {
+      try { await processor.dispose(); } catch (_) {}
+    }
   }
 
   VideoTrack? _activeVideoTrack() {
@@ -1899,7 +1899,7 @@ class _LiveScreenState extends State<LiveScreen> {
               style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900)),
           ),
           ListTile(
-            leading: const Icon(Icons.timer, color: ZoonlTheme.primary),
+            leading: const Icon(Icons.timer, color: ZoonlTheme.champagne),
             title: const Text('Mute for 1 hour'),
             onTap: () => Navigator.pop(sheetContext, 60),
           ),
@@ -2754,7 +2754,6 @@ class _LiveScreenState extends State<LiveScreen> {
     var smoothing = _beautySmoothing;
     var whitening = _beautyWhitening;
     var glow = _beautyGlow;
-    var brightness = _beautyBrightness;
     var warmth = _beautyWarmth;
     var tab = 'Filters';
     var saving = false;
@@ -2776,7 +2775,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   const Expanded(child: Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900))),
                   Switch(value: selected != 'Natural' || smoothing > 0 || whitening > 0 || glow > 0,
                     onChanged: saving ? null : (v) => setSheetState(() {
-                      if (!v) { selected='Natural'; strength=0; smoothing=0; whitening=0; glow=0; brightness=0; warmth=0; }
+                      if (!v) { selected='Natural'; strength=0; smoothing=0; whitening=0; glow=0; warmth=0; }
                       else { selected='Natural'; strength=.65; smoothing=.25; whitening=.45; glow=.2; }
                     })),
                 ]),
@@ -2814,7 +2813,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 ),
                 const SizedBox(height: 10),
                 Wrap(spacing: 6, children: tabs.map((item) => ChoiceChip(
-                  label: Text(item), selected: tab == item, selectedColor: ZoonlTheme.primary,
+                  label: Text(item), selected: tab == item, selectedColor: ZoonlTheme.champagne,
                   backgroundColor: const Color(0xFF21152F),
                   labelStyle: TextStyle(color: tab == item ? Colors.white : Colors.white70),
                   onSelected: saving ? null : (_) => setSheetState(() => tab = item),
@@ -2864,7 +2863,6 @@ class _LiveScreenState extends State<LiveScreen> {
                         _beautySliderRow('Skin Smoothing', smoothing, (v) => setSheetState(() => smoothing=v), Icons.face_retouching_natural),
                         _beautySliderRow('Skin Whitening', whitening, (v) => setSheetState(() => whitening=v), Icons.wb_sunny_outlined),
                         _beautySliderRow('Skin Glow', (v) => setSheetState(() => glow=v), Icons.water_drop),
-                        _beautySliderRow('Brightness', (brightness+1)/2, (v) => setSheetState(() => brightness=v*2-1), Icons.wb_sunny),
                         _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
                         _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
                         const Text('Live face detection now keeps skin smoothing and skin brightening inside the detected face area. AR masks and virtual makeup are separate features and are not active yet.',
@@ -2882,7 +2880,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () => setSheetState(() {
-                    selected='Natural'; strength=.35; smoothing=.15; whitening=.45; glow=.15; brightness=0; warmth=0;
+                    selected='Natural'; strength=.35; smoothing=.15; whitening=.45; glow=.15; warmth=0;
                   }), icon: const Icon(Icons.refresh), label: const Text('RESET'))),
                   const SizedBox(width: 8),
                   Expanded(child: FilledButton.icon(
@@ -2897,7 +2895,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         }
                         if (mounted) setState(() {
                           _previewFilter=selected; _filterStrength=strength; _beautySmoothing=smoothing;
-                          _beautyWhitening=whitening; _beautyGlow=glow; _beautyBrightness=brightness; _beautyWarmth=warmth; _filterConfirmed=true;
+                          _beautyWhitening=whitening; _beautyGlow=glow; _beautyWarmth=warmth; _filterConfirmed=true;
                         });
                         if (liveNow) await _updateLiveBeautyProcessor(look: selected, strength: strength);
                         if (sheetContext.mounted) Navigator.of(sheetContext).pop();
@@ -3102,7 +3100,7 @@ class _LiveScreenState extends State<LiveScreen> {
       decoration: BoxDecoration(
         color: const Color(0xFF1B2844),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: ZoonlTheme.primary),
+        border: Border.all(color: ZoonlTheme.champagne),
       ),
       child: Stack(
         fit: StackFit.expand,

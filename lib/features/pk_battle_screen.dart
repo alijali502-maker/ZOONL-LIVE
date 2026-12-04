@@ -258,9 +258,9 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF100B18),
+      backgroundColor: Colors.transparent,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF1B1225),
+        backgroundColor: Colors.transparent,
         title: const Text(
           'ZOONL PK BATTLE',
           style: TextStyle(

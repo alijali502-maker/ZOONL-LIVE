@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: zoonl-live-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build Android APK
@@ -96,11 +100,31 @@ jobs:
           print("Model Viewer Android minSdk configured.")
           PY
 
+      - name: Exclude duplicate LiveKit and UTD noise AAR
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/build.gradle.kts")
+          s = p.read_text()
+          marker = 'exclude(group = "io.livekit", module = "noise")'
+          if marker not in s:
+              s += "\nconfigurations.configureEach {\n    " + marker + "\n}\n"
+          p.write_text(s)
+          print("Kept one byte-identical noise AAR to avoid duplicate Android classes.")
+          PY
+
       - name: Clean project
         run: flutter clean
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Analyze Flutter sources
+        run: flutter analyze --no-pub
+
+      - name: Run Flutter tests
+        run: flutter test --no-pub
 
       - name: Configure Gradle lint
         run: |

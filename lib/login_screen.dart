@@ -662,7 +662,7 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF080D14),
+      backgroundColor: Colors.transparent,
       body: Stack(
         fit: StackFit.expand,
         children: [
@@ -670,7 +670,7 @@ class _LoginScreenState extends State<LoginScreen> {
             'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392853837.jpg',
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) =>
-                const ColoredBox(color: Color(0xFF080D14)),
+                const SizedBox.shrink(),
           ),
           const ColoredBox(color: Color(0x55000712)),
           SafeArea(

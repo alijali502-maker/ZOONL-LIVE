@@ -388,7 +388,7 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: _bg,
+    backgroundColor: Colors.transparent,
     appBar: AppBar(title: const Text('Agency & Creator Portal')),
     body: ListView(padding: const EdgeInsets.all(16), children: [
       _portalHeader('OFFICIAL AGENCY CENTER', 'STREAMER • TOP-UP • COMBINED AGENCY', Icons.business_center),
