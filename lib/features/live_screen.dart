@@ -2645,7 +2645,7 @@ class _LiveScreenState extends State<LiveScreen> {
       if (mounted) setState(() => _cameraEnabled = next);
     } catch (error) {
       if (nextProcessor != null && !identical(nextProcessor, _liveBeautyProcessor)) {
-        try { await nextProcessor.destroy(); await nextProcessor.dispose(); } catch (_) {}
+        try { await nextProcessor.destroy(); } catch (_) {}
       }
       _showMessage('Camera बदल नहीं सका: ${_readable(error)}');
     }
