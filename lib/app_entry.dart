@@ -150,7 +150,7 @@ class ZoonlAuthGate extends StatelessWidget {
                       'isOwner': isOwner,
                       'trustedRole': isOwner ? 'OWNER' : 'USER',
                       'isVerifiedStreamer': profile['is_verified'] == true,
-                      'level': profile['user_level'] ?? 1,
+                      'level': profile['wealth_level'] ?? 1,
                       'coins': (home.wallet['coins'] as num?)?.toInt() ?? 0,
                       'diamonds': (home.wallet['diamonds'] as num?)?.toInt() ?? 0,
                       'sentCoins': 0,
@@ -245,7 +245,7 @@ class ZoonlAuthGate extends StatelessWidget {
 
   static const String _profileColumns =
       'id, username, display_name, avatar_url, country, '
-      'language, bio, is_verified, user_level';
+      'language, bio, is_verified, user_level, wealth_level';
 
   String _newZoonlId() {
     // Numeric public ID only. This value never grants Owner/Admin access.
