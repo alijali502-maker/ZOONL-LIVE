@@ -355,13 +355,17 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
           const SizedBox(height: 10),
 
-          // Original graphical logo, drawn directly in Flutter.
           SizedBox(
             height: 225,
             width: double.infinity,
-            child: CustomPaint(
-              painter: ZoonlLogoPainter(),
-              child: const SizedBox.expand(),
+            child: Image.network(
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392828749.jpg',
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => const Icon(
+                Icons.live_tv_rounded,
+                color: Color(0xFFFFD982),
+                size: 92,
+              ),
             ),
           ),
 
@@ -659,19 +663,17 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF080D14),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFF17232E),
-              Color(0xFF080D14),
-              Color(0xFF080D14),
-            ],
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.network(
+            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392853837.jpg',
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) =>
+                const ColoredBox(color: Color(0xFF080D14)),
           ),
-        ),
-        child: SafeArea(
+          const ColoredBox(color: Color(0xA6000712)),
+          SafeArea(
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(22),
@@ -782,7 +784,8 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
           ),
-        ),
+          ),
+        ],
       ),
     );
   }
