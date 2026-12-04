@@ -6,6 +6,7 @@ import 'core/app_config.dart';
 import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'login_screen.dart';
+import 'complete_profile_screen.dart';
 import 'main.dart' as zoonl;
 
 Future<void> main() async {
@@ -91,6 +92,16 @@ class ZoonlAuthGate extends StatelessWidget {
             }
 
             final profile = profileSnapshot.data!;
+            final profileName = (profile['display_name'] ?? '').toString().trim();
+            final profileCountry = (profile['country'] ?? '').toString().trim();
+            final createdAt = DateTime.tryParse(user.createdAt);
+            final isNewAccount = createdAt != null &&
+                DateTime.now().difference(createdAt).inDays <= 7;
+            if (isNewAccount &&
+                (profileName.isEmpty || profileCountry.isEmpty ||
+                 profile['date_of_birth'] == null || profile['gender'] == null)) {
+              return const CompleteProfileScreen();
+            }
             // Owner status is checked asynchronously by the trusted
             // Supabase function. Never grant Owner from a client-editable ID.
             return FutureBuilder<bool>(
@@ -404,7 +415,9 @@ class ZoonlAuthGate extends StatelessWidget {
 
     if (profile == null) {
       final metadataName =
-          Backend.currentUser?.userMetadata?['display_name']?.toString() ?? '';
+          Backend.currentUser?.userMetadata?['display_name']?.toString() ??
+          Backend.currentUser?.userMetadata?['full_name']?.toString() ??
+          Backend.currentUser?.userMetadata?['name']?.toString() ?? '';
       try {
         profile = await client
             .from('profiles')
