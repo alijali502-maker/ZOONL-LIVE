@@ -51,6 +51,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   bool _loading = true;
   bool _canHost = false;
   bool _canSeeAdminPortal = false;
+  int _registrationCount = 0;
   String? _officialAdminId;
   String? _officialAdminRole;
   String? _error;
@@ -140,6 +141,20 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           .maybeSingle();
 
       final owner = await Backend.isZoonlOwner();
+      var registrationCount = 0;
+      if (owner) {
+        try {
+          final stats = await Backend.client.rpc('zoonl_country_registration_stats');
+          if (stats is List) {
+            for (final row in stats) {
+              final item = _map(row);
+              registrationCount += (item['user_count'] as num?)?.toInt() ?? 0;
+            }
+          }
+        } catch (_) {
+          // Registration totals are owner-only optional dashboard data.
+        }
+      }
       var canSeeAdminPortal = owner;
       String? officialAdminId;
       String? officialAdminRole;
@@ -246,6 +261,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         };
         _canHost = owner || profile?['is_verified'] == true;
         _canSeeAdminPortal = canSeeAdminPortal;
+        _registrationCount = registrationCount;
         _officialAdminId = officialAdminId;
         _officialAdminRole = officialAdminRole;
         _rooms = _rows(roomsRaw);
@@ -811,6 +827,34 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                       ),
                     ],
                   ),
+                  if (_canSeeAdminPortal) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                      decoration: BoxDecoration(
+                        color: _panelRaised,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: _gold.withValues(alpha: .55)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.groups_rounded, color: _gold, size: 22),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'TOTAL REGISTERED USERS',
+                              style: TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .7),
+                            ),
+                          ),
+                          Text(
+                            _registrationCount.toString(),
+                            style: const TextStyle(color: _gold, fontSize: 20, fontWeight: FontWeight.w900),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 15),
                   Row(
                     children: [
