@@ -226,8 +226,42 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final pickedReceipt = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
     if (pickedReceipt == null) { _message('Select your payment receipt to continue.'); return; }
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Text('Top up • ${channel['label'] ?? 'Payment'}'),
+      title: Row(
+        children: [
+          const Icon(Icons.monetization_on_rounded,
+              color: Color(0xFFE3A92F), size: 27),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text('COIN TOP UP • ${channel['label'] ?? 'Payment'}'),
+          ),
+        ],
+      ),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFFF3C4),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE3B54D)),
+          ),
+          child: const Row(
+            children: [
+              Icon(Icons.monetization_on_rounded,
+                  color: Color(0xFF9A6410), size: 30),
+              SizedBox(width: 9),
+              Expanded(
+                child: Text('ZOONL COINS',
+                    style: TextStyle(
+                      color: Color(0xFF80520D),
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .8,
+                    )),
+              ),
+            ],
+          ),
+        ),
         Text('${channel['payment_method'] ?? ''}\n${channel['account_name'] ?? ''}\n${channel['account_number'] ?? ''}\n${channel['instructions'] ?? ''}'),
         TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount USD')),
         TextField(controller: reference, decoration: const InputDecoration(labelText: 'Payment reference')),
@@ -369,9 +403,26 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EarningsScreen())),
       )),
       const SizedBox(height: 12),
-      _section('TOP UP'),
+      Row(
+        children: const [
+          Icon(Icons.monetization_on_rounded,
+              color: Color(0xFFFFC94A), size: 22),
+          SizedBox(width: 7),
+          Text('COIN TOP UP',
+              style: TextStyle(
+                color: Color(0xFFBFA8F2),
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              )),
+        ],
+      ),
       if (channels.isEmpty) const Text('No active top-up channels are configured.', style: TextStyle(color: Colors.white70))
       else ...channels.map((c) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
+        leading: const CircleAvatar(
+          backgroundColor: Color(0xFFFFE7A1),
+          child: Icon(Icons.monetization_on_rounded,
+              color: Color(0xFF9A6410)),
+        ),
         title: Text(c['label'].toString(), style: const TextStyle(color: ZoonlTheme.textPrimary)),
         subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
         trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne), onTap: () => _topUp(c)))),
@@ -478,12 +529,66 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     Text(label, style: const TextStyle(color: Colors.white70)),
   ]);
   Widget _balanceCard(String label, dynamic value, Color color) => Container(
-    padding: const EdgeInsets.all(16), decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(18), color: color.withOpacity(.16), border: Border.all(color: color)),
-    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-      Text(value.toString(), style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 24, fontWeight: FontWeight.bold)),
-    ]));
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(18),
+      gradient: const LinearGradient(
+        colors: [Color(0xFFFFF3C4), Color(0xFFFFD978), Color(0xFFFFE9A6)],
+      ),
+      border: Border.all(color: const Color(0xFFD69A28), width: 1.2),
+      boxShadow: const [
+        BoxShadow(color: Color(0x337B5812), blurRadius: 12, offset: Offset(0, 4)),
+      ],
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 46,
+          height: 46,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(
+              colors: [Color(0xFFFFF9D8), Color(0xFFE6A82E)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            border: Border.all(color: const Color(0xFFB87913), width: 1.4),
+          ),
+          child: const Icon(Icons.monetization_on_rounded,
+              color: Color(0xFF8A570B), size: 31),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('$label BALANCE',
+                  style: const TextStyle(
+                    color: Color(0xFF80520D),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1,
+                  )),
+              const SizedBox(height: 2),
+              Text(value.toString(),
+                  style: const TextStyle(
+                    color: Color(0xFF49300C),
+                    fontSize: 25,
+                    fontWeight: FontWeight.w900,
+                  )),
+            ],
+          ),
+        ),
+        const Text('COINS',
+            style: TextStyle(
+              color: Color(0xFF80520D),
+              fontSize: 11,
+              fontWeight: FontWeight.w900,
+            )),
+      ],
+    ),
+  );
   Widget _section(String title) => Padding(padding: const EdgeInsets.symmetric(vertical: 10),
     child: Text(title, style: const TextStyle(color: Color(0xFFBFA8F2), fontSize: 15, fontWeight: FontWeight.bold)));
 }
@@ -689,9 +794,10 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
                                     onPressed: busy || equipped ? null : () => _itemAction(item),
                                     child: Text(equipped ? 'Equipped' : 'Equip'),
                                   )
-                                : FilledButton(
+                                : FilledButton.icon(
                                     onPressed: busy ? null : () => _itemAction(item),
-                                    child: Text('${item['coin_price'] ?? 0} Coins'),
+                                    icon: const Icon(Icons.monetization_on_rounded),
+                                    label: Text('${item['coin_price'] ?? 0}'),
                                   ),
                           ),
                         ]),
