@@ -1092,7 +1092,9 @@ class _LiveScreenState extends State<LiveScreen> {
     required String look,
     required double strength,
   }) async {
-    await _liveBeautyProcessor?.update(
+    final processor = _liveBeautyProcessor;
+    if (processor == null) return;
+    await processor.update(
       look: look,
       intensity: strength,
       smoothing: _beautySmoothing,
@@ -1100,6 +1102,9 @@ class _LiveScreenState extends State<LiveScreen> {
       glow: _beautyGlow,
       warmth: _beautyWarmth,
     );
+    if (!processor.hasActiveProcessedTrack && processor.diagnostic != null) {
+      _showMessage('Beauty update failed: ${processor.diagnostic}');
+    }
   }
 
   // ---------- LiveKit (video + audio) ----------
@@ -1156,6 +1161,13 @@ class _LiveScreenState extends State<LiveScreen> {
             processor: beautyProcessor,
           ),
         );
+        if (_guestVideoAllowed && _cameraEnabled &&
+            !beautyProcessor.hasActiveProcessedTrack) {
+          final reason = beautyProcessor.diagnostic ??
+              'The native processor returned no processed camera track.';
+          debugPrint('ZOONL_BEAUTY: $reason');
+          _showMessage('Beauty processing is not active: $reason');
+        }
       }
     }
   }
