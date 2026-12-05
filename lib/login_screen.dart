@@ -454,7 +454,7 @@ class _LoginScreenState extends State<LoginScreen> {
             height: 225,
             width: double.infinity,
             child: Image.network(
-              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392828749.jpg',
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/ZOONL%20Streaming%20Logo_20261122_110907_0001.png',
               fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) => const Icon(
                 Icons.live_tv_rounded,
