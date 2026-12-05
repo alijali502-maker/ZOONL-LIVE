@@ -96,6 +96,18 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
 
   Future<void> _friendRequest(String target) async {
     try {
+      final existingFriend = await db.from('friendships').select('id')
+          .or('user_one.eq.$uid,user_two.eq.$uid').limit(1);
+      if ((existingFriend as List).isNotEmpty) {
+        _message('You are already friends.');
+        return;
+      }
+      final existingRequests = await db.from('friend_requests').select('id,status')
+          .or('and(sender_id.eq.$uid,receiver_id.eq.$target),and(sender_id.eq.$target,receiver_id.eq.$uid)');
+      if ((existingRequests as List).any((row) => row['status'] == 'pending')) {
+        _message('A friend request is already pending.');
+        return;
+      }
       await db.from('friend_requests').insert({'sender_id': uid, 'receiver_id': target, 'status': 'pending'});
       _message('Friend request sent.');
       await _load();
@@ -244,7 +256,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       else ...channels.map((c) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
         title: Text(c['label'].toString(), style: const TextStyle(color: ZoonlTheme.textPrimary)),
         subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
-        trailing: const Icon(Icons.chevron_right, color: Colors.white), onTap: () => _topUp(c)))),
+        trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne), onTap: () => _topUp(c)))),
       const SizedBox(height: 12),
       _section('FRIENDS & FOLLOWERS'),
       Wrap(spacing: 8, children: tabs.keys.map((t) => ChoiceChip(label: Text(t), selected: selectedList == t,
@@ -266,9 +278,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         ])))),
       if (requests.isNotEmpty) ...[
         _section('FRIEND REQUESTS'),
-        ...requests.map((r) => Card(color: const Color(0xFF263747), child: ListTile(
-          title: Text('Request from ${requestSenders.firstWhere((p) => p['user_id'] == r['sender_id'], orElse: () => {'username': 'ZOONL User'})['username']}', style: const TextStyle(color: Colors.white)),
-          subtitle: Text('ZOONL ID: ${requestSenders.firstWhere((p) => p['user_id'] == r['sender_id'], orElse: () => {'zoonl_id': 'Unavailable'})['zoonl_id']}', style: const TextStyle(color: Colors.white70)),
+        ...requests.map((r) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
+          title: Text('Request from ${requestSenders.firstWhere((p) => p['user_id'] == r['sender_id'], orElse: () => {'username': 'ZOONL User'})['username']}', style: const TextStyle(color: ZoonlTheme.textPrimary)),
+          subtitle: Text('ZOONL ID: ${requestSenders.firstWhere((p) => p['user_id'] == r['sender_id'], orElse: () => {'zoonl_id': 'Unavailable'})['zoonl_id']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
           trailing: Wrap(children: [
             IconButton(onPressed: () => _respondRequest(r, true), icon: const Icon(Icons.check, color: Colors.greenAccent)),
             IconButton(onPressed: () => _respondRequest(r, false), icon: const Icon(Icons.close, color: Colors.redAccent)),
@@ -280,7 +292,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         future: db.from('user_prime_memberships').select().eq('user_id', uid).eq('is_active', true),
         builder: (context, snap) {
           final memberships = snap.data ?? [];
-          return Card(color: const Color(0xFF263747), child: ListTile(
+          return Card(color: Colors.white.withOpacity(.88), child: ListTile(
             leading: const Icon(Icons.workspace_premium, color: Color(0xFFC9A7FF)),
             title: Text(memberships.isEmpty ? 'No active VIP membership' : 'VIP active', style: const TextStyle(color: ZoonlTheme.textPrimary)),
             subtitle: Text(memberships.isEmpty ? 'Membership details will appear here.' : 'Tier ${memberships.first['prime_tier_id']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
@@ -305,7 +317,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       borderRadius: BorderRadius.circular(18), color: color.withOpacity(.16), border: Border.all(color: color)),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
-      Text(value.toString(), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+      Text(value.toString(), style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 24, fontWeight: FontWeight.bold)),
     ]));
   Widget _section(String title) => Padding(padding: const EdgeInsets.symmetric(vertical: 10),
     child: Text(title, style: const TextStyle(color: Color(0xFFBFA8F2), fontSize: 15, fontWeight: FontWeight.bold)));
