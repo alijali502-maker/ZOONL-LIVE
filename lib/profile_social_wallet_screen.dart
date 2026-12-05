@@ -22,6 +22,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> wallet = {};
   Map<String, dynamic> wealthLevelData = {};
   Map<String, dynamic> talentLevelData = {};
+  List<Map<String, dynamic>> userLevelRows = <Map<String, dynamic>>[];
   String profileFrameUrl = '';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
@@ -52,6 +53,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
       final wealthRow = await db.from('wealth_levels').select('level,tier_name,title,asset_url').eq('level', profileRow?['wealth_level'] ?? 1).maybeSingle();
       final talentRow = await db.from('talent_levels').select('level,tier,required_exp').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
+      List<Map<String, dynamic>> loadedUserLevelRows = <Map<String, dynamic>>[];
+      try {
+        final levelRows = await db.from('wealth_levels').select().order('level', ascending: true);
+        loadedUserLevelRows = List<Map<String, dynamic>>.from(levelRows);
+      } catch (_) {
+        // Keep the profile visible even if the optional level ladder is unavailable.
+      }
       String loadedFrameUrl = '';
       try {
         final activeStyle = await db.from('zoonl_live_active_styles')
@@ -77,6 +85,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       wallet = Map<String, dynamic>.from(walletRow ?? {});
       wealthLevelData = Map<String, dynamic>.from(wealthRow ?? {});
       talentLevelData = Map<String, dynamic>.from(talentRow ?? {});
+      userLevelRows = loadedUserLevelRows;
       channels = List<Map<String, dynamic>>.from(channelRows);
       requests = List<Map<String, dynamic>>.from(requestRows);
       requestSenders = await _profilesFor(requests.map((r) => r['sender_id'].toString()).toList());
@@ -549,24 +558,70 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   }
 
   void _openLevelDetails() {
+    final currentLevel = ((profile['user_level'] as num?)?.toInt() ?? 1).clamp(1, 100);
+    final currentExp = (profile['wealth_exp'] as num?)?.toInt() ?? 0;
+    final rows = List<Map<String, dynamic>>.from(userLevelRows)
+      ..sort((a, b) => ((a['level'] as num?)?.toInt() ?? 0)
+          .compareTo((b['level'] as num?)?.toInt() ?? 0));
     showModalBottomSheet<void>(
-      context: context,
+      context: context, isScrollControlled: true,
       backgroundColor: ZoonlTheme.background,
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('ZOONL LEVELS', style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 18)),
-            const SizedBox(height: 12),
-            Text('User level: ${profile['user_level'] ?? 1}', style: const TextStyle(color: ZoonlTheme.textPrimary)),
-            Text('Wealth level: ${profile['wealth_level'] ?? 1} • ${wealthLevelData['title'] ?? wealthLevelData['tier_name'] ?? ''}', style: const TextStyle(color: ZoonlTheme.textPrimary)),
-            Text('Talent level: ${profile['talent_level'] ?? 1} • Tier ${talentLevelData['tier'] ?? '-'}', style: const TextStyle(color: ZoonlTheme.textPrimary)),
-          ]),
+        child: SizedBox(
+          height: MediaQuery.of(ctx).size.height * .88,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: ZoonlTheme.border, borderRadius: BorderRadius.circular(4)))),
+              const SizedBox(height: 12),
+              const Text('USER LEVEL 1–100', textAlign: TextAlign.center, style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 16)),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(color: const Color(0xFF55BFD0).withOpacity(.12), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFF55BFD0).withOpacity(.7))),
+                child: Row(children: [
+                  const Icon(Icons.workspace_premium_rounded, color: Color(0xFF55BFD0), size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('Current User Level  $currentLevel', style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 13))),
+                  Text('$currentExp EXP', style: const TextStyle(color: ZoonlTheme.textSecondary, fontWeight: FontWeight.w700, fontSize: 11)),
+                ]),
+              ),
+              const SizedBox(height: 9),
+              Expanded(child: rows.isEmpty
+                ? const Center(child: Text('User level records are not available from Supabase.', textAlign: TextAlign.center, style: TextStyle(color: ZoonlTheme.textSecondary)))
+                : ListView.builder(
+                    itemCount: rows.length,
+                    itemBuilder: (context, index) {
+                      final row = rows[index];
+                      final level = (row['level'] as num?)?.toInt() ?? 0;
+                      final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
+                      final title = (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
+                      final active = level == currentLevel;
+                      final accent = active ? const Color(0xFF55BFD0) : const Color(0xFF9A8AB8);
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 5),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(color: active ? const Color(0xFF55BFD0).withOpacity(.13) : Colors.white.withOpacity(.72), borderRadius: BorderRadius.circular(11), border: Border.all(color: active ? accent : ZoonlTheme.border, width: active ? 1.4 : .8)),
+                        child: Row(children: [
+                          Container(width: 29, height: 25, alignment: Alignment.center, decoration: BoxDecoration(color: accent.withOpacity(.16), borderRadius: BorderRadius.circular(7), border: Border.all(color: accent.withOpacity(.8))), child: Text('$level', style: TextStyle(color: active ? const Color(0xFF16899B) : ZoonlTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w900))),
+                          const SizedBox(width: 9),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w800)),
+                            Text('${row['tier_name'] ?? 'User Level'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9)),
+                          ])),
+                          const SizedBox(width: 8),
+                          Text('$requiredExp EXP', style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700)),
+                          if (active) ...[const SizedBox(width: 5), const Icon(Icons.check_circle_rounded, color: Color(0xFF16899B), size: 15)],
+                        ]),
+                      );
+                    },
+                  )),
+            ]),
+          ),
         ),
       ),
     );
   }
-
   Widget _levelPill(String label, dynamic level, Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
     decoration: BoxDecoration(color: color.withOpacity(.16), borderRadius: BorderRadius.circular(18), border: Border.all(color: color.withOpacity(.8))),
