@@ -578,9 +578,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: BoxDecoration(color: const Color(0xFF55BFD0).withOpacity(.12), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFF55BFD0).withOpacity(.7))),
+                decoration: BoxDecoration(color: const Color(0xFFECE3F5), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFD8C6EB)),
                 child: Row(children: [
-                  const Icon(Icons.workspace_premium_rounded, color: Color(0xFF55BFD0), size: 20),
+                  const Icon(Icons.workspace_premium_rounded, color: Color(0xFFB69ACF), size: 20),
                   const SizedBox(width: 8),
                   Expanded(child: Text('Current User Level  $currentLevel', style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 13))),
                   Text('$currentExp EXP', style: const TextStyle(color: ZoonlTheme.textSecondary, fontWeight: FontWeight.w700, fontSize: 11)),
@@ -597,13 +597,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                       final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
                       final title = (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
                       final active = level == currentLevel;
-                      final accent = active ? const Color(0xFF55BFD0) : const Color(0xFF9A8AB8);
+                      final accent = active ? const Color(0xFFD8C6EB) : const Color(0xFFF4DCE7);
                       return Container(
                         margin: const EdgeInsets.only(bottom: 5),
                         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(color: active ? const Color(0xFF55BFD0).withOpacity(.13) : Colors.white.withOpacity(.72), borderRadius: BorderRadius.circular(11), border: Border.all(color: active ? accent : ZoonlTheme.border, width: active ? 1.4 : .8)),
+                        decoration: BoxDecoration(color: active ? const Color(0xFFECE3F5) : const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(11), border: Border.all(color: active ? accent : ZoonlTheme.border, width: active ? 1.4 : .8)),
                         child: Row(children: [
-                          Container(width: 29, height: 25, alignment: Alignment.center, decoration: BoxDecoration(color: accent.withOpacity(.16), borderRadius: BorderRadius.circular(7), border: Border.all(color: accent.withOpacity(.8))), child: Text('$level', style: TextStyle(color: active ? const Color(0xFF16899B) : ZoonlTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w900))),
+                          Container(width: 29, height: 25, alignment: Alignment.center, decoration: BoxDecoration(color: accent.withOpacity(.16), borderRadius: BorderRadius.circular(7), border: Border.all(color: accent.withOpacity(.8))), child: Text('$level', style: TextStyle(color: const Color(0xFF51465A), fontSize: 11, fontWeight: FontWeight.w900))),
                           const SizedBox(width: 9),
                           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w800)),
