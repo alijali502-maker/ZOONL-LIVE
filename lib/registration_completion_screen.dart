@@ -125,6 +125,7 @@ class _RegistrationCompletionScreenState
             'country': _country.text.trim(),
             'date_of_birth': _dateOfBirth.text,
             'gender': _gender,
+            'registration_completed': true,
           })
           .eq('id', widget.user.id)
           .select('id')
