@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'profile_edit_screen.dart';
 import 'core/zoonl_theme.dart';
+import 'earnings_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
@@ -313,11 +314,15 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         ]),
       ),
       const SizedBox(height: 14),
-      Row(children: [
-        Expanded(child: _balanceCard('Coins', wallet['coins'] ?? profile['coins'] ?? 0, const Color(0xFF38BFC1))),
-        const SizedBox(width: 10),
-        Expanded(child: _balanceCard('Diamonds', wallet['diamonds'] ?? 0, const Color(0xFFB77BE8))),
-      ]),
+      _balanceCard('Coins', wallet['coins'] ?? profile['coins'] ?? 0, const Color(0xFF38BFC1)),
+      const SizedBox(height: 10),
+      Card(color: Colors.white.withOpacity(.88), child: ListTile(
+        leading: const Icon(Icons.trending_up, color: ZoonlTheme.champagne),
+        title: const Text('Earnings', style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w700)),
+        subtitle: const Text('Streamer Diamonds, separate from Coins and Top Up', style: TextStyle(color: ZoonlTheme.textSecondary)),
+        trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EarningsScreen())),
+      )),
       const SizedBox(height: 12),
       _section('TOP UP'),
       if (channels.isEmpty) const Text('No active top-up channels are configured.', style: TextStyle(color: Colors.white70))
