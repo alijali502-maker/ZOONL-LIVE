@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'profile_edit_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
@@ -22,6 +23,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   List<Map<String, dynamic>> friends = [];
   List<Map<String, dynamic>> channels = [];
   List<Map<String, dynamic>> requests = [];
+  Set<String> followingIds = <String>{};
   String selectedList = 'Followers';
 
   String get uid => db.auth.currentUser?.id ?? '';
@@ -55,7 +57,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       channels = List<Map<String, dynamic>>.from(results[6] as List);
       requests = List<Map<String, dynamic>>.from(results[7] as List);
       followers = await _profilesFor((results[3] as List).map((e) => e['follower_id'].toString()).toList());
-      following = await _profilesFor((results[4] as List).map((e) => e['following_id'].toString()).toList());
+      followingIds = (results[4] as List).map((e) => e['following_id'].toString()).toSet();
+      following = await _profilesFor(followingIds.toList());
       final friendIds = (results[5] as List).map((e) =>
         e['user_one'] == uid ? e['user_two'].toString() : e['user_one'].toString()).toList();
       friends = await _profilesFor(friendIds);
@@ -182,7 +185,14 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(colors: [Color(0xFF352A59), Color(0xFF192C3A)]),
         border: Border.all(color: const Color(0xFF9D8BE0))),
         child: Column(children: [
-          Align(alignment: Alignment.topRight, child: IconButton(onPressed: () => Navigator.pushNamed(context, '/settings'), icon: const Icon(Icons.settings, color: Colors.white))),
+          Align(alignment: Alignment.topRight, child: IconButton(
+            tooltip: 'Edit profile',
+            onPressed: () async {
+              final saved = await Navigator.of(context).push<bool>(
+                MaterialPageRoute<bool>(builder: (_) => const ProfileEditScreen()));
+              if (saved == true) _load();
+            },
+            icon: const Icon(Icons.edit, color: Colors.white))),
           CircleAvatar(radius: 55, backgroundColor: const Color(0xFFBBA6F5),
             backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
             child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
@@ -223,6 +233,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           if (v == 'message') _openChat(p);
           if (v == 'friend') _friendRequest(p['user_id'].toString());
           if (v == 'follow') _follow(p, true);
+          if (v == 'unfollow') _follow(p, false);
         }, itemBuilder: (_) => const [
           PopupMenuItem(value: 'follow', child: Text('Follow')),
           PopupMenuItem(value: 'friend', child: Text('Add friend')),
