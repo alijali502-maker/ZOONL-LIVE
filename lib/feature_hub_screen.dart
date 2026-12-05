@@ -795,6 +795,18 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                 style: TextStyle(color: Color(0xFF766A83), fontSize: 13),
               ),
               const SizedBox(height: 18),
+              if (_canSeeAdminPortal) ...[
+                _portalButton(
+                  icon: Icons.admin_panel_settings_rounded,
+                  title: 'Owner / Admin Control Portal',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RolePortalGateScreen(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 54),
