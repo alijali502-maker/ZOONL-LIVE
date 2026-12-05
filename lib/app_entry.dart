@@ -35,12 +35,11 @@ class ZoonlEntryApp extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Image.network(
-            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392853837.jpg',
+            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392828749.jpg',
             fit: BoxFit.cover,
             errorBuilder: (_, __, ___) =>
                 const ColoredBox(color: Color(0xFFFFF7FC)),
           ),
-          const ColoredBox(color: Color(0x18FFFFFF)),
           child ?? const SizedBox.shrink(),
         ],
       ),
