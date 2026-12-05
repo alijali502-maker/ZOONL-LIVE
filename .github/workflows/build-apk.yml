@@ -118,6 +118,23 @@ jobs:
           print("Internet, Camera, Microphone, audio permissions, and Supabase OAuth deep link configured.")
           PY
 
+      - name: Verify Android OAuth return link
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
+          required = [
+              'android:scheme="io.supabase.flutter"',
+              'android:host="login-callback"',
+              'android:launchMode="singleTop"',
+          ]
+          missing = [item for item in required if item not in manifest]
+          if missing:
+              raise SystemExit("Android OAuth return configuration is incomplete: " + ", ".join(missing))
+          print("Verified the Supabase OAuth deep link and singleTop activity mode.")
+          PY
+
       - name: Add MediaPipe optional proto R8 rules
         run: |
           python3 - <<'PY'
