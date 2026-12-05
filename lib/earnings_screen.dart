@@ -15,6 +15,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
   bool loading = true;
   String? error;
   int diamonds = 0;
+  List<Map<String, dynamic>> transactions = <Map<String, dynamic>>[];
 
   @override
   void initState() {
@@ -23,18 +24,46 @@ class _EarningsScreenState extends State<EarningsScreen> {
   }
 
   Future<void> _load() async {
+    final uid = db.auth.currentUser?.id;
+    if (uid == null) {
+      if (mounted) setState(() { loading = false; error = 'Please sign in again.'; });
+      return;
+    }
+    if (mounted) setState(() { loading = true; error = null; });
     try {
-      final uid = db.auth.currentUser?.id;
-      if (uid == null) throw Exception('Please sign in again.');
-      final row = await db.from('wallets').select('diamonds')
-          .eq('user_id', uid).maybeSingle();
-      diamonds = (row?['diamonds'] as num?)?.toInt() ?? 0;
-      error = null;
+      final results = await Future.wait([
+        db.from('wallets').select('diamonds').eq('user_id', uid).maybeSingle(),
+        db.from('wallet_transactions')
+            .select('id,transaction_type,currency,amount,description,created_at')
+            .eq('user_id', uid)
+            .order('created_at', ascending: false)
+            .limit(50),
+      ]);
+      final wallet = results[0] as Map<String, dynamic>?;
+      final rows = results[1] as List<dynamic>;
+      diamonds = (wallet?['diamonds'] as num?)?.toInt() ?? 0;
+      transactions = rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
     } catch (e) {
       error = e.toString();
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  String _label(Map<String, dynamic> row) {
+    final description = (row['description'] ?? '').toString().trim();
+    if (description.isNotEmpty) return description;
+    return (row['transaction_type'] ?? 'Wallet transaction')
+        .toString().replaceAll('_', ' ').split(' ')
+        .map((part) => part.isEmpty ? part : part[0].toUpperCase() + part.substring(1))
+        .join(' ');
+  }
+
+  String _date(dynamic value) {
+    final parsed = DateTime.tryParse((value ?? '').toString());
+    if (parsed == null) return 'Date unavailable';
+    final local = parsed.toLocal();
+    return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}  ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 
   @override
@@ -59,7 +88,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('DIAMONDS EARNED',
+                  const Text('DIAMONDS BALANCE',
                       style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 12),
                   if (loading)
@@ -70,22 +99,76 @@ class _EarningsScreenState extends State<EarningsScreen> {
                     Text(diamonds.toString(),
                         style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 8),
-                  const Text('Streamer earnings are kept separate from Coins and Top Up.',
+                  const Text('Diamonds are shown separately from Coins.',
                       style: TextStyle(color: Colors.white)),
                 ],
               ),
             ),
-            const SizedBox(height: 14),
-            const Card(
-              color: Colors.white,
-              child: Padding(
-                padding: EdgeInsets.all(16),
-                child: Text(
-                  'Earnings history and time-based reports will appear here when that section is added. Your Diamonds balance is read directly from the existing wallet.',
-                  style: TextStyle(color: ZoonlTheme.textSecondary),
+            const SizedBox(height: 22),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('TRANSACTION HISTORY',
+                    style: TextStyle(color: Color(0xFFBFA8F2), fontWeight: FontWeight.w900)),
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: loading ? null : _load,
+                  icon: const Icon(Icons.refresh, color: Colors.white70),
                 ),
-              ),
+              ],
             ),
+            if (loading)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (error != null)
+              Card(
+                child: ListTile(
+                  title: const Text('Could not load wallet history'),
+                  subtitle: Text(error!),
+                  trailing: IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+                ),
+              )
+            else if (transactions.isEmpty)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('No wallet transactions have been recorded yet.',
+                      style: TextStyle(color: ZoonlTheme.textSecondary)),
+                ),
+              )
+            else
+              ...transactions.map((row) {
+                final currency = (row['currency'] ?? '').toString().toUpperCase();
+                final amount = (row['amount'] as num?)?.toInt() ?? 0;
+                final positive = amount >= 0;
+                return Card(
+                  color: Colors.white.withOpacity(.92),
+                  margin: const EdgeInsets.only(bottom: 9),
+                  child: ListTile(
+                    leading: CircleAvatar(
+                      backgroundColor: positive ? const Color(0x1F22A06B) : const Color(0x1FE05A67),
+                      child: Icon(
+                        positive ? Icons.south_west : Icons.north_east,
+                        color: positive ? const Color(0xFF168653) : const Color(0xFFD34B58),
+                      ),
+                    ),
+                    title: Text(_label(row),
+                        style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w700)),
+                    subtitle: Text(_date(row['created_at']),
+                        style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 12)),
+                    trailing: Text(
+                      '${positive ? '+' : ''}$amount $currency',
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                        color: positive ? const Color(0xFF168653) : const Color(0xFFD34B58),
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                );
+              }),
           ],
         ),
       ),
