@@ -1,0 +1,260 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class ProfileSocialWalletScreen extends StatefulWidget {
+  const ProfileSocialWalletScreen({super.key});
+
+  @override
+  State<ProfileSocialWalletScreen> createState() => _ProfileSocialWalletScreenState();
+}
+
+class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
+  final SupabaseClient db = Supabase.instance.client;
+  bool loading = true;
+  String? error;
+  Map<String, dynamic> profile = {};
+  Map<String, dynamic> publicProfile = {};
+  Map<String, dynamic> wallet = {};
+  List<Map<String, dynamic>> followers = [];
+  List<Map<String, dynamic>> following = [];
+  List<Map<String, dynamic>> friends = [];
+  List<Map<String, dynamic>> channels = [];
+  List<Map<String, dynamic>> requests = [];
+  String selectedList = 'Followers';
+
+  String get uid => db.auth.currentUser?.id ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (uid.isEmpty) {
+      setState(() { loading = false; error = 'Please sign in again.'; });
+      return;
+    }
+    setState(() { loading = true; error = null; });
+    try {
+      final results = await Future.wait([
+        db.from('profiles').select().eq('id', uid).maybeSingle(),
+        db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle(),
+        db.from('wallets').select().eq('user_id', uid).maybeSingle(),
+        db.from('user_follows').select('follower_id,following_id').eq('following_id', uid),
+        db.from('user_follows').select('follower_id,following_id').eq('follower_id', uid),
+        db.from('friendships').select('user_one,user_two').or('user_one.eq.$uid,user_two.eq.$uid'),
+        db.from('manual_topup_payment_channels').select().eq('is_active', true),
+        db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending'),
+      ]);
+      profile = Map<String, dynamic>.from((results[0] as Map<String, dynamic>?) ?? {});
+      publicProfile = Map<String, dynamic>.from((results[1] as Map<String, dynamic>?) ?? {});
+      wallet = Map<String, dynamic>.from((results[2] as Map<String, dynamic>?) ?? {});
+      channels = List<Map<String, dynamic>>.from(results[6] as List);
+      requests = List<Map<String, dynamic>>.from(results[7] as List);
+      followers = await _profilesFor((results[3] as List).map((e) => e['follower_id'].toString()).toList());
+      following = await _profilesFor((results[4] as List).map((e) => e['following_id'].toString()).toList());
+      final friendIds = (results[5] as List).map((e) =>
+        e['user_one'] == uid ? e['user_two'].toString() : e['user_one'].toString()).toList();
+      friends = await _profilesFor(friendIds);
+    } catch (e) {
+      error = e.toString();
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<List<Map<String, dynamic>>> _profilesFor(List<String> ids) async {
+    if (ids.isEmpty) return [];
+    final rows = await db.from('user_public_profiles').select('user_id,zoonl_id,username,avatar_url,bio').inFilter('user_id', ids);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> _follow(Map<String, dynamic> person, bool follow) async {
+    final target = person['user_id'].toString();
+    try {
+      if (follow) {
+        await db.from('user_follows').insert({'follower_id': uid, 'following_id': target});
+      } else {
+        await db.from('user_follows').delete().eq('follower_id', uid).eq('following_id', target);
+      }
+      await _load();
+    } catch (e) { _message('Follow action failed: $e'); }
+  }
+
+  Future<void> _friendRequest(String target) async {
+    try {
+      await db.from('friend_requests').insert({'sender_id': uid, 'receiver_id': target, 'status': 'pending'});
+      _message('Friend request sent.');
+      await _load();
+    } catch (e) { _message('Could not send request: $e'); }
+  }
+
+  Future<void> _respondRequest(Map<String, dynamic> request, bool accept) async {
+    try {
+      await db.from('friend_requests').update({'status': accept ? 'accepted' : 'rejected'})
+        .eq('id', request['id']).eq('receiver_id', uid);
+      await _load();
+    } catch (e) { _message('Could not update request: $e'); }
+  }
+
+  Future<void> _openChat(Map<String, dynamic> person) async {
+    final target = person['user_id'].toString();
+    try {
+      final allowed = await db.rpc('can_message_user', params: {'target_user': target});
+      if (allowed != true) { _message('This user has not enabled messages for you.'); return; }
+      if (!mounted) return;
+      final controller = TextEditingController();
+      await showModalBottomSheet<void>(
+        context: context, isScrollControlled: true, backgroundColor: const Color(0xFFF7F2FF),
+        builder: (ctx) => Padding(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 18),
+          child: Row(children: [
+            Expanded(child: TextField(controller: controller, style: const TextStyle(color: Color(0xFF2D2140)),
+              decoration: const InputDecoration(hintText: 'Write a message', filled: true, fillColor: Colors.white))),
+            IconButton(icon: const Icon(Icons.send, color: Color(0xFF7956C8)), onPressed: () async {
+              final message = controller.text.trim();
+              if (message.isEmpty) return;
+              try {
+                await db.from('private_messages').insert({'sender_id': uid, 'receiver_id': target, 'message': message});
+                if (ctx.mounted) Navigator.pop(ctx);
+                _message('Message sent.');
+              } catch (e) { _message('Message could not be sent: $e'); }
+            }),
+          ]),
+        ),
+      );
+    } catch (e) { _message('Messaging permission check failed: $e'); }
+  }
+
+  Future<void> _topUp(Map<String, dynamic> channel) async {
+    final amount = TextEditingController();
+    final reference = TextEditingController();
+    final receipt = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: Text('Top up • ${channel['label'] ?? 'Payment'}'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('${channel['payment_method'] ?? ''}\n${channel['account_name'] ?? ''}\n${channel['account_number'] ?? ''}\n${channel['instructions'] ?? ''}'),
+        TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount USD')),
+        TextField(controller: reference, decoration: const InputDecoration(labelText: 'Payment reference')),
+        TextField(controller: receipt, decoration: const InputDecoration(labelText: 'Receipt file path after upload')),
+      ])),
+      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit'))],
+    ));
+    if (ok != true) return;
+    try {
+      await db.rpc('submit_manual_topup_request', params: {
+        'p_payment_channel_id': channel['id'],
+        'p_amount_usd': double.parse(amount.text.trim()),
+        'p_payment_reference': reference.text.trim(),
+        'p_receipt_path': receipt.text.trim(),
+      });
+      _message('Top-up request submitted for review.');
+    } catch (e) { _message('Top-up request failed: $e'); }
+  }
+
+  void _message(String value) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    if (error != null) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      Text(error!, style: const TextStyle(color: Colors.white)), ElevatedButton(onPressed: _load, child: const Text('Retry'))]));
+    final name = (profile['display_name'] ?? publicProfile['username'] ?? 'ZOONL User').toString();
+    final avatar = (profile['avatar_url'] ?? publicProfile['avatar_url'] ?? '').toString();
+    final zoonlId = (publicProfile['zoonl_id'] ?? 'Not assigned').toString();
+    final tabs = {'Friends': friends, 'Followers': followers, 'Following': following};
+    final people = tabs[selectedList]!;
+    return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
+      Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(colors: [Color(0xFF352A59), Color(0xFF192C3A)]),
+        border: Border.all(color: const Color(0xFF9D8BE0))),
+        child: Column(children: [
+          Align(alignment: Alignment.topRight, child: IconButton(onPressed: () => Navigator.pushNamed(context, '/settings'), icon: const Icon(Icons.settings, color: Colors.white))),
+          CircleAvatar(radius: 55, backgroundColor: const Color(0xFFBBA6F5),
+            backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+            child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
+          const SizedBox(height: 12),
+          Text(name, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+          Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFD8D0EA))),
+          if ((profile['bio'] ?? publicProfile['bio'] ?? '').toString().isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 10), child: Text((profile['bio'] ?? publicProfile['bio']).toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
+          const SizedBox(height: 18),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            _stat('Friends', friends.length), _stat('Followers', followers.length), _stat('Following', following.length),
+          ]),
+        ]),
+      ),
+      const SizedBox(height: 14),
+      Row(children: [
+        Expanded(child: _balanceCard('Coins', wallet['coins'] ?? profile['coins'] ?? 0, const Color(0xFF38BFC1))),
+        const SizedBox(width: 10),
+        Expanded(child: _balanceCard('Diamonds', wallet['diamonds'] ?? 0, const Color(0xFFB77BE8))),
+      ]),
+      const SizedBox(height: 12),
+      _section('TOP UP'),
+      if (channels.isEmpty) const Text('No active top-up channels are configured.', style: TextStyle(color: Colors.white70))
+      else ...channels.map((c) => Card(color: const Color(0xFF263747), child: ListTile(
+        title: Text(c['label'].toString(), style: const TextStyle(color: Colors.white)),
+        subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: Colors.white70)),
+        trailing: const Icon(Icons.chevron_right, color: Colors.white), onTap: () => _topUp(c)))),
+      const SizedBox(height: 12),
+      _section('FRIENDS & FOLLOWERS'),
+      Wrap(spacing: 8, children: tabs.keys.map((t) => ChoiceChip(label: Text(t), selected: selectedList == t,
+        onSelected: (_) => setState(() => selectedList = t)).toList()).toList()),
+      ...people.map((p) => Card(color: const Color(0xFF263747), child: ListTile(
+        leading: CircleAvatar(backgroundImage: (p['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(p['avatar_url']) : null,
+          child: (p['avatar_url'] ?? '').toString().startsWith('http') ? null : const Icon(Icons.person)),
+        title: Text(p['username']?.toString() ?? 'ZOONL User', style: const TextStyle(color: Colors.white)),
+        subtitle: Text('ID: ${p['zoonl_id']}', style: const TextStyle(color: Colors.white70)),
+        trailing: PopupMenuButton<String>(onSelected: (v) {
+          if (v == 'message') _openChat(p);
+          if (v == 'friend') _friendRequest(p['user_id'].toString());
+          if (v == 'follow') _follow(p, true);
+        }, itemBuilder: (_) => const [
+          PopupMenuItem(value: 'follow', child: Text('Follow')),
+          PopupMenuItem(value: 'friend', child: Text('Add friend')),
+          PopupMenuItem(value: 'message', child: Text('Message')),
+        ])))),
+      if (requests.isNotEmpty) ...[
+        _section('FRIEND REQUESTS'),
+        ...requests.map((r) => Card(color: const Color(0xFF263747), child: ListTile(
+          title: Text('Request from ${r['sender_id']}', style: const TextStyle(color: Colors.white)),
+          trailing: Wrap(children: [
+            IconButton(onPressed: () => _respondRequest(r, true), icon: const Icon(Icons.check, color: Colors.greenAccent)),
+            IconButton(onPressed: () => _respondRequest(r, false), icon: const Icon(Icons.close, color: Colors.redAccent)),
+          ]))))
+      ],
+      const SizedBox(height: 12),
+      _section('VIP'),
+      FutureBuilder<List<Map<String, dynamic>>>(
+        future: db.from('user_prime_memberships').select().eq('user_id', uid).eq('is_active', true),
+        builder: (context, snap) {
+          final memberships = snap.data ?? [];
+          return Card(color: const Color(0xFF263747), child: ListTile(
+            leading: const Icon(Icons.workspace_premium, color: Color(0xFFC9A7FF)),
+            title: Text(memberships.isEmpty ? 'No active VIP membership' : 'VIP active', style: const TextStyle(color: Colors.white)),
+            subtitle: Text(memberships.isEmpty ? 'Membership details will appear here.' : 'Tier ${memberships.first['prime_tier_id']}', style: const TextStyle(color: Colors.white70)),
+          ));
+        },
+      ),
+    ]));
+  }
+
+  Widget _stat(String label, int value) => Column(children: [
+    Text('$value', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+    Text(label, style: const TextStyle(color: Colors.white70)),
+  ]);
+  Widget _balanceCard(String label, dynamic value, Color color) => Container(
+    padding: const EdgeInsets.all(16), decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(18), color: color.withOpacity(.16), border: Border.all(color: color)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold)),
+      Text(value.toString(), style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+    ]));
+  Widget _section(String title) => Padding(padding: const EdgeInsets.symmetric(vertical: 10),
+    child: Text(title, style: const TextStyle(color: Color(0xFFBFA8F2), fontSize: 15, fontWeight: FontWeight.bold)));
+}
