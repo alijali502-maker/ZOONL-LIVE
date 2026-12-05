@@ -278,6 +278,8 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
           .from('live_rooms')
           .select('id, owner_id, room_name, room_type, is_live, is_private, is_locked, viewer_count')
           .eq('is_live', true)
+          .eq('is_private', false)
+          .eq('is_locked', false)
           .order('created_at', ascending: false);
       rooms = (result as List)
           .map((row) => Map<String, dynamic>.from(row as Map))
