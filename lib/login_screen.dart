@@ -420,7 +420,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 340),
           child: AspectRatio(
-            aspectRatio: 1,
+            aspectRatio: 1.45,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(18),
               child: DecoratedBox(
