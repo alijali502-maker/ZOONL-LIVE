@@ -3,19 +3,25 @@ import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'profile_edit_screen.dart';
 
+const Color _cream = Color(0xFFFFFBF7);
+const Color _panel = Color(0xFFFFFFFF);
+const Color _lavender = Color(0xFFECE3F5);
+const Color _pink = Color(0xFFF4DCE7);
+const Color _champagne = Color(0xFFE8D4AE);
+const Color _text = Color(0xFF51465A);
+const Color _muted = Color(0xFF8A8191);
+const Color _border = Color(0xFFE8DDEB);
+
 class SettingsCenterScreen extends StatelessWidget {
   const SettingsCenterScreen({super.key});
 
-  static const Color _gold = Color(0xFFD6B46A);
-  static const Color _panel = Color(0xFF17232E);
-  static const Color _muted = Color(0xFFAAB5BE);
 
   void _showDetails(BuildContext context, String title, String detail) {
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF17232E),
-        title: Text(title, style: const TextStyle(color: _gold)),
+        backgroundColor: _panel,
+        title: Text(title, style: const TextStyle(color: _champagne)),
         content: Text(detail, style: const TextStyle(color: _muted, height: 1.5)),
         actions: [
           TextButton(
@@ -77,7 +83,7 @@ class SettingsCenterScreen extends StatelessWidget {
       decoration: BoxDecoration(
         color: _panel,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF354653)),
+        border: Border.all(color: _border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,7 +129,7 @@ class SettingsCenterScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: _cream,
       appBar: AppBar(
         title: const Text('Settings Center'),
       ),
@@ -226,11 +232,11 @@ class SettingsCenterScreen extends StatelessWidget {
             _SettingItem(
               Icons.palette_outlined,
               'Appearance',
-              'Premium Obsidian and Champagne theme',
+              'Cream White with Lavender, Pink and Champagne accents',
               () => _showDetails(
                 context,
                 'Appearance',
-                'The current application theme is Premium Obsidian with Champagne Gold and Teal accents.',
+                'The selected ZOONL LIVE design uses a cream-white background with light lavender, pink and champagne accents.',
               ),
             ),
             _SettingItem(
@@ -260,8 +266,8 @@ class SettingsCenterScreen extends StatelessWidget {
             icon: const Icon(Icons.logout),
             label: const Text('LOG OUT'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFE47777),
-              side: const BorderSide(color: Color(0xFF8A4C52)),
+              foregroundColor: _pink,
+              side: const BorderSide(color: _pink),
             ),
           ),
           const SizedBox(height: 12),
