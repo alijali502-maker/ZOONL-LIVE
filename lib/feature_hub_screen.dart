@@ -13,11 +13,11 @@ class FeatureHubScreen extends StatefulWidget {
 }
 
 class _FeatureHubScreenState extends State<FeatureHubScreen> {
-  static const Color _bg = Color(0xFF080D14);
-  static const Color _panel = Color(0xFF17232E);
-  static const Color _panelRaised = Color(0xFF1D2B37);
-  static const Color _gold = Color(0xFFD6B46A);
-  static const Color _teal = Color(0xFF4BC2B0);
+  static const Color _bg = Color(0xFFF7F2FF);
+  static const Color _panel = Color(0xFFFFFFFF);
+  static const Color _panelRaised = Color(0xFFEAF5FF);
+  static const Color _gold = Color(0xFF8B5CF6);
+  static const Color _teal = Color(0xFF35C6D0);
   static const Color _muted = Color(0xFFAAB5BE);
 
   // 1-50 Talent / Gift Progression Tiers (every 5 levels a new colour and shape)
@@ -36,8 +36,8 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
   // 1-100 User Level colours (colour changes every 5 levels)
   static const List<Color> _userLevelColors = [
-    Color(0xFFD6B46A),
-    Color(0xFF4BC2B0),
+    Color(0xFF8B5CF6),
+    Color(0xFF35C6D0),
     Color(0xFF38BDF8),
     Color(0xFFA78BFA),
     Color(0xFFFB7185),
