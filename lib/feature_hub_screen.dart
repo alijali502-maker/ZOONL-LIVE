@@ -479,6 +479,103 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     );
   }
 
+  Widget _userLevelLadder({required int userLevel}) {
+    return Column(
+      children: List<Widget>.generate(5, (index) {
+        final start = index * 20 + 1;
+        final end = start + 19;
+        final rows = _userLevels.where((row) {
+          final level = (row['level'] as num?)?.toInt() ?? 0;
+          return level >= start && level <= end;
+        }).toList()
+          ..sort((a, b) => ((a['level'] as num?)?.toInt() ?? 0)
+              .compareTo((b['level'] as num?)?.toInt() ?? 0));
+
+        return Container(
+          margin: const EdgeInsets.only(top: 7),
+          decoration: BoxDecoration(
+            color: _panel,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFF354653)),
+          ),
+          child: Theme(
+            data: Theme.of(context).copyWith(
+              dividerColor: Colors.transparent,
+              splashColor: _teal.withValues(alpha: .08),
+            ),
+            child: ExpansionTile(
+              initiallyExpanded: userLevel >= start && userLevel <= end,
+              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
+              childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              leading: const Icon(Icons.workspace_premium_rounded, color: _gold),
+              title: Text(
+                'Levels $start–$end',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              subtitle: Text(
+                '${rows.length} Supabase levels',
+                style: const TextStyle(color: _muted, fontSize: 10),
+              ),
+              children: rows.map((row) {
+                final level = (row['level'] as num?)?.toInt() ?? 0;
+                final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
+                final requiredCoins = (row['required_coins'] as num?)?.toInt() ?? 0;
+                final title = (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
+                final current = level == userLevel;
+                final color = _colorForUserLevel(level);
+                return Container(
+                  margin: const EdgeInsets.symmetric(vertical: 3),
+                  decoration: BoxDecoration(
+                    color: current ? color.withValues(alpha: .12) : _panelRaised,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: current ? color : const Color(0xFF354653),
+                    ),
+                  ),
+                  child: ListTile(
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    leading: CircleAvatar(
+                      radius: 15,
+                      backgroundColor: color.withValues(alpha: .2),
+                      child: Text(
+                        '$level',
+                        style: TextStyle(
+                          color: color,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    title: Text(
+                      title,
+                      style: TextStyle(
+                        color: current ? color : Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'EXP: $requiredExp  •  Coins: $requiredCoins',
+                      style: const TextStyle(color: _muted, fontSize: 9),
+                    ),
+                    trailing: current
+                        ? const Icon(Icons.check_circle, color: _teal, size: 18)
+                        : null,
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+        );
+      }),
+    );
+  }
+
   Widget _talentProgressionSection({
     required int talentLevel,
     required int talentExp,
@@ -654,6 +751,19 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                           ),
                         ),
                       ),
+                      if (_canSeeAdminPortal)
+                        IconButton(
+                          tooltip: 'Owner / Admin Portal',
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => const RolePortalGateScreen(),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.admin_panel_settings_rounded,
+                            color: _gold,
+                          ),
+                        ),
                       IconButton(
                         onPressed: _loading ? null : _loadDashboard,
                         icon: const Icon(Icons.refresh_rounded, color: _teal),
@@ -743,6 +853,15 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
               ),
             _sectionTitle('User Level (1–100)'),
             _userLevelCard(userLevel: userLevel),
+            if (_userLevels.isNotEmpty)
+              _userLevelLadder(userLevel: userLevel)
+            else
+              _panelCard(
+                child: const Text(
+                  'Supabase wealth_levels data is unavailable.',
+                  style: TextStyle(color: _muted, fontSize: 11),
+                ),
+              ),
             if (_talentLevels.isNotEmpty) ...[
               _sectionTitle('Talent & Gift Progression (1–50)'),
               _talentProgressionSection(
