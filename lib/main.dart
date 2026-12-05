@@ -2265,7 +2265,37 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('Coins: $coins'),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFFF3C4), Color(0xFFFFD978)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0xFFD69A28)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.monetization_on_rounded,
+                        color: Color(0xFF8A570B), size: 27),
+                    const SizedBox(width: 9),
+                    Text('$coins',
+                        style: const TextStyle(
+                          color: Color(0xFF49300C),
+                          fontSize: 22,
+                          fontWeight: FontWeight.w900,
+                        )),
+                    const SizedBox(width: 7),
+                    const Text('COINS',
+                        style: TextStyle(
+                          color: Color(0xFF80520D),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 11,
+                        )),
+                  ],
+                ),
+              ),
               Text(
                 'Streamer Wallet Balance: \$'
                 '${walletBalance.toStringAsFixed(2)}',
