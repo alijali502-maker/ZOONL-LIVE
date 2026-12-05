@@ -1851,7 +1851,6 @@ class _LiveScreenState extends State<LiveScreen> {
             .select('zoonl_item_name,media_url,color_theme_hex')
             .eq('project_name', 'ZOONL LIVE')
             .eq('zoonl_item_code', code)
-            .eq('is_active', true)
             .maybeSingle();
       }
       if (!mounted) return;
