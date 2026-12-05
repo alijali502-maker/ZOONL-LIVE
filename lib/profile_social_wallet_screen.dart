@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
@@ -130,25 +132,32 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Future<void> _topUp(Map<String, dynamic> channel) async {
     final amount = TextEditingController();
     final reference = TextEditingController();
-    final receipt = TextEditingController();
+    final pickedReceipt = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+    if (pickedReceipt == null) { _message('Select your payment receipt to continue.'); return; }
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Text('Top up • ${channel['label'] ?? 'Payment'}'),
       content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text('${channel['payment_method'] ?? ''}\n${channel['account_name'] ?? ''}\n${channel['account_number'] ?? ''}\n${channel['instructions'] ?? ''}'),
         TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount USD')),
         TextField(controller: reference, decoration: const InputDecoration(labelText: 'Payment reference')),
-        TextField(controller: receipt, decoration: const InputDecoration(labelText: 'Receipt file path after upload')),
+        const Text('Receipt selected. It will be uploaded securely with your request.'),
       ])),
       actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit'))],
     ));
     if (ok != true) return;
     try {
+      final ext = pickedReceipt.name.contains('.') ? pickedReceipt.name.split('.').last.toLowerCase() : 'jpg';
+      final receiptPath = '$uid/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await db.storage.from('topup-receipts-private').upload(
+        receiptPath, File(pickedReceipt.path),
+        fileOptions: FileOptions(contentType: pickedReceipt.mimeType ?? 'image/jpeg', upsert: false),
+      );
       await db.rpc('submit_manual_topup_request', params: {
         'p_payment_channel_id': channel['id'],
         'p_amount_usd': double.parse(amount.text.trim()),
         'p_payment_reference': reference.text.trim(),
-        'p_receipt_path': receipt.text.trim(),
+        'p_receipt_path': receiptPath,
       });
       _message('Top-up request submitted for review.');
     } catch (e) { _message('Top-up request failed: $e'); }
