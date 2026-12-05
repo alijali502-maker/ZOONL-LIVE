@@ -420,8 +420,18 @@ class _LiveScreenState extends State<LiveScreen> {
           backgroundColor: ZoonlTheme.surface,
           title: Text('Unlock ${selectedTheme['theme_name']}',
               style: const TextStyle(color: ZoonlTheme.champagne)),
-          content: Text('Unlock this animated audio background for $price coins?',
-              style: const TextStyle(color: Colors.white70)),
+          content: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.monetization_on_rounded,
+                  color: Color(0xFFFFD36A), size: 25),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text('Unlock this animated audio background for $price coins?',
+                    style: const TextStyle(color: Colors.white70)),
+              ),
+            ],
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false),
                 child: const Text('CANCEL')),
@@ -517,14 +527,25 @@ class _LiveScreenState extends State<LiveScreen> {
                           style: const TextStyle(color: Colors.white)),
                       subtitle: Text(item['description'].toString(),
                           style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                      trailing: Text(
-                        owned ? (code == _audioThemeCode ? 'ACTIVE' : 'APPLY')
-                            : '$price COINS',
-                        style: TextStyle(
-                          color: owned ? const Color(0xFF77DCCB) : const Color(0xFFE6C47A),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      trailing: owned
+                          ? Text(code == _audioThemeCode ? 'ACTIVE' : 'APPLY',
+                              style: const TextStyle(
+                                color: Color(0xFF77DCCB),
+                                fontWeight: FontWeight.bold,
+                              ))
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.monetization_on_rounded,
+                                    color: Color(0xFFFFD36A), size: 18),
+                                const SizedBox(width: 4),
+                                Text('$price',
+                                    style: const TextStyle(
+                                      color: Color(0xFFE6C47A),
+                                      fontWeight: FontWeight.bold,
+                                    )),
+                              ],
+                            ),
                       onTap: () async {
                         Navigator.of(sheetContext).pop();
                         await _chooseAudioTheme(code);
@@ -2560,7 +2581,17 @@ class _LiveScreenState extends State<LiveScreen> {
                           Text((gift['gift_name'] ?? 'Gift').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white, fontSize: 11)),
                           const SizedBox(height: 3),
-                          Text('${gift['coin_price'] ?? 0} coins', style: const TextStyle(color: Color(0xFFB9AEFF), fontSize: 10)),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.monetization_on_rounded,
+                                  color: Color(0xFFFFD36A), size: 14),
+                              const SizedBox(width: 3),
+                              Text('${gift['coin_price'] ?? 0}',
+                                  style: const TextStyle(
+                                      color: Color(0xFFB9AEFF), fontSize: 10)),
+                            ],
+                          ),
                         ]),
                       ),
                     );
