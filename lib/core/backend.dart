@@ -27,6 +27,7 @@ class Backend {
     await Supabase.initialize(
       url: supabaseUrl.trim(),
       anonKey: supabaseAnonKey.trim(),
+      authFlowType: AuthFlowType.pkce,
     );
   }
 
