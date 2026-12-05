@@ -55,7 +55,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       channels = List<Map<String, dynamic>>.from(channelRows);
       requests = List<Map<String, dynamic>>.from(requestRows);
       followers = await _profilesFor(followerRows.map((e) => e['follower_id'].toString()).toList());
-      followingIds = (results[4] as List).map((e) => e['following_id'].toString()).toSet();
+      followingIds = followingRows.map((e) => e['following_id'].toString()).toSet();
       following = await _profilesFor(followingIds.toList());
       final friendIds = friendshipRows.map((e) =>
         e['user_one'] == uid ? e['user_two'].toString() : e['user_one'].toString()).toList();
