@@ -22,6 +22,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> wallet = {};
   Map<String, dynamic> wealthLevelData = {};
   Map<String, dynamic> talentLevelData = {};
+  String profileFrameUrl = '';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
   List<Map<String, dynamic>> friends = [];
@@ -51,11 +52,26 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
       final wealthRow = await db.from('wealth_levels').select('level,tier_name,title,asset_url').eq('level', profileRow?['wealth_level'] ?? 1).maybeSingle();
       final talentRow = await db.from('talent_levels').select('level,tier,required_exp').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
+      String loadedFrameUrl = '';
+      try {
+        final activeStyle = await db.from('zoonl_live_active_styles')
+            .select('active_frame_code').eq('user_id', uid).maybeSingle();
+        final frameCode = (activeStyle?['active_frame_code'] ?? '').toString();
+        if (frameCode.isNotEmpty) {
+          final frameItem = await db.from('zoonl_live_cosmetics')
+              .select('media_url,item_type').eq('zoonl_item_code', frameCode)
+              .eq('item_type', 'AVATAR_FRAME').maybeSingle();
+          loadedFrameUrl = (frameItem?['media_url'] ?? '').toString();
+        }
+      } catch (_) {
+        // A missing/unavailable frame must not prevent the profile from loading.
+      }
       final followerRows = await db.from('user_follows').select('follower_id,following_id').eq('following_id', uid);
       final followingRows = await db.from('user_follows').select('follower_id,following_id').eq('follower_id', uid);
       final friendshipRows = await db.from('friendships').select('user_one,user_two').or('user_one.eq.$uid,user_two.eq.$uid');
       final channelRows = await db.from('manual_topup_payment_channels').select().eq('is_active', true);
       final requestRows = await db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending');
+      profileFrameUrl = loadedFrameUrl;
       profile = Map<String, dynamic>.from(profileRow ?? {});
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       wallet = Map<String, dynamic>.from(walletRow ?? {});
@@ -325,9 +341,28 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             const SizedBox(width: 44),
-            CircleAvatar(radius: 55, backgroundColor: const Color(0xFFBBA6F5),
-              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-              child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
+            SizedBox(
+              width: 124,
+              height: 124,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  CircleAvatar(radius: 55, backgroundColor: const Color(0xFFBBA6F5),
+                    backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                    child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
+                  if (profileFrameUrl.startsWith('http'))
+                    IgnorePointer(
+                      child: Image.network(
+                        profileFrameUrl,
+                        width: 124,
+                        height: 124,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ),
+                ],
+              ),
+            ),
             SizedBox(width: 44, child: IconButton(
               tooltip: 'Edit profile',
               onPressed: () async {
