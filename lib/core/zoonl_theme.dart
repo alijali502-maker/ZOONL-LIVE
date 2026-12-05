@@ -4,17 +4,17 @@ import 'package:flutter/material.dart';
 class ZoonlTheme {
   ZoonlTheme._();
 
-  static const Color background = Color(0xFFFFF7FC);
-  static const Color backgroundRaised = Color(0xFFF1EAF9);
+  static const Color background = Color(0xFFF7F2FF);
+  static const Color backgroundRaised = Color(0xFFEDE6FF);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceRaised = Color(0xFFEAF7F6);
-  static const Color border = Color(0xFFE5D9EF);
-  static const Color champagne = Color(0xFFB88935);
-  static const Color champagneLight = Color(0xFFD1A64E);
-  static const Color teal = Color(0xFF38B8A5);
-  static const Color textPrimary = Color(0xFF342344);
-  static const Color textSecondary = Color(0xFF766A83);
-  static const Color danger = Color(0xFFD94C68);
+  static const Color surfaceRaised = Color(0xFFE4F8FF);
+  static const Color border = Color(0xFFDCCFF4);
+  static const Color champagne = Color(0xFF8B5CF6);
+  static const Color champagneLight = Color(0xFFB794F6);
+  static const Color teal = Color(0xFF35C6D0);
+  static const Color textPrimary = Color(0xFF30264A);
+  static const Color textSecondary = Color(0xFF766F91);
+  static const Color danger = Color(0xFFEA5D91);
 
   // Kept under the existing getter name to avoid changing every app entry point.
   static ThemeData get dark {
@@ -106,7 +106,7 @@ class ZoonlTheme {
         ),
       ),
       snackBarTheme: const SnackBarThemeData(
-        backgroundColor: textPrimary,
+        backgroundColor: Color(0xFF554477),
         contentTextStyle: TextStyle(color: Colors.white),
         behavior: SnackBarBehavior.floating,
       ),
