@@ -5,9 +5,9 @@ import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 
 /// Bridges the UTD native effects pipeline into LiveKit's TrackProcessor API.
 ///
-/// If the two SDKs resolve incompatible WebRTC track types on a device,
-/// the bridge safely returns a null processedTrack and LiveKit keeps using
-/// the original camera track. Beauty processing must never prevent camera use.
+/// Adapts the UTD native effects lifecycle to LiveKit's video processor API.
+/// Both APIs use flutter_webrtc MediaStreamTrack; concrete runtime classes
+/// are not required to match.
 class ZoonlBeautyTrackProcessor
     extends livekit.TrackProcessor<livekit.VideoProcessorOptions> {
   ZoonlBeautyTrackProcessor({
@@ -51,8 +51,7 @@ class ZoonlBeautyTrackProcessor
     livekit.VideoProcessorOptions options,
   ) {
     // Both SDKs expose the underlying flutter_webrtc MediaStreamTrack.
-    // Dynamic keeps compilation possible when their package versions differ;
-    // the runtime compatibility check below makes mismatch a safe passthrough.
+    // The processor APIs share the flutter_webrtc track type.
     return utd.VideoProcessorOptions(track: options.track as dynamic);
   }
 
@@ -73,17 +72,12 @@ class ZoonlBeautyTrackProcessor
   @override
   Future<void> restart(livekit.VideoProcessorOptions options) async {
     _initialized = false;
-    _sourceTrackType = options.track.runtimeType;
     try {
       await effects.restart(_toUtdOptions(options));
       _initialized = true;
-      final output = effects.processedTrack;
-      _compatibleTrackType =
-          output == null || output.runtimeType == _sourceTrackType;
       await _applySettings();
     } catch (_) {
       _initialized = false;
-      _compatibleTrackType = false;
       try {
         await effects.destroy();
       } catch (_) {}
@@ -93,7 +87,6 @@ class ZoonlBeautyTrackProcessor
   @override
   Future<void> destroy() async {
     _initialized = false;
-    _compatibleTrackType = false;
     try {
       await effects.destroy();
     } catch (_) {}
