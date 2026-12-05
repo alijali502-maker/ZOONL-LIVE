@@ -158,6 +158,189 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     super.dispose();
   }
 
+  Future<void> _manageOfficialAdmin() async {
+    final zoonlId = TextEditingController();
+    final maxCoins = TextEditingController(text: '0');
+    final dailyLimit = TextEditingController(text: '0');
+    var action = 'create';
+    final permissions = <String, bool>{
+      'manage_topups': false,
+      'review_hosts': false,
+      'manage_users': false,
+      'send_notifications': false,
+      'view_reports': false,
+      'manage_rooms': false,
+    };
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Official Admin Control'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: zoonlId,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'Target ZOONL ID'),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: action,
+                    decoration: const InputDecoration(labelText: 'Action'),
+                    items: const [
+                      DropdownMenuItem(value: 'create', child: Text('Create Admin')),
+                      DropdownMenuItem(value: 'update', child: Text('Update Permissions')),
+                      DropdownMenuItem(value: 'revoke', child: Text('Revoke Admin')),
+                    ],
+                    onChanged: (value) => setDialogState(() => action = value ?? 'create'),
+                  ),
+                  if (action != 'revoke') ...[
+                    const SizedBox(height: 12),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('Permissions', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                    for (final entry in permissions.entries)
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        value: entry.value,
+                        title: Text(entry.key.replaceAll('_', ' ')),
+                        onChanged: (value) => setDialogState(
+                          () => permissions[entry.key] = value ?? false,
+                        ),
+                      ),
+                    TextField(
+                      controller: maxCoins,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Max coins per top-up (0 = no limit)'),
+                    ),
+                    TextField(
+                      controller: dailyLimit,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Daily top-up coin limit (0 = no limit)'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('CANCEL'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('APPLY'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      if (result != true) return;
+      final id = zoonlId.text.trim();
+      if (id.isEmpty || !RegExp(r'^[0-9]+$').hasMatch(id)) {
+        throw ArgumentError('Enter a valid numeric ZOONL ID.');
+      }
+      final maxValue = int.tryParse(maxCoins.text.trim()) ?? -1;
+      final dailyValue = int.tryParse(dailyLimit.text.trim()) ?? -1;
+      if (maxValue < 0 || dailyValue < 0) {
+        throw ArgumentError('Top-up limits must be zero or positive numbers.');
+      }
+      await Backend.client.rpc(
+        'owner_manage_official_admin',
+        params: {
+          'p_zoonl_id': id,
+          'p_action': action,
+          'p_permissions': action == 'revoke' ? <String, bool>{} : permissions,
+          'p_max_coins_per_transaction': maxValue,
+          'p_daily_coin_limit': dailyValue,
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Admin $action completed for ZOONL ID $id.')),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Admin update failed: $error')),
+        );
+      }
+    } finally {
+      zoonlId.dispose();
+      maxCoins.dispose();
+      dailyLimit.dispose();
+    }
+  }
+
+  Future<void> _editGiftPrice(Map<String, dynamic> gift) async {
+    final id = (gift['id'] ?? '').toString();
+    final price = TextEditingController(text: (gift['coin_price'] ?? '').toString());
+    if (id.isEmpty) {
+      price.dispose();
+      return;
+    }
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('Edit ${gift['gift_name'] ?? 'Gift'} Price'),
+        content: TextField(
+          controller: price,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Coin price'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('SAVE PRICE'),
+          ),
+        ],
+      ),
+    );
+    try {
+      if (result != true) return;
+      final value = int.tryParse(price.text.trim());
+      if (value == null || value < 0) {
+        throw ArgumentError('Enter a valid non-negative coin price.');
+      }
+      await Backend.client.rpc(
+        'owner_update_gift_price',
+        params: {'p_gift_id': id, 'p_coin_price': value},
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gift price updated.')),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gift price update failed: $error')),
+        );
+      }
+    } finally {
+      price.dispose();
+    }
+  }
+
   Future<void> _loadRecords() async {
     if (selected == 0) {
       setState(() { loading = false; error = null; records = []; });
@@ -279,6 +462,15 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   Widget _records() {
     final filtered = records.where((row) => row.toString().toLowerCase().contains(search.text.toLowerCase())).toList();
     return Column(children: [
+      if (selected == 1)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: FilledButton.icon(
+            onPressed: _manageOfficialAdmin,
+            icon: const Icon(Icons.admin_panel_settings),
+            label: const Text('CREATE / UPDATE / REVOKE OFFICIAL ADMIN'),
+          ),
+        ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: TextField(
@@ -304,8 +496,16 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       leading: const Icon(Icons.storage_outlined, color: _gold),
                       title: Text(title.toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
                       subtitle: Text(row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
-                      trailing: const Icon(Icons.chevron_right, color: _gold),
-                      onTap: () => showDialog<void>(
+                      trailing: selected == 6
+                          ? IconButton(
+                              tooltip: 'Edit gift coin price',
+                              icon: const Icon(Icons.edit, color: _gold),
+                              onPressed: () => _editGiftPrice(row),
+                            )
+                          : const Icon(Icons.chevron_right, color: _gold),
+                      onTap: selected == 6
+                          ? null
+                          : () => showDialog<void>(
                         context: context,
                         builder: (ctx) => AlertDialog(
                           backgroundColor: _panel,
