@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1243,6 +1244,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   String selectedVideoFilter = 'VIP Velvet Glow';
   bool postingShort = false;
   final ImagePicker _shortVideoPicker = ImagePicker();
+  XFile? _pendingShortVideo;
 
   final TextEditingController shortCaptionCtrl =
       TextEditingController();
@@ -1376,7 +1378,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       return;
     }
 
-    final picked = await _shortVideoPicker.pickVideo(
+    final picked = _pendingShortVideo ?? await _shortVideoPicker.pickVideo(
       source: ImageSource.gallery,
       maxDuration: const Duration(seconds: 60),
     );
@@ -1439,6 +1441,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         'videoUrl': row['video_url'],
         'mode': 'LIVE',
       });
+      _pendingShortVideo = null;
       shortCaptionCtrl.clear();
       store.refresh();
       _showMessage('Your Short Video was uploaded.');
@@ -1505,7 +1508,8 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                               maxDuration: const Duration(seconds: 60),
                             );
                             if (picked == null || !mounted) return;
-                            _showMessage('Camera clip selected. Tap Post Short to upload it from your gallery selection.');
+                            setState(() => _pendingShortVideo = picked);
+                            _showMessage('Video captured. Add a caption and tap Post Short.');
                           },
                     icon: const Icon(Icons.videocam),
                     label: const Text('Capture Video'),
@@ -1515,7 +1519,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                     child: FilledButton.icon(
                       onPressed: postingShort ? null : _pickAndPostShort,
                       icon: const Icon(Icons.cloud_upload),
-                      label: Text(postingShort ? 'Uploading…' : 'Post Short'),
+                      label: Text(postingShort ? 'Uploading…' : (_pendingShortVideo == null ? 'Choose & Post Short' : 'Post Short')),
                     ),
                   ),
                 ],
