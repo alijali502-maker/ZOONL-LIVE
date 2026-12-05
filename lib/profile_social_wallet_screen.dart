@@ -124,31 +124,99 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
 
   Future<void> _openChat(Map<String, dynamic> person) async {
     final target = person['user_id'].toString();
+    final controller = TextEditingController();
     try {
       final allowed = await db.rpc('can_message_user', params: {'target_user': target});
-      if (allowed != true) { _message('This user has not enabled messages for you.'); return; }
+      if (allowed != true) {
+        _message('This user has not enabled messages for you.');
+        return;
+      }
+      final query = 'and(sender_id.eq.' + uid + ',receiver_id.eq.' + target +
+          '),and(sender_id.eq.' + target + ',receiver_id.eq.' + uid + ')';
+      final initialRows = await db.from('private_messages')
+          .select('id,sender_id,receiver_id,message,created_at')
+          .or(query).order('created_at');
+      var messages = List<Map<String, dynamic>>.from(initialRows);
       if (!mounted) return;
-      final controller = TextEditingController();
       await showModalBottomSheet<void>(
-        context: context, isScrollControlled: true, backgroundColor: const Color(0xFFF7F2FF),
-        builder: (ctx) => Padding(
-          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 18),
-          child: Row(children: [
-            Expanded(child: TextField(controller: controller, style: const TextStyle(color: Color(0xFF2D2140)),
-              decoration: const InputDecoration(hintText: 'Write a message', filled: true, fillColor: Colors.white))),
-            IconButton(icon: const Icon(Icons.send, color: Color(0xFF7956C8)), onPressed: () async {
-              final message = controller.text.trim();
-              if (message.isEmpty) return;
-              try {
-                await db.from('private_messages').insert({'sender_id': uid, 'receiver_id': target, 'message': message});
-                if (ctx.mounted) Navigator.pop(ctx);
-                _message('Message sent.');
-              } catch (e) { _message('Message could not be sent: $e'); }
-            }),
-          ]),
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: ZoonlTheme.background,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setModalState) => SizedBox(
+            height: MediaQuery.of(ctx).size.height * .68,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(14, 14, 14, MediaQuery.of(ctx).viewInsets.bottom + 14),
+              child: Column(children: [
+                Text('Chat with ' + (person['username']?.toString() ?? 'ZOONL User'),
+                    style: const TextStyle(fontWeight: FontWeight.w800, color: ZoonlTheme.textPrimary)),
+                const SizedBox(height: 10),
+                Expanded(child: messages.isEmpty
+                    ? const Center(child: Text('No messages yet. Start the conversation.'))
+                    : ListView.builder(
+                        itemCount: messages.length,
+                        itemBuilder: (context, index) {
+                          final item = messages[index];
+                          final mine = item['sender_id'] == uid;
+                          return Align(
+                            alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                            child: Container(
+                              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .76),
+                              margin: const EdgeInsets.symmetric(vertical: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                              decoration: BoxDecoration(
+                                color: mine ? const Color(0xFFDCCBFA) : Colors.white,
+                                borderRadius: BorderRadius.circular(15),
+                                border: Border.all(color: ZoonlTheme.border),
+                              ),
+                              child: Text(item['message']?.toString() ?? '',
+                                  style: const TextStyle(color: ZoonlTheme.textPrimary)),
+                            ),
+                          );
+                        },
+                      )),
+                Row(children: [
+                  Expanded(child: TextField(
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: 4,
+                    style: const TextStyle(color: ZoonlTheme.textPrimary),
+                    decoration: const InputDecoration(hintText: 'Write a message', filled: true, fillColor: Colors.white),
+                  )),
+                  IconButton(
+                    icon: const Icon(Icons.send, color: ZoonlTheme.champagne),
+                    onPressed: () async {
+                      final message = controller.text.trim();
+                      if (message.isEmpty) return;
+                      try {
+                        await db.from('private_messages').insert({
+                          'sender_id': uid,
+                          'receiver_id': target,
+                          'message': message,
+                        });
+                        final refreshed = await db.from('private_messages')
+                            .select('id,sender_id,receiver_id,message,created_at')
+                            .or(query).order('created_at');
+                        setModalState(() {
+                          messages = List<Map<String, dynamic>>.from(refreshed);
+                          controller.clear();
+                        });
+                      } catch (e) {
+                        _message('Message could not be sent: $e');
+                      }
+                    },
+                  ),
+                ]),
+              ]),
+            ),
+          ),
         ),
       );
-    } catch (e) { _message('Messaging permission check failed: $e'); }
+    } catch (e) {
+      _message('Messaging permission check failed: $e');
+    } finally {
+      controller.dispose();
+    }
   }
 
   Future<void> _topUp(Map<String, dynamic> channel) async {
