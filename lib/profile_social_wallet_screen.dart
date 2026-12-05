@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'profile_edit_screen.dart';
+import 'core/zoonl_theme.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
@@ -150,8 +151,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     ));
     if (ok != true) return;
     final parsedAmount = double.tryParse(amount.text.trim());
-    if (parsedAmount == null || ![10,20,30,40,50,60,70,80,90,100].contains(parsedAmount)) {
-      _message('Amount must be one of: 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 USD.');
+    if (parsedAmount == null || ![10,20,30,40,50,60].contains(parsedAmount)) {
+      _message('Amount must be one of: 10, 20, 30, 40, 50, 60 USD.');
       return;
     }
     if (reference.text.trim().length < 3 || reference.text.trim().length > 120) {
@@ -194,17 +195,20 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(colors: [Color(0xFF536FAD), Color(0xFF8668B9), Color(0xFF397E91)]),
         border: Border.all(color: const Color(0xFFB7C7F5))),
         child: Column(children: [
-          Align(alignment: Alignment.topRight, child: IconButton(
-            tooltip: 'Edit profile',
-            onPressed: () async {
-              final saved = await Navigator.of(context).push<bool>(
-                MaterialPageRoute<bool>(builder: (_) => const ProfileEditScreen()));
-              if (saved == true) _load();
-            },
-            icon: const Icon(Icons.edit, color: Colors.white))),
-          CircleAvatar(radius: 55, backgroundColor: const Color(0xFFBBA6F5),
-            backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-            child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            const SizedBox(width: 44),
+            CircleAvatar(radius: 55, backgroundColor: const Color(0xFFBBA6F5),
+              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+              child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
+            SizedBox(width: 44, child: IconButton(
+              tooltip: 'Edit profile',
+              onPressed: () async {
+                final saved = await Navigator.of(context).push<bool>(
+                  MaterialPageRoute<bool>(builder: (_) => const ProfileEditScreen()));
+                if (saved == true) _load();
+              },
+              icon: const Icon(Icons.edit, color: Colors.white))),
+          ]),
           const SizedBox(height: 12),
           Text(name, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
           Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFD8D0EA))),
@@ -231,28 +235,28 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       const SizedBox(height: 12),
       _section('TOP UP'),
       if (channels.isEmpty) const Text('No active top-up channels are configured.', style: TextStyle(color: Colors.white70))
-      else ...channels.map((c) => Card(color: const Color(0xFF263747), child: ListTile(
-        title: Text(c['label'].toString(), style: const TextStyle(color: Colors.white)),
-        subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: Colors.white70)),
+      else ...channels.map((c) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
+        title: Text(c['label'].toString(), style: const TextStyle(color: ZoonlTheme.textPrimary)),
+        subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
         trailing: const Icon(Icons.chevron_right, color: Colors.white), onTap: () => _topUp(c)))),
       const SizedBox(height: 12),
       _section('FRIENDS & FOLLOWERS'),
       Wrap(spacing: 8, children: tabs.keys.map((t) => ChoiceChip(label: Text(t), selected: selectedList == t,
         onSelected: (_) => setState(() => selectedList = t))).toList()),
-      ...people.map((p) => Card(color: const Color(0xFF263747), child: ListTile(
+      ...people.map((p) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
         leading: CircleAvatar(backgroundImage: (p['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(p['avatar_url']) : null,
           child: (p['avatar_url'] ?? '').toString().startsWith('http') ? null : const Icon(Icons.person)),
-        title: Text(p['username']?.toString() ?? 'ZOONL User', style: const TextStyle(color: Colors.white)),
-        subtitle: Text('ID: ${p['zoonl_id']}', style: const TextStyle(color: Colors.white70)),
+        title: Text(p['username']?.toString() ?? 'ZOONL User', style: const TextStyle(color: ZoonlTheme.textPrimary)),
+        subtitle: Text('ID: ${p['zoonl_id']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
         trailing: PopupMenuButton<String>(onSelected: (v) {
           if (v == 'message') _openChat(p);
           if (v == 'friend') _friendRequest(p['user_id'].toString());
           if (v == 'follow') _follow(p, true);
           if (v == 'unfollow') _follow(p, false);
-        }, itemBuilder: (_) => const [
-          PopupMenuItem(value: 'follow', child: Text('Follow')),
-          PopupMenuItem(value: 'friend', child: Text('Add friend')),
-          PopupMenuItem(value: 'message', child: Text('Message')),
+        }, itemBuilder: (_) => [
+          PopupMenuItem(value: followingIds.contains(p['user_id'].toString()) ? 'unfollow' : 'follow', child: Text(followingIds.contains(p['user_id'].toString()) ? 'Unfollow' : 'Follow')),
+          const PopupMenuItem(value: 'friend', child: Text('Add friend')),
+          const PopupMenuItem(value: 'message', child: Text('Message')),
         ])))),
       if (requests.isNotEmpty) ...[
         _section('FRIEND REQUESTS'),
