@@ -2894,7 +2894,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         const Text('Live face detection now keeps skin smoothing and skin brightening inside the detected face area. AR masks and virtual makeup are separate features and are not active yet.',
                           style: TextStyle(color: Colors.white54, fontSize: 11)),
                       ])
-                    :                     : tab == 'Makeup'
+                    : tab == 'Makeup'
                       ? ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
                           const Text('LIP COLOUR', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)),
                           Wrap(spacing: 8, children: [
