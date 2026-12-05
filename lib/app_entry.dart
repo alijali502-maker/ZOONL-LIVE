@@ -337,6 +337,17 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
       final metadataName =
           Backend.currentUser?.userMetadata?['display_name']?.toString() ??
               '';
+      final authCreatedAt =
+          DateTime.tryParse(Backend.currentUser?.createdAt ?? '');
+      final accountAgeMinutes = authCreatedAt == null
+          ? null
+          : DateTime.now()
+              .toUtc()
+              .difference(authCreatedAt.toUtc())
+              .inMinutes
+              .abs();
+      final isNewAccount = accountAgeMinutes != null &&
+          accountAgeMinutes <= 15;
 
       try {
         profile = await client
@@ -345,6 +356,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
               'id': authUserId,
               'username': candidateId,
               'display_name': metadataName,
+              'registration_completed': !isNewAccount,
             })
             .select(_profileColumns)
             .maybeSingle();
