@@ -1120,6 +1120,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
           ),
         ],
       ),
+      ),
     );
   }
 
