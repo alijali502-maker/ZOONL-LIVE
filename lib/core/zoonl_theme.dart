@@ -44,9 +44,9 @@ class ZoonlTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: textPrimary,
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
-          letterSpacing: .2,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .65,
         ),
         iconTheme: IconThemeData(color: champagne),
       ),
@@ -56,28 +56,42 @@ class ZoonlTheme {
       ).copyWith(
         titleLarge: const TextStyle(
           color: textPrimary,
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
+          fontSize: 24,
+          fontWeight: FontWeight.w900,
+          letterSpacing: .35,
         ),
         titleMedium: const TextStyle(
           color: textPrimary,
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .2,
         ),
         bodyMedium: const TextStyle(
           color: textSecondary,
-          height: 1.45,
+          height: 1.5,
+          fontSize: 13,
+          letterSpacing: .15,
+        ),
+        labelLarge: const TextStyle(
+          color: textPrimary,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .45,
+        ),
+        titleSmall: const TextStyle(
+          color: textPrimary,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .35,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: backgroundRaised,
+        fillColor: const Color(0xEFFFFFFF),
         labelStyle: const TextStyle(color: textSecondary),
         hintStyle: const TextStyle(color: textSecondary),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: border),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: border, width: 1.2),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
