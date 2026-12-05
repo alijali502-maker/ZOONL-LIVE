@@ -1003,6 +1003,13 @@ class _LiveScreenState extends State<LiveScreen> {
 
       await _connectLiveKit(roomId);
       _subscribeRealtime(roomId);
+      // The host's own equipped Entry effect must fire when their broadcast starts.
+      unawaited(
+        _supabase.rpc(
+          'zoonl_emit_room_entry',
+          params: <String, dynamic>{'p_room_id': roomId},
+        ).then((_) {}).catchError((_) {}),
+      );
 
       if (!mounted) return;
       setState(() {
@@ -1836,6 +1843,8 @@ class _LiveScreenState extends State<LiveScreen> {
       final publicProfile = profileResults[0] as Map<String, dynamic>?;
       final privateProfile = profileResults[1] as Map<String, dynamic>?;
       final code = member['entry_code']?.toString() ?? '';
+      // No equipped Entry means no arrival animation/banner.
+      if (code.isEmpty) return;
       Map<String, dynamic>? effect;
       if (code.isNotEmpty) {
         effect = await _supabase.from('zoonl_live_cosmetics')
