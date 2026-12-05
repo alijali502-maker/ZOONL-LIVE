@@ -517,65 +517,69 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   Widget _overview() => ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      _portalCard('PLATFORM AUTHORITY', 'Owner authority is verified through the Supabase is_zoonl_owner() function. Public ID alone never grants access.', Icons.verified_user),
+      _portalCard(
+        'OWNER CONTROL CENTER',
+        'Trusted Owner access is verified by Supabase. Use these shortcuts for the platform operations that need attention.',
+        Icons.verified_user,
+      ),
       const SizedBox(height: 12),
       _portalGrid([
-        ('Admin Registry', 'Permission rows', Icons.admin_panel_settings),
-        ('Agency Registry', 'Applications', Icons.business),
-        ('User Directory', 'Profiles', Icons.people),
-        ('Wallet Accounts', 'Wallet records', Icons.account_balance_wallet),
-        ('Top-up & Transactions', 'Ledger records', Icons.receipt_long),
-        ('Gift Catalogue', 'Gift records', Icons.card_giftcard),
-        ('Live Operations', 'Room records', Icons.live_tv),
-        ('Security & Audit', 'Administrative history', Icons.security),
-        ('Owner Settings', 'Platform settings', Icons.settings),
-        ('Manual Top-up Requests', 'Approve or reject receipts', Icons.payments),
-        ('Payment Channels', 'Payment destinations', Icons.account_balance),
-        ('Withdrawal Requests', 'Payout records', Icons.request_quote),
-        ('Host Verification', 'Review adult ID submissions', Icons.verified_user),
+        ('Admin & Permissions', 'Roles and access control', Icons.admin_panel_settings, 1),
+        ('Agency Review', 'Applications and assignments', Icons.business, 2),
+        ('User Directory', 'Account lookup and support', Icons.people, 3),
+        ('Wallet & Top-up', 'Balances and transaction records', Icons.account_balance_wallet, 5),
+        ('Gift Catalogue', 'Gift inventory and pricing', Icons.card_giftcard, 6),
+        ('Live Operations', 'Rooms and moderation', Icons.live_tv, 7),
+        ('Security & Audit', 'Administrative activity', Icons.security, 8),
+        ('Withdrawal Review', 'Pending payout requests', Icons.request_quote, 12),
+        ('Host Verification', 'Adult verification review', Icons.verified_user, 13),
       ]),
-      const SizedBox(height: 14),
-      _portalCard('OWNER-ONLY OPERATIONS', 'Admin permissions, official role issuance, coin adjustments, agency approvals and payout decisions must be completed by trusted server functions. The portal reads protected records and never fabricates balances or approvals.', Icons.lock),
       const SizedBox(height: 12),
-      FilledButton.icon(
-        onPressed: () => _select(1),
-        icon: const Icon(Icons.admin_panel_settings),
-        label: const Text('OPEN ADMIN REGISTRY'),
-      ),
-      OutlinedButton.icon(
-        onPressed: () => _select(2),
-        icon: const Icon(Icons.business),
-        label: const Text('OPEN AGENCY REGISTRY'),
-      ),
-      OutlinedButton.icon(
-        onPressed: () => _select(5),
-        icon: const Icon(Icons.account_balance_wallet),
-        label: const Text('OPEN WALLET & TOP-UP RECORDS'),
+      _portalCard(
+        'OWNER-ONLY AUTHORITY',
+        'Sensitive approvals and account changes must be confirmed by trusted server-side permissions. This dashboard does not create balances or approve requests locally.',
+        Icons.lock,
       ),
     ],
   );
 
-  Widget _portalGrid(List<(String, String, IconData)> items) => GridView.count(
+  Widget _portalGrid(List<(String, String, IconData, int)> items) => GridView.count(
     crossAxisCount: 2,
     shrinkWrap: true,
     physics: const NeverScrollableScrollPhysics(),
     mainAxisSpacing: 9,
     crossAxisSpacing: 9,
-    childAspectRatio: 1.65,
+    childAspectRatio: 1.9,
     children: [
-      for (int i = 0; i < items.length; i++)
+      for (final item in items)
         InkWell(
-          onTap: () => _select(i + 1),
+          onTap: () => _select(item.$4),
           borderRadius: BorderRadius.circular(14),
           child: Container(
-            padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF354653))),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(items[i].$3, color: _gold, size: 23),
-              const SizedBox(height: 7),
-              Text(items[i].$1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
-              Text(items[i].$2, style: const TextStyle(color: _muted, fontSize: 10)),
-            ]),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: _panel,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFF354653)),
+            ),
+            child: Row(
+              children: [
+                Icon(item.$3, color: _gold, size: 22),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.$1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 11)),
+                      const SizedBox(height: 3),
+                      Text(item.$2, style: const TextStyle(color: _muted, fontSize: 9), maxLines: 2, overflow: TextOverflow.ellipsis),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded, color: _teal, size: 17),
+              ],
+            ),
           ),
         ),
     ],
