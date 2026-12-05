@@ -595,8 +595,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
 
 
 class ZoonlCosmeticCatalogScreen extends StatefulWidget {
-  const ZoonlCosmeticCatalogScreen({super.key, required this.bagOnly});
+  const ZoonlCosmeticCatalogScreen({
+    super.key,
+    required this.bagOnly,
+    this.ownerManagement = false,
+  });
   final bool bagOnly;
+  final bool ownerManagement;
 
   @override
   State<ZoonlCosmeticCatalogScreen> createState() => _ZoonlCosmeticCatalogScreenState();
@@ -609,10 +614,29 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
   List<Map<String, dynamic>> items = <Map<String, dynamic>>[];
   String category = 'ALL';
   bool busy = false;
+  bool isOwner = false;
 
-  static const List<String> categories = <String>[
-    'ALL', 'PROFILE_BG', 'AVATAR_FRAME', 'ENTRY_EFFECT', 'ID_BADGE', 'CHAT_BUBBLE'
-  ];
+  List<String> get categories {
+    final types = items
+        .map((item) => (item['item_type'] ?? '').toString().trim())
+        .where((type) => type.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+    return <String>['ALL', ...types];
+  }
+
+  String _categoryLabel(String value) {
+    switch (value) {
+      case 'ALL': return 'All';
+      case 'PROFILE_BG': return 'Profile Background';
+      case 'AVATAR_FRAME': return 'Avatar Frame';
+      case 'ENTRY_EFFECT': return 'Entry';
+      case 'ID_BADGE': return 'ID Badge';
+      case 'CHAT_BUBBLE': return 'Chat Bubble';
+      default: return value.replaceAll('_', ' ');
+    }
+  }
 
   @override
   void initState() {
@@ -628,6 +652,12 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
     }
     setState(() { loading = true; error = null; });
     try {
+      if (widget.ownerManagement) {
+        isOwner = await db.rpc('is_zoonl_owner') == true;
+        if (!isOwner) {
+          throw StateError('Owner verification failed. Store controls are locked.');
+        }
+      }
       if (widget.bagOnly) {
         final owned = await db.from('zoonl_live_user_baggage')
             .select('zoonl_item_code,item_type,is_equipped,expires_at')
@@ -656,17 +686,111 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
           }).toList();
         }
       } else {
-        final catalog = await db.from('zoonl_live_cosmetics')
+        var query = db.from('zoonl_live_cosmetics')
             .select('zoonl_item_code,zoonl_item_name,item_type,media_url,sound_fx,color_theme_hex,coin_price,min_level_req,is_active,sort_order')
-            .eq('project_name', 'ZOONL LIVE')
-            .eq('is_active', true)
-            .order('sort_order');
+            .eq('project_name', 'ZOONL LIVE');
+        if (!widget.ownerManagement) query = query.eq('is_active', true);
+        final catalog = await query.order('sort_order');
         items = List<Map<String, dynamic>>.from(catalog);
       }
     } catch (e) {
       error = e.toString();
     } finally {
       if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _changePrice(Map<String, dynamic> item) async {
+    if (!isOwner || busy) return;
+    final controller = TextEditingController(
+      text: (item['coin_price'] ?? 0).toString(),
+    );
+    final value = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Set price • ${item['zoonl_item_name'] ?? 'Store item'}'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(
+            labelText: 'Coin price',
+            prefixIcon: Icon(Icons.monetization_on_rounded),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = int.tryParse(controller.text.trim());
+              if (parsed == null || parsed < 0) return;
+              Navigator.pop(dialogContext, parsed);
+            },
+            child: const Text('Save price'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null) return;
+    setState(() => busy = true);
+    try {
+      final result = await db.rpc(
+        'owner_set_zoonl_cosmetic_price',
+        params: {
+          'p_item_code': item['zoonl_item_code'].toString(),
+          'p_coin_price': value,
+        },
+      );
+      final response = result is Map
+          ? Map<String, dynamic>.from(result)
+          : <String, dynamic>{};
+      if (response['success'] != true) {
+        throw StateError(response['message']?.toString() ?? 'Price was not saved.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Store price updated.')),
+        );
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Price update failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _toggleStoreVisibility(Map<String, dynamic> item) async {
+    if (!isOwner || busy) return;
+    final code = item['zoonl_item_code'].toString();
+    final publish = item['is_active'] != true;
+    setState(() => busy = true);
+    try {
+      await db.from('zoonl_live_cosmetics')
+          .update({'is_active': publish})
+          .eq('project_name', 'ZOONL LIVE')
+          .eq('zoonl_item_code', code);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(publish ? 'Item published in Store.' : 'Item hidden from public Store.')),
+        );
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Store visibility update failed: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -705,7 +829,9 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
     return Scaffold(
       backgroundColor: ZoonlTheme.background,
       appBar: AppBar(
-        title: Text(widget.bagOnly ? 'My Bag' : 'ZOONL Store'),
+        title: Text(widget.ownerManagement
+            ? 'Store Management'
+            : widget.bagOnly ? 'My Bag' : 'ZOONL Store'),
         actions: [IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh))],
       ),
       body: RefreshIndicator(
@@ -714,16 +840,21 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
           padding: const EdgeInsets.all(14),
           children: [
             if (!widget.bagOnly)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: Text('Existing ZOONL LIVE catalogue', style: TextStyle(color: ZoonlTheme.textSecondary)),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  widget.ownerManagement
+                      ? 'Manage Supabase catalogue items. New records appear automatically in their matching folder.'
+                      : 'Live catalogue from Supabase. New items appear automatically in their matching folder.',
+                  style: const TextStyle(color: ZoonlTheme.textSecondary),
+                ),
               ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: categories.map((value) => Padding(
                 padding: const EdgeInsets.only(right: 7),
                 child: ChoiceChip(
-                  label: Text(value == 'ALL' ? 'All' : value.replaceAll('_', ' ')),
+                  label: Text(_categoryLabel(value)),
                   selected: category == value,
                   onSelected: (_) => setState(() => category = value),
                 ),
@@ -774,7 +905,13 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
                           child: url.startsWith('http')
                               ? Image.network(url, fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported_outlined, size: 42, color: Colors.black38))
-                              : const Icon(Icons.auto_awesome, size: 42, color: Color(0xFF9874C9)),
+                              : Icon(
+                                  item['item_type'] == 'ENTRY_EFFECT'
+                                      ? Icons.directions_run_rounded
+                                      : Icons.auto_awesome,
+                                  size: 42,
+                                  color: const Color(0xFF9874C9),
+                                ),
                         ),
                       ),
                       Padding(
@@ -786,19 +923,59 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
                           Text((item['item_type'] ?? '').toString().replaceAll('_', ' '),
                             maxLines: 1, overflow: TextOverflow.ellipsis,
                             style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 10)),
+                          const SizedBox(height: 4),
+                          Text(
+                            'Level ${item['min_level_req'] ?? 1} required',
+                            style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9),
+                          ),
                           const SizedBox(height: 7),
-                          SizedBox(
-                            width: double.infinity,
-                            child: widget.bagOnly
-                                ? OutlinedButton(
-                                    onPressed: busy || equipped ? null : () => _itemAction(item),
-                                    child: Text(equipped ? 'Equipped' : 'Equip'),
-                                  )
-                                : FilledButton.icon(
-                                    onPressed: busy ? null : () => _itemAction(item),
-                                    icon: const Icon(Icons.monetization_on_rounded),
-                                    label: Text('${item['coin_price'] ?? 0}'),
+                          if (widget.ownerManagement && isOwner) ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton.icon(
+                                    onPressed: busy ? null : () => _changePrice(item),
+                                    icon: const Icon(Icons.edit_rounded, size: 15),
+                                    label: const Text('Price'),
                                   ),
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: FilledButton.tonalIcon(
+                                    onPressed: busy ? null : () => _toggleStoreVisibility(item),
+                                    icon: Icon(item['is_active'] == true
+                                        ? Icons.visibility_off_rounded
+                                        : Icons.publish_rounded, size: 15),
+                                    label: Text(item['is_active'] == true ? 'Hide' : 'Publish'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              item['is_active'] == true ? 'PUBLIC IN STORE' : 'HIDDEN FROM STORE',
+                              style: TextStyle(
+                                color: item['is_active'] == true ? Colors.green.shade700 : Colors.red.shade700,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ] else
+                            SizedBox(
+                              width: double.infinity,
+                              child: widget.bagOnly
+                                  ? OutlinedButton(
+                                      onPressed: busy || equipped ? null : () => _itemAction(item),
+                                      child: Text(equipped ? 'Equipped' : 'Equip'),
+                                    )
+                                  : FilledButton.icon(
+                                      onPressed: busy ? null : () => _itemAction(item),
+                                      icon: const Icon(Icons.monetization_on_rounded),
+                                      label: Text((item['coin_price'] as num? ?? 0) <= 0
+                                          ? 'GET FREE'
+                                          : (item['coin_price'] ?? 0).toString()),
+                                    ),
+                            ),
                           ),
                         ]),
                       ),
