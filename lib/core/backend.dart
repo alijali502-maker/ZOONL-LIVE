@@ -166,6 +166,9 @@ class Backend {
       'live_rooms',
       'owner_control_settings',
       'admin_audit_logs',
+      'manual_topup_requests',
+      'manual_topup_payment_channels',
+      'withdrawal_requests',
     };
     if (!allowedTables.contains(tableName)) {
       throw ArgumentError('Portal table is not allow-listed.');
