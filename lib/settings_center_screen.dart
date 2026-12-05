@@ -93,7 +93,7 @@ class SettingsCenterScreen extends StatelessWidget {
             child: Text(
               title.toUpperCase(),
               style: const TextStyle(
-                color: _champagne,
+                color: _text,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.1,
@@ -103,7 +103,7 @@ class SettingsCenterScreen extends StatelessWidget {
           for (int i = 0; i < items.length; i++) ...[
             ListTile(
               contentPadding: EdgeInsets.zero,
-              leading: Icon(items[i].icon, color: _gold),
+              leading: Icon(items[i].icon, color: _champagne),
               title: Text(
                 items[i].title,
                 style: const TextStyle(
@@ -119,7 +119,7 @@ class SettingsCenterScreen extends StatelessWidget {
               onTap: items[i].onTap,
             ),
             if (i != items.length - 1)
-              const Divider(height: 1, color: Color(0xFF354653)),
+              const Divider(height: 1, color: _border),
           ],
         ],
       ),
