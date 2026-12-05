@@ -19,6 +19,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _bioController = TextEditingController();
   final _countryController = TextEditingController();
   final _avatarController = TextEditingController();
+  final _userIdController = TextEditingController();
 
   final SupabaseClient supabase = Supabase.instance.client;
 
@@ -59,7 +60,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         throw Exception('आपकी Profile अभी उपलब्ध नहीं है।');
       }
 
-      _userId = profile['username']?.toString() ?? '';
+      final publicProfile = await supabase
+          .from('user_public_profiles')
+          .select('zoonl_id')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+      _userId = (publicProfile?['zoonl_id'] ?? '').toString();
+      _userIdController.text = _userId;
 
       _nameController.text =
           profile['display_name']?.toString() ?? '';
@@ -238,6 +246,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     _bioController.dispose();
     _countryController.dispose();
     _avatarController.dispose();
+    _userIdController.dispose();
 
     super.dispose();
   }
@@ -282,9 +291,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
               _buildField(
                 label: 'ZOONL User ID',
-                controller: TextEditingController(
-                  text: _userId,
-                ),
+                controller: _userIdController,
                 readOnly: true,
               ),
 
