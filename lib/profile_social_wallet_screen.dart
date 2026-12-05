@@ -400,7 +400,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             spacing: 7,
             runSpacing: 7,
             children: [
-              _levelPill('USER', profile['user_level'] ?? 1, const Color(0xFF55BFD0)),
+              _levelPill('USER', profile['user_level'] ?? 1, const Color(0xFFD8C6EB)),
               _levelPill('WEALTH', profile['wealth_level'] ?? 1, const Color(0xFFFFC66D)),
               _levelPill('TALENT', profile['talent_level'] ?? 1, const Color(0xFFB99AF5)),
               if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
@@ -611,7 +611,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                           ])),
                           const SizedBox(width: 8),
                           Text('$requiredExp EXP', style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700)),
-                          if (active) ...[const SizedBox(width: 5), const Icon(Icons.check_circle_rounded, color: Color(0xFF16899B), size: 15)],
+                          if (active) ...[const SizedBox(width: 5), const Icon(Icons.check_circle_rounded, color: Color(0xFFB69ACF), size: 15)],
                         ]),
                       );
                     },
