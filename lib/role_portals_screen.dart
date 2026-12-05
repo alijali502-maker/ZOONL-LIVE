@@ -134,6 +134,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Manual Top-up Requests', Icons.payments_outlined),
     _PortalSection('Payment Channels', Icons.account_balance_outlined),
     _PortalSection('Withdrawal Requests', Icons.request_quote_outlined),
+    _PortalSection('Host Verification', Icons.verified_user_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -150,6 +151,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     'manual_topup_requests',
     'manual_topup_payment_channels',
     'withdrawal_requests',
+    'host_verification_submissions',
   ];
 
   String get _table => _portalTables[selected];
@@ -290,6 +292,57 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       zoonlId.dispose();
       maxCoins.dispose();
       dailyLimit.dispose();
+    }
+  }
+
+  Future<void> _reviewHostVerification(
+    Map<String, dynamic> submission,
+    String decision,
+  ) async {
+    final id = (submission['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    final note = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('${decision == 'approved' ? 'Approve' : 'Reject'} host verification'),
+        content: TextField(
+          controller: note,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: 'Review note (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(decision.toUpperCase())),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      await Backend.client.rpc(
+        'owner_review_host_verification',
+        params: {
+          'p_submission_id': id,
+          'p_decision': decision,
+          'p_review_note': note.text.trim(),
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Host verification $decision. User notification sent.')),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Host verification review failed: $error')),
+        );
+      }
+    } finally {
+      note.dispose();
     }
   }
 
@@ -479,6 +532,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         ('Manual Top-up Requests', 'Approve or reject receipts', Icons.payments),
         ('Payment Channels', 'Payment destinations', Icons.account_balance),
         ('Withdrawal Requests', 'Payout records', Icons.request_quote),
+        ('Host Verification', 'Review adult ID submissions', Icons.verified_user),
       ]),
       const SizedBox(height: 14),
       _portalCard('OWNER-ONLY OPERATIONS', 'Admin permissions, official role issuance, coin adjustments, agency approvals and payout decisions must be completed by trusted server functions. The portal reads protected records and never fabricates balances or approvals.', Icons.lock),
@@ -570,16 +624,25 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               icon: const Icon(Icons.edit, color: _gold),
                               onPressed: () => _editGiftPrice(row),
                             )
-                          : selected == 10 && (row['request_status'] ?? '') == 'pending'
+                          : (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
+                                  (selected == 13 && (row['verification_status'] ?? '') == 'pending')
                               ? PopupMenuButton<String>(
-                                  onSelected: (decision) => _reviewManualTopup(row, decision),
+                                  onSelected: (decision) {
+                                    if (selected == 10) {
+                                      _reviewManualTopup(row, decision);
+                                    } else {
+                                      _reviewHostVerification(row, decision);
+                                    }
+                                  },
                                   itemBuilder: (_) => const [
                                     PopupMenuItem(value: 'approved', child: Text('Approve')),
                                     PopupMenuItem(value: 'rejected', child: Text('Reject')),
                                   ],
                                 )
                               : const Icon(Icons.chevron_right, color: _gold),
-                      onTap: selected == 6 || (selected == 10 && (row['request_status'] ?? '') == 'pending')
+                      onTap: selected == 6 ||
+                              (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
+                              (selected == 13 && (row['verification_status'] ?? '') == 'pending')
                           ? null
                           : () => showDialog<void>(
                         context: context,
