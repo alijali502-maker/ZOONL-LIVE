@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/backend.dart';
 import 'owner_agency_review_screen.dart';
 import 'admin_actions_panel.dart';
