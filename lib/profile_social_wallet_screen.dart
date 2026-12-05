@@ -313,12 +313,53 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             _stat('Friends', friends.length), _stat('Followers', followers.length), _stat('Following', following.length),
           ]),
           const SizedBox(height: 14),
-          if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
-            _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              _levelPill('USER', profile['user_level'] ?? 1, const Color(0xFF55BFD0)),
+              _levelPill('WEALTH', profile['wealth_level'] ?? 1, const Color(0xFFFFC66D)),
+              _levelPill('TALENT', profile['talent_level'] ?? 1, const Color(0xFFB99AF5)),
+              if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
+                _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
+            ],
+          ),
+          if (wealthLevelData.isNotEmpty || talentLevelData.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                [
+                  if ((wealthLevelData['title'] ?? wealthLevelData['tier_name'] ?? '').toString().isNotEmpty)
+                    'Wealth: ${wealthLevelData['title'] ?? wealthLevelData['tier_name']}',
+                  if ((talentLevelData['tier'] ?? '').toString().isNotEmpty)
+                    'Talent tier: ${talentLevelData['tier']}',
+                ].join('  •  '),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 11),
+              ),
+            ),
         ]),
       ),
       const SizedBox(height: 14),
       _balanceCard('Coins', wallet['coins'] ?? profile['coins'] ?? 0, const Color(0xFF38BFC1)),
+      const SizedBox(height: 12),
+      GridView.count(
+        crossAxisCount: 3,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        mainAxisSpacing: 9,
+        crossAxisSpacing: 9,
+        childAspectRatio: 1.18,
+        children: [
+          _profileFolder(Icons.storefront_rounded, 'Store', const Color(0xFF8B5CF6),
+            () => _openCosmeticCatalog(bagOnly: false)),
+          _profileFolder(Icons.inventory_2_rounded, 'My Bag', const Color(0xFF35AFA8),
+            () => _openCosmeticCatalog(bagOnly: true)),
+          _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
+            () => _openLevelDetails()),
+        ],
+      ),
       const SizedBox(height: 10),
       Card(color: Colors.white.withOpacity(.88), child: ListTile(
         leading: const Icon(Icons.trending_up, color: ZoonlTheme.champagne),
@@ -377,6 +418,53 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         },
       ),
     ]));
+  }
+
+  Widget _profileFolder(IconData icon, String label, Color color, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(17),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(.92),
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: color.withOpacity(.45)),
+          boxShadow: [BoxShadow(color: color.withOpacity(.12), blurRadius: 12, offset: const Offset(0, 4))],
+        ),
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Icon(icon, color: color, size: 25),
+          const SizedBox(height: 6),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 11)),
+        ]),
+      ),
+    );
+  }
+
+  void _openCosmeticCatalog({required bool bagOnly}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ZoonlCosmeticCatalogScreen(bagOnly: bagOnly),
+    ));
+  }
+
+  void _openLevelDetails() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: ZoonlTheme.background,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('ZOONL LEVELS', style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 18)),
+            const SizedBox(height: 12),
+            Text('User level: ${profile['user_level'] ?? 1}', style: const TextStyle(color: ZoonlTheme.textPrimary)),
+            Text('Wealth level: ${profile['wealth_level'] ?? 1} • ${wealthLevelData['title'] ?? wealthLevelData['tier_name'] ?? ''}', style: const TextStyle(color: ZoonlTheme.textPrimary)),
+            Text('Talent level: ${profile['talent_level'] ?? 1} • Tier ${talentLevelData['tier'] ?? '-'}', style: const TextStyle(color: ZoonlTheme.textPrimary)),
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _levelPill(String label, dynamic level, Color color) => Container(
