@@ -453,8 +453,12 @@ class _LoginScreenState extends State<LoginScreen> {
           SizedBox(
             height: 184,
             width: double.infinity,
-            child: CustomPaint(
-              painter: ZoonlLogoPainter(),
+            child: Image.network(
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/ZOONL%20Streaming%20Logo_20261122_110907_0001.png',
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => CustomPaint(
+                painter: ZoonlLogoPainter(),
+              ),
             ),
           ),
 
