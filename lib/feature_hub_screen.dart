@@ -526,99 +526,81 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   }
 
   Widget _userLevelLadder({required int userLevel}) {
+    final rows = List<Map<String, dynamic>>.from(_userLevels)
+      ..sort((a, b) => ((a['level'] as num?)?.toInt() ?? 0)
+          .compareTo((b['level'] as num?)?.toInt() ?? 0));
+
+    if (rows.isEmpty) {
+      return _panelCard(
+        child: const Text(
+          'No wealth level records are available from Supabase yet.',
+          style: TextStyle(color: _muted, fontSize: 12),
+        ),
+      );
+    }
+
     return Column(
-      children: List<Widget>.generate(5, (index) {
-        final start = index * 20 + 1;
-        final end = start + 19;
-        final rows = _userLevels.where((row) {
-          final level = (row['level'] as num?)?.toInt() ?? 0;
-          return level >= start && level <= end;
-        }).toList()
-          ..sort((a, b) => ((a['level'] as num?)?.toInt() ?? 0)
-              .compareTo((b['level'] as num?)?.toInt() ?? 0));
+      children: rows.map((row) {
+        final level = (row['level'] as num?)?.toInt() ?? 0;
+        final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
+        final requiredCoins = (row['required_coins'] as num?)?.toInt() ?? 0;
+        final title =
+            (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
+        final current = level == userLevel;
+        final color = _colorForUserLevel(level);
 
         return Container(
           margin: const EdgeInsets.only(top: 7),
           decoration: BoxDecoration(
-            color: _panel,
+            color: current ? color.withValues(alpha: .12) : _panel,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF354653)),
-          ),
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              dividerColor: Colors.transparent,
-              splashColor: _teal.withValues(alpha: .08),
+            border: Border.all(
+              color: current ? color : const Color(0xFFDCCFF4),
             ),
-            child: ExpansionTile(
-              initiallyExpanded: userLevel >= start && userLevel <= end,
-              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-              childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-              leading: const Icon(Icons.workspace_premium_rounded, color: _gold),
-              title: Text(
-                'Levels $start–$end',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x167D68B0),
+                blurRadius: 12,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ListTile(
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            leading: CircleAvatar(
+              radius: 16,
+              backgroundColor: color.withValues(alpha: .18),
+              child: Text(
+                '$level',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
-              subtitle: Text(
-                '${rows.length} Supabase levels',
-                style: const TextStyle(color: _muted, fontSize: 10),
-              ),
-              children: rows.map((row) {
-                final level = (row['level'] as num?)?.toInt() ?? 0;
-                final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
-                final requiredCoins = (row['required_coins'] as num?)?.toInt() ?? 0;
-                final title = (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
-                final current = level == userLevel;
-                final color = _colorForUserLevel(level);
-                return Container(
-                  margin: const EdgeInsets.symmetric(vertical: 3),
-                  decoration: BoxDecoration(
-                    color: current ? color.withValues(alpha: .12) : _panelRaised,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: current ? color : const Color(0xFF354653),
-                    ),
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    visualDensity: VisualDensity.compact,
-                    leading: CircleAvatar(
-                      radius: 15,
-                      backgroundColor: color.withValues(alpha: .2),
-                      child: Text(
-                        '$level',
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    title: Text(
-                      title,
-                      style: TextStyle(
-                        color: current ? color : Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Text(
-                      'EXP: $requiredExp  •  Coins: $requiredCoins',
-                      style: const TextStyle(color: _muted, fontSize: 9),
-                    ),
-                    trailing: current
-                        ? const Icon(Icons.check_circle, color: _teal, size: 18)
-                        : null,
-                  ),
-                );
-              }).toList(),
             ),
+            title: Text(
+              title,
+              style: TextStyle(
+                color: current ? color : const Color(0xFF40345F),
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            subtitle: Text(
+              'EXP: $requiredExp  •  Coins: $requiredCoins',
+              style: const TextStyle(
+                color: Color(0xFF766A83),
+                fontSize: 10,
+              ),
+            ),
+            trailing: current
+                ? const Icon(Icons.check_circle, color: Color(0xFF35BFAF), size: 18)
+                : null,
           ),
         );
-      }),
+      }).toList(),
     );
   }
 
