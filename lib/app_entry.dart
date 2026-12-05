@@ -240,6 +240,12 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
         false;
     if (provider != 'google' && !hasGoogleIdentity) return false;
 
+    // Existing Owner account (canonical ZOONL ID 10001) is already registered.
+    // Missing optional legacy profile fields must never send it through signup.
+    if ((profile['username']?.toString().trim() ?? '') == '10001') {
+      return false;
+    }
+
     final country = profile['country']?.toString().trim() ?? '';
     final dob = profile['date_of_birth']?.toString().trim() ?? '';
     final gender = profile['gender']?.toString().trim() ?? '';
