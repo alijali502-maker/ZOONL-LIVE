@@ -581,7 +581,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF354653))),
+            decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: _portalBorder)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(items[i].$3, color: _gold, size: 23),
               const SizedBox(height: 7),
@@ -628,7 +628,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                     color: _panel,
                     child: ListTile(
                       leading: const Icon(Icons.storage_outlined, color: _gold),
-                      title: Text(title.toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
                       subtitle: Text(row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
                       trailing: selected == 6
                           ? IconButton(
