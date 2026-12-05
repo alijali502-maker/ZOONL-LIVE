@@ -39,12 +39,16 @@ class _RegistrationCompletionScreenState
           .toString(),
     );
     _country = TextEditingController(
-      text: (widget.initialProfile['country'] ?? '').toString(),
+      text: (widget.initialProfile['country'] ?? metadata['country'] ?? '')
+          .toString(),
     );
     _dateOfBirth = TextEditingController(
-      text: (widget.initialProfile['date_of_birth'] ?? '').toString(),
+      text: (widget.initialProfile['date_of_birth'] ??
+              metadata['date_of_birth'] ?? '')
+          .toString(),
     );
-    final existingGender = widget.initialProfile['gender']?.toString();
+    final existingGender =
+        (widget.initialProfile['gender'] ?? metadata['gender'])?.toString();
     if (existingGender == 'Male' || existingGender == 'Female') {
       _gender = existingGender;
     }
