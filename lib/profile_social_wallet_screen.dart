@@ -19,6 +19,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> profile = {};
   Map<String, dynamic> publicProfile = {};
   Map<String, dynamic> wallet = {};
+  Map<String, dynamic> wealthLevelData = {};
+  Map<String, dynamic> talentLevelData = {};
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
   List<Map<String, dynamic>> friends = [];
@@ -46,6 +48,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final profileRow = await db.from('profiles').select().eq('id', uid).maybeSingle();
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
+      final wealthRow = await db.from('wealth_levels').select('level,tier_name,title,asset_url').eq('level', profileRow?['wealth_level'] ?? 1).maybeSingle();
+      final talentRow = await db.from('talent_levels').select('level,tier,required_exp').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
       final followerRows = await db.from('user_follows').select('follower_id,following_id').eq('following_id', uid);
       final followingRows = await db.from('user_follows').select('follower_id,following_id').eq('follower_id', uid);
       final friendshipRows = await db.from('friendships').select('user_one,user_two').or('user_one.eq.$uid,user_two.eq.$uid');
@@ -54,6 +58,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       profile = Map<String, dynamic>.from(profileRow ?? {});
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       wallet = Map<String, dynamic>.from(walletRow ?? {});
+      wealthLevelData = Map<String, dynamic>.from(wealthRow ?? {});
+      talentLevelData = Map<String, dynamic>.from(talentRow ?? {});
       channels = List<Map<String, dynamic>>.from(channelRows);
       requests = List<Map<String, dynamic>>.from(requestRows);
       requestSenders = await _profilesFor(requests.map((r) => r['sender_id'].toString()).toList());
@@ -221,8 +227,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           const SizedBox(height: 14),
           Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
             _levelPill('User Level', profile['user_level'] ?? 1, const Color(0xFF63C9E7)),
-            _levelPill('Wealth Level', profile['wealth_level'] ?? 1, const Color(0xFFF08AC8)),
-            _levelPill('Talent Level', profile['talent_level'] ?? 1, const Color(0xFFB7A0F4)),
+            _levelPill('Wealth Level', '${profile['wealth_level'] ?? 1} • ${wealthLevelData['title'] ?? wealthLevelData['tier_name'] ?? 'Level'}', const Color(0xFFF08AC8)),
+            _levelPill('Talent Level', '${profile['talent_level'] ?? 1} • Tier ${talentLevelData['tier'] ?? 1}', const Color(0xFFB7A0F4)),
           ]),
         ]),
       ),
@@ -276,8 +282,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           final memberships = snap.data ?? [];
           return Card(color: const Color(0xFF263747), child: ListTile(
             leading: const Icon(Icons.workspace_premium, color: Color(0xFFC9A7FF)),
-            title: Text(memberships.isEmpty ? 'No active VIP membership' : 'VIP active', style: const TextStyle(color: Colors.white)),
-            subtitle: Text(memberships.isEmpty ? 'Membership details will appear here.' : 'Tier ${memberships.first['prime_tier_id']}', style: const TextStyle(color: Colors.white70)),
+            title: Text(memberships.isEmpty ? 'No active VIP membership' : 'VIP active', style: const TextStyle(color: ZoonlTheme.textPrimary)),
+            subtitle: Text(memberships.isEmpty ? 'Membership details will appear here.' : 'Tier ${memberships.first['prime_tier_id']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
           ));
         },
       ),
