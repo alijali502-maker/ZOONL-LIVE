@@ -14,7 +14,7 @@ class FeatureHubScreen extends StatefulWidget {
 
 class _FeatureHubScreenState extends State<FeatureHubScreen> {
   static const Color _bg = Color(0xFFF7F2FF);
-  static const Color _panel = Color(0xFFFFFFFF);
+  static const Color _panel = Color(0xF7FFFFFF);
   static const Color _panelRaised = Color(0xFFEAF5FF);
   static const Color _gold = Color(0xFF8B5CF6);
   static const Color _teal = Color(0xFF35C6D0);
@@ -369,7 +369,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
       decoration: BoxDecoration(
         color: _panel,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF354653)),
+        border: Border.all(color: const Color(0xFFDCCFF4)),
       ),
       child: child,
     );
@@ -761,7 +761,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFFFF5FC), Color(0xFFE9F7FF), Color(0xFFFFF1E6)],
+            colors: [Color(0x1AFFFFFF), Color(0x12DCEBFF), Color(0x18F1DFFF)],
           ),
         ),
         child: RefreshIndicator(
@@ -807,9 +807,10 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .94),
+                    color: Colors.white.withValues(alpha: .90),
                     borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: const Color(0xFFE8DDF4)),
+                    border: Border.all(color: const Color(0xFFDCCFF4)),
+                    boxShadow: const [BoxShadow(color: Color(0x247D68B0), blurRadius: 20, offset: Offset(0, 8))],
                   ),
                   child: Text(
                     'Live rooms could not be loaded. Pull down to retry.',
@@ -820,7 +821,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 34),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: .94),
+                    color: Colors.white.withValues(alpha: .92),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(color: const Color(0xFFE8DDF4)),
                     boxShadow: const [
@@ -853,9 +854,9 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Material(
-                      color: Colors.white.withValues(alpha: .96),
+                      color: Colors.white.withValues(alpha: .90),
                       borderRadius: BorderRadius.circular(22),
-                      elevation: 2,
+                      elevation: 5,
                       shadowColor: const Color(0x227650B5),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(22),
@@ -941,7 +942,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
             children: [
               Icon(icon, color: _gold, size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+              Expanded(child: Text(title, style: const TextStyle(color: Color(0xFF40345F), fontSize: 10, fontWeight: FontWeight.w800))),
               const Icon(Icons.chevron_right_rounded, color: _teal, size: 18),
             ],
           ),
