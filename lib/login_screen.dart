@@ -421,27 +421,14 @@ class _LoginScreenState extends State<LoginScreen> {
           constraints: const BoxConstraints(maxWidth: 340),
           child: AspectRatio(
             aspectRatio: 1.45,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(18),
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  image: DecorationImage(
-                    image: NetworkImage('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392853837.jpg'),
-                    fit: BoxFit.cover,
-                  ),
-                ),
-                child: Image.network(
-              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/file_00000000fe5081f8b538f52cf31bbadb.png',
+            child: Image.network(
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg',
               fit: BoxFit.contain,
               alignment: Alignment.center,
               filterQuality: FilterQuality.high,
-              errorBuilder: (context, error, stackTrace) => const SizedBox(
-                height: 220,
-                child: Center(
-                  child: Icon(Icons.live_tv_rounded, color: Color(0xFF8B5CF6), size: 76),
-                ),
-              ),
-                ),
+              errorBuilder: (context, error, stackTrace) => const Center(
+                child: Icon(Icons.live_tv_rounded,
+                    color: Color(0xFF8B5CF6), size: 76),
               ),
             ),
           ),
@@ -710,12 +697,6 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392828749.jpg',
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) =>
-                const SizedBox.shrink(),
-          ),
           const ColoredBox(color: Color(0x55000712)),
           SafeArea(
           child: Center(
