@@ -274,12 +274,19 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       Text(error!, style: const TextStyle(color: Colors.white)), ElevatedButton(onPressed: _load, child: const Text('Retry'))]));
     final name = (profile['display_name'] ?? publicProfile['username'] ?? 'ZOONL User').toString();
     final avatar = (profile['avatar_url'] ?? publicProfile['avatar_url'] ?? '').toString();
+    final profileBackground = (profile['profile_background_url'] ?? '').toString();
     final zoonlId = (publicProfile['zoonl_id'] ?? 'Not assigned').toString();
     final tabs = {'Friends': friends, 'Followers': followers, 'Following': following};
     final people = tabs[selectedList]!;
     return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(colors: [Color(0xFF536FAD), Color(0xFF8668B9), Color(0xFF397E91)]),
+        borderRadius: BorderRadius.circular(26),
+        image: profileBackground.startsWith('http')
+            ? DecorationImage(image: NetworkImage(profileBackground), fit: BoxFit.cover)
+            : null,
+        gradient: profileBackground.startsWith('http')
+            ? null
+            : const LinearGradient(colors: [Color(0xFF536FAD), Color(0xFF8668B9), Color(0xFF397E91)]),
         border: Border.all(color: const Color(0xFFB7C7F5))),
         child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -306,11 +313,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             _stat('Friends', friends.length), _stat('Followers', followers.length), _stat('Following', following.length),
           ]),
           const SizedBox(height: 14),
-          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
-            _levelPill('User Level', profile['user_level'] ?? 1, const Color(0xFF63C9E7)),
-            _levelPill('Wealth Level', '${profile['wealth_level'] ?? 1} • ${wealthLevelData['title'] ?? wealthLevelData['tier_name'] ?? 'Level'}', const Color(0xFFF08AC8)),
-            _levelPill('Talent Level', '${profile['talent_level'] ?? 1} • Tier ${talentLevelData['tier'] ?? 1}', const Color(0xFFB7A0F4)),
-          ]),
+          if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
+            _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
         ]),
       ),
       const SizedBox(height: 14),
