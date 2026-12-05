@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'core/backend.dart';
 import 'owner_agency_review_screen.dart';
 import 'admin_actions_panel.dart';
@@ -685,13 +686,141 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
     ]),
   );
 
-  void _agencyApplicationInfo(BuildContext context) {
-    showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-      backgroundColor: _panel,
-      title: const Text('Agency application', style: TextStyle(color: _gold)),
-      content: const Text('Choose Streamer Agency, Top-up Agency or Both in the application flow. The secure submission endpoint and official ID issuance must be enabled in Supabase before this app can submit or approve an application. No local or sample application is created.', style: TextStyle(color: _muted, height: 1.5)),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
-    ));
+  Future<void> _agencyApplicationInfo(BuildContext context) async {
+    final name = TextEditingController();
+    final country = TextEditingController();
+    final phone = TextEditingController();
+    final whatsapp = TextEditingController();
+    final depositReference = TextEditingController();
+    XFile? receipt;
+    var agencyType = 'streamer';
+
+    final values = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Agency application', style: TextStyle(color: _gold)),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: name, decoration: const InputDecoration(labelText: 'Agency name')),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: agencyType,
+                    decoration: const InputDecoration(labelText: 'Agency type'),
+                    items: const [
+                      DropdownMenuItem(value: 'streamer', child: Text('Streamer Agency')),
+                      DropdownMenuItem(value: 'topup', child: Text('Top-up Agency')),
+                      DropdownMenuItem(value: 'both', child: Text('Both')),
+                    ],
+                    onChanged: (value) => setDialogState(() => agencyType = value ?? 'streamer'),
+                  ),
+                  TextField(controller: country, decoration: const InputDecoration(labelText: 'Country')),
+                  TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact phone')),
+                  TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp number')),
+                  TextField(controller: depositReference, decoration: const InputDecoration(labelText: 'USD 300 deposit reference')),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
+                      if (picked != null) setDialogState(() => receipt = picked);
+                    },
+                    icon: const Icon(Icons.receipt_long),
+                    label: Text(receipt == null ? 'UPLOAD DEPOSIT RECEIPT' : receipt!.name),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('CANCEL'),
+            ),
+            FilledButton(
+              onPressed: () {
+                if (name.text.trim().isEmpty ||
+                    country.text.trim().isEmpty ||
+                    phone.text.trim().isEmpty ||
+                    whatsapp.text.trim().isEmpty ||
+                    depositReference.text.trim().isEmpty ||
+                    receipt == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Complete all fields and attach the deposit receipt.')),
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext, {
+                  'name': name.text.trim(),
+                  'type': agencyType,
+                  'country': country.text.trim(),
+                  'phone': phone.text.trim(),
+                  'whatsapp': whatsapp.text.trim(),
+                  'reference': depositReference.text.trim(),
+                  'receiptName': receipt!.name,
+                });
+              },
+              child: const Text('SUBMIT APPLICATION'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      if (values == null || receipt == null) return;
+      final user = Backend.currentUser;
+      if (user == null) throw StateError('Login required.');
+      final extension = receipt!.name.contains('.')
+          ? receipt!.name.split('.').last.toLowerCase()
+          : 'jpg';
+      final path = '${user.id}/agency_deposit_${DateTime.now().microsecondsSinceEpoch}.$extension';
+      final bytes = await receipt!.readAsBytes();
+      await Backend.client.storage.from('agency-documents-private').uploadBinary(
+        path,
+        bytes,
+        fileOptions: FileOptions(
+          contentType: receipt!.mimeType ?? 'image/jpeg',
+          upsert: false,
+        ),
+      );
+      await Backend.client.rpc(
+        'submit_agency_application',
+        params: {
+          'p_proposed_name': values['name'],
+          'p_agency_type': values['type'],
+          'p_contact_details': {
+            'country': values['country'],
+            'phone': values['phone'],
+            'whatsapp': values['whatsapp'],
+          },
+          'p_deposit_reference': values['reference'],
+          'p_deposit_receipt_path': path,
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Agency application submitted for Owner review.')),
+        );
+        await _load();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Agency application failed: $error')),
+        );
+      }
+    } finally {
+      name.dispose();
+      country.dispose();
+      phone.dispose();
+      whatsapp.dispose();
+      depositReference.dispose();
+    }
   }
 }
 
