@@ -89,16 +89,17 @@ jobs:
 
           app_gradle = Path("android/app/build.gradle.kts")
           if app_gradle.exists():
-              text = app_gradle.read_text()
+              source = app_gradle.read_text()
               marker = 'proguardFiles("proguard-rules.pro")'
-              if marker not in text:
-                  start = text.find("buildTypes {")
-                  release = text.find("release {", start)
-                  if release < 0:
+              if marker not in source:
+                  if "buildTypes {" not in source or "release {" not in source:
                       raise SystemExit("Release build type was not found.")
-                  insert_at = text.find("\\n", release) + 1
-                  text = text[:insert_at] + "            " + marker + "\\n" + text[insert_at:]
-                  app_gradle.write_text(text)
+                  source = source.replace(
+                      "release {",
+                      'release {\\n            proguardFiles("proguard-rules.pro")',
+                      1,
+                  )
+                  app_gradle.write_text(source)
 
           rules = Path("android/app/proguard-rules.pro")
           existing = rules.read_text() if rules.exists() else ""
@@ -107,7 +108,7 @@ jobs:
               "-dontwarn com.google.mediapipe.proto.GraphTemplateProto$CalculatorGraphTemplate",
           ]
           for rule in additions:
-              if rule not in existing:
+              if rule not in existing.splitlines():
                   existing += rule + "\\n"
           rules.write_text(existing)
           print("Added narrowly scoped R8 rules for optional MediaPipe profiler/template proto classes.")
