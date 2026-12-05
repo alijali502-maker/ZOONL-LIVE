@@ -2375,18 +2375,28 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadLiveGifts() async {
-    final rows = await _supabase.from('gifts')
-      .select('id, gift_name, image_url, animation_url, animation_3d_url, sound_url, preview_url, coin_price, diamond_value, category')
-      .eq('is_active', true).order('coin_price', ascending: true);
+    // Use the existing ZOONL LIVE catalogue consumed by zoonl_send_live_gift.
+    final rows = await _supabase.from('zoonl_live_gifts')
+      .select('id,zoonl_gift_code,zoonl_gift_name,category,animation_url,sound_url,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
+      .eq('is_active', true).order('sort_order', ascending: true);
     return (rows as List).map((row) {
-      final gift = Map<String, dynamic>.from(row as Map);
-      for (final field in const ['image_url', 'animation_url', 'animation_3d_url', 'sound_url', 'preview_url']) {
-        final value = gift[field];
-        if (value != null && value.toString().trim().isNotEmpty) {
-          gift[field] = _resolveGiftAssetUrl(value);
-        }
-      }
-      return gift;
+      final source = Map<String, dynamic>.from(row as Map);
+      final animation = _resolveGiftAssetUrl(source['animation_url']);
+      return <String, dynamic>{
+        'id': source['id'],
+        'zoonl_gift_code': source['zoonl_gift_code'],
+        'gift_name': source['zoonl_gift_name'],
+        'category': source['category'] ?? 'General',
+        'image_url': animation,
+        'preview_url': animation,
+        'animation_url': animation,
+        'animation_3d_url': '',
+        'sound_url': _resolveGiftAssetUrl(source['sound_url']),
+        'coin_price': source['coin_price'],
+        'diamond_value': source['creator_remuneration_coins'],
+        'broadcast_duration_sec': source['broadcast_duration_sec'],
+        'reward_points': source['reward_points'],
+      };
     }).toList();
   }
 
@@ -2502,17 +2512,36 @@ class _LiveScreenState extends State<LiveScreen> {
                       onTap: sending || _isHost ? null : () async {
                         setSheetState(() => sending = true);
                         try {
-                          final response = await _supabase.rpc('send_live_gift', params: {
-                            'p_gift_id': gift['id'], 'p_room_id': roomId, 'p_quantity': quantity,
-                          });
-                          final result = response is Map ? Map<String, dynamic>.from(response) : <String, dynamic>{};
+                          final senderId = _myId;
+                          final receiverId = _roomOwnerId;
+                          if (senderId == null || receiverId == null) {
+                            throw StateError('Sender or live host account is unavailable.');
+                          }
+                          var sentCount = 0;
+                          var spentCoins = 0;
+                          for (var giftIndex = 0; giftIndex < quantity; giftIndex++) {
+                            final response = await _supabase.rpc('zoonl_send_live_gift', params: {
+                              'p_sender_id': senderId,
+                              'p_receiver_id': receiverId,
+                              'p_zoonl_gift_code': gift['zoonl_gift_code'],
+                            });
+                            final result = response is Map
+                                ? Map<String, dynamic>.from(response)
+                                : <String, dynamic>{};
+                            if (result['success'] != true) {
+                              throw StateError((result['message'] ?? 'Gift transaction was rejected.').toString());
+                            }
+                            sentCount++;
+                            spentCoins += ((result['coins_spent'] as num?)?.toInt() ??
+                                (gift['coin_price'] as num? ?? 0).toInt());
+                          }
                           _setGiftBanner({
                             'gift_name': gift['gift_name'], 'image_url': imageUrl,
                             'media_url': mediaUrl, 'sound_url': gift['sound_url'],
-                            'sender_name': widget.userName, 'quantity': quantity,
-                            'total_coins': result['total_coins'] ?? ((gift['coin_price'] as num? ?? 0) * quantity),
+                            'sender_name': widget.userName, 'quantity': sentCount,
+                            'total_coins': spentCoins,
                           });
-                          if (mounted) _showMessage('Gift sent: ${gift['gift_name']} ×$quantity');
+                          if (mounted) _showMessage('Gift sent: ${gift['gift_name']} ×$sentCount');
                           if (sheetContext.mounted) Navigator.pop(sheetContext);
                         } catch (error) {
                           if (mounted) _showMessage('Gift not sent: ${_readable(error)}');
