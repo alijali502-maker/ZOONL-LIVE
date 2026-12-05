@@ -15,7 +15,7 @@ permissions:
 
 concurrency:
   group: zoonl-live-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -82,6 +82,37 @@ jobs:
           print("Internet, Camera, Microphone, audio permissions, and Supabase OAuth deep link configured.")
           PY
 
+      - name: Add MediaPipe optional proto R8 rules
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          app_gradle = Path("android/app/build.gradle.kts")
+          if app_gradle.exists():
+              text = app_gradle.read_text()
+              marker = 'proguardFiles("proguard-rules.pro")'
+              if marker not in text:
+                  start = text.find("buildTypes {")
+                  release = text.find("release {", start)
+                  if release < 0:
+                      raise SystemExit("Release build type was not found.")
+                  insert_at = text.find("\\n", release) + 1
+                  text = text[:insert_at] + "            " + marker + "\\n" + text[insert_at:]
+                  app_gradle.write_text(text)
+
+          rules = Path("android/app/proguard-rules.pro")
+          existing = rules.read_text() if rules.exists() else ""
+          additions = [
+              "-dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile",
+              "-dontwarn com.google.mediapipe.proto.GraphTemplateProto$CalculatorGraphTemplate",
+          ]
+          for rule in additions:
+              if rule not in existing:
+                  existing += rule + "\\n"
+          rules.write_text(existing)
+          print("Added narrowly scoped R8 rules for optional MediaPipe profiler/template proto classes.")
+          PY
+
       - name: Configure Model Viewer Android requirements
         run: |
           python3 - <<'PY'
@@ -140,17 +171,17 @@ jobs:
           EOF
 
       - name: Build release APK
-        run: flutter build apk --release -t lib/app_entry.dart --build-name=1.0.6 --build-number=851
+        run: flutter build apk --release -t lib/app_entry.dart --build-name=1.0.6 --build-number=${{ github.run_number }}
 
       - name: Give APK an explicit versioned filename
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/ZOONL-LIVE-v1.0.6-851.apk
+          cp build/app/outputs/flutter-apk/app-release.apk dist/ZOONL-LIVE-v1.0.6-${{ github.run_number }}.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: ZOONL-LIVE-v1.0.6-851
-          path: dist/ZOONL-LIVE-v1.0.6-851.apk
+          name: ZOONL-LIVE-v1.0.6-${{ github.run_number }}
+          path: dist/ZOONL-LIVE-v1.0.6-${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 7
