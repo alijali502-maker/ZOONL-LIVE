@@ -146,7 +146,7 @@ class SettingsCenterScreen extends StatelessWidget {
                 end: Alignment.bottomRight,
               ),
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _gold.withOpacity(.55)),
+              border: Border.all(color: _champagne.withOpacity(.55)),
             ),
             child: const Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,7 +154,7 @@ class SettingsCenterScreen extends StatelessWidget {
                 Text(
                   'ZOONL LIVE',
                   style: TextStyle(
-                    color: _gold,
+                    color: _champagne,
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 1.4,
