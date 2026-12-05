@@ -578,7 +578,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: BoxDecoration(color: const Color(0xFFECE3F5), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFD8C6EB)),
+                decoration: BoxDecoration(color: const Color(0xFFECE3F5), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFD8C6EB))),
                 child: Row(children: [
                   const Icon(Icons.workspace_premium_rounded, color: Color(0xFFB69ACF), size: 20),
                   const SizedBox(width: 8),
