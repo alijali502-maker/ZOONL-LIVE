@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_entry.dart' as entry;
 import 'core/app_config.dart';
@@ -1238,7 +1241,8 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   final ZoonlStore store = ZoonlStore.instance;
 
   String selectedVideoFilter = 'VIP Velvet Glow';
-  bool recordingShort = false;
+  bool postingShort = false;
+  final ImagePicker _shortVideoPicker = ImagePicker();
 
   final TextEditingController shortCaptionCtrl =
       TextEditingController();
@@ -1360,6 +1364,97 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     }
   }
 
+  Future<void> _pickAndPostShort() async {
+    if (postingShort) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      _showMessage('Please sign in before posting a video.');
+      return;
+    }
+    if (!store.isLiveMode) {
+      _showMessage('Short video upload is disabled in TEST mode.');
+      return;
+    }
+
+    final picked = await _shortVideoPicker.pickVideo(
+      source: ImageSource.gallery,
+      maxDuration: const Duration(seconds: 60),
+    );
+    if (picked == null) return;
+
+    setState(() => postingShort = true);
+    String? uploadedPath;
+    try {
+      final controller = VideoPlayerController.file(File(picked.path));
+      await controller.initialize();
+      final durationSeconds = controller.value.duration.inSeconds;
+      await controller.dispose();
+      if (durationSeconds <= 0 || durationSeconds > 60) {
+        throw Exception('Video must be between 1 and 60 seconds.');
+      }
+
+      final extension = picked.path.toLowerCase().endsWith('.webm')
+          ? 'webm'
+          : picked.path.toLowerCase().endsWith('.mov')
+              ? 'mov'
+              : 'mp4';
+      uploadedPath = '${user.id}/${DateTime.now().microsecondsSinceEpoch}.$extension';
+      final storage = Supabase.instance.client.storage.from('zoonl-shorts');
+      await storage.upload(
+        uploadedPath,
+        File(picked.path),
+        fileOptions: FileOptions(
+          contentType: extension == 'webm'
+              ? 'video/webm'
+              : extension == 'mov'
+                  ? 'video/quicktime'
+                  : 'video/mp4',
+          upsert: false,
+        ),
+      );
+      final videoUrl = storage.getPublicUrl(uploadedPath);
+      final caption = shortCaptionCtrl.text.trim();
+      final row = await Supabase.instance.client
+          .from('short_videos')
+          .insert({
+            'user_id': user.id,
+            'storage_path': uploadedPath,
+            'video_url': videoUrl,
+            'caption': caption,
+            'filter_name': selectedVideoFilter,
+            'duration_seconds': durationSeconds,
+            'is_public': true,
+            'is_filter_baked': false,
+          })
+          .select('id,user_id,video_url,caption,filter_name,likes_count,created_at')
+          .single();
+
+      store.shortVideos.insert(0, {
+        'id': row['id'],
+        'author': store.currentUser['name'] ?? 'ZOONL User',
+        'authorId': user.id,
+        'caption': row['caption'],
+        'filter': row['filter_name'],
+        'likes': row['likes_count'],
+        'videoUrl': row['video_url'],
+        'mode': 'LIVE',
+      });
+      shortCaptionCtrl.clear();
+      store.refresh();
+      _showMessage('Your Short Video was uploaded.');
+    } catch (error) {
+      if (uploadedPath != null) {
+        try {
+          await Supabase.instance.client.storage
+              .from('zoonl-shorts').remove([uploadedPath]);
+        } catch (_) {}
+      }
+      _showMessage('Video upload failed: $error');
+    } finally {
+      if (mounted) setState(() => postingShort = false);
+    }
+  }
+
   Widget _buildShortVideoSection() {
     const List<String> filters = <String>[
       'VIP Velvet Glow',
@@ -1402,63 +1497,25 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
               Row(
                 children: <Widget>[
                   ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        recordingShort = !recordingShort;
-                      });
-                      _showMessage(
-                        'Camera recording requires camera integration.',
-                      );
-                    },
-                    icon: Icon(
-                      recordingShort
-                          ? Icons.stop
-                          : Icons.fiber_manual_record,
-                    ),
-                    label: Text(
-                      recordingShort
-                          ? 'Stop Recording'
-                          : 'Record Video',
-                    ),
+                    onPressed: postingShort
+                        ? null
+                        : () async {
+                            final picked = await _shortVideoPicker.pickVideo(
+                              source: ImageSource.camera,
+                              maxDuration: const Duration(seconds: 60),
+                            );
+                            if (picked == null || !mounted) return;
+                            _showMessage('Camera clip selected. Tap Post Short to upload it from your gallery selection.');
+                          },
+                    icon: const Icon(Icons.videocam),
+                    label: const Text('Capture Video'),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () {
-                        if (store.isLiveMode) {
-                          _showMessage(
-                            'Short upload requires the production storage service.',
-                          );
-                          return;
-                        }
-
-                        final String caption =
-                            shortCaptionCtrl.text.trim();
-
-                        store.shortVideos.insert(
-                          0,
-                          <String, dynamic>{
-                            'id':
-                                'TEST-SV-${DateTime.now().millisecondsSinceEpoch}',
-                            'author':
-                                store.currentUser['name'] ?? 'Test User',
-                            'authorId':
-                                store.currentUser['id'] ?? '',
-                            'caption': caption.isEmpty
-                                ? 'Test short video'
-                                : caption,
-                            'filter': selectedVideoFilter,
-                            'likes': 0,
-                            'mode': 'TEST',
-                          },
-                        );
-
-                        shortCaptionCtrl.clear();
-                        store.refresh();
-                        _showMessage('Short added in TEST mode.');
-                      },
+                      onPressed: postingShort ? null : _pickAndPostShort,
                       icon: const Icon(Icons.cloud_upload),
-                      label: const Text('Post Short'),
+                      label: Text(postingShort ? 'Uploading…' : 'Post Short'),
                     ),
                   ),
                 ],
