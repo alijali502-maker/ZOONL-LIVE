@@ -246,18 +246,9 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
       return false;
     }
 
-    // Only send a genuinely new Google account through first-time
-    // registration. Legacy Google accounts must not be blocked merely
-    // because older profile rows lack DOB or gender.
-    final authCreatedAt = DateTime.tryParse(user.createdAt);
-    final profileCreatedAt =
-        DateTime.tryParse(profile['created_at']?.toString() ?? '');
-    if (authCreatedAt == null || profileCreatedAt == null) return false;
-
-    final ageDifference = profileCreatedAt.difference(authCreatedAt).abs();
-    final isNewGoogleAccount =
-        ageDifference <= const Duration(minutes: 15);
-    if (!isNewGoogleAccount) return false;
+    // Existing accounts were backfilled as complete in Supabase.
+    // Newly created profiles default to registration_completed=false.
+    if (profile['registration_completed'] == true) return false;
 
     final country = profile['country']?.toString().trim() ?? '';
     final dob = profile['date_of_birth']?.toString().trim() ?? '';
@@ -311,7 +302,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
 
   static const String _profileColumns =
       'id, username, display_name, avatar_url, country, '
-      'language, bio, is_verified, user_level, gender, date_of_birth, calling_code, created_at';
+      'language, bio, is_verified, user_level, gender, date_of_birth, calling_code, registration_completed';
 
   String _newZoonlId() {
     // Numeric public ID only. This value never grants Owner/Admin access.
