@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - main
+      - rework/e2e-visual-foundation
 
 permissions:
   contents: read
