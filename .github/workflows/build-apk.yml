@@ -96,7 +96,7 @@ jobs:
                       raise SystemExit("Release build type was not found.")
                   source = source.replace(
                       "release {",
-                      'release {\\n            proguardFiles("proguard-rules.pro")',
+                      'release {\n            proguardFiles("proguard-rules.pro")',
                       1,
                   )
                   app_gradle.write_text(source)
@@ -109,7 +109,7 @@ jobs:
           ]
           for rule in additions:
               if rule not in existing.splitlines():
-                  existing += rule + "\\n"
+                  existing += rule + "\n"
           rules.write_text(existing)
           print("Added narrowly scoped R8 rules for optional MediaPipe profiler/template proto classes.")
           PY
