@@ -8,6 +8,7 @@ import 'core/app_config.dart';
 import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'login_screen.dart';
+import 'registration_completion_screen.dart';
 import 'main.dart' as zoonl;
 
 Future<void> main() async {
@@ -48,11 +49,14 @@ class ZoonlEntryApp extends StatelessWidget {
   }
 }
 
-class ZoonlAuthGate extends StatelessWidget {
+class ZoonlAuthGate extends StatefulWidget {
   const ZoonlAuthGate({super.key});
 
-  const ZoonlAuthGate._();
+  @override
+  State<ZoonlAuthGate> createState() => _ZoonlAuthGateState();
+}
 
+class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<AuthState>(
@@ -106,6 +110,16 @@ class ZoonlAuthGate extends StatelessWidget {
             }
 
             final profile = profileSnapshot.data!;
+
+            if (_needsGoogleRegistration(user, profile)) {
+              return RegistrationCompletionScreen(
+                user: user,
+                initialProfile: profile,
+                onComplete: () {
+                  if (mounted) setState(() {});
+                },
+              );
+            }
 
             // Owner status is checked asynchronously by the trusted
             // Supabase function. Never grant Owner from a client-editable ID.
@@ -215,6 +229,30 @@ class ZoonlAuthGate extends StatelessWidget {
     );
   }
 
+  bool _needsGoogleRegistration(
+    User user,
+    Map<String, dynamic> profile,
+  ) {
+    final provider = user.appMetadata['provider']?.toString().toLowerCase();
+    if (provider != 'google') return false;
+
+    final country = profile['country']?.toString().trim() ?? '';
+    final dob = profile['date_of_birth']?.toString().trim() ?? '';
+    final gender = profile['gender']?.toString().trim() ?? '';
+    if (country.isNotEmpty && dob.isNotEmpty && gender.isNotEmpty) {
+      return false;
+    }
+
+    final createdAt = DateTime.tryParse(user.createdAt);
+    final lastSignInAt = DateTime.tryParse(user.lastSignInAt ?? '');
+    if (createdAt == null || lastSignInAt == null) return false;
+
+    // A first-time Google OAuth account has a creation time close to its
+    // first sign-in. Older registered accounts continue straight to Home.
+    return lastSignInAt.difference(createdAt).abs() <
+        const Duration(minutes: 5);
+  }
+
   Future<_HomeData> _loadHomeData(String authUserId) async {
     Map<String, dynamic> wallet = <String, dynamic>{};
     List<Map<String, dynamic>> rooms = <Map<String, dynamic>>[];
@@ -258,7 +296,7 @@ class ZoonlAuthGate extends StatelessWidget {
 
   static const String _profileColumns =
       'id, username, display_name, avatar_url, country, '
-      'language, bio, is_verified, user_level';
+      'language, bio, is_verified, user_level, gender, date_of_birth, calling_code';
 
   String _newZoonlId() {
     // Numeric public ID only. This value never grants Owner/Admin access.
