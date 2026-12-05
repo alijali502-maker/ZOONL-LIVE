@@ -93,7 +93,7 @@ class SettingsCenterScreen extends StatelessWidget {
             child: Text(
               title.toUpperCase(),
               style: const TextStyle(
-                color: _gold,
+                color: _champagne,
                 fontSize: 11,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 1.1,
@@ -141,7 +141,7 @@ class SettingsCenterScreen extends StatelessWidget {
             margin: const EdgeInsets.only(bottom: 16),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF293B49), Color(0xFF17232E)],
+                colors: [_lavender, _pink],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
