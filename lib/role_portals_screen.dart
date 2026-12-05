@@ -714,14 +714,50 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
   void initState() { super.initState(); _load(); }
 
   Future<void> _load() async {
+    if (!mounted) return;
     setState(() { loading = true; error = null; });
     try {
-      final result = await Backend.fetchPortalRows('agency_applications');
+      final userId = Backend.currentUserId;
+      if (userId == null) throw StateError('Login required.');
+
+      // Re-check access inside the destination screen.
+      var allowed = false;
+      final ownerAccess = await Backend.client
+          .from('owner_agency_access')
+          .select('id')
+          .eq('agency_owner_id', userId)
+          .eq('is_active', true)
+          .limit(1);
+      allowed = ownerAccess is List && ownerAccess.isNotEmpty;
+      if (!allowed) {
+        final memberships = await Backend.client
+            .from('agency_members')
+            .select('id')
+            .eq('user_id', userId)
+            .eq('member_status', 'active')
+            .limit(1);
+        allowed = memberships is List && memberships.isNotEmpty;
+      }
+      if (!allowed) {
+        throw StateError('इस अकाउंट को Agency Portal की अनुमति नहीं है।');
+      }
+
+      // Only show this account's own application, not the whole agency registry.
+      final raw = await Backend.client
+          .from('agency_applications')
+          .select()
+          .eq('applicant_id', userId)
+          .order('created_at', ascending: false)
+          .limit(50);
+      final result = (raw as List)
+          .whereType<Map>()
+          .map((row) => Map<String, dynamic>.from(row))
+          .toList();
       if (!mounted) return;
       setState(() { rows = result; loading = false; });
     } catch (e) {
       if (!mounted) return;
-      setState(() { error = e.toString(); loading = false; });
+      setState(() { rows = []; error = e.toString(); loading = false; });
     }
   }
 
