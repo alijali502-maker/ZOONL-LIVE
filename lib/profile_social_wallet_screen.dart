@@ -487,3 +487,222 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Widget _section(String title) => Padding(padding: const EdgeInsets.symmetric(vertical: 10),
     child: Text(title, style: const TextStyle(color: Color(0xFFBFA8F2), fontSize: 15, fontWeight: FontWeight.bold)));
 }
+
+
+class ZoonlCosmeticCatalogScreen extends StatefulWidget {
+  const ZoonlCosmeticCatalogScreen({super.key, required this.bagOnly});
+  final bool bagOnly;
+
+  @override
+  State<ZoonlCosmeticCatalogScreen> createState() => _ZoonlCosmeticCatalogScreenState();
+}
+
+class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen> {
+  final SupabaseClient db = Supabase.instance.client;
+  bool loading = true;
+  String? error;
+  List<Map<String, dynamic>> items = <Map<String, dynamic>>[];
+  String category = 'ALL';
+  bool busy = false;
+
+  static const List<String> categories = <String>[
+    'ALL', 'PROFILE_BG', 'AVATAR_FRAME', 'ENTRY_EFFECT', 'ID_BADGE', 'CHAT_BUBBLE'
+  ];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final userId = db.auth.currentUser?.id;
+    if (userId == null) {
+      setState(() { loading = false; error = 'Please sign in again.'; });
+      return;
+    }
+    setState(() { loading = true; error = null; });
+    try {
+      if (widget.bagOnly) {
+        final owned = await db.from('zoonl_live_user_baggage')
+            .select('zoonl_item_code,item_type,is_equipped,expires_at')
+            .eq('user_id', userId)
+            .eq('project_name', 'ZOONL LIVE')
+            .order('created_at', ascending: false);
+        final codes = owned.map((row) => row['zoonl_item_code'].toString()).toSet().toList();
+        if (codes.isEmpty) {
+          items = <Map<String, dynamic>>[];
+        } else {
+          final catalog = await db.from('zoonl_live_cosmetics')
+              .select('zoonl_item_code,zoonl_item_name,item_type,media_url,sound_fx,color_theme_hex,coin_price,min_level_req,is_active,sort_order')
+              .eq('project_name', 'ZOONL LIVE')
+              .inFilter('zoonl_item_code', codes)
+              .order('sort_order');
+          final byCode = <String, Map<String, dynamic>>{
+            for (final row in catalog) row['zoonl_item_code'].toString(): Map<String, dynamic>.from(row)
+          };
+          items = owned.map((row) {
+            final item = byCode[row['zoonl_item_code'].toString()] ?? <String, dynamic>{
+              'zoonl_item_code': row['zoonl_item_code'],
+              'zoonl_item_name': row['zoonl_item_code'],
+              'item_type': row['item_type'],
+            };
+            return <String, dynamic>{...item, 'is_equipped': row['is_equipped'], 'expires_at': row['expires_at']};
+          }).toList();
+        }
+      } else {
+        final catalog = await db.from('zoonl_live_cosmetics')
+            .select('zoonl_item_code,zoonl_item_name,item_type,media_url,sound_fx,color_theme_hex,coin_price,min_level_req,is_active,sort_order')
+            .eq('project_name', 'ZOONL LIVE')
+            .eq('is_active', true)
+            .order('sort_order');
+        items = List<Map<String, dynamic>>.from(catalog);
+      }
+    } catch (e) {
+      error = e.toString();
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _itemAction(Map<String, dynamic> item) async {
+    if (busy) return;
+    setState(() => busy = true);
+    try {
+      final code = item['zoonl_item_code'].toString();
+      final result = await db.rpc(
+        widget.bagOnly ? 'equip_zoonl_cosmetic' : 'buy_zoonl_cosmetic',
+        params: {'p_item_code': code},
+      );
+      final response = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+      if (response['success'] != true) {
+        throw StateError(response['message']?.toString() ?? 'The server did not confirm the action.');
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(widget.bagOnly ? 'Item equipped.' : 'Item added to My Bag.'),
+      ));
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not complete: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = category == 'ALL'
+        ? items
+        : items.where((item) => item['item_type'] == category).toList();
+    return Scaffold(
+      backgroundColor: ZoonlTheme.background,
+      appBar: AppBar(
+        title: Text(widget.bagOnly ? 'My Bag' : 'ZOONL Store'),
+        actions: [IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh))],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(14),
+          children: [
+            if (!widget.bagOnly)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text('Existing ZOONL LIVE catalogue', style: TextStyle(color: ZoonlTheme.textSecondary)),
+              ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: categories.map((value) => Padding(
+                padding: const EdgeInsets.only(right: 7),
+                child: ChoiceChip(
+                  label: Text(value == 'ALL' ? 'All' : value.replaceAll('_', ' ')),
+                  selected: category == value,
+                  onSelected: (_) => setState(() => category = value),
+                ),
+              )).toList()),
+            ),
+            const SizedBox(height: 12),
+            if (loading) const Padding(
+              padding: EdgeInsets.all(40),
+              child: Center(child: CircularProgressIndicator()),
+            ) else if (error != null)
+              Column(children: [
+                Text(error!, style: const TextStyle(color: Colors.redAccent)),
+                TextButton(onPressed: _load, child: const Text('Retry')),
+              ])
+            else if (visible.isEmpty)
+              Padding(
+                padding: const EdgeInsets.all(36),
+                child: Center(child: Text(
+                  widget.bagOnly ? 'Your bag is empty.' : 'No active catalogue items in this category.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: ZoonlTheme.textSecondary),
+                )),
+              )
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: visible.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2, childAspectRatio: .76, crossAxisSpacing: 10, mainAxisSpacing: 10,
+                ),
+                itemBuilder: (context, index) {
+                  final item = visible[index];
+                  final url = (item['media_url'] ?? '').toString();
+                  final equipped = item['is_equipped'] == true;
+                  final title = (item['zoonl_item_name'] ?? item['zoonl_item_code'] ?? 'ZOONL Item').toString();
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFDCCFF4)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Expanded(
+                        child: Container(
+                          color: const Color(0xFFF2EDFA),
+                          child: url.startsWith('http')
+                              ? Image.network(url, fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported_outlined, size: 42, color: Colors.black38))
+                              : const Icon(Icons.auto_awesome, size: 42, color: Color(0xFF9874C9)),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 12)),
+                          const SizedBox(height: 3),
+                          Text((item['item_type'] ?? '').toString().replaceAll('_', ' '),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 10)),
+                          const SizedBox(height: 7),
+                          SizedBox(
+                            width: double.infinity,
+                            child: widget.bagOnly
+                                ? OutlinedButton(
+                                    onPressed: busy || equipped ? null : () => _itemAction(item),
+                                    child: Text(equipped ? 'Equipped' : 'Equip'),
+                                  )
+                                : FilledButton(
+                                    onPressed: busy ? null : () => _itemAction(item),
+                                    child: Text('${item['coin_price'] ?? 0} Coins'),
+                                  ),
+                          ),
+                        ]),
+                      ),
+                    ]),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
