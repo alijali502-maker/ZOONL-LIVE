@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:livekit_client/livekit_client.dart' as livekit;
 import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStreamTrack;
 import 'package:utd_media_client/utd_media_client.dart' as utd;
@@ -34,6 +35,12 @@ class ZoonlBeautyTrackProcessor
   double _warmth;
 
   bool _initialized = false;
+  String? _lastError;
+
+  bool get hasActiveProcessedTrack =>
+      _initialized && effects.isSupported && effects.processedTrack != null;
+
+  String? get diagnostic => _lastError;
 
   @override
   String get name => 'zoonl-live-beauty';
@@ -57,30 +64,59 @@ class ZoonlBeautyTrackProcessor
 
   @override
   Future<void> init(livekit.VideoProcessorOptions options) async {
+    _lastError = null;
+    _initialized = false;
     try {
+      if (!effects.isSupported) {
+        _lastError = 'Native video effects are not supported on this device.';
+        debugPrint('ZOONL_BEAUTY: $_lastError');
+        return;
+      }
       await effects.init(_toUtdOptions(options));
       _initialized = true;
       await _applySettings();
-    } catch (_) {
+      if (effects.processedTrack == null) {
+        _lastError = 'Native effects initialized but returned no processed camera track.';
+        debugPrint('ZOONL_BEAUTY: $_lastError');
+      }
+    } catch (error, stackTrace) {
       _initialized = false;
+      _lastError = 'Beauty processor initialization failed: $error';
+      debugPrint('ZOONL_BEAUTY: $_lastError\\n$stackTrace');
       try {
         await effects.destroy();
-      } catch (_) {}
+      } catch (cleanupError) {
+        debugPrint('ZOONL_BEAUTY cleanup failed: $cleanupError');
+      }
     }
   }
 
   @override
   Future<void> restart(livekit.VideoProcessorOptions options) async {
     _initialized = false;
+    _lastError = null;
     try {
+      if (!effects.isSupported) {
+        _lastError = 'Native video effects are not supported on this device.';
+        debugPrint('ZOONL_BEAUTY: $_lastError');
+        return;
+      }
       await effects.restart(_toUtdOptions(options));
       _initialized = true;
       await _applySettings();
-    } catch (_) {
+      if (effects.processedTrack == null) {
+        _lastError = 'Native effects restart returned no processed camera track.';
+        debugPrint('ZOONL_BEAUTY: $_lastError');
+      }
+    } catch (error, stackTrace) {
       _initialized = false;
+      _lastError = 'Beauty processor restart failed: $error';
+      debugPrint('ZOONL_BEAUTY: $_lastError\\n$stackTrace');
       try {
         await effects.destroy();
-      } catch (_) {}
+      } catch (cleanupError) {
+        debugPrint('ZOONL_BEAUTY cleanup failed: $cleanupError');
+      }
     }
   }
 
@@ -131,8 +167,9 @@ class ZoonlBeautyTrackProcessor
       await effects.setWhitening(_whitening.clamp(0.0, 1.0));
       await effects.setGlow(_glow.clamp(0.0, 1.0));
       await effects.setSkinToneShift(_warmth.clamp(-1.0, 1.0));
-    } catch (_) {
-      // Do not let an optional beauty effect stop a working camera.
+    } catch (error, stackTrace) {
+      _lastError = 'Beauty settings could not be applied: $error';
+      debugPrint('ZOONL_BEAUTY: $_lastError\\n$stackTrace');
     }
   }
 
