@@ -1046,7 +1046,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
 
   Widget _buildBottomBar() {
     return BottomAppBar(
-      color: const Color(0xFFF7F2FF),
+      color: Colors.white.withValues(alpha: .96),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: <Widget>[
@@ -1078,14 +1078,14 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
                 children: <Widget>[
                   Icon(
                     Icons.videocam,
-                    color: Colors.black,
+                    color: Color(0xFF3F3260),
                     size: 20,
                   ),
                   SizedBox(width: 4),
                   Text(
                     'LIVE',
                     style: TextStyle(
-                      color: Colors.black,
+                      color: Color(0xFF3F3260),
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -2801,11 +2801,34 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFFFF),
-        borderRadius: BorderRadius.circular(16),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[
+            Color(0xFFFFFFFF),
+            Color(0xFFF7F2FF),
+            Color(0xFFEAF7FF),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: const Color(0xFFDCCFF4),
+          width: 1.2,
         ),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x227D68B0),
+            blurRadius: 22,
+            spreadRadius: 1,
+            offset: Offset(0, 9),
+          ),
+          BoxShadow(
+            color: Color(0xCCFFFFFF),
+            blurRadius: 0,
+            spreadRadius: -2,
+            offset: Offset(-2, -2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
