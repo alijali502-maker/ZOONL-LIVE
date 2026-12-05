@@ -97,7 +97,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Future<void> _friendRequest(String target) async {
     try {
       final existingFriend = await db.from('friendships').select('id')
-          .or('user_one.eq.$uid,user_two.eq.$uid').limit(1);
+          .or('and(user_one.eq.$uid,user_two.eq.$target),and(user_one.eq.$target,user_two.eq.$uid)').limit(1);
       if ((existingFriend as List).isNotEmpty) {
         _message('You are already friends.');
         return;
