@@ -282,6 +282,11 @@ class _LiveScreenState extends State<LiveScreen> {
   double _beautyWhitening = 0.45;
   double _beautyGlow = 0.15;
   double _beautyWarmth = 0.0;
+  String? _makeupLipstick = '#C94A70';
+  String? _makeupBlush = '#E87982';
+  bool _makeupGlasses = false;
+  bool _makeupCrown = false;
+  bool _makeupCatEars = false;
   final ImagePicker _roomPosterPicker = ImagePicker();
   XFile? _roomPosterFile;
   String? _roomPosterUrl;
@@ -1161,6 +1166,15 @@ class _LiveScreenState extends State<LiveScreen> {
             processor: beautyProcessor,
           ),
         );
+        if (_guestVideoAllowed && _cameraEnabled) {
+          await beautyProcessor.applyMakeup(
+            lipstickHex: _makeupLipstick,
+            blushHex: _makeupBlush,
+            glasses: _makeupGlasses,
+            crown: _makeupCrown,
+            catEars: _makeupCatEars,
+          );
+        }
         if (_guestVideoAllowed && _cameraEnabled &&
             !beautyProcessor.hasActiveProcessedTrack) {
           final reason = beautyProcessor.diagnostic ??
@@ -2880,15 +2894,34 @@ class _LiveScreenState extends State<LiveScreen> {
                         const Text('Live face detection now keeps skin smoothing and skin brightening inside the detected face area. AR masks and virtual makeup are separate features and are not active yet.',
                           style: TextStyle(color: Colors.white54, fontSize: 11)),
                       ])
-                    : Center(child: Container(width: double.infinity, padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(color: const Color(0xFF21152F), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x66A45BFF))),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(tab == 'Makeup' ? Icons.brush : Icons.face_3, color: const Color(0xFFE6C47A), size: 40),
-                          const SizedBox(height: 8),
-                          Text(tab + ' engine is not connected yet', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                          const Text('No fake effect is applied. This option will activate after its real engine is installed.',
-                            textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 11)),
-                        ])))),
+                    : tab == 'Makeup'
+                      ? ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
+                          const Text('LIP COLOUR', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)),
+                          Wrap(spacing: 8, children: [
+                            for (final shade in <String>['#C94A70','#B72E45','#D87991','#9D456F','#B96A42'])
+                              ChoiceChip(label: Text(shade.substring(1)), selected: _makeupLipstick == shade,
+                                selectedColor: const Color(0xFFE6C47A), onSelected: (_) => setSheetState(() => _makeupLipstick = shade)),
+                          ]),
+                          const SizedBox(height: 12),
+                          const Text('BLUSH', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)),
+                          Wrap(spacing: 8, children: [
+                            for (final shade in <String>['#E87982','#D96B76','#E9A0A0','#C96B8C'])
+                              ChoiceChip(label: Text(shade.substring(1)), selected: _makeupBlush == shade,
+                                selectedColor: const Color(0xFFE6C47A), onSelected: (_) => setSheetState(() => _makeupBlush = shade)),
+                          ]),
+                          const SizedBox(height: 12),
+                          SwitchListTile(title: const Text('Glasses', style: TextStyle(color: Colors.white)),
+                            value: _makeupGlasses, onChanged: (v) => setSheetState(() => _makeupGlasses = v)),
+                        ])
+                      : tab == 'AR'
+                        ? ListView(children: [
+                            SwitchListTile(title: const Text('Royal Crown', style: TextStyle(color: Colors.white)),
+                              value: _makeupCrown, onChanged: (v) => setSheetState(() => _makeupCrown = v)),
+                            SwitchListTile(title: const Text('Cat Ears', style: TextStyle(color: Colors.white)),
+                              value: _makeupCatEars, onChanged: (v) => setSheetState(() => _makeupCatEars = v)),
+                            const Text('Face accessories are tracked by the native face detector.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+                          ])
+                        : const SizedBox.shrink()),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () => setSheetState(() {
@@ -2909,7 +2942,16 @@ class _LiveScreenState extends State<LiveScreen> {
                           _previewFilter=selected; _filterStrength=strength; _beautySmoothing=smoothing;
                           _beautyWhitening=whitening; _beautyGlow=glow; _beautyWarmth=warmth; _filterConfirmed=true;
                         });
-                        if (liveNow) await _updateLiveBeautyProcessor(look: selected, strength: strength);
+                        if (liveNow) {
+                          await _updateLiveBeautyProcessor(look: selected, strength: strength);
+                          await _liveBeautyProcessor?.applyMakeup(
+                            lipstickHex: _makeupLipstick,
+                            blushHex: _makeupBlush,
+                            glasses: _makeupGlasses,
+                            crown: _makeupCrown,
+                            catEars: _makeupCatEars,
+                          );
+                        }
                         if (sheetContext.mounted) Navigator.of(sheetContext).pop();
                         _showMessage(liveNow ? 'Beauty settings applied to live camera.' : 'Beauty settings saved for your next live.');
                       } catch (error) {

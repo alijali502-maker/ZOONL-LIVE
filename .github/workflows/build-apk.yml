@@ -9,13 +9,14 @@ on:
   push:
     branches:
       - main
+      - rework/e2e-visual-foundation
 
 permissions:
   contents: read
 
 concurrency:
   group: zoonl-live-main
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -49,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --quiet pillow
-          curl --fail --location --retry 3 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/file_00000000fe5081f8b538f52cf31bbadb.png' --output /tmp/zoonl-live-logo.png
+          curl --fail --location --retry 3 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/ZOONL%20Streaming%20Logo_20261122_110907_0001.png' --output /tmp/zoonl-live-logo.png
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
@@ -207,8 +208,23 @@ jobs:
           }
           EOF
 
-      - name: Build release APK
-        run: flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }}
+      - name: Build release APK (retry transient Maven throttling)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3 4 5; do
+            echo "Release build attempt $attempt/5"
+            if flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }}; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; waiting ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+          echo "Release build failed after five attempts."
+          exit 1
 
       - name: Give APK an explicit versioned filename
         run: |

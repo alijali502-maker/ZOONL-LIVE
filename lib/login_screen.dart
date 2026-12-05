@@ -422,18 +422,18 @@ class _LoginScreenState extends State<LoginScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color(0xFF263746),
-            Color(0xFF101923),
-            Color(0xFF080D14),
+            Color(0xFF33235C),
+            Color(0xFF172B4D),
+            Color(0xFF10182E),
           ],
         ),
         border: Border.all(
-          color: const Color(0xFFD6B46A).withOpacity(0.65),
+          color: const Color(0xFFBDA4FF).withOpacity(0.82),
           width: 1.3,
         ),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF4BC2B0).withOpacity(0.3),
+            color: const Color(0xFF8D6BFF).withOpacity(0.42),
             blurRadius: 26,
             offset: const Offset(0, 9),
           ),
@@ -451,15 +451,13 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 10),
 
           SizedBox(
-            height: 225,
+            height: 184,
             width: double.infinity,
             child: Image.network(
-              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/file_00000000fe5081f8b538f52cf31bbadb.png',
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/ZOONL%20Streaming%20Logo_20261122_110907_0001.png',
               fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => const Icon(
-                Icons.live_tv_rounded,
-                color: Color(0xFFFFD982),
-                size: 92,
+              errorBuilder: (_, __, ___) => CustomPaint(
+                painter: ZoonlLogoPainter(),
               ),
             ),
           ),

@@ -151,6 +151,26 @@ class ZoonlBeautyTrackProcessor
     await _applySettings();
   }
 
+  Future<void> applyMakeup({
+    String? lipstickHex,
+    String? blushHex,
+    bool glasses = false,
+    bool crown = false,
+    bool catEars = false,
+  }) async {
+    if (!_initialized || !effects.isSupported) return;
+    try {
+      await effects.setLipstick(lipstickHex);
+      await effects.setBlush(blushHex);
+      await effects.setGlasses(glasses);
+      await effects.setCrown(crown);
+      await effects.setCatEars(catEars);
+    } catch (error, stackTrace) {
+      _lastError = 'Face effects could not be applied: $error';
+      debugPrint('ZOONL_BEAUTY: $_lastError\\n$stackTrace');
+    }
+  }
+
   Future<void> _applySettings() async {
     if (!_initialized) return;
     try {
