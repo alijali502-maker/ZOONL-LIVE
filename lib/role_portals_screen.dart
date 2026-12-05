@@ -103,7 +103,7 @@ class _RolePortalGateScreenState extends State<RolePortalGateScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.shield_outlined, color: _gold, size: 42),
               const SizedBox(height: 14),
-              Text(title, style: const TextStyle(color: _gold, fontSize: 19, fontWeight: FontWeight.w800)),
+              Text(title, style: const TextStyle(color: _portalText, fontSize: 19, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text(detail, textAlign: TextAlign.center, style: const TextStyle(color: _muted, height: 1.5)),
             ]),
@@ -1076,7 +1076,7 @@ Widget _portalHeader(String title, String subtitle, IconData icon) => Container(
     Container(width: 48, height: 48, decoration: BoxDecoration(color: _gold.withOpacity(.14), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: _gold, size: 26)),
     const SizedBox(width: 13),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: _gold, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: .8)),
+      Text(title, style: const TextStyle(color: _portalText, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: .8)),
       const SizedBox(height: 4),
       Text(subtitle, style: const TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w700)),
     ])),
@@ -1087,12 +1087,12 @@ Widget _portalHeader(String title, String subtitle, IconData icon) => Container(
 Widget _portalCard(String title, String body, IconData icon) => Container(
   width: double.infinity,
   padding: const EdgeInsets.all(15),
-  decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF354653))),
+  decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: _portalBorder)),
   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Icon(icon, color: _gold, size: 24),
     const SizedBox(width: 12),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.w800)),
+      Text(title, style: const TextStyle(color: _portalText, fontSize: 12, fontWeight: FontWeight.w800)),
       const SizedBox(height: 5),
       Text(body, style: const TextStyle(color: _muted, fontSize: 11, height: 1.45)),
     ])),
