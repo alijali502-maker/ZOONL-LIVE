@@ -45,6 +45,44 @@ jobs:
           flutter create --platforms=android --project-name zoonl_live --org com.zoonllive /tmp/zoonl-live-scaffold
           cp -R /tmp/zoonl-live-scaffold/android "$GITHUB_WORKSPACE/android"
 
+      - name: Install the supplied ZOONL LIVE launcher logo
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pillow
+          curl --fail --location --retry 3 \\
+            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/ZOONL%20Streaming%20Logo_20261122_110907_0001.png' \\
+            --output /tmp/zoonl-live-logo.png
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          source = Image.open('/tmp/zoonl-live-logo.png').convert('RGBA')
+          if source.width < 64 or source.height < 64:
+              raise SystemExit('Downloaded ZOONL logo is unexpectedly small.')
+          res = Path('android/app/src/main/res')
+          foreground = Image.new('RGBA', (432, 432), (0, 0, 0, 0))
+          logo = source.copy()
+          logo.thumbnail((288, 288), Image.Resampling.LANCZOS)
+          foreground.alpha_composite(logo, ((432-logo.width)//2, (432-logo.height)//2))
+          (res / 'drawable-nodpi').mkdir(parents=True, exist_ok=True)
+          foreground.save(res / 'drawable-nodpi/zoonl_live_launcher_foreground.png')
+          for density, size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+              folder = res / f'mipmap-{density}'
+              folder.mkdir(parents=True, exist_ok=True)
+              canvas = Image.new('RGBA', (size, size), (7, 21, 34, 255))
+              mark = source.copy()
+              mark.thumbnail((int(size*.78), int(size*.78)), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(mark, ((size-mark.width)//2, (size-mark.height)//2))
+              canvas.save(folder / 'ic_launcher.png')
+              canvas.save(folder / 'ic_launcher_round.png')
+          adaptive = res / 'mipmap-anydpi-v26'
+          adaptive.mkdir(parents=True, exist_ok=True)
+          xml = '''<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@android:color/black" />\n    <foreground android:drawable="@drawable/zoonl_live_launcher_foreground" />\n</adaptive-icon>\n'''
+          (adaptive / 'ic_launcher.xml').write_text(xml)
+          (adaptive / 'ic_launcher_round.xml').write_text(xml)
+          print(f'Installed supplied ZOONL logo ({source.width}x{source.height}) as Android launcher icon.')
+          PY
+
       - name: Add Android Internet Permission
         run: |
           python3 - <<'PY'
