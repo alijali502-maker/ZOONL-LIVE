@@ -118,7 +118,7 @@ class _RegistrationCompletionScreenState
 
     setState(() => _saving = true);
     try {
-      await Supabase.instance.client
+      final savedProfile = await Supabase.instance.client
           .from('profiles')
           .update({
             'display_name': _name.text.trim(),
@@ -126,7 +126,15 @@ class _RegistrationCompletionScreenState
             'date_of_birth': _dateOfBirth.text,
             'gender': _gender,
           })
-          .eq('id', widget.user.id);
+          .eq('id', widget.user.id)
+          .select('id')
+          .maybeSingle();
+
+      if (savedProfile == null) {
+        throw StateError(
+          'Profile update affected no row. Check the signed-in profile and RLS policy.',
+        );
+      }
 
       if (!mounted) return;
       widget.onComplete();
