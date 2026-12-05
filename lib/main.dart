@@ -743,7 +743,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
                     onSwitchToLive: () {
                       setState(() {
                         bottomIndex = 0;
-                        topTabIndex = 1;
+                        topTabIndex = 2;
                       });
                     },
                   ),
@@ -925,7 +925,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
                             Navigator.pop(context);
                             setState(() {
                               bottomIndex = 0;
-                              topTabIndex = 1;
+                              topTabIndex = 2;
                             });
                           },
                         );
