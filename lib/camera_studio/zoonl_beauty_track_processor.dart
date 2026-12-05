@@ -34,18 +34,17 @@ class ZoonlBeautyTrackProcessor
   double _warmth;
 
   bool _initialized = false;
-  bool _compatibleTrackType = false;
-  Type? _sourceTrackType;
 
   @override
   String get name => 'zoonl-live-beauty';
 
   @override
   MediaStreamTrack? get processedTrack {
-    if (!_initialized || !_compatibleTrackType) return null;
-    final output = effects.processedTrack;
-    if (output == null || output.runtimeType != _sourceTrackType) return null;
-    return output;
+    if (!_initialized) return null;
+    // Both processors expose flutter_webrtc MediaStreamTrack. Do not compare
+    // runtimeType: the native effects pipeline may return a valid wrapper
+    // implementation whose concrete class differs from the camera source.
+    return effects.processedTrack;
   }
 
   utd.VideoProcessorOptions _toUtdOptions(
@@ -59,17 +58,12 @@ class ZoonlBeautyTrackProcessor
 
   @override
   Future<void> init(livekit.VideoProcessorOptions options) async {
-    _sourceTrackType = options.track.runtimeType;
     try {
       await effects.init(_toUtdOptions(options));
       _initialized = true;
-      final output = effects.processedTrack;
-      _compatibleTrackType =
-          output == null || output.runtimeType == _sourceTrackType;
       await _applySettings();
     } catch (_) {
       _initialized = false;
-      _compatibleTrackType = false;
       try {
         await effects.destroy();
       } catch (_) {}
@@ -79,7 +73,6 @@ class ZoonlBeautyTrackProcessor
   @override
   Future<void> restart(livekit.VideoProcessorOptions options) async {
     _initialized = false;
-    _compatibleTrackType = false;
     _sourceTrackType = options.track.runtimeType;
     try {
       await effects.restart(_toUtdOptions(options));
@@ -130,7 +123,7 @@ class ZoonlBeautyTrackProcessor
   }
 
   Future<void> _applySettings() async {
-    if (!_initialized || !_compatibleTrackType) return;
+    if (!_initialized) return;
     try {
       await effects.setEnabled(true);
 
