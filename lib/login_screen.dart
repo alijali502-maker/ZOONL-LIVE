@@ -141,7 +141,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
           value: _gender,
-          dropdownColor: const Color(0xFF17232E),
+          dropdownColor: const Color(0xFFFFFFFF),
           style: const TextStyle(color: Colors.white),
           decoration: _input('Gender', Icons.person),
           items: const [
@@ -162,7 +162,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(text),
-          backgroundColor: const Color(0xFF1D2B37),
+          backgroundColor: const Color(0xFFEAF5FF),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -372,21 +372,21 @@ class _LoginScreenState extends State<LoginScreen> {
     return InputDecoration(
       labelText: label,
       labelStyle: const TextStyle(color: Colors.white70),
-      prefixIcon: Icon(icon, color: const Color(0xFFD6B46A)),
+      prefixIcon: Icon(icon, color: const Color(0xFF8B5CF6)),
       filled: true,
-      fillColor: const Color(0xFF101923),
+      fillColor: const Color(0xFFF7F2FF),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFF17232E)),
+        borderSide: const BorderSide(color: Color(0xFFFFFFFF)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
         borderSide: const BorderSide(
-          color: Color(0xFF4BC2B0),
+          color: Color(0xFF35C6D0),
           width: 1.4,
         ),
       ),
@@ -404,7 +404,7 @@ class _LoginScreenState extends State<LoginScreen> {
       label: Text(title),
       style: OutlinedButton.styleFrom(
         foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFF354653)),
+        side: const BorderSide(color: Color(0xFFDCCFF4)),
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -429,7 +429,7 @@ class _LoginScreenState extends State<LoginScreen> {
               errorBuilder: (context, error, stackTrace) => const SizedBox(
                 height: 220,
                 child: Center(
-                  child: Icon(Icons.live_tv_rounded, color: Color(0xFFD6B46A), size: 76),
+                  child: Icon(Icons.live_tv_rounded, color: Color(0xFF8B5CF6), size: 76),
                 ),
               ),
             ),
@@ -627,7 +627,7 @@ class _LoginScreenState extends State<LoginScreen> {
       child: ElevatedButton(
         onPressed: _loading ? null : action,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF4BC2B0),
+          backgroundColor: const Color(0xFF35C6D0),
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
@@ -663,12 +663,12 @@ class _LoginScreenState extends State<LoginScreen> {
       style: OutlinedButton.styleFrom(
         backgroundColor: selected
             ? const Color(0xFF263746)
-            : const Color(0xFF101923),
+            : const Color(0xFFF7F2FF),
         foregroundColor: Colors.white,
         side: BorderSide(
           color: selected
-              ? const Color(0xFF4BC2B0)
-              : const Color(0xFF17232E),
+              ? const Color(0xFF35C6D0)
+              : const Color(0xFFFFFFFF),
         ),
         padding: const EdgeInsets.symmetric(vertical: 13),
         shape: RoundedRectangleBorder(
@@ -774,7 +774,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Row(
                     children: [
                       Expanded(
-                        child: Divider(color: Color(0xFF354653)),
+                        child: Divider(color: Color(0xFFDCCFF4)),
                       ),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: 12),
@@ -787,7 +787,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       Expanded(
-                        child: Divider(color: Color(0xFF354653)),
+                        child: Divider(color: Color(0xFFDCCFF4)),
                       ),
                     ],
                   ),
@@ -829,9 +829,9 @@ class ZoonlLogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    const gold = Color(0xFFFFD982);
-    const purple = Color(0xFF4BC2B0);
-    const pink = Color(0xFF4BC2B0);
+    const gold = Color(0xFF9B72E8);
+    const purple = Color(0xFF35C6D0);
+    const pink = Color(0xFF35C6D0);
 
     final glow = Paint()
       ..color = purple.withOpacity(0.24)
@@ -845,8 +845,8 @@ class ZoonlLogoPainter extends CustomPainter {
       ..shader = const LinearGradient(
         colors: [
           Color(0xFFFFE7A5),
-          Color(0xFF4BC2B0),
-          Color(0xFF4BC2B0),
+          Color(0xFF35C6D0),
+          Color(0xFF35C6D0),
           Color(0xFFFFE7A5),
         ],
       ).createShader(
@@ -918,8 +918,8 @@ class ZoonlLogoPainter extends CustomPainter {
         colors: [
           Color(0xFFFFF0B5),
           Color(0xFFFFD05A),
-          Color(0xFF4BC2B0),
-          Color(0xFF4BC2B0),
+          Color(0xFF35C6D0),
+          Color(0xFF35C6D0),
         ],
       ).createShader(
         Rect.fromCenter(
@@ -980,7 +980,7 @@ class ZoonlLogoPainter extends CustomPainter {
       ..shader = const RadialGradient(
         colors: [
           Color(0xFFFFB5E8),
-          Color(0xFF4BC2B0),
+          Color(0xFF35C6D0),
         ],
       ).createShader(
         Rect.fromCircle(
