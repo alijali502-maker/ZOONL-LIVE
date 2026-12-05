@@ -2124,79 +2124,181 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   }
 
   Widget _buildVipHubSection() {
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title: 'VIP Top-Up & Backup Store',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                'Current VIP: ${store.currentUser['vipTier']} • Coins: ${store.currentUser['coins']}',
+    final String? userId = Backend.currentUserId;
+    if (userId == null) {
+      return _emptyState('Sign in required', 'Sign in to view your personal items and rewards.');
+    }
+
+    final Future<List<dynamic>> bagFuture = Future.wait<dynamic>(<Future<dynamic>>[
+      Backend.client.from('profile_frame_inventory').select().eq('user_id', userId).order('acquired_at', ascending: false),
+      Backend.client.from('user_frames').select().eq('user_id', userId).order('created_at', ascending: false),
+      Backend.client.from('profile_frame_equipped').select('effect_id').eq('user_id', userId).maybeSingle(),
+      Backend.client.from('user_prime_memberships').select().eq('user_id', userId).order('started_at', ascending: false),
+      Backend.client.from('prime_tiers').select().eq('is_active', true).order('id'),
+      Backend.client.from('wealth_levels').select('level,tier_bracket,tier_name,title,required_exp,unlocked_perk,frame_name,chat_ribbon_theme,is_milestone').order('level'),
+    ]);
+
+    return FutureBuilder<List<dynamic>>(
+      future: bagFuture,
+      builder: (BuildContext context, AsyncSnapshot<List<dynamic>> snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return _emptyState(
+            'Your bag could not load',
+            'Your saved frames, VIP membership and level rewards are kept on your account. Please retry in a moment.',
+          );
+        }
+
+        final List<Map<String, dynamic>> profileFrames =
+            (snapshot.data![0] as List).cast<Map<String, dynamic>>();
+        final List<Map<String, dynamic>> userFrames =
+            (snapshot.data![1] as List).cast<Map<String, dynamic>>();
+        final Map<String, dynamic>? equippedRow =
+            snapshot.data![2] as Map<String, dynamic>?;
+        final List<Map<String, dynamic>> memberships =
+            (snapshot.data![3] as List).cast<Map<String, dynamic>>();
+        final List<Map<String, dynamic>> primeTiers =
+            (snapshot.data![4] as List).cast<Map<String, dynamic>>();
+        final List<Map<String, dynamic>> levels =
+            (snapshot.data![5] as List).cast<Map<String, dynamic>>();
+        final String equippedEffect = (equippedRow?['effect_id'] ?? '').toString();
+
+        Map<String, dynamic>? tierFor(Object? id) {
+          for (final Map<String, dynamic> tier in primeTiers) {
+            if (tier['id'].toString() == id.toString()) return tier;
+          }
+          return null;
+        }
+
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: <Widget>[
+            _luxuryCard(
+              title: 'MY BAG • PERSONAL INVENTORY',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('${profileFrames.length + userFrames.length} saved frame items',
+                      style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 10),
+                  if (profileFrames.isEmpty && userFrames.isEmpty)
+                    const Text('Your bag is ready. Frames and rewards you earn will appear here.')
+                  else ...<Widget>[
+                    ...profileFrames.map((Map<String, dynamic> item) {
+                      final String effectId = (item['effect_id'] ?? '').toString();
+                      final bool equipped = effectId.isNotEmpty && effectId == equippedEffect;
+                      final String expiry = (item['expires_at'] ?? '').toString();
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(equipped ? Icons.check_circle : Icons.auto_awesome,
+                            color: const Color(0xFFD6B46A)),
+                        title: Text('Profile Frame • ${effectId.isEmpty ? 'Uncatalogued item' : effectId.substring(0, effectId.length > 8 ? 8 : effectId.length)}'),
+                        subtitle: Text('Received: ${item['acquired_from'] ?? 'Account reward'} • ${expiry.isEmpty ? 'No expiry recorded' : 'Expires: ${expiry.split('T').first}'}'),
+                        trailing: Text(equipped ? 'EQUIPPED' : 'OWNED',
+                            style: const TextStyle(fontSize: 10, color: Color(0xFFD6B46A))),
+                      );
+                    }),
+                    ...userFrames.map((Map<String, dynamic> item) {
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(item['is_equipped'] == true ? Icons.check_circle : Icons.workspace_premium,
+                            color: const Color(0xFFD6B46A)),
+                        title: Text('Level Frame • ${item['frame_level'] ?? '—'}'),
+                        subtitle: Text('Received: ${item['acquired_via'] ?? 'Level reward'}'),
+                        trailing: Text(item['is_equipped'] == true ? 'EQUIPPED' : 'OWNED',
+                            style: const TextStyle(fontSize: 10, color: Color(0xFFD6B46A))),
+                      );
+                    }),
+                  ],
+                ],
               ),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: () {
-                  _showMessage(
-                    'VIP/SVIP activation requires verified payment and server approval.',
-                  );
-                },
-                child: const Text('VIP / SVIP Top-Up'),
+            ),
+            _luxuryCard(
+              title: 'VIP / PRIME MEMBERSHIP',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (memberships.isEmpty)
+                    const Text('No active or previous VIP membership is recorded on this account.')
+                  else ...memberships.map((Map<String, dynamic> membership) {
+                    final Map<String, dynamic>? tier = tierFor(membership['prime_tier_id']);
+                    final String expiry = (membership['expires_at'] ?? '').toString();
+                    final bool active = membership['is_active'] == true &&
+                        (expiry.isEmpty || DateTime.tryParse(expiry)?.isAfter(DateTime.now()) == true);
+                    final Object? benefits = tier?['benefits'];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.workspace_premium, color: Color(0xFFD6B46A)),
+                      title: Text((tier?['tier_name'] ?? 'VIP Membership').toString()),
+                      subtitle: Text('Duration: ${tier?['duration_days'] ?? '—'} days • ${benefits is Map ? benefits.values.join(' • ') : 'Benefits are configured by ZOONL'}'),
+                      trailing: Text(active ? 'ACTIVE' : 'EXPIRED',
+                          style: TextStyle(fontSize: 10, color: active ? Colors.greenAccent : Colors.white54)),
+                    );
+                  }),
+                  if (primeTiers.isNotEmpty) ...<Widget>[
+                    const Divider(),
+                    const Text('Available membership tiers', style: TextStyle(color: Color(0xFFD6B46A))),
+                    ...primeTiers.map((Map<String, dynamic> tier) => ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text((tier['tier_name'] ?? 'VIP').toString()),
+                      subtitle: Text('${tier['duration_days'] ?? '—'} days • ${tier['coin_price'] ?? '—'} coins'),
+                    )),
+                  ],
+                ],
               ),
-              const SizedBox(height: 8),
-              if (store.backupStore.isEmpty)
-                const Text(
-                  'No saved rewards.',
-                  style: TextStyle(color: Colors.white60),
-                ),
-              ...store.backupStore.map(
-                (Map<String, dynamic> item) {
+            ),
+            _luxuryCard(
+              title: 'WEALTH LEVELS • 1 TO 100',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('${levels.length} configured levels • level rewards and chat benefits',
+                      style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 8),
+                  for (int start = 1; start <= 100; start += 10)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('Levels $start–${(start + 9).clamp(1, 100)}'),
+                      subtitle: Text('${levels.where((Map<String, dynamic> level) {
+                        final int number = (level['level'] as num?)?.toInt() ?? 0;
+                        return number >= start && number < start + 10;
+                      }).length} level records'),
+                      children: levels.where((Map<String, dynamic> level) {
+                        final int number = (level['level'] as num?)?.toInt() ?? 0;
+                        return number >= start && number < start + 10;
+                      }).map((Map<String, dynamic> level) {
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.only(left: 12),
+                          title: Text('Level ${level['level']} • ${level['title'] ?? level['tier_name'] ?? 'Wealth level'}'),
+                          subtitle: Text('Required EXP: ${level['required_exp'] ?? '—'} • Frame: ${level['frame_name'] ?? '—'}\nPerk: ${level['unlocked_perk'] ?? '—'} • Chat: ${level['chat_ribbon_theme'] ?? 'Default'}'),
+                          trailing: level['is_milestone'] == true
+                              ? const Icon(Icons.stars, color: Color(0xFFD6B46A))
+                              : const Icon(Icons.chevron_right),
+                        );
+                      }).toList(),
+                    ),
+                ],
+              ),
+            ),
+            _luxuryCard(
+              title: 'PRIVATE ROOMS',
+              child: Column(
+                children: store.privateRooms.map((Map<String, dynamic> room) {
                   return ListTile(
-                    title: Text(
-                      '${item['name']} (${item['type']})',
-                    ),
-                    trailing: Switch(
-                      value: item['equipped'] == true,
-                      onChanged: (bool value) {
-                        if (store.isLiveMode) {
-                          _showMessage(
-                            'Reward changes require server verification.',
-                          );
-                          return;
-                        }
-                        item['equipped'] = value;
-                        store.refresh();
-                      },
-                    ),
+                    leading: const Icon(Icons.lock, color: Color(0xFFD6B46A)),
+                    title: Text('Private Room ${room['roomId']}'),
+                    subtitle: const Text('Room access is verified by the server.'),
                   );
-                },
+                }).toList(),
               ),
-            ],
-          ),
-        ),
-        _luxuryCard(
-          title: 'Private Rooms',
-          child: Column(
-            children: store.privateRooms.map(
-              (Map<String, dynamic> room) {
-                return ListTile(
-                  leading: const Icon(
-                    Icons.lock,
-                    color: Color(0xFFD6B46A),
-                  ),
-                  title: Text(
-                    'Private Room ${room['roomId']}',
-                  ),
-                  subtitle: const Text(
-                    'Room key and access must be verified by the server.',
-                  ),
-                );
-              },
-            ).toList(),
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
 
