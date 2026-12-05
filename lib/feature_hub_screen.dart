@@ -50,6 +50,9 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
   bool _loading = true;
   bool _canHost = false;
+  bool _canSeeAdminPortal = false;
+  String? _officialAdminId;
+  String? _officialAdminRole;
   String? _error;
   String? _optionalNote;
   Map<String, dynamic> _profile = {};
@@ -137,6 +140,39 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           .maybeSingle();
 
       final owner = await Backend.isZoonlOwner();
+      var canSeeAdminPortal = owner;
+      String? officialAdminId;
+      String? officialAdminRole;
+      if (!owner) {
+        for (final permission in const [
+          'manage_users',
+          'manage_topups',
+          'review_hosts',
+          'send_notifications',
+          'view_reports',
+          'manage_rooms',
+        ]) {
+          try {
+            if (await Backend.isZoonlAdminAllowed(permission)) {
+              canSeeAdminPortal = true;
+            }
+          } catch (_) {}
+        }
+      }
+      try {
+        final adminRows = await Backend.client
+            .from('admin_roles')
+            .select('admin_role, official_admin_id')
+            .eq('user_id', userId)
+            .eq('is_active', true)
+            .order('created_at', ascending: false)
+            .limit(1);
+        if (adminRows is List && adminRows.isNotEmpty) {
+          final adminRow = _map(adminRows.first);
+          officialAdminRole = adminRow['admin_role']?.toString();
+          officialAdminId = adminRow['official_admin_id']?.toString();
+        }
+      } catch (_) {}
 
       final roomsRaw = await Backend.client
           .from('live_rooms')
@@ -209,6 +245,9 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           'zoonl_id': zoonlId,
         };
         _canHost = owner || profile?['is_verified'] == true;
+        _canSeeAdminPortal = canSeeAdminPortal;
+        _officialAdminId = officialAdminId;
+        _officialAdminRole = officialAdminRole;
         _rooms = _rows(roomsRaw);
         _gifts = _rows(giftsRaw);
         _talentLevels = talentLevels;
@@ -637,6 +676,21 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                               'Welcome, $name',
                               style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
                             ),
+                            if (_officialAdminId != null && _officialAdminId!.isNotEmpty) ...[
+                              const SizedBox(height: 5),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: _gold.withOpacity(.14),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: _gold.withOpacity(.65)),
+                                ),
+                                child: Text(
+                                  '${_officialAdminRole == 'super_admin' ? 'SUPER ADMIN' : 'OFFICIAL ADMIN'}  •  $_officialAdminId',
+                                  style: const TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w900),
+                                ),
+                              ),
+                            ],
                             const SizedBox(height: 4),
                             Text(
                               'User ID: ${publicId.isEmpty ? 'Not assigned' : publicId}  •  User Lv.$userLevel  •  Talent Lv.$talentLevel',
@@ -771,14 +825,16 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                     onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AgencyPortalScreen())),
                   ),
                 ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: _portalButton(
-                    icon: Icons.admin_panel_settings_rounded,
-                    title: 'OWNER / ADMIN',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RolePortalGateScreen())),
+                if (_canSeeAdminPortal) ...[
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: _portalButton(
+                      icon: Icons.admin_panel_settings_rounded,
+                      title: 'OWNER / ADMIN',
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RolePortalGateScreen())),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
             const SizedBox(height: 9),
