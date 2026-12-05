@@ -414,93 +414,27 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _logoBanner() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF263746),
-            Color(0xFF101923),
-            Color(0xFF080D14),
-          ],
-        ),
-        border: Border.all(
-          color: const Color(0xFFD6B46A).withOpacity(0.65),
-          width: 1.3,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF4BC2B0).withOpacity(0.3),
-            blurRadius: 26,
-            offset: const Offset(0, 9),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              _tag('● LIVE STAGE', const Color(0xFFFF2E63)),
-              const Spacer(),
-              _tag('CREATOR VIP', const Color(0xFFD6B46A)),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          SizedBox(
-            height: 225,
-            width: double.infinity,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: AspectRatio(
+            aspectRatio: 1,
             child: Image.network(
               'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/file_00000000fe5081f8b538f52cf31bbadb.png',
               fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => const Icon(
-                Icons.live_tv_rounded,
-                color: Color(0xFFFFD982),
-                size: 92,
+              alignment: Alignment.center,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (context, error, stackTrace) => const SizedBox(
+                height: 220,
+                child: Center(
+                  child: Icon(Icons.live_tv_rounded, color: Color(0xFFD6B46A), size: 76),
+                ),
               ),
             ),
           ),
-
-          const Text(
-            'ZOONL LIVE',
-            style: TextStyle(
-              color: Color(0xFFFFE6A8),
-              fontSize: 25,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 3,
-              shadows: [
-                Shadow(
-                  color: Color(0xFF4BC2B0),
-                  blurRadius: 16,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 5),
-          const Text(
-            'Welcome to Live Streamer & Creator Arena',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Color(0xFFD6B46A),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            _register
-                ? 'Create your account and get your permanent ZOONL ID'
-                : 'Enter the world of live rooms, gifts and VIP stage',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
