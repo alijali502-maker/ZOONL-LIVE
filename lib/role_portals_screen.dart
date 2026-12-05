@@ -671,6 +671,8 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
       const SizedBox(height: 14),
       _portalCard('AGENCY APPLICATIONS', 'Application records below are loaded from the connected agency_applications table. Approval and official agency ID issuance remain Owner-authorized server operations.', Icons.assignment),
       const SizedBox(height: 10),
+      FilledButton.icon(onPressed: _submitHostVerification, icon: const Icon(Icons.verified_user), label: const Text('HOST ID VERIFICATION (18+)')),
+      const SizedBox(height: 8),
       FilledButton.icon(onPressed: () => _agencyApplicationInfo(context), icon: const Icon(Icons.add_business), label: const Text('START AGENCY APPLICATION')),
       const SizedBox(height: 14),
       if (loading) const Center(child: CircularProgressIndicator(color: _gold)),
@@ -686,6 +688,162 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
       OutlinedButton.icon(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh), label: const Text('REFRESH')),
     ]),
   );
+
+  Future<void> _submitHostVerification() async {
+    final legalName = TextEditingController();
+    final country = TextEditingController();
+    final dob = TextEditingController();
+    XFile? front;
+    XFile? back;
+    XFile? selfie;
+
+    Future<void> pickDate(StateSetter setDialogState) async {
+      final now = DateTime.now();
+      final picked = await showDatePicker(
+        context: context,
+        initialDate: DateTime(now.year - 18, now.month, now.day),
+        firstDate: DateTime(1900),
+        lastDate: now,
+        helpText: 'SELECT DATE OF BIRTH',
+      );
+      if (picked == null) return;
+      setDialogState(() {
+        dob.text =
+            '${picked.year.toString().padLeft(4, '0')}-'
+            '${picked.month.toString().padLeft(2, '0')}-'
+            '${picked.day.toString().padLeft(2, '0')}';
+      });
+    }
+
+    final values = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Host identity verification (18+)'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: legalName, decoration: const InputDecoration(labelText: 'Legal name')),
+                  TextField(controller: country, decoration: const InputDecoration(labelText: 'Country')),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Date of birth'),
+                    subtitle: Text(dob.text.isEmpty ? 'Select date' : dob.text),
+                    trailing: const Icon(Icons.calendar_month),
+                    onTap: () => pickDate(setDialogState),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+                      if (file != null) setDialogState(() => front = file);
+                    },
+                    icon: const Icon(Icons.credit_card),
+                    label: Text(front == null ? 'ID FRONT' : 'FRONT: ${front!.name}'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+                      if (file != null) setDialogState(() => back = file);
+                    },
+                    icon: const Icon(Icons.credit_card),
+                    label: Text(back == null ? 'ID BACK' : 'BACK: ${back!.name}'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+                      if (file != null) setDialogState(() => selfie = file);
+                    },
+                    icon: const Icon(Icons.person_pin),
+                    label: Text(selfie == null ? 'SELFIE WITH ID' : 'SELFIE: ${selfie!.name}'),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Verification is restricted to adults aged 18 or older. Documents are uploaded to private storage.',
+                    style: TextStyle(color: _muted, fontSize: 11),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+            FilledButton(
+              onPressed: () {
+                final birthDate = DateTime.tryParse(dob.text);
+                final now = DateTime.now();
+                final adultCutoff = DateTime(now.year - 18, now.month, now.day);
+                if (legalName.text.trim().length < 3 ||
+                    country.text.trim().isEmpty ||
+                    birthDate == null ||
+                    birthDate.isAfter(adultCutoff) ||
+                    front == null ||
+                    back == null ||
+                    selfie == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Adults only. Complete legal name, date, country and all three ID images.')),
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('SUBMIT FOR REVIEW'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      if (values != true || front == null || back == null || selfie == null) return;
+      final user = Backend.currentUser;
+      if (user == null) throw StateError('Login required.');
+      Future<String> upload(XFile file, String label) async {
+        final extension = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : 'jpg';
+        final path = '${user.id}/${label}_${DateTime.now().microsecondsSinceEpoch}.$extension';
+        await Backend.client.storage.from('host-kyc-private').uploadBinary(
+          path,
+          await file.readAsBytes(),
+          fileOptions: FileOptions(contentType: file.mimeType ?? 'image/jpeg', upsert: false),
+        );
+        return path;
+      }
+
+      final frontPath = await upload(front!, 'id_front');
+      final backPath = await upload(back!, 'id_back');
+      final selfiePath = await upload(selfie!, 'selfie_with_id');
+      await Backend.client.rpc(
+        'submit_host_verification',
+        params: {
+          'p_legal_name': legalName.text.trim(),
+          'p_date_of_birth': dob.text,
+          'p_country': country.text.trim(),
+          'p_id_front_path': frontPath,
+          'p_id_back_path': backPath,
+          'p_selfie_with_id_path': selfiePath,
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Host verification submitted for Owner review.')),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Host verification failed: $error')),
+        );
+      }
+    } finally {
+      legalName.dispose();
+      country.dispose();
+      dob.dispose();
+    }
+  }
 
   Future<void> _agencyApplicationInfo(BuildContext context) async {
     final name = TextEditingController();
