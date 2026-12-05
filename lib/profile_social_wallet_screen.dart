@@ -328,15 +328,19 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final zoonlId = (publicProfile['zoonl_id'] ?? 'Not assigned').toString();
     final tabs = {'Friends': friends, 'Followers': followers, 'Following': following};
     final people = tabs[selectedList]!;
-    return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
-      Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
+    return Container(
+      decoration: BoxDecoration(
         image: profileBackground.startsWith('http')
             ? DecorationImage(image: NetworkImage(profileBackground), fit: BoxFit.cover)
             : null,
         gradient: profileBackground.startsWith('http')
             ? null
             : const LinearGradient(colors: [Color(0xFF536FAD), Color(0xFF8668B9), Color(0xFF397E91)]),
+      ),
+      child: RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
+      Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
+        color: Colors.black.withOpacity(.22),
+        borderRadius: BorderRadius.circular(26),
         border: Border.all(color: const Color(0xFFB7C7F5))),
         child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -427,6 +431,16 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             () => _openCosmeticCatalog(bagOnly: true)),
           _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
             () => _openLevelDetails()),
+          _profileFolder(Icons.auto_awesome_rounded, 'Frames', const Color(0xFFCE79D8),
+            () => _openCosmeticCatalog(bagOnly: false, category: 'AVATAR_FRAME')),
+          _profileFolder(Icons.wallpaper_rounded, 'Backgrounds', const Color(0xFF5D9ED8),
+            () => _openCosmeticCatalog(bagOnly: false, category: 'PROFILE_BG')),
+          _profileFolder(Icons.directions_run_rounded, 'Entry Effects', const Color(0xFFE58D59),
+            () => _openCosmeticCatalog(bagOnly: false, category: 'ENTRY_EFFECT')),
+          _profileFolder(Icons.verified_rounded, 'ID Badges', const Color(0xFF4CAFA1),
+            () => _openCosmeticCatalog(bagOnly: false, category: 'ID_BADGE')),
+          _profileFolder(Icons.chat_bubble_rounded, 'Chat Bubbles', const Color(0xFF7F8EDB),
+            () => _openCosmeticCatalog(bagOnly: false, category: 'CHAT_BUBBLE')),
         ],
       ),
       const SizedBox(height: 10),
@@ -503,7 +517,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           ));
         },
       ),
-    ]));
+    ])));
   }
 
   Widget _profileFolder(IconData icon, String label, Color color, VoidCallback onTap) {
@@ -528,9 +542,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     );
   }
 
-  void _openCosmeticCatalog({required bool bagOnly}) {
+  void _openCosmeticCatalog({required bool bagOnly, String category = 'ALL'}) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ZoonlCosmeticCatalogScreen(bagOnly: bagOnly),
+      builder: (_) => ZoonlCosmeticCatalogScreen(bagOnly: bagOnly, initialCategory: category),
     ));
   }
 
@@ -634,9 +648,11 @@ class ZoonlCosmeticCatalogScreen extends StatefulWidget {
     super.key,
     required this.bagOnly,
     this.ownerManagement = false,
+    this.initialCategory = 'ALL',
   });
   final bool bagOnly;
   final bool ownerManagement;
+  final String initialCategory;
 
   @override
   State<ZoonlCosmeticCatalogScreen> createState() => _ZoonlCosmeticCatalogScreenState();
@@ -647,7 +663,7 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
   bool loading = true;
   String? error;
   List<Map<String, dynamic>> items = <Map<String, dynamic>>[];
-  String category = 'ALL';
+  late String category = widget.initialCategory;
   bool busy = false;
   bool isOwner = false;
 
