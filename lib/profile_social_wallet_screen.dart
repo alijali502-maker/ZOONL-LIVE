@@ -981,7 +981,6 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
                                           : (item['coin_price'] ?? 0).toString()),
                                     ),
                             ),
-                          ),
                         ]),
                       ),
                     ]),
