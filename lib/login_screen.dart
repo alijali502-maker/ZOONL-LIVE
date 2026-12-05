@@ -121,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
         TextField(
           controller: _country,
           textCapitalization: TextCapitalization.words,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: Color(0xFF2D2140)),
           decoration: _input('Country', Icons.public),
         ),
         const SizedBox(height: 14),
@@ -133,7 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Text(
               _dateOfBirth.text.isEmpty ? 'Select date' : _dateOfBirth.text,
               style: TextStyle(
-                color: _dateOfBirth.text.isEmpty ? Colors.white54 : Colors.white,
+                color: _dateOfBirth.text.isEmpty ? const Color(0xFF8A7B99) : const Color(0xFF2D2140),
               ),
             ),
           ),
@@ -142,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
         DropdownButtonFormField<String>(
           value: _gender,
           dropdownColor: const Color(0xFFFFFFFF),
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: Color(0xFF2D2140)),
           decoration: _input('Gender', Icons.person),
           items: const [
             DropdownMenuItem(value: 'Male', child: Text('Male')),
@@ -371,7 +371,7 @@ class _LoginScreenState extends State<LoginScreen> {
   InputDecoration _input(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: Colors.white70),
+      labelStyle: const TextStyle(color: Color(0xFF57486B), fontWeight: FontWeight.w600),
       prefixIcon: Icon(icon, color: const Color(0xFF8B5CF6)),
       filled: true,
       fillColor: const Color(0xFFF7F2FF),
@@ -421,7 +421,16 @@ class _LoginScreenState extends State<LoginScreen> {
           constraints: const BoxConstraints(maxWidth: 340),
           child: AspectRatio(
             aspectRatio: 1,
-            child: Image.network(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  image: DecorationImage(
+                    image: NetworkImage('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392853837.jpg'),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                child: Image.network(
               'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/file_00000000fe5081f8b538f52cf31bbadb.png',
               fit: BoxFit.contain,
               alignment: Alignment.center,
@@ -430,6 +439,8 @@ class _LoginScreenState extends State<LoginScreen> {
                 height: 220,
                 child: Center(
                   child: Icon(Icons.live_tv_rounded, color: Color(0xFF8B5CF6), size: 76),
+                ),
+              ),
                 ),
               ),
             ),
@@ -700,7 +711,7 @@ class _LoginScreenState extends State<LoginScreen> {
         fit: StackFit.expand,
         children: [
           Image.network(
-            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392853837.jpg',
+            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392828749.jpg',
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) =>
                 const SizedBox.shrink(),
