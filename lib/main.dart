@@ -1046,8 +1046,17 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
 
   Widget _buildBottomBar() {
     return BottomAppBar(
-      color: Colors.white.withValues(alpha: .96),
-      child: Row(
+      color: Colors.white.withValues(alpha: .88),
+      elevation: 0,
+      shape: const CircularNotchedRectangle(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 5),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xF7FFFFFF), Color(0xEAF1E9FF)]),
+          border: Border(top: BorderSide(color: Color(0xFFDCCFF4), width: 1.2)),
+          boxShadow: [BoxShadow(color: Color(0x1F765BB2), blurRadius: 18, offset: Offset(0, -5))],
+        ),
+        child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: <Widget>[
           IconButton(
@@ -1073,6 +1082,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
                   ],
                 ),
                 borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Color(0xAAFFFFFF), width: 1.4),
+                boxShadow: const [BoxShadow(color: Color(0x448B5CF6), blurRadius: 18, offset: Offset(0, 5))],
               ),
               child: const Row(
                 children: <Widget>[
@@ -2810,7 +2821,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
             Color(0xFFEAF7FF),
           ],
         ),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: const Color(0xFFDCCFF4),
           width: 1.2,
@@ -2841,8 +2852,10 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                   title,
                   style: const TextStyle(
                     color: Color(0xFF8B5CF6),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                    letterSpacing: .55,
+                    shadows: [Shadow(color: Color(0x668B5CF6), blurRadius: 8, offset: Offset(0, 1))],
                   ),
                 ),
               ),
