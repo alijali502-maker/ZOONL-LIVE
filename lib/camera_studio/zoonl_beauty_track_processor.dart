@@ -157,12 +157,16 @@ class ZoonlBeautyTrackProcessor
       await effects.setEnabled(true);
 
       final presetKey = _look == 'Soft Glow' ? 'clean_glow' : null;
-      await effects.applyPreset(
-        presetKey == null ? null : VideoEffectsPresets.byKey(presetKey),
-      );
-
-      final filterKey = _filterKey(_look);
-      await effects.setFilter(filterKey, intensity: _intensity.clamp(0.0, 1.0));
+      if (presetKey != null) {
+        await effects.applyPreset(VideoEffectsPresets.byKey(presetKey));
+      } else {
+        await effects.applyPreset(null);
+        final filterKey = _filterKey(_look);
+        await effects.setFilter(
+          filterKey,
+          intensity: _intensity.clamp(0.0, 1.0),
+        );
+      }
       await effects.setSmoothing(_smoothing.clamp(0.0, 1.0));
       await effects.setWhitening(_whitening.clamp(0.0, 1.0));
       await effects.setGlow(_glow.clamp(0.0, 1.0));
