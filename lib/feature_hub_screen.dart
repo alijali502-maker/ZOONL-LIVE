@@ -367,9 +367,13 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: _panel,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFDCCFF4)),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xF7FFFFFF), Color(0xF1F7F1FF), Color(0xEDEAF7FF)]),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFDCCFF4), width: 1.25),
+        boxShadow: const [
+          BoxShadow(color: Color(0x287B63B8), blurRadius: 24, offset: Offset(0, 10)),
+          BoxShadow(color: Color(0xCCFFFFFF), blurRadius: 0, offset: Offset(-1, -1)),
+        ],
       ),
       child: child,
     );
@@ -384,17 +388,18 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
             child: Text(
               title.toUpperCase(),
               style: const TextStyle(
-                color: _gold,
-                fontSize: 12,
+                color: const Color(0xFF7951B8),
+                fontSize: 13,
                 fontWeight: FontWeight.w900,
-                letterSpacing: 1.1,
+                letterSpacing: 1.35,
+                shadows: [Shadow(color: Color(0x558B5CF6), blurRadius: 9, offset: Offset(0, 1))],
               ),
             ),
           ),
           if (trailing != null)
             TextButton(
               onPressed: onTap,
-              child: Text(trailing, style: const TextStyle(color: _teal, fontSize: 11)),
+              child: Text(trailing, style: const TextStyle(color: Color(0xFF278DAD), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .35)),
             ),
         ],
       ),
@@ -935,14 +940,16 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: const Color(0xFF354653)),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFFFFF), Color(0xFFF3ECFF), Color(0xFFEAF7FF)]),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFDCCFF4), width: 1.2),
+            boxShadow: const [BoxShadow(color: Color(0x247D68B0), blurRadius: 18, offset: Offset(0, 7))],
           ),
           child: Row(
             children: [
               Icon(icon, color: _gold, size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text(title, style: const TextStyle(color: Color(0xFF40345F), fontSize: 10, fontWeight: FontWeight.w800))),
+              Expanded(child: Text(title.toUpperCase(), style: const TextStyle(color: Color(0xFF40345F), fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .7, shadows: [Shadow(color: Color(0x338B5CF6), blurRadius: 7, offset: Offset(0, 1))]))),
               const Icon(Icons.chevron_right_rounded, color: _teal, size: 18),
             ],
           ),
