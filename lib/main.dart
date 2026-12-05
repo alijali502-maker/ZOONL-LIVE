@@ -8,6 +8,7 @@ import 'core/app_config.dart';
 import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'profile_edit_screen.dart';
+import 'profile_social_wallet_screen.dart';
 import 'feature_hub_screen.dart';
 import 'settings_center_screen.dart';
 import 'features/live_screen.dart';
@@ -418,7 +419,7 @@ class ZoonlStore extends ChangeNotifier {
       return <String, dynamic>{
         'stars': 2,
         'label': '2 STAR',
-        'color': const Color(0xFF4BC2B0),
+        'color': const Color(0xFF35C6D0),
       };
     } else if (sentCoins >= 10000) {
       return <String, dynamic>{
@@ -778,12 +779,12 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
         gradient: const LinearGradient(
           colors: <Color>[
             Color(0xFF263746),
-            Color(0xFF101923),
+            Color(0xFFF7F2FF),
           ],
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: const Color(0xFFD6B46A),
+          color: const Color(0xFF8B5CF6),
         ),
       ),
       child: Row(
@@ -811,7 +812,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
             const Text(
               'LIVE EVENT',
               style: TextStyle(
-                color: Color(0xFFD6B46A),
+                color: Color(0xFF8B5CF6),
                 fontSize: 10,
                 fontWeight: FontWeight.bold,
               ),
@@ -842,12 +843,12 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
           return ChoiceChip(
             label: Text(labels[index]),
             selected: active,
-            selectedColor: const Color(0xFF4BC2B0),
-            backgroundColor: const Color(0xFF17232E),
+            selectedColor: const Color(0xFF35C6D0),
+            backgroundColor: const Color(0xFFFFFFFF),
             labelStyle: TextStyle(
               color: active
                   ? Colors.white
-                  : const Color(0xFFD6B46A),
+                  : const Color(0xFF8B5CF6),
               fontWeight: FontWeight.bold,
             ),
             onSelected: (_) {
@@ -874,7 +875,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
       onTap: () {
         showModalBottomSheet<void>(
           context: context,
-          backgroundColor: const Color(0xFF17232E),
+          backgroundColor: const Color(0xFFFFFFFF),
           builder: (_) {
             return Padding(
               padding: const EdgeInsets.all(16),
@@ -885,7 +886,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
                   const Text(
                     'Admin Streamers & Friends Live Now',
                     style: TextStyle(
-                      color: Color(0xFFD6B46A),
+                      color: Color(0xFF8B5CF6),
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                     ),
@@ -901,7 +902,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
                       (Map<String, dynamic> item) {
                         return ListTile(
                           leading: const CircleAvatar(
-                            backgroundColor: Color(0xFF4BC2B0),
+                            backgroundColor: Color(0xFF35C6D0),
                             child: Icon(
                               Icons.live_tv,
                               color: Colors.white,
@@ -942,13 +943,13 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
           shape: BoxShape.circle,
           gradient: LinearGradient(
             colors: <Color>[
-              Color(0xFFD6B46A),
-              Color(0xFF4BC2B0),
+              Color(0xFF8B5CF6),
+              Color(0xFF35C6D0),
             ],
           ),
           boxShadow: <BoxShadow>[
             BoxShadow(
-              color: Colors.black54,
+              color: Color(0x557B68A0),
               blurRadius: 8,
             ),
           ],
@@ -986,16 +987,16 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
     Map<String, dynamic> welcome,
   ) {
     return Container(
-      color: Colors.black87,
+      color: Color(0x667B68A0),
       padding: const EdgeInsets.all(24),
       child: Center(
         child: Container(
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: const Color(0xFF17232E),
+            color: const Color(0xFFFFFFFF),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: const Color(0xFFD6B46A),
+              color: const Color(0xFF8B5CF6),
               width: 1.5,
             ),
           ),
@@ -1004,7 +1005,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
             children: <Widget>[
               const Icon(
                 Icons.auto_awesome,
-                color: Color(0xFFD6B46A),
+                color: Color(0xFF8B5CF6),
                 size: 42,
               ),
               const SizedBox(height: 10),
@@ -1014,7 +1015,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
                 style: const TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: Color(0xFFD6B46A),
+                  color: Color(0xFF8B5CF6),
                 ),
               ),
               const SizedBox(height: 8),
@@ -1026,7 +1027,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
               const SizedBox(height: 16),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4BC2B0),
+                  backgroundColor: const Color(0xFF35C6D0),
                 ),
                 onPressed: () {
                   store.pendingNewIdWelcome = null;
@@ -1046,8 +1047,17 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
 
   Widget _buildBottomBar() {
     return BottomAppBar(
-      color: const Color(0xFF101923),
-      child: Row(
+      color: Colors.white.withValues(alpha: .88),
+      elevation: 0,
+      shape: const CircularNotchedRectangle(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 5),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xF7FFFFFF), Color(0xEAF1E9FF)]),
+          border: Border(top: BorderSide(color: Color(0xFFDCCFF4), width: 1.2)),
+          boxShadow: [BoxShadow(color: Color(0x1F765BB2), blurRadius: 18, offset: Offset(0, -5))],
+        ),
+        child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: <Widget>[
           IconButton(
@@ -1068,24 +1078,26 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   colors: <Color>[
-                    Color(0xFFD6B46A),
-                    Color(0xFF4BC2B0),
+                    Color(0xFF8B5CF6),
+                    Color(0xFF35C6D0),
                   ],
                 ),
                 borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Color(0xAAFFFFFF), width: 1.4),
+                boxShadow: const [BoxShadow(color: Color(0x448B5CF6), blurRadius: 18, offset: Offset(0, 5))],
               ),
               child: const Row(
                 children: <Widget>[
                   Icon(
                     Icons.videocam,
-                    color: Colors.black,
+                    color: Color(0xFF3F3260),
                     size: 20,
                   ),
                   SizedBox(width: 4),
                   Text(
                     'LIVE',
                     style: TextStyle(
-                      color: Colors.black,
+                      color: Color(0xFF3F3260),
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -1109,13 +1121,14 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
           ),
         ],
       ),
+      ),
     );
   }
 
   void _openCenterLiveStartSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF101923),
+      backgroundColor: const Color(0xFFF7F2FF),
       builder: (BuildContext sheetContext) {
         return Padding(
           padding: const EdgeInsets.all(16),
@@ -1125,7 +1138,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
               const Text(
                 'Start Broadcast Mode',
                 style: TextStyle(
-                  color: Color(0xFFD6B46A),
+                  color: Color(0xFF8B5CF6),
                   fontWeight: FontWeight.bold,
                   fontSize: 16,
                 ),
@@ -1134,7 +1147,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
               ListTile(
                 leading: const Icon(
                   Icons.live_tv,
-                  color: Color(0xFFD6B46A),
+                  color: Color(0xFF8B5CF6),
                 ),
                 title: const Text('Video Live'),
                 subtitle: const Text(
@@ -1161,7 +1174,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
               ListTile(
                 leading: const Icon(
                   Icons.graphic_eq,
-                  color: Color(0xFF4BC2B0),
+                  color: Color(0xFF35C6D0),
                 ),
                 title: const Text('Audio Room'),
                 subtitle: const Text(
@@ -1572,7 +1585,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 '${filteredGifters.take(10).map((dynamic g) => '${g['name']} (${g['coins']})').join(', ')}',
                 style: const TextStyle(
                   fontSize: 12,
-                  color: Color(0xFFD6B46A),
+                  color: Color(0xFF8B5CF6),
                 ),
               ),
               const Divider(height: 18),
@@ -1585,10 +1598,10 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                       height: 170,
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF1D2B37),
+                        color: const Color(0xFFEAF5FF),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: const Color(0xFFD6B46A),
+                          color: const Color(0xFF8B5CF6),
                         ),
                       ),
                       child: Column(
@@ -1658,10 +1671,10 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                         height: 170,
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: const Color(0xFF101923),
+                          color: const Color(0xFFF7F2FF),
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
-                            color: const Color(0xFF4BC2B0),
+                            color: const Color(0xFF35C6D0),
                           ),
                         ),
                         child: Column(
@@ -1720,7 +1733,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
               const Text(
                 'VIP Beauty Filter Controls',
                 style: TextStyle(
-                  color: Color(0xFFD6B46A),
+                  color: Color(0xFF8B5CF6),
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -1766,7 +1779,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         const Text(
           'Original Gift System',
           style: TextStyle(
-            color: Color(0xFFD6B46A),
+            color: Color(0xFF8B5CF6),
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -1800,7 +1813,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
             child: Text(
               'TEST MODE: Gift transactions update only this test session.',
               style: TextStyle(
-                color: Color(0xFFD6B46A),
+                color: Color(0xFF8B5CF6),
                 fontSize: 11,
               ),
             ),
@@ -1927,10 +1940,10 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                     height: 80,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1D2B37),
+                      color: const Color(0xFFEAF5FF),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: const Color(0xFFD6B46A),
+                        color: const Color(0xFF8B5CF6),
                       ),
                     ),
                     child: Text(
@@ -1989,7 +2002,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
               IconButton(
                 icon: const Icon(
                   Icons.add_circle,
-                  color: Color(0xFFD6B46A),
+                  color: Color(0xFF8B5CF6),
                 ),
                 onPressed: () {
                   if (store.isLiveMode) {
@@ -2038,7 +2051,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                   final Map<String, dynamic> seat = seats[index];
                   return Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1D2B37),
+                      color: const Color(0xFFEAF5FF),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: Colors.white24),
                     ),
@@ -2047,7 +2060,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                       children: <Widget>[
                         const Icon(
                           Icons.headset_mic,
-                          color: Color(0xFFD6B46A),
+                          color: Color(0xFF8B5CF6),
                         ),
                         Text(
                           'Seat ${seat['seat']}',
@@ -2183,7 +2196,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 return ListTile(
                   leading: const Icon(
                     Icons.lock,
-                    color: Color(0xFFD6B46A),
+                    color: Color(0xFF8B5CF6),
                   ),
                   title: Text(
                     'Private Room ${room['roomId']}',
@@ -2259,7 +2272,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                     ? 'Payout Window Open (1–5)'
                     : 'Payout window: monthly, from day 1 to day 5.',
                 style: const TextStyle(
-                  color: Color(0xFFD6B46A),
+                  color: Color(0xFF8B5CF6),
                 ),
               ),
               const SizedBox(height: 6),
@@ -2277,7 +2290,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 const Text(
                   'Add test Coins for Gift System checks',
                   style: TextStyle(
-                    color: Color(0xFFD6B46A),
+                    color: Color(0xFF8B5CF6),
                   ),
                 ),
                 Wrap(
@@ -2438,10 +2451,10 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           child: Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: const Color(0xFF1D2B37),
+              color: const Color(0xFFEAF5FF),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: const Color(0xFFD6B46A),
+                color: const Color(0xFF8B5CF6),
               ),
             ),
             child: Column(
@@ -2455,7 +2468,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                       children: <Widget>[
                         const Icon(
                           Icons.smart_toy,
-                          color: Color(0xFFD6B46A),
+                          color: Color(0xFF8B5CF6),
                         ),
                         const SizedBox(width: 8),
                         Text(
@@ -2503,7 +2516,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                         trailing: const Icon(
                           Icons.volume_up,
                           size: 18,
-                          color: Color(0xFFD6B46A),
+                          color: Color(0xFF8B5CF6),
                         ),
                         onTap: () {
                           setState(() {
@@ -2547,161 +2560,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   }
 
   Widget _buildProfileAndSettingsScreen() {
-    final bool isLive = store.currentUser['isLive'] == true;
-    final String displayName =
-        (store.currentUser['name'] ?? 'ZOONL User').toString();
-    final String userId = (store.currentUser['id'] ?? '').toString();
-    final String country =
-        (store.currentUser['country'] ?? 'Not set').toString();
-    final String bio = (store.currentUser['bio'] ?? '').toString();
-    final String avatarUrl =
-        (store.currentUser['avatarUrl'] ?? '').toString();
-
-    Future<void> openProfileEditor() async {
-      final bool? saved = await Navigator.of(context).push<bool>(
-        MaterialPageRoute<bool>(
-          builder: (_) => const ProfileEditScreen(),
-        ),
-      );
-      if (saved == true && mounted) {
-        _showMessage('Profile saved. Reopen this page to refresh account details.');
-      }
-    }
-
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-      children: <Widget>[
-        _luxuryCard(
-          title: 'MY ZOONL PROFILE',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: <Widget>[
-                  CircleAvatar(
-                    radius: 38,
-                    backgroundColor: const Color(0xFF293B49),
-                    backgroundImage: avatarUrl.startsWith('http')
-                        ? NetworkImage(avatarUrl)
-                        : null,
-                    child: avatarUrl.startsWith('http')
-                        ? null
-                        : const Icon(Icons.person, size: 38, color: Color(0xFFD6B46A)),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Text(
-                          displayName,
-                          style: const TextStyle(
-                            color: Color(0xFFD6B46A),
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text('User ID: ${userId.isEmpty ? 'Not assigned' : userId}'),
-                        Text(
-                          isLive ? 'LIVE NOW' : 'OFFLINE',
-                          style: TextStyle(
-                            color: isLive ? Colors.greenAccent : Colors.white60,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Edit profile',
-                    onPressed: openProfileEditor,
-                    icon: const Icon(Icons.edit, color: Color(0xFFD6B46A)),
-                  ),
-                ],
-              ),
-              const Divider(height: 24),
-              _profileInfoRow(Icons.workspace_premium, 'Level',
-                  '${store.currentUser['level'] ?? 1}  •  VIP ${store.currentUser['vipTier'] ?? 'NONE'}'),
-              _profileInfoRow(Icons.flag_outlined, 'Country', country),
-              _profileInfoRow(Icons.info_outline, 'Bio',
-                  bio.isEmpty ? 'Add a short introduction' : bio),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: openProfileEditor,
-                  icon: const Icon(Icons.manage_accounts),
-                  label: const Text('EDIT PROFILE'),
-                ),
-              ),
-            ],
-          ),
-        ),
-        _luxuryCard(
-          title: 'ACCOUNT & PRIVACY SETTINGS',
-          child: Column(
-            children: <Widget>[
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.person_outline, color: Color(0xFFD6B46A)),
-                title: const Text('Profile information'),
-                subtitle: const Text('Photo, display name, country and bio'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: openProfileEditor,
-              ),
-              const Divider(height: 1),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Friend list visibility'),
-                subtitle: const Text('Choose whether your friend list is public'),
-                value: store.currentUser['friendListPublic'] == true,
-                onChanged: (bool value) {
-                  if (store.isLiveMode) {
-                    _showMessage('Privacy changes need verified server support.');
-                    return;
-                  }
-                  store.currentUser['friendListPublic'] = value;
-                  store.refresh();
-                },
-              ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.link, color: Color(0xFFD6B46A)),
-                title: const Text('Linked accounts'),
-                subtitle: Text(
-                  (store.currentUser['linkedAccounts'] as List<dynamic>? ??
-                          <dynamic>[])
-                      .join(', ')
-                      .isEmpty
-                      ? 'Email / phone / social accounts'
-                      : (store.currentUser['linkedAccounts'] as List<dynamic>).join(', '),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _showMessage(
-                  'Account linking is managed through secure authentication settings.',
-                ),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.security, color: Color(0xFFD6B46A)),
-                title: const Text('Settings Center'),
-                subtitle: const Text('Account, privacy, notifications and appearance'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const SettingsCenterScreen(),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+    return const ProfileSocialWalletScreen();
   }
 
   Widget _profileInfoRow(IconData icon, String label, String value) {
@@ -2710,7 +2569,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Icon(icon, size: 18, color: const Color(0xFFD6B46A)),
+          Icon(icon, size: 18, color: const Color(0xFF8B5CF6)),
           const SizedBox(width: 10),
           SizedBox(
             width: 76,
@@ -2801,11 +2660,34 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF17232E),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: const Color(0xFF354653),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: <Color>[
+            Color(0xFFFFFFFF),
+            Color(0xFFF7F2FF),
+            Color(0xFFEAF7FF),
+          ],
         ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: const Color(0xFFDCCFF4),
+          width: 1.2,
+        ),
+        boxShadow: const <BoxShadow>[
+          BoxShadow(
+            color: Color(0x227D68B0),
+            blurRadius: 22,
+            spreadRadius: 1,
+            offset: Offset(0, 9),
+          ),
+          BoxShadow(
+            color: Color(0xCCFFFFFF),
+            blurRadius: 0,
+            spreadRadius: -2,
+            offset: Offset(-2, -2),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2817,9 +2699,11 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 child: Text(
                   title,
                   style: const TextStyle(
-                    color: Color(0xFFD6B46A),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 14,
+                    color: Color(0xFF8B5CF6),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                    letterSpacing: .55,
+                    shadows: [Shadow(color: Color(0x668B5CF6), blurRadius: 8, offset: Offset(0, 1))],
                   ),
                 ),
               ),

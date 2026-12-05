@@ -121,7 +121,7 @@ class _LoginScreenState extends State<LoginScreen> {
         TextField(
           controller: _country,
           textCapitalization: TextCapitalization.words,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: Color(0xFF2D2140)),
           decoration: _input('Country', Icons.public),
         ),
         const SizedBox(height: 14),
@@ -133,7 +133,7 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Text(
               _dateOfBirth.text.isEmpty ? 'Select date' : _dateOfBirth.text,
               style: TextStyle(
-                color: _dateOfBirth.text.isEmpty ? Colors.white54 : Colors.white,
+                color: _dateOfBirth.text.isEmpty ? const Color(0xFF8A7B99) : const Color(0xFF2D2140),
               ),
             ),
           ),
@@ -141,8 +141,8 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 14),
         DropdownButtonFormField<String>(
           value: _gender,
-          dropdownColor: const Color(0xFF17232E),
-          style: const TextStyle(color: Colors.white),
+          dropdownColor: const Color(0xFFFFFFFF),
+          style: const TextStyle(color: Color(0xFF2D2140)),
           decoration: _input('Gender', Icons.person),
           items: const [
             DropdownMenuItem(value: 'Male', child: Text('Male')),
@@ -162,7 +162,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ..showSnackBar(
         SnackBar(
           content: Text(text),
-          backgroundColor: const Color(0xFF1D2B37),
+          backgroundColor: const Color(0xFFEAF5FF),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -371,22 +371,22 @@ class _LoginScreenState extends State<LoginScreen> {
   InputDecoration _input(String label, IconData icon) {
     return InputDecoration(
       labelText: label,
-      labelStyle: const TextStyle(color: Colors.white70),
-      prefixIcon: Icon(icon, color: const Color(0xFFD6B46A)),
+      labelStyle: const TextStyle(color: Color(0xFF57486B), fontWeight: FontWeight.w600),
+      prefixIcon: Icon(icon, color: const Color(0xFF8B5CF6)),
       filled: true,
-      fillColor: const Color(0xFF101923),
+      fillColor: const Color(0xFFF7F2FF),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
         borderSide: BorderSide.none,
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Color(0xFF17232E)),
+        borderSide: const BorderSide(color: Color(0xFFFFFFFF)),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
         borderSide: const BorderSide(
-          color: Color(0xFF4BC2B0),
+          color: Color(0xFF35C6D0),
           width: 1.4,
         ),
       ),
@@ -404,7 +404,7 @@ class _LoginScreenState extends State<LoginScreen> {
       label: Text(title),
       style: OutlinedButton.styleFrom(
         foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0xFF354653)),
+        side: const BorderSide(color: Color(0xFFDCCFF4)),
         padding: const EdgeInsets.symmetric(vertical: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -414,93 +414,38 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Widget _logoBanner() {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 20),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFF263746),
-            Color(0xFF101923),
-            Color(0xFF080D14),
-          ],
-        ),
-        border: Border.all(
-          color: const Color(0xFFD6B46A).withOpacity(0.65),
-          width: 1.3,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF4BC2B0).withOpacity(0.3),
-            blurRadius: 26,
-            offset: const Offset(0, 9),
-          ),
-        ],
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              _tag('● LIVE STAGE', const Color(0xFFFF2E63)),
-              const Spacer(),
-              _tag('CREATOR VIP', const Color(0xFFD6B46A)),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          SizedBox(
-            height: 225,
-            width: double.infinity,
-            child: Image.network(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340),
+          child: AspectRatio(
+            aspectRatio: 1,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  image: DecorationImage(
+                    image: NetworkImage('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392853837.jpg'),
+                    fit: BoxFit.cover,
+                  ),
+                ),
+                child: Image.network(
               'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/file_00000000fe5081f8b538f52cf31bbadb.png',
               fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => const Icon(
-                Icons.live_tv_rounded,
-                color: Color(0xFFFFD982),
-                size: 92,
+              alignment: Alignment.center,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (context, error, stackTrace) => const SizedBox(
+                height: 220,
+                child: Center(
+                  child: Icon(Icons.live_tv_rounded, color: Color(0xFF8B5CF6), size: 76),
+                ),
+              ),
+                ),
               ),
             ),
           ),
-
-          const Text(
-            'ZOONL LIVE',
-            style: TextStyle(
-              color: Color(0xFFFFE6A8),
-              fontSize: 25,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 3,
-              shadows: [
-                Shadow(
-                  color: Color(0xFF4BC2B0),
-                  blurRadius: 16,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 5),
-          const Text(
-            'Welcome to Live Streamer & Creator Arena',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Color(0xFFD6B46A),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            _register
-                ? 'Create your account and get your permanent ZOONL ID'
-                : 'Enter the world of live rooms, gifts and VIP stage',
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 12,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -536,7 +481,7 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _name,
               textCapitalization: TextCapitalization.words,
               autofillHints: const [AutofillHints.name],
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Color(0xFF2D2140)),
               decoration: _input('Full Name', Icons.person_outline),
             ),
             const SizedBox(height: 16),
@@ -546,7 +491,7 @@ class _LoginScreenState extends State<LoginScreen> {
             controller: _email,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: Color(0xFF2D2140)),
             decoration: _input('Email Address', Icons.email_outlined),
             validator: (value) {
               final email = (value ?? '').trim();
@@ -563,7 +508,7 @@ class _LoginScreenState extends State<LoginScreen> {
             autofillHints: _register
                 ? const [AutofillHints.newPassword]
                 : const [AutofillHints.password],
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: Color(0xFF2D2140)),
             decoration: _input('Password', Icons.lock_outline).copyWith(
               suffixIcon: IconButton(
                 onPressed: () {
@@ -611,7 +556,7 @@ class _LoginScreenState extends State<LoginScreen> {
             TextField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Color(0xFF2D2140)),
               decoration: _input('Full Name', Icons.person_outline),
             ),
             const SizedBox(height: 16),
@@ -624,7 +569,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: TextField(
                   controller: _countryCode,
                   keyboardType: TextInputType.phone,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Color(0xFF2D2140)),
                   decoration: _input('Code', Icons.flag),
                 ),
               ),
@@ -636,7 +581,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   autofillHints: const [
                     AutofillHints.telephoneNumber,
                   ],
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Color(0xFF2D2140)),
                   decoration: _input(
                     'Mobile Number',
                     Icons.phone_android,
@@ -656,7 +601,7 @@ class _LoginScreenState extends State<LoginScreen> {
           TextField(
             controller: _otp,
             keyboardType: TextInputType.number,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: Color(0xFF2D2140)),
             decoration: _input('Enter OTP', Icons.password),
           ),
           const SizedBox(height: 15),
@@ -693,7 +638,7 @@ class _LoginScreenState extends State<LoginScreen> {
       child: ElevatedButton(
         onPressed: _loading ? null : action,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF4BC2B0),
+          backgroundColor: const Color(0xFF35C6D0),
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
@@ -729,12 +674,12 @@ class _LoginScreenState extends State<LoginScreen> {
       style: OutlinedButton.styleFrom(
         backgroundColor: selected
             ? const Color(0xFF263746)
-            : const Color(0xFF101923),
+            : const Color(0xFFF7F2FF),
         foregroundColor: Colors.white,
         side: BorderSide(
           color: selected
-              ? const Color(0xFF4BC2B0)
-              : const Color(0xFF17232E),
+              ? const Color(0xFF35C6D0)
+              : const Color(0xFFFFFFFF),
         ),
         padding: const EdgeInsets.symmetric(vertical: 13),
         shape: RoundedRectangleBorder(
@@ -766,7 +711,7 @@ class _LoginScreenState extends State<LoginScreen> {
         fit: StackFit.expand,
         children: [
           Image.network(
-            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392853837.jpg',
+            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796392828749.jpg',
             fit: BoxFit.cover,
             errorBuilder: (context, error, stackTrace) =>
                 const SizedBox.shrink(),
@@ -840,7 +785,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   const Row(
                     children: [
                       Expanded(
-                        child: Divider(color: Color(0xFF354653)),
+                        child: Divider(color: Color(0xFFDCCFF4)),
                       ),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: 12),
@@ -853,7 +798,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       Expanded(
-                        child: Divider(color: Color(0xFF354653)),
+                        child: Divider(color: Color(0xFFDCCFF4)),
                       ),
                     ],
                   ),
@@ -895,9 +840,9 @@ class ZoonlLogoPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    const gold = Color(0xFFFFD982);
-    const purple = Color(0xFF4BC2B0);
-    const pink = Color(0xFF4BC2B0);
+    const gold = Color(0xFF9B72E8);
+    const purple = Color(0xFF35C6D0);
+    const pink = Color(0xFF35C6D0);
 
     final glow = Paint()
       ..color = purple.withOpacity(0.24)
@@ -911,8 +856,8 @@ class ZoonlLogoPainter extends CustomPainter {
       ..shader = const LinearGradient(
         colors: [
           Color(0xFFFFE7A5),
-          Color(0xFF4BC2B0),
-          Color(0xFF4BC2B0),
+          Color(0xFF35C6D0),
+          Color(0xFF35C6D0),
           Color(0xFFFFE7A5),
         ],
       ).createShader(
@@ -984,8 +929,8 @@ class ZoonlLogoPainter extends CustomPainter {
         colors: [
           Color(0xFFFFF0B5),
           Color(0xFFFFD05A),
-          Color(0xFF4BC2B0),
-          Color(0xFF4BC2B0),
+          Color(0xFF35C6D0),
+          Color(0xFF35C6D0),
         ],
       ).createShader(
         Rect.fromCenter(
@@ -1046,7 +991,7 @@ class ZoonlLogoPainter extends CustomPainter {
       ..shader = const RadialGradient(
         colors: [
           Color(0xFFFFB5E8),
-          Color(0xFF4BC2B0),
+          Color(0xFF35C6D0),
         ],
       ).createShader(
         Rect.fromCircle(

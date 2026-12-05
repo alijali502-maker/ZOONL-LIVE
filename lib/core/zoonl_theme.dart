@@ -1,27 +1,28 @@
 import 'package:flutter/material.dart';
 
-/// Shared visual system for every authenticated and unauthenticated screen.
+/// Shared bright visual system for every authenticated and unauthenticated screen.
 class ZoonlTheme {
   ZoonlTheme._();
 
-  static const Color background = Color(0xFF080D14);
-  static const Color backgroundRaised = Color(0xFF101923);
-  static const Color surface = Color(0xFF17232E);
-  static const Color surfaceRaised = Color(0xFF1D2B37);
-  static const Color border = Color(0xFF354653);
-  static const Color champagne = Color(0xFFD6B46A);
-  static const Color champagneLight = Color(0xFFE8D29A);
-  static const Color teal = Color(0xFF4BC2B0);
-  static const Color textPrimary = Color(0xFFF4F1E9);
-  static const Color textSecondary = Color(0xFFAAB5BE);
-  static const Color danger = Color(0xFFE47777);
+  static const Color background = Color(0xFFF7F2FF);
+  static const Color backgroundRaised = Color(0xFFEDE6FF);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color surfaceRaised = Color(0xFFE4F8FF);
+  static const Color border = Color(0xFFDCCFF4);
+  static const Color champagne = Color(0xFF8B5CF6);
+  static const Color champagneLight = Color(0xFFB794F6);
+  static const Color teal = Color(0xFF35C6D0);
+  static const Color textPrimary = Color(0xFF30264A);
+  static const Color textSecondary = Color(0xFF766F91);
+  static const Color danger = Color(0xFFEA5D91);
 
+  // Kept under the existing getter name to avoid changing every app entry point.
   static ThemeData get dark {
-    final ColorScheme scheme = const ColorScheme.dark(
+    const ColorScheme scheme = ColorScheme.light(
       primary: champagne,
-      onPrimary: Color(0xFF17130A),
+      onPrimary: Colors.white,
       secondary: teal,
-      onSecondary: Color(0xFF071713),
+      onSecondary: Colors.white,
       surface: surface,
       onSurface: textPrimary,
       error: danger,
@@ -30,7 +31,7 @@ class ZoonlTheme {
 
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.dark,
+      brightness: Brightness.light,
       colorScheme: scheme,
       scaffoldBackgroundColor: Colors.transparent,
       canvasColor: background,
@@ -43,43 +44,54 @@ class ZoonlTheme {
         centerTitle: false,
         titleTextStyle: TextStyle(
           color: textPrimary,
-          fontSize: 19,
-          fontWeight: FontWeight.w700,
-          letterSpacing: .2,
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .65,
         ),
         iconTheme: IconThemeData(color: champagne),
       ),
-      textTheme: ThemeData.dark().textTheme.apply(
+      textTheme: ThemeData.light().textTheme.apply(
         bodyColor: textPrimary,
         displayColor: textPrimary,
       ).copyWith(
         titleLarge: const TextStyle(
           color: textPrimary,
-          fontSize: 22,
-          fontWeight: FontWeight.w700,
+          fontSize: 24,
+          fontWeight: FontWeight.w900,
+          letterSpacing: .35,
         ),
         titleMedium: const TextStyle(
           color: textPrimary,
-          fontSize: 16,
-          fontWeight: FontWeight.w600,
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .2,
         ),
         bodyMedium: const TextStyle(
           color: textSecondary,
-          height: 1.45,
+          height: 1.5,
+          fontSize: 13,
+          letterSpacing: .15,
+        ),
+        labelLarge: const TextStyle(
+          color: textPrimary,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .45,
+        ),
+        titleSmall: const TextStyle(
+          color: textPrimary,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .35,
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: backgroundRaised,
+        fillColor: const Color(0xEFFFFFFF),
         labelStyle: const TextStyle(color: textSecondary),
         hintStyle: const TextStyle(color: textSecondary),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 15,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: const BorderSide(color: border),
+          borderRadius: BorderRadius.circular(18),
+          borderSide: const BorderSide(color: border, width: 1.2),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
@@ -92,35 +104,28 @@ class ZoonlTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: champagne,
-          foregroundColor: const Color(0xFF17130A),
+          backgroundColor: teal,
+          foregroundColor: Colors.white,
           minimumSize: const Size(48, 48),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          textStyle: const TextStyle(
-            fontWeight: FontWeight.w700,
-            letterSpacing: .25,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          textStyle: const TextStyle(fontWeight: FontWeight.w700, letterSpacing: .25),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: champagneLight,
+          foregroundColor: textPrimary,
           minimumSize: const Size(48, 48),
           side: const BorderSide(color: border),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
       snackBarTheme: const SnackBarThemeData(
-        backgroundColor: surfaceRaised,
-        contentTextStyle: TextStyle(color: textPrimary),
+        backgroundColor: Color(0xFF554477),
+        contentTextStyle: TextStyle(color: Colors.white),
         behavior: SnackBarBehavior.floating,
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
-        backgroundColor: backgroundRaised,
+        backgroundColor: Colors.white,
         selectedItemColor: champagne,
         unselectedItemColor: textSecondary,
         type: BottomNavigationBarType.fixed,
