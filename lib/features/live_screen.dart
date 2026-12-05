@@ -2921,7 +2921,7 @@ class _LiveScreenState extends State<LiveScreen> {
                               value: _makeupCatEars, onChanged: (v) => setSheetState(() => _makeupCatEars = v)),
                             const Text('Face accessories are tracked by the native face detector.', style: TextStyle(color: Colors.white54, fontSize: 11)),
                           ])
-                        : const SizedBox.shrink(),)),
+                        : const SizedBox.shrink()),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () => setSheetState(() {
