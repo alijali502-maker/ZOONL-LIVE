@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/backend.dart';
 import 'owner_agency_review_screen.dart';
 import 'admin_actions_panel.dart';
+import 'profile_social_wallet_screen.dart';
 
 const Color _bg = Color(0xFF080D14);
 const Color _panel = Color(0xFF17232E);
@@ -135,6 +136,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Payment Channels', Icons.account_balance_outlined),
     _PortalSection('Withdrawal Requests', Icons.request_quote_outlined),
     _PortalSection('Host Verification', Icons.verified_user_outlined),
+    _PortalSection('Store & Cosmetics', Icons.storefront_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -152,6 +154,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     'manual_topup_payment_channels',
     'withdrawal_requests',
     'host_verification_submissions',
+    '',
   ];
 
   String get _table => _portalTables[selected];
@@ -460,7 +463,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   }
 
   Future<void> _loadRecords() async {
-    if (selected == 0) {
+    if (selected == 0 || selected == 14) {
       setState(() { loading = false; error = null; records = []; });
       return;
     }
@@ -509,7 +512,12 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             ? _overview()
             : selected == 2
                 ? const OwnerAgencyReviewScreen()
-                : _records(),
+                : selected == 14
+                    ? const ZoonlCosmeticCatalogScreen(
+                        bagOnly: false,
+                        ownerManagement: true,
+                      )
+                    : _records(),
       ),
     ]);
   }
