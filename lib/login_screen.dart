@@ -481,7 +481,7 @@ class _LoginScreenState extends State<LoginScreen> {
               controller: _name,
               textCapitalization: TextCapitalization.words,
               autofillHints: const [AutofillHints.name],
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Color(0xFF2D2140)),
               decoration: _input('Full Name', Icons.person_outline),
             ),
             const SizedBox(height: 16),
@@ -491,7 +491,7 @@ class _LoginScreenState extends State<LoginScreen> {
             controller: _email,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: Color(0xFF2D2140)),
             decoration: _input('Email Address', Icons.email_outlined),
             validator: (value) {
               final email = (value ?? '').trim();
@@ -508,7 +508,7 @@ class _LoginScreenState extends State<LoginScreen> {
             autofillHints: _register
                 ? const [AutofillHints.newPassword]
                 : const [AutofillHints.password],
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: Color(0xFF2D2140)),
             decoration: _input('Password', Icons.lock_outline).copyWith(
               suffixIcon: IconButton(
                 onPressed: () {
@@ -556,7 +556,7 @@ class _LoginScreenState extends State<LoginScreen> {
             TextField(
               controller: _name,
               textCapitalization: TextCapitalization.words,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Color(0xFF2D2140)),
               decoration: _input('Full Name', Icons.person_outline),
             ),
             const SizedBox(height: 16),
@@ -569,7 +569,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: TextField(
                   controller: _countryCode,
                   keyboardType: TextInputType.phone,
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Color(0xFF2D2140)),
                   decoration: _input('Code', Icons.flag),
                 ),
               ),
@@ -581,7 +581,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   autofillHints: const [
                     AutofillHints.telephoneNumber,
                   ],
-                  style: const TextStyle(color: Colors.white),
+                  style: const TextStyle(color: Color(0xFF2D2140)),
                   decoration: _input(
                     'Mobile Number',
                     Icons.phone_android,
@@ -601,7 +601,7 @@ class _LoginScreenState extends State<LoginScreen> {
           TextField(
             controller: _otp,
             keyboardType: TextInputType.number,
-            style: const TextStyle(color: Colors.white),
+            style: const TextStyle(color: Color(0xFF2D2140)),
             decoration: _input('Enter OTP', Icons.password),
           ),
           const SizedBox(height: 15),
