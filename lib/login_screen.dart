@@ -26,6 +26,9 @@ class _LoginScreenState extends State<LoginScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _name = TextEditingController();
+  final _country = TextEditingController();
+  final _dateOfBirth = TextEditingController();
+  String? _gender;
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   final _countryCode = TextEditingController(text: '+971');
@@ -60,6 +63,97 @@ class _LoginScreenState extends State<LoginScreen> {
       RegExp(r'^\+[1-9][0-9]{0,2}$').hasMatch(_normalizedCountryCode) &&
       RegExp(r'^[0-9]{6,15}$').hasMatch(_normalizedPhone);
 
+  bool _validateRegistrationDetails() {
+    if (!_register) return true;
+    if (_name.text.trim().isEmpty) {
+      _show('Full Name भरें।');
+      return false;
+    }
+    if (_country.text.trim().isEmpty) {
+      _show('Country भरें।');
+      return false;
+    }
+    if (_dateOfBirth.text.isEmpty) {
+      _show('Date of Birth चुनें।');
+      return false;
+    }
+    if (_gender != 'Male' && _gender != 'Female') {
+      _show('Gender चुनें।');
+      return false;
+    }
+    return true;
+  }
+
+  Map<String, dynamic> _registrationMetadata() => {
+        if (_name.text.trim().isNotEmpty)
+          'display_name': _name.text.trim(),
+        if (_register) ...{
+          'country': _country.text.trim(),
+          'date_of_birth': _dateOfBirth.text,
+          'gender': _gender,
+          'calling_code': _normalizedCountryCode,
+        },
+      };
+
+  Future<void> _pickDateOfBirth() async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(now.year - 18, now.month, now.day),
+      firstDate: DateTime(1900),
+      lastDate: now,
+      helpText: 'SELECT DATE OF BIRTH',
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _dateOfBirth.text =
+          '${picked.year.toString().padLeft(4, '0')}-'
+          '${picked.month.toString().padLeft(2, '0')}-'
+          '${picked.day.toString().padLeft(2, '0')}';
+    });
+  }
+
+  Widget _registrationFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: _country,
+          textCapitalization: TextCapitalization.words,
+          style: const TextStyle(color: Colors.white),
+          decoration: _input('Country', Icons.public),
+        ),
+        const SizedBox(height: 14),
+        InkWell(
+          onTap: _loading ? null : _pickDateOfBirth,
+          borderRadius: BorderRadius.circular(15),
+          child: InputDecorator(
+            decoration: _input('Date of Birth', Icons.calendar_today),
+            child: Text(
+              _dateOfBirth.text.isEmpty ? 'Select date' : _dateOfBirth.text,
+              style: TextStyle(
+                color: _dateOfBirth.text.isEmpty ? Colors.white54 : Colors.white,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 14),
+        DropdownButtonFormField<String>(
+          value: _gender,
+          dropdownColor: const Color(0xFF17232E),
+          style: const TextStyle(color: Colors.white),
+          decoration: _input('Gender', Icons.person),
+          items: const [
+            DropdownMenuItem(value: 'Male', child: Text('Male')),
+            DropdownMenuItem(value: 'Female', child: Text('Female')),
+          ],
+          onChanged: _loading ? null : (value) => setState(() => _gender = value),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
   void _show(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
@@ -79,6 +173,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (_loading || !_formKey.currentState!.validate()) return;
+    if (!_validateRegistrationDetails()) return;
 
     FocusScope.of(context).unfocus();
     setState(() => _loading = true);
@@ -92,10 +187,7 @@ class _LoginScreenState extends State<LoginScreen> {
           email: email,
           password: password,
           emailRedirectTo: _redirectTo,
-          data: {
-            if (_name.text.trim().isNotEmpty)
-              'display_name': _name.text.trim(),
-          },
+          data: _registrationMetadata(),
         );
 
         if (!mounted) return;
@@ -148,6 +240,8 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _sendPhoneOtp() async {
     if (_loading) return;
 
+    if (!_validateRegistrationDetails()) return;
+
     if (!_validPhone) {
       _show('सही Country Code और Mobile Number भरें।');
       return;
@@ -160,10 +254,7 @@ class _LoginScreenState extends State<LoginScreen> {
       await _supabase.auth.signInWithOtp(
         phone: _fullPhone,
         shouldCreateUser: _register,
-        data: {
-          if (_register && _name.text.trim().isNotEmpty)
-            'display_name': _name.text.trim(),
-        },
+        data: _registrationMetadata(),
       );
 
       if (!mounted) return;
@@ -445,6 +536,7 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: _input('Full Name', Icons.person_outline),
             ),
             const SizedBox(height: 16),
+            _registrationFields(),
           ],
           TextFormField(
             controller: _email,
@@ -519,6 +611,7 @@ class _LoginScreenState extends State<LoginScreen> {
               decoration: _input('Full Name', Icons.person_outline),
             ),
             const SizedBox(height: 16),
+            _registrationFields(),
           ],
           Row(
             children: [
@@ -653,6 +746,8 @@ class _LoginScreenState extends State<LoginScreen> {
     _email.dispose();
     _password.dispose();
     _name.dispose();
+    _country.dispose();
+    _dateOfBirth.dispose();
     _phone.dispose();
     _otp.dispose();
     _countryCode.dispose();
