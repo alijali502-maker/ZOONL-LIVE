@@ -41,25 +41,23 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     }
     setState(() { loading = true; error = null; });
     try {
-      final results = await Future.wait([
-        db.from('profiles').select().eq('id', uid).maybeSingle(),
-        db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle(),
-        db.from('wallets').select().eq('user_id', uid).maybeSingle(),
-        db.from('user_follows').select('follower_id,following_id').eq('following_id', uid),
-        db.from('user_follows').select('follower_id,following_id').eq('follower_id', uid),
-        db.from('friendships').select('user_one,user_two').or('user_one.eq.$uid,user_two.eq.$uid'),
-        db.from('manual_topup_payment_channels').select().eq('is_active', true),
-        db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending'),
-      ]);
-      profile = Map<String, dynamic>.from((results[0] as Map<String, dynamic>?) ?? {});
-      publicProfile = Map<String, dynamic>.from((results[1] as Map<String, dynamic>?) ?? {});
-      wallet = Map<String, dynamic>.from((results[2] as Map<String, dynamic>?) ?? {});
-      channels = List<Map<String, dynamic>>.from(results[6] as List);
-      requests = List<Map<String, dynamic>>.from(results[7] as List);
-      followers = await _profilesFor((results[3] as List).map((e) => e['follower_id'].toString()).toList());
+      final profileRow = await db.from('profiles').select().eq('id', uid).maybeSingle();
+      final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
+      final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
+      final followerRows = await db.from('user_follows').select('follower_id,following_id').eq('following_id', uid);
+      final followingRows = await db.from('user_follows').select('follower_id,following_id').eq('follower_id', uid);
+      final friendshipRows = await db.from('friendships').select('user_one,user_two').or('user_one.eq.$uid,user_two.eq.$uid');
+      final channelRows = await db.from('manual_topup_payment_channels').select().eq('is_active', true);
+      final requestRows = await db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending');
+      profile = Map<String, dynamic>.from(profileRow ?? {});
+      publicProfile = Map<String, dynamic>.from(publicRow ?? {});
+      wallet = Map<String, dynamic>.from(walletRow ?? {});
+      channels = List<Map<String, dynamic>>.from(channelRows);
+      requests = List<Map<String, dynamic>>.from(requestRows);
+      followers = await _profilesFor(followerRows.map((e) => e['follower_id'].toString()).toList());
       followingIds = (results[4] as List).map((e) => e['following_id'].toString()).toSet();
       following = await _profilesFor(followingIds.toList());
-      final friendIds = (results[5] as List).map((e) =>
+      final friendIds = friendshipRows.map((e) =>
         e['user_one'] == uid ? e['user_two'].toString() : e['user_one'].toString()).toList();
       friends = await _profilesFor(friendIds);
     } catch (e) {
@@ -223,7 +221,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       const SizedBox(height: 12),
       _section('FRIENDS & FOLLOWERS'),
       Wrap(spacing: 8, children: tabs.keys.map((t) => ChoiceChip(label: Text(t), selected: selectedList == t,
-        onSelected: (_) => setState(() => selectedList = t)).toList()).toList()),
+        onSelected: (_) => setState(() => selectedList = t))).toList()),
       ...people.map((p) => Card(color: const Color(0xFF263747), child: ListTile(
         leading: CircleAvatar(backgroundImage: (p['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(p['avatar_url']) : null,
           child: (p['avatar_url'] ?? '').toString().startsWith('http') ? null : const Icon(Icons.person)),
