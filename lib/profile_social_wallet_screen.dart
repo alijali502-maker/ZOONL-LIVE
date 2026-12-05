@@ -617,12 +617,17 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
   bool isOwner = false;
 
   List<String> get categories {
-    final types = items
-        .map((item) => (item['item_type'] ?? '').toString().trim())
-        .where((type) => type.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final types = <String>{
+      'PROFILE_BG',
+      'AVATAR_FRAME',
+      'ENTRY_EFFECT',
+      'ID_BADGE',
+      'CHAT_BUBBLE',
+      ...items
+          .map((item) => (item['item_type'] ?? '').toString().trim())
+          .where((type) => type.isNotEmpty),
+    }.toList();
+    types.sort();
     return <String>['ALL', ...types];
   }
 
