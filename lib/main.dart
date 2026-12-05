@@ -824,6 +824,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
 
   Widget _buildTopSectionTabs() {
     const List<String> labels = <String>[
+      'Home',
       'Short Video',
       'Live',
       'PK',
@@ -1363,10 +1364,12 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       case 0:
         return const FeatureHubScreen();
       case 1:
-        return _buildLiveSection();
+        return _buildShortVideoSection();
       case 2:
-        return _buildPkSection();
+        return _buildLiveSection();
       case 3:
+        return _buildPkSection();
+      case 4:
         return _buildAudioSection();
       default:
         return _buildVipHubSection();
