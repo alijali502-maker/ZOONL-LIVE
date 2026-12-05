@@ -234,23 +234,21 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
     Map<String, dynamic> profile,
   ) {
     final provider = user.appMetadata['provider']?.toString().toLowerCase();
-    if (provider != 'google') return false;
+    final hasGoogleIdentity = user.identities?.any(
+          (identity) => identity.provider.toLowerCase() == 'google',
+        ) ??
+        false;
+    if (provider != 'google' && !hasGoogleIdentity) return false;
 
     final country = profile['country']?.toString().trim() ?? '';
     final dob = profile['date_of_birth']?.toString().trim() ?? '';
     final gender = profile['gender']?.toString().trim() ?? '';
-    if (country.isNotEmpty && dob.isNotEmpty && gender.isNotEmpty) {
-      return false;
-    }
 
-    final createdAt = DateTime.tryParse(user.createdAt);
-    final lastSignInAt = DateTime.tryParse(user.lastSignInAt ?? '');
-    if (createdAt == null || lastSignInAt == null) return false;
-
-    // A first-time Google OAuth account has a creation time close to its
-    // first sign-in. Older registered accounts continue straight to Home.
-    return lastSignInAt.difference(createdAt).abs() <
-        const Duration(minutes: 5);
+    // Missing registration fields mean the Google account still needs
+    // profile completion, even if its first OAuth attempt happened earlier.
+    return country.isEmpty ||
+        dob.isEmpty ||
+        (gender != 'Male' && gender != 'Female');
   }
 
   Future<_HomeData> _loadHomeData(String authUserId) async {
