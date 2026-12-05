@@ -318,7 +318,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   // send_live_gift. The home page never changes coins or EXP by itself.
   void _giftInfo(Map<String, dynamic> gift) {
     _notice(
-      '${gift['gift_name']} (${gift['coin_price']} Coins): '
+      '${gift['gift_name']} (🪙 ${gift['coin_price']} Coins): '
       'gift भेजने के लिए किसी live room में जाइए।',
     );
   }
@@ -588,12 +588,22 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                 fontWeight: FontWeight.w800,
               ),
             ),
-            subtitle: Text(
-              'EXP: $requiredExp  •  Coins: $requiredCoins',
-              style: const TextStyle(
-                color: Color(0xFF766A83),
-                fontSize: 10,
-              ),
+            subtitle: Row(
+              children: [
+                Text('EXP: $requiredExp  •  ',
+                    style: const TextStyle(
+                      color: Color(0xFF766A83),
+                      fontSize: 10,
+                    )),
+                const Icon(Icons.monetization_on_rounded,
+                    color: Color(0xFFE0A82E), size: 13),
+                const SizedBox(width: 3),
+                Text('$requiredCoins',
+                    style: const TextStyle(
+                      color: Color(0xFF766A83),
+                      fontSize: 10,
+                    )),
+              ],
             ),
             trailing: current
                 ? const Icon(Icons.check_circle, color: Color(0xFF35BFAF), size: 18)
