@@ -198,6 +198,31 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           .order('created_at', ascending: false)
           .limit(30);
 
+      final roomsWithHosts = _rows(roomsRaw);
+      for (final room in roomsWithHosts) {
+        final ownerId = (room['owner_id'] ?? '').toString();
+        if (ownerId.isEmpty) continue;
+        try {
+          final host = await Backend.client
+              .from('profiles')
+              .select('display_name, avatar_url, username')
+              .eq('id', ownerId)
+              .maybeSingle();
+          final publicProfile = await Backend.client
+              .from('user_public_profiles')
+              .select('zoonl_id')
+              .eq('user_id', ownerId)
+              .maybeSingle();
+          room['host_name'] = host?['display_name'] ?? host?['username'] ?? 'ZOONL Host';
+          room['host_avatar'] = host?['avatar_url'] ?? publicProfile?['avatar_url'] ?? '';
+          room['host_zoonl_id'] = publicProfile?['zoonl_id'] ?? host?['username'] ?? '';
+        } catch (_) {
+          room['host_name'] = 'ZOONL Host';
+          room['host_avatar'] = '';
+          room['host_zoonl_id'] = '';
+        }
+      }
+
       final giftsRaw = await Backend.client
           .from('gifts')
           .select('id, gift_name, coin_price')
@@ -264,7 +289,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         _registrationCount = registrationCount;
         _officialAdminId = officialAdminId;
         _officialAdminRole = officialAdminRole;
-        _rooms = _rows(roomsRaw);
+        _rooms = roomsWithHosts;
         _gifts = _rows(giftsRaw);
         _talentLevels = talentLevels;
         _userLevels = userLevels;
