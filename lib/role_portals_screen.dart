@@ -6,12 +6,16 @@ import 'owner_agency_review_screen.dart';
 import 'admin_actions_panel.dart';
 import 'profile_social_wallet_screen.dart';
 
-const Color _bg = Color(0xFF080D14);
-const Color _panel = Color(0xFF17232E);
-const Color _raised = Color(0xFF1D2B37);
-const Color _gold = Color(0xFFD6B46A);
-const Color _teal = Color(0xFF4BC2B0);
-const Color _muted = Color(0xFFAAB5BE);
+
+
+const Color _bg = Color(0xFFFFFBF7);
+const Color _panel = Color(0xFFFFFFFF);
+const Color _raised = Color(0xFFECE3F5);
+const Color _gold = Color(0xFFE8D4AE);
+const Color _teal = Color(0xFFF0C9DA);
+const Color _muted = Color(0xFF8A8191);
+const Color _portalText = Color(0xFF51465A);
+const Color _portalBorder = Color(0xFFE8DDEB);
 
 class RolePortalGateScreen extends StatefulWidget {
   const RolePortalGateScreen({super.key});
@@ -502,7 +506,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
               selectedColor: _gold.withOpacity(.22),
               backgroundColor: _panel,
               labelStyle: TextStyle(color: selected == i ? _gold : _muted, fontSize: 11, fontWeight: FontWeight.w700),
-              side: BorderSide(color: selected == i ? _gold : const Color(0xFF354653)),
+              side: BorderSide(color: selected == i ? _gold : _portalBorder),
             ),
           ),
         ),
@@ -581,7 +585,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(items[i].$3, color: _gold, size: 23),
               const SizedBox(height: 7),
-              Text(items[i].$1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+              Text(items[i].$1, style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700, fontSize: 12)),
               Text(items[i].$2, style: const TextStyle(color: _muted, fontSize: 10)),
             ]),
           ),
@@ -753,7 +757,7 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
       for (final row in rows)
         Card(color: _panel, child: ListTile(
           leading: const Icon(Icons.business, color: _gold),
-          title: Text((row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Agency application').toString(), style: const TextStyle(color: Colors.white)),
+          title: Text((row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Agency application').toString(), style: const TextStyle(color: _portalText)),
           subtitle: Text(row.entries.take(4).map((e) => '${e.key}: ${e.value}').join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
         )),
       OutlinedButton.icon(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh), label: const Text('REFRESH')),
@@ -1064,7 +1068,7 @@ Widget _portalHeader(String title, String subtitle, IconData icon) => Container(
   margin: const EdgeInsets.fromLTRB(16, 14, 16, 8),
   padding: const EdgeInsets.all(17),
   decoration: BoxDecoration(
-    gradient: const LinearGradient(colors: [Color(0xFF293B49), _panel, _bg]),
+    gradient: const LinearGradient(colors: [Color(0xFFECE3F5), Color(0xFFF4DCE7), _bg]),
     borderRadius: BorderRadius.circular(18),
     border: Border.all(color: _gold.withOpacity(.55)),
   ),
