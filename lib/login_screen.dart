@@ -705,7 +705,6 @@ class _LoginScreenState extends State<LoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _logoBanner(),
                   const SizedBox(height: 22),
                   Row(
                     children: [
