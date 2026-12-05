@@ -1166,6 +1166,15 @@ class _LiveScreenState extends State<LiveScreen> {
             processor: beautyProcessor,
           ),
         );
+        if (_guestVideoAllowed && _cameraEnabled) {
+          await beautyProcessor.applyMakeup(
+            lipstickHex: _makeupLipstick,
+            blushHex: _makeupBlush,
+            glasses: _makeupGlasses,
+            crown: _makeupCrown,
+            catEars: _makeupCatEars,
+          );
+        }
         if (_guestVideoAllowed && _cameraEnabled &&
             !beautyProcessor.hasActiveProcessedTrack) {
           final reason = beautyProcessor.diagnostic ??
