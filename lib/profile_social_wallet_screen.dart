@@ -23,6 +23,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   List<Map<String, dynamic>> friends = [];
   List<Map<String, dynamic>> channels = [];
   List<Map<String, dynamic>> requests = [];
+  List<Map<String, dynamic>> requestSenders = [];
   Set<String> followingIds = <String>{};
   String selectedList = 'Followers';
 
@@ -54,6 +55,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       wallet = Map<String, dynamic>.from(walletRow ?? {});
       channels = List<Map<String, dynamic>>.from(channelRows);
       requests = List<Map<String, dynamic>>.from(requestRows);
+      requestSenders = await _profilesFor(requests.map((r) => r['sender_id'].toString()).toList());
       followers = await _profilesFor(followerRows.map((e) => e['follower_id'].toString()).toList());
       followingIds = followingRows.map((e) => e['following_id'].toString()).toSet();
       following = await _profilesFor(followingIds.toList());
@@ -147,6 +149,15 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit'))],
     ));
     if (ok != true) return;
+    final parsedAmount = double.tryParse(amount.text.trim());
+    if (parsedAmount == null || ![10,20,30,40,50,60,70,80,90,100].contains(parsedAmount)) {
+      _message('Amount must be one of: 10, 20, 30, 40, 50, 60, 70, 80, 90, 100 USD.');
+      return;
+    }
+    if (reference.text.trim().length < 3 || reference.text.trim().length > 120) {
+      _message('Payment reference must be 3 to 120 characters.');
+      return;
+    }
     try {
       final ext = pickedReceipt.name.contains('.') ? pickedReceipt.name.split('.').last.toLowerCase() : 'jpg';
       final receiptPath = '$uid/${DateTime.now().millisecondsSinceEpoch}.$ext';
@@ -156,7 +167,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       );
       await db.rpc('submit_manual_topup_request', params: {
         'p_payment_channel_id': channel['id'],
-        'p_amount_usd': double.parse(amount.text.trim()),
+        'p_amount_usd': parsedAmount,
         'p_payment_reference': reference.text.trim(),
         'p_receipt_path': receiptPath,
       });
@@ -180,8 +191,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final people = tabs[selectedList]!;
     return RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(colors: [Color(0xFF352A59), Color(0xFF192C3A)]),
-        border: Border.all(color: const Color(0xFF9D8BE0))),
+        borderRadius: BorderRadius.circular(26), gradient: const LinearGradient(colors: [Color(0xFF536FAD), Color(0xFF8668B9), Color(0xFF397E91)]),
+        border: Border.all(color: const Color(0xFFB7C7F5))),
         child: Column(children: [
           Align(alignment: Alignment.topRight, child: IconButton(
             tooltip: 'Edit profile',
@@ -202,6 +213,12 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           const SizedBox(height: 18),
           Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
             _stat('Friends', friends.length), _stat('Followers', followers.length), _stat('Following', following.length),
+          ]),
+          const SizedBox(height: 14),
+          Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 8, children: [
+            _levelPill('User Level', profile['user_level'] ?? 1, const Color(0xFF63C9E7)),
+            _levelPill('Wealth Level', profile['wealth_level'] ?? 1, const Color(0xFFF08AC8)),
+            _levelPill('Talent Level', profile['talent_level'] ?? 1, const Color(0xFFB7A0F4)),
           ]),
         ]),
       ),
@@ -240,7 +257,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       if (requests.isNotEmpty) ...[
         _section('FRIEND REQUESTS'),
         ...requests.map((r) => Card(color: const Color(0xFF263747), child: ListTile(
-          title: Text('Request from ${r['sender_id']}', style: const TextStyle(color: Colors.white)),
+          title: Text('Request from ${requestSenders.firstWhere((p) => p['user_id'] == r['sender_id'], orElse: () => {'username': 'ZOONL User'})['username']}', style: const TextStyle(color: Colors.white)),
+          subtitle: Text('ZOONL ID: ${requestSenders.firstWhere((p) => p['user_id'] == r['sender_id'], orElse: () => {'zoonl_id': 'Unavailable'})['zoonl_id']}', style: const TextStyle(color: Colors.white70)),
           trailing: Wrap(children: [
             IconButton(onPressed: () => _respondRequest(r, true), icon: const Icon(Icons.check, color: Colors.greenAccent)),
             IconButton(onPressed: () => _respondRequest(r, false), icon: const Icon(Icons.close, color: Colors.redAccent)),
@@ -261,6 +279,12 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       ),
     ]));
   }
+
+  Widget _levelPill(String label, dynamic level, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+    decoration: BoxDecoration(color: color.withOpacity(.16), borderRadius: BorderRadius.circular(18), border: Border.all(color: color.withOpacity(.8))),
+    child: Text('$label  ${level.toString()}', style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)),
+  );
 
   Widget _stat(String label, int value) => Column(children: [
     Text('$value', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
