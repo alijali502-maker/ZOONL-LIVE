@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback? onAuthenticated;
@@ -323,10 +324,13 @@ class _LoginScreenState extends State<LoginScreen> {
       final launched = await _supabase.auth.signInWithOAuth(
         provider,
         redirectTo: _redirectTo,
+        authScreenLaunchMode: kIsWeb
+            ? LaunchMode.platformDefault
+            : LaunchMode.externalApplication,
       );
 
       if (!launched) {
-        _show('Login page खोला नहीं जा सका। दोबारा कोशिश करें।');
+        _show('Google sign-in page नहीं खुला। Internet और Google login settings जाँचें।');
       }
     } on AuthException catch (error) {
       _show(error.message);
