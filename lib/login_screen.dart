@@ -15,7 +15,7 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   // IMPORTANT: यह deep link आपके app के setup से मेल खाना चाहिए
   // (AndroidManifest / Info.plist) और Supabase Dashboard ->
   // Authentication -> URL Configuration -> Redirect URLs में add होना चाहिए।
@@ -23,6 +23,26 @@ class _LoginScreenState extends State<LoginScreen> {
       'zoonllive://login-callback/';
 
   String? get _redirectTo => kIsWeb ? null : _mobileRedirect;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_oauthWaitingForReturn) return;
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      _oauthLeftApp = true;
+      return;
+    }
+    if (state == AppLifecycleState.resumed && _oauthLeftApp) {
+      _oauthWaitingForReturn = false;
+      _oauthLeftApp = false;
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -42,6 +62,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _hidePassword = true;
   bool _phoneMode = false;
   bool _otpSent = false;
+  bool _oauthWaitingForReturn = false;
+  bool _oauthLeftApp = false;
 
   String get _normalizedCountryCode {
     final code = _countryCode.text.trim().replaceAll(' ', '');
@@ -331,11 +353,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _socialLogin(OAuthProvider provider) async {
-    if (_loading) return;
+    if (_loading || _oauthWaitingForReturn) return;
 
     setState(() => _loading = true);
+    var launched = false;
     try {
-      final launched = await _supabase.auth.signInWithOAuth(
+      launched = await _supabase.auth.signInWithOAuth(
         provider,
         redirectTo: _redirectTo,
         authScreenLaunchMode: kIsWeb
@@ -345,13 +368,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!launched) {
         _show('Google sign-in page नहीं खुला। Internet और Google login settings जाँचें।');
+      } else if (!kIsWeb) {
+        // Keep the button locked while the external browser owns the OAuth flow.
+        // Re-enable it only after Android returns to this app.
+        _oauthWaitingForReturn = true;
+        _oauthLeftApp = false;
       }
     } on AuthException catch (error) {
       _show(error.message);
     } catch (error) {
       _show('Social Login पूरा नहीं हुआ: $error');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && !launched) setState(() => _loading = false);
     }
   }
 
@@ -664,6 +692,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _phone.dispose();
     _otp.dispose();
     _countryCode.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
