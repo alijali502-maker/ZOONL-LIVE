@@ -20,7 +20,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> profile = {};
   Map<String, dynamic> publicProfile = {};
   Map<String, dynamic> wallet = {};
-  Map<String, dynamic> wealthLevelData = {};
   Map<String, dynamic> talentLevelData = {};
   List<Map<String, dynamic>> userLevelRows = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> talentLevelRows = <Map<String, dynamic>>[];
@@ -61,7 +60,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       }
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
-      final wealthRow = await db.from('wealth_levels').select().eq('level', authoritativeWealthLevel ?? profileRow?['wealth_level'] ?? 1).maybeSingle();
       final talentRow = await db.from('talent_levels').select('level,tier,required_exp,required_coins').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
       List<Map<String, dynamic>> loadedUserLevelRows = <Map<String, dynamic>>[];
       List<Map<String, dynamic>> loadedTalentLevelRows = <Map<String, dynamic>>[];
@@ -125,7 +123,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       }
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       wallet = Map<String, dynamic>.from(walletRow ?? {});
-      wealthLevelData = Map<String, dynamic>.from(wealthRow ?? {});
       talentLevelData = Map<String, dynamic>.from(talentRow ?? {});
       talentTierData = loadedTalentTier;
       userLevelRows = loadedUserLevelRows;
@@ -457,9 +454,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               _levelSticker(
                 label: 'USER LEVEL',
                 level: profile['wealth_level'] ?? 1,
-                colors: _levelBadgeColors(wealthLevelData),
-                rim: _levelHexColor(wealthLevelData['badge_border'], const Color(0xFFD8C6EB)),
-                marker: _wealthMotifIcon((wealthLevelData['motif'] ?? '').toString()),
+                colors: const [Color(0xFF8A72B5), Color(0xFFB9A4D2), Color(0xFFE8DDF3)],
+                rim: const Color(0xFFB9A4D2),
+                marker: Icons.workspace_premium_rounded,
               ),
               _levelSticker(
                 label: (talentTierData['name'] ?? 'TALENT / CROWN').toString(),
@@ -475,16 +472,11 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
             ],
           ),
-          if (wealthLevelData.isNotEmpty || talentLevelData.isNotEmpty)
+          if ((talentLevelData['tier'] ?? '').toString().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                [
-                  if ((wealthLevelData['title'] ?? wealthLevelData['tier_name'] ?? '').toString().isNotEmpty)
-                    'Wealth: ${wealthLevelData['title'] ?? wealthLevelData['tier_name']}',
-                  if ((talentLevelData['tier'] ?? '').toString().isNotEmpty)
-                    'Talent tier: ${talentLevelData['tier']}',
-                ].join('  •  '),
+                'Talent tier: ${talentLevelData['tier']}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 11),
               ),
@@ -825,7 +817,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             )),
             if (label == 'USER LEVEL') ...[
               const SizedBox(height: 3),
-              const Text('Coin targets are not configured yet',
+              const Text('Coins sent: ${_formatLevelExp(exp)}',
                 style: TextStyle(color: Color(0xFF9A6B36), fontSize: 9, fontWeight: FontWeight.w700)),
             ],
           ],
@@ -983,15 +975,18 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                                         fontSize: 10,
                                         fontWeight: FontWeight.w900,
                                       )),
-                                      Text(_formatLevelExp(requiredExp), maxLines: 1, overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 7, fontWeight: FontWeight.w700)),
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text('C ${_formatLevelExp(requiredExp)}',
+                                          style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 8, fontWeight: FontWeight.w800)),
+                                      ),
                                     ],
                                   ),
                                 );
                               },
                             ),
                             const SizedBox(height: 5),
-                            const Text('EXP target shown per level • Coin targets not configured in Supabase',
+                            const Text('EXP threshold = cumulative coins sent for gifts',
                               style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 8, fontWeight: FontWeight.w600)),
                           ],
                         ),
