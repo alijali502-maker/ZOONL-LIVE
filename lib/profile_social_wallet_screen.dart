@@ -445,10 +445,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           if ((profile['bio'] ?? publicProfile['bio'] ?? '').toString().isNotEmpty)
             Padding(padding: const EdgeInsets.only(top: 10), child: Text((profile['bio'] ?? publicProfile['bio']).toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
           const SizedBox(height: 18),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            _stat('Friends', friends.length), _stat('Followers', followers.length), _stat('Following', following.length),
-          ]),
-          const SizedBox(height: 14),
           Wrap(
             alignment: WrapAlignment.center,
             spacing: 8,
@@ -477,6 +473,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
             ],
           ),
+          const SizedBox(height: 14),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            _stat('Friends', friends.length), _stat('Followers', followers.length), _stat('Following', following.length),
+          ]),
           if (wealthLevelData.isNotEmpty || talentLevelData.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -688,20 +688,63 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final width = compact ? 68.0 : 76.0;
     final height = compact ? 23.0 : 26.0;
     if (threeD) {
-      final badgeSize = compact ? 34.0 : 40.0;
+      final badgeSize = compact ? 42.0 : 48.0;
+      final ribbonWidth = compact ? 48.0 : 56.0;
+      final ribbonHeight = compact ? 19.0 : 21.0;
       final levelText = level is num
           ? level.toInt().toString().padLeft(2, '0')
           : level.toString();
-      // Receiver emblem stays clean: only the 3D diamond/crown symbol is inside the medallion.
-      // The level number sits on its own visible ribbon plate, colored from Supabase tier values.
+      // Keep the 3D crown/diamond prominent and overlap the short level ribbon,
+      // so there is no white gap between the emblem and its level plate.
       final emblemShape = shape.toLowerCase() == 'heart' ? 'diamond' : shape.toLowerCase();
       return Tooltip(
         message: label,
         child: SizedBox(
+          width: badgeSize + ribbonWidth - 10,
           height: badgeSize,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+          child: Stack(
+            alignment: Alignment.centerLeft,
+            clipBehavior: Clip.none,
             children: [
+              Positioned(
+                left: badgeSize - 10,
+                child: Container(
+                  width: ribbonWidth,
+                  height: ribbonHeight,
+                  alignment: Alignment.center,
+                  decoration: ShapeDecoration(
+                    shape: BeveledRectangleBorder(
+                      borderRadius: BorderRadius.circular(5),
+                      side: BorderSide(color: rim, width: 1.15),
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [base, middle, accent],
+                    ),
+                    shadows: [
+                      BoxShadow(
+                        color: rim.withOpacity(.28),
+                        blurRadius: 5,
+                        offset: const Offset(0, 1),
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    'LV $levelText',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: compact ? 8 : 9,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .25,
+                      shadows: const [
+                        Shadow(color: Colors.black54, blurRadius: 2),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
               SizedBox(
                 width: badgeSize,
                 height: badgeSize,
@@ -711,43 +754,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                     from: base,
                     to: middle,
                     rim: rim,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 1),
-              Container(
-                width: compact ? 58 : 68,
-                height: compact ? 20 : 23,
-                alignment: Alignment.center,
-                decoration: ShapeDecoration(
-                  shape: BeveledRectangleBorder(
-                    borderRadius: BorderRadius.circular(5),
-                    side: BorderSide(color: rim, width: 1.15),
-                  ),
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [base, middle, accent],
-                  ),
-                  shadows: [
-                    BoxShadow(
-                      color: rim.withOpacity(.28),
-                      blurRadius: 5,
-                      offset: const Offset(0, 1),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  'LV $levelText',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: compact ? 8 : 9,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: .35,
-                    shadows: const [
-                      Shadow(color: Colors.black54, blurRadius: 2),
-                    ],
                   ),
                 ),
               ),
