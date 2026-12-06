@@ -1304,6 +1304,7 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
                   final item = visible[index];
                   final url = (item['media_url'] ?? '').toString();
                   final equipped = item['is_equipped'] == true;
+                  final mediaMissing = item['item_type'] == 'PROFILE_BG' && url.isEmpty;
                   final title = (item['zoonl_item_name'] ?? item['zoonl_item_code'] ?? 'ZOONL Item').toString();
                   return Container(
                     decoration: BoxDecoration(
@@ -1379,15 +1380,17 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
                               width: double.infinity,
                               child: widget.bagOnly
                                   ? OutlinedButton(
-                                      onPressed: busy || equipped ? null : () => _itemAction(item),
-                                      child: Text(equipped ? 'Equipped' : 'Equip'),
+                                      onPressed: busy || equipped || mediaMissing ? null : () => _itemAction(item),
+                                      child: Text(equipped ? 'Equipped' : mediaMissing ? 'Design pending' : 'Equip'),
                                     )
                                   : FilledButton.icon(
-                                      onPressed: busy ? null : () => _itemAction(item),
+                                      onPressed: busy || mediaMissing ? null : () => _itemAction(item),
                                       icon: const Icon(Icons.monetization_on_rounded),
-                                      label: Text((item['coin_price'] as num? ?? 0) <= 0
-                                          ? 'GET FREE'
-                                          : (item['coin_price'] ?? 0).toString()),
+                                      label: Text(mediaMissing
+                                          ? 'Design pending'
+                                          : (item['coin_price'] as num? ?? 0) <= 0
+                                              ? 'GET FREE'
+                                              : (item['coin_price'] ?? 0).toString()),
                                     ),
                             ),
                         ]),
