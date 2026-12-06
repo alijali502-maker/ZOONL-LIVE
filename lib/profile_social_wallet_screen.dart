@@ -690,9 +690,11 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     if (threeD) {
       // Keep the receiver Crown/Demon emblem compact and proportionate to its
       // short level ribbon. The ribbon stays short; the emblem slightly overlaps it.
-      final badgeSize = compact ? 40.0 : 42.0;
-      final ribbonWidth = compact ? 46.0 : 48.0;
-      final ribbonHeight = compact ? 18.0 : 19.0;
+      // The receiver emblem is intentionally smaller; keep the approved ribbon
+      // dimensions unchanged so the level plate remains readable and compact.
+      final badgeSize = compact ? 32.0 : 35.0;
+      final ribbonWidth = compact ? 46.0 : 56.0;
+      final ribbonHeight = compact ? 18.0 : 21.0;
       final levelText = level is num
           ? level.toInt().toString().padLeft(2, '0')
           : level.toString();
@@ -702,14 +704,14 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       return Tooltip(
         message: label,
         child: SizedBox(
-          width: badgeSize + ribbonWidth - 8,
-          height: badgeSize,
+          width: badgeSize + ribbonWidth - 12,
+          height: 26,
           child: Stack(
             alignment: Alignment.centerLeft,
             clipBehavior: Clip.none,
             children: [
               Positioned(
-                left: badgeSize - 8,
+                left: badgeSize - 12,
                 child: Container(
                   width: ribbonWidth,
                   height: ribbonHeight,
@@ -747,9 +749,25 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   ),
                 ),
               ),
-              SizedBox(
+              Container(
                 width: badgeSize,
                 height: badgeSize,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withOpacity(.92),
+                  boxShadow: [
+                    BoxShadow(
+                      color: rim.withOpacity(.58),
+                      blurRadius: 10,
+                      spreadRadius: 1.5,
+                    ),
+                    BoxShadow(
+                      color: Colors.white.withOpacity(.85),
+                      blurRadius: 5,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
                 child: CustomPaint(
                   painter: _ThreeDRewardPainter(
                     shape: emblemShape,
