@@ -323,6 +323,7 @@ class _LiveScreenState extends State<LiveScreen> {
   String _hostDisplayName = '';
   String _hostZoonlId = '';
   String? _hostAvatarUrl;
+  int _hostTalentLevel = 1;
   bool _isTrustedOwner = false;
   bool get _canUsePrivateRooms => _isTrustedOwner || _hostLevel >= 10;
 
@@ -608,13 +609,14 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<void> _loadHostIdentity(String userId) async {
     try {
       final profile = await _supabase.from('profiles')
-          .select('display_name,avatar_url').eq('id', userId).maybeSingle();
+          .select('display_name,avatar_url,talent_level').eq('id', userId).maybeSingle();
       final publicProfile = await _supabase.from('user_public_profiles')
           .select('zoonl_id').eq('user_id', userId).maybeSingle();
       if (!mounted) return;
       setState(() {
         _hostDisplayName = (profile?['display_name'] ?? widget.userName).toString();
         _hostAvatarUrl = profile?['avatar_url']?.toString();
+        _hostTalentLevel = ((profile?['talent_level'] as num?)?.toInt() ?? 1).clamp(1, 50);
         _hostZoonlId = (publicProfile?['zoonl_id'] ?? widget.userId).toString();
       });
       unawaited(_loadHostStarProgress(userId));
@@ -643,23 +645,56 @@ class _LiveScreenState extends State<LiveScreen> {
             border: Border.all(color: const Color(0x77FFFFFF)),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 46, height: 46,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1.5),
-              ),
-              child: ClipOval(
-                child: (_hostAvatarUrl ?? '').trim().isNotEmpty
-                    ? Image.network(_hostAvatarUrl!, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const ColoredBox(
-                          color: Color(0xFF242424),
-                          child: Icon(Icons.person, color: Colors.white, size: 27),
-                        ))
-                    : const ColoredBox(
-                        color: Color(0xFF242424),
-                        child: Icon(Icons.person, color: Colors.white, size: 27),
+            SizedBox(
+              width: 54,
+              height: 54,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
                       ),
+                      child: ClipOval(
+                        child: (_hostAvatarUrl ?? '').trim().isNotEmpty
+                            ? Image.network(_hostAvatarUrl!, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const ColoredBox(
+                                  color: Color(0xFF242424),
+                                  child: Icon(Icons.person, color: Colors.white, size: 27),
+                                ))
+                            : const ColoredBox(
+                                color: Color(0xFF242424),
+                                child: Icon(Icons.person, color: Colors.white, size: 27),
+                              ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF087A61),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: const Color(0xFFFFD76A), width: 1.4),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x88000000), blurRadius: 4, offset: Offset(0, 2)),
+                        ],
+                      ),
+                      child: Text(
+                        'Lv.$_hostTalentLevel',
+                        style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(width: 9),
