@@ -822,6 +822,40 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         .getPublicUrl('User level/${files[band]}');
   }
 
+  IconData _talentShapeIcon(String shape) {
+    switch (shape.trim().toLowerCase()) {
+      case 'heart':
+      case 'love':
+        return Icons.favorite_rounded;
+      case 'star':
+        return Icons.star_rounded;
+      case 'crown':
+      case 'royal':
+        return Icons.workspace_premium_rounded;
+      case 'shield':
+        return Icons.shield_rounded;
+      case 'diamond':
+        return Icons.diamond_rounded;
+      case 'flame':
+      case 'fire':
+        return Icons.local_fire_department_rounded;
+      case 'flower':
+      case 'blossom':
+        return Icons.local_florist_rounded;
+      case 'bolt':
+      case 'lightning':
+        return Icons.bolt_rounded;
+      case 'moon':
+        return Icons.nightlight_round;
+      case 'sun':
+        return Icons.wb_sunny_rounded;
+      case 'butterfly':
+        return Icons.flutter_dash_rounded;
+      default:
+        return Icons.favorite_rounded;
+    }
+  }
+
   String _formatLevelExp(int value) {
     final digits = value.toString();
     final out = StringBuffer();
