@@ -6,6 +6,7 @@ on:
   pull_request:
     branches:
       - main
+      - repair/restore-app-background-20261205
   push:
     branches:
       - main
@@ -104,11 +105,11 @@ jobs:
                       <action android:name="android.intent.action.VIEW"/>
                       <category android:name="android.intent.category.DEFAULT"/>
                       <category android:name="android.intent.category.BROWSABLE"/>
-                      <data android:scheme="io.supabase.flutter" android:host="login-callback"/>
+                      <data android:scheme="zoonllive" android:host="login-callback"/>
                   </intent-filter>
           """
 
-          if 'android:scheme="io.supabase.flutter"' not in s:
+          if 'android:scheme="zoonllive"' not in s:
               activity_end = s.find('</activity>')
               if activity_end < 0:
                   raise SystemExit("Main Android activity was not found.")
@@ -125,7 +126,7 @@ jobs:
 
           manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
           required = [
-              'android:scheme="io.supabase.flutter"',
+              'android:scheme="zoonllive"',
               'android:host="login-callback"',
               'android:launchMode="singleTop"',
           ]
