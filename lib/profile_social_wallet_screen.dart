@@ -678,6 +678,32 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     required IconData marker,
     bool compact = false,
   }) {
+    if (label.toUpperCase() == 'USER LEVEL') {
+      final levelNumber = int.tryParse(level.toString()) ?? 1;
+      return Tooltip(
+        message: 'USER LEVEL $levelNumber',
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Image.network(
+            _userLevelBadgeUrl(levelNumber),
+            width: compact ? 34 : 44,
+            height: compact ? 34 : 44,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, __, ___) => const Icon(
+              Icons.workspace_premium_rounded,
+              color: Color(0xFF8A72B5),
+              size: 26,
+            ),
+          ),
+          const SizedBox(width: 4),
+          Text('$levelNumber', style: const TextStyle(
+            color: ZoonlTheme.textPrimary,
+            fontSize: 12,
+            fontWeight: FontWeight.w900,
+          )),
+        ]),
+      );
+    }
     final base = colors.isNotEmpty ? colors.first : const Color(0xFF8B78B8);
     final middle = colors.length > 1 ? colors[1] : base;
     final accent = colors.length > 2 ? colors.last : middle;
@@ -749,40 +775,96 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final nextThreshold = (nextRow['required_exp'] as num?)?.toInt();
     final progress = nextThreshold == null
         ? 1.0
-        : ((exp - currentThreshold) / (nextThreshold - currentThreshold).clamp(1, 1 << 62)).clamp(0.0, 1.0).toDouble();
+        : ((exp - currentThreshold) /
+            (nextThreshold - currentThreshold).clamp(1, 1 << 62))
+            .clamp(0.0, 1.0).toDouble();
     final nextText = nextThreshold == null
         ? 'MAX LEVEL'
         : 'Next: Level ${level + 1} at ${_formatLevelExp(nextThreshold)} EXP';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withOpacity(.35)),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFD8CBEA)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Expanded(child: Text('$label  $level', style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 11))),
-            Text('${_formatLevelExp(exp)} EXP', style: TextStyle(color: accent, fontWeight: FontWeight.w900, fontSize: 10)),
-          ]),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              backgroundColor: accent.withOpacity(.13),
-              valueColor: AlwaysStoppedAnimation<Color>(accent),
+      child: Row(children: [
+        if (label == 'USER LEVEL')
+          Image.network(
+            _userLevelBadgeUrl(level),
+            width: 58,
+            height: 58,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (_, __, ___) => const Icon(
+              Icons.workspace_premium_rounded,
+              color: Color(0xFF8A72B5),
+              size: 38,
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(nextText, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w600)),
-        ],
-      ),
+          )
+        else
+          const Icon(Icons.favorite_rounded, color: Color(0xFFCB6B91), size: 38),
+        const SizedBox(width: 10),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('$label  $level', style: const TextStyle(
+              color: ZoonlTheme.textPrimary,
+              fontWeight: FontWeight.w900,
+              fontSize: 12,
+            )),
+            const SizedBox(height: 3),
+            Text('${_formatLevelExp(exp)} / ${nextThreshold == null ? 'MAX' : _formatLevelExp(nextThreshold)} EXP',
+              style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 10, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 3),
+            Text(nextText, style: const TextStyle(
+              color: ZoonlTheme.textSecondary,
+              fontSize: 9,
+              fontWeight: FontWeight.w600,
+            )),
+            if (label == 'USER LEVEL') ...[
+              const SizedBox(height: 3),
+              const Text('Coin targets are not configured yet',
+                style: TextStyle(color: Color(0xFF9A6B36), fontSize: 9, fontWeight: FontWeight.w700)),
+            ],
+          ],
+        )),
+        const SizedBox(width: 8),
+        SizedBox(
+          width: 48,
+          height: 48,
+          child: Stack(alignment: Alignment.center, children: [
+            SizedBox.expand(child: CircularProgressIndicator(
+              value: progress,
+              strokeWidth: 4,
+              backgroundColor: const Color(0xFFE9E1F2),
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF8A72B5)),
+            )),
+            Text('${(progress * 100).round()}%',
+              style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 10, fontWeight: FontWeight.w900)),
+          ]),
+        ),
+      ]),
     );
+  }
+
+  String _userLevelBadgeUrl(int level) {
+    const files = <String>[
+      'badge_lv_1_10_sword_bronze.jpeg.png',
+      'badge_lv_11_20_sword_gold.jpeg.png',
+      'badge_lv_21_30_shield_sky.jpeg.png',
+      'badge_lv_31_40_shield_emerald.jpeg.png',
+      'badge_lv_41_50_halberd_crimson.jpeg.png',
+      'badge_lv_51_60_wings_violet.jpeg.png',
+      'badge_lv_61_70_scepter_amber.jpeg.png',
+      'badge_lv_71_80_eagle_sapphire.jpeg.png',
+      'badge_lv_81_90_dragon_obsidian.jpeg.png',
+      'badge_lv_91_100_phoenix_prism.jpeg.png',
+    ];
+    final band = ((level.clamp(1, 100) - 1) ~/ 10).clamp(0, 9).toInt();
+    return db.storage.from('zoonl-live-cosmetics')
+        .getPublicUrl('User level/${files[band]}');
   }
 
   String _formatLevelExp(int value) {
@@ -843,29 +925,76 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                     ),
                     if (rows.isEmpty)
                       const Padding(padding: EdgeInsets.all(12), child: Text('User level records are not available from Supabase.', style: TextStyle(color: ZoonlTheme.textSecondary)))
-                    else ...rows.map((row) {
-                      final level = (row['level'] as num?)?.toInt() ?? 0;
-                      final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
-                      final title = (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
-                      final active = level == currentLevel;
-                      final milestone = row['is_milestone'] == true;
-                      final badgeColors = _levelBadgeColors(row);
-                      final badgeBorder = _levelHexColor(row['badge_border'], const Color(0xFFE8D4AE));
+                    else ...List.generate(10, (groupIndex) {
+                      final firstLevel = groupIndex * 10 + 1;
+                      final lastLevel = firstLevel + 9;
+                      final groupRows = rows.where((row) {
+                        final value = (row['level'] as num?)?.toInt() ?? 0;
+                        return value >= firstLevel && value <= lastLevel;
+                      }).toList();
+                      if (groupRows.isEmpty) return const SizedBox.shrink();
                       return Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: active ? const Color(0xFFECE3F5) : Colors.white,
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(color: active ? const Color(0xFFB69ACF) : ZoonlTheme.border, width: active ? 1.5 : .8),
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(15),
+                          border: Border.all(color: const Color(0xFFD8CBEA)),
                         ),
-                        child: Row(children: [
-                          _levelSticker(label: title, level: level, colors: badgeColors, rim: badgeBorder, marker: milestone ? Icons.stars_rounded : Icons.workspace_premium_rounded, compact: true),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text('${row['tier_name'] ?? 'User Level'}${milestone ? '  •  MILESTONE' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700))),
-                          Text('$requiredExp EXP', style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 9, fontWeight: FontWeight.w800)),
-                          if (active) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.check_circle_rounded, color: Color(0xFF9A7AC1), size: 15)),
-                        ]),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('LEVEL $firstLevel–$lastLevel',
+                              style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w900)),
+                            const SizedBox(height: 8),
+                            GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              itemCount: groupRows.length,
+                              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 5,
+                                mainAxisSpacing: 7,
+                                crossAxisSpacing: 5,
+                                childAspectRatio: .82,
+                              ),
+                              itemBuilder: (context, index) {
+                                final row = groupRows[index];
+                                final number = (row['level'] as num?)?.toInt() ?? firstLevel + index;
+                                final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
+                                final active = number == currentLevel;
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                                  decoration: BoxDecoration(
+                                    color: active ? const Color(0xFFF0E8FA) : const Color(0xFFF8F6FB),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: active ? const Color(0xFF8A72B5) : const Color(0xFFE6DEEF), width: active ? 1.5 : .8),
+                                  ),
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Expanded(child: Image.network(
+                                        _userLevelBadgeUrl(number),
+                                        fit: BoxFit.contain,
+                                        filterQuality: FilterQuality.high,
+                                        errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFF8A72B5), size: 25),
+                                      )),
+                                      Text('$number', style: TextStyle(
+                                        color: active ? const Color(0xFF674A91) : ZoonlTheme.textPrimary,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w900,
+                                      )),
+                                      Text(_formatLevelExp(requiredExp), maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 7, fontWeight: FontWeight.w700)),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 5),
+                            const Text('EXP target shown per level • Coin targets not configured in Supabase',
+                              style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 8, fontWeight: FontWeight.w600)),
+                          ],
+                        ),
                       );
                     }),
                     const SizedBox(height: 10),
