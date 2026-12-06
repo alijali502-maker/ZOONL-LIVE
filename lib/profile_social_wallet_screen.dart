@@ -622,7 +622,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   void _openCosmeticCatalog({required bool bagOnly, String category = 'ALL'}) {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => ZoonlCosmeticCatalogScreen(bagOnly: bagOnly, initialCategory: category),
-    ));
+    )).then((_) {
+      if (mounted) _load();
+    });
   }
 
   Color _levelHexColor(dynamic value, Color fallback) {
@@ -750,7 +752,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         : ((exp - currentThreshold) / (nextThreshold - currentThreshold).clamp(1, 1 << 62)).clamp(0.0, 1.0).toDouble();
     final nextText = nextThreshold == null
         ? 'MAX LEVEL'
-        : 'Next: Level \${level + 1} at \${_formatLevelExp(nextThreshold)} EXP';
+        : 'Next: Level ${level + 1} at ${_formatLevelExp(nextThreshold)} EXP';
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
@@ -764,7 +766,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         children: [
           Row(children: [
             Expanded(child: Text('$label  $level', style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 11))),
-            Text('\${_formatLevelExp(exp)} EXP', style: TextStyle(color: accent, fontWeight: FontWeight.w900, fontSize: 10)),
+            Text('${_formatLevelExp(exp)} EXP', style: TextStyle(color: accent, fontWeight: FontWeight.w900, fontSize: 10)),
           ]),
           const SizedBox(height: 6),
           ClipRRect(
@@ -824,6 +826,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   Text('$currentExp EXP', style: const TextStyle(color: ZoonlTheme.textSecondary, fontWeight: FontWeight.w700, fontSize: 11)),
                 ]),
               ),
+              _levelProgressCard(
+                label: 'USER LEVEL',
+                level: currentLevel,
+                exp: currentExp,
+                rows: rows,
+                accent: const Color(0xFF8B5CF6),
+              ),
               const SizedBox(height: 9),
               Expanded(
                 child: ListView(
@@ -874,6 +883,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                         Expanded(child: Text('Current ${talentTierData['name'] ?? 'Talent'}  $currentTalentLevel', style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 11))),
                         Text('$currentTalentExp EXP', style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700)),
                       ]),
+                    ),
+                    _levelProgressCard(
+                      label: 'TALENT / CROWN',
+                      level: currentTalentLevel,
+                      exp: currentTalentExp,
+                      rows: talentLevelRows,
+                      accent: const Color(0xFFC81E4E),
                     ),
                     if (talentLevelRows.isEmpty)
                       const Padding(padding: EdgeInsets.all(12), child: Text('Talent level records are not available from Supabase.', style: TextStyle(color: ZoonlTheme.textSecondary)))
