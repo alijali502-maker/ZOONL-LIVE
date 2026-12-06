@@ -126,16 +126,23 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       if (bytes.isEmpty || bytes.length > 12 * 1024 * 1024) {
         throw StateError('Image 12 MB से छोटी और सही format में होनी चाहिए।');
       }
+      final pickedExtension = picked.name.split('.').last.toLowerCase();
+      final extension = pickedExtension == 'png' || pickedExtension == 'webp'
+          ? pickedExtension
+          : 'jpg';
+      final contentType = extension == 'png'
+          ? 'image/png'
+          : extension == 'webp' ? 'image/webp' : 'image/jpeg';
       final path = user.id + '/profile/' +
           (background ? 'background_' : 'avatar_') +
-          DateTime.now().microsecondsSinceEpoch.toString() + '.jpg';
+          DateTime.now().microsecondsSinceEpoch.toString() + '.' + extension;
       await supabase.storage.from('avatars').uploadBinary(
         path,
         bytes,
-        fileOptions: const FileOptions(
+        fileOptions: FileOptions(
           cacheControl: '3600',
           upsert: false,
-          contentType: 'image/jpeg',
+          contentType: contentType,
         ),
       );
       final publicUrl = supabase.storage.from('avatars').getPublicUrl(path);
@@ -217,6 +224,11 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           'Profile अपडेट नहीं हुई। कृपया दोबारा प्रयास करें।',
         );
       }
+
+      await supabase
+          .from('user_public_profiles')
+          .update({'avatar_url': _avatarController.text.trim()})
+          .eq('user_id', user.id);
 
       if (!mounted) return;
 
