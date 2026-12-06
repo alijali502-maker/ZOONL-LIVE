@@ -3705,7 +3705,7 @@ class _LiveScreenState extends State<LiveScreen> {
               child:Column(mainAxisSize:MainAxisSize.min,children:[
                 Row(children:[const Icon(Icons.chat_bubble,color:Color(0xFFE6C47A),size:13),const SizedBox(width:6),
                   const Text('LIVE CHAT',style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.w900,letterSpacing:1)),
-                  const Spacer(),Text('\${_messages.length} messages',style:const TextStyle(color:Colors.white38,fontSize:8))]),
+                  const Spacer(),Text('${_messages.length} messages',style:const TextStyle(color:Colors.white38,fontSize:8))]),
                 const SizedBox(height:4),
                 SizedBox(height:102,child:ListView.builder(reverse:true,itemCount:_messages.length.clamp(0,3),itemBuilder:(context,index){
                   final item=_messages[_messages.length-1-index];final senderId=item['sender_id']??'';return Padding(padding:const EdgeInsets.symmetric(vertical:2),child:GestureDetector(onLongPress:_canModerateChat && senderId.isNotEmpty && senderId!=_myId ? ()=>_moderateChatUser(senderId) : null,child:_buildChatLine(item)));})),
