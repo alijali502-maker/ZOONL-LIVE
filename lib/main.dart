@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:video_player/video_player.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_entry.dart' as entry;
 import 'core/app_config.dart';
@@ -1239,7 +1243,9 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   final ZoonlStore store = ZoonlStore.instance;
 
   String selectedVideoFilter = 'VIP Velvet Glow';
-  bool recordingShort = false;
+  bool postingShort = false;
+  final ImagePicker _shortVideoPicker = ImagePicker();
+  XFile? _pendingShortVideo;
 
   final TextEditingController shortCaptionCtrl =
       TextEditingController();
@@ -1361,6 +1367,98 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     }
   }
 
+  Future<void> _pickAndPostShort() async {
+    if (postingShort) return;
+    final user = Supabase.instance.client.auth.currentUser;
+    if (user == null) {
+      _showMessage('Please sign in before posting a video.');
+      return;
+    }
+    if (!store.isLiveMode) {
+      _showMessage('Short video upload is disabled in TEST mode.');
+      return;
+    }
+
+    final picked = _pendingShortVideo ?? await _shortVideoPicker.pickVideo(
+      source: ImageSource.gallery,
+      maxDuration: const Duration(seconds: 60),
+    );
+    if (picked == null) return;
+
+    setState(() => postingShort = true);
+    String? uploadedPath;
+    try {
+      final controller = VideoPlayerController.file(File(picked.path));
+      await controller.initialize();
+      final durationSeconds = controller.value.duration.inSeconds;
+      await controller.dispose();
+      if (durationSeconds <= 0 || durationSeconds > 60) {
+        throw Exception('Video must be between 1 and 60 seconds.');
+      }
+
+      final extension = picked.path.toLowerCase().endsWith('.webm')
+          ? 'webm'
+          : picked.path.toLowerCase().endsWith('.mov')
+              ? 'mov'
+              : 'mp4';
+      uploadedPath = '${user.id}/${DateTime.now().microsecondsSinceEpoch}.$extension';
+      final storage = Supabase.instance.client.storage.from('zoonl-shorts');
+      await storage.upload(
+        uploadedPath,
+        File(picked.path),
+        fileOptions: FileOptions(
+          contentType: extension == 'webm'
+              ? 'video/webm'
+              : extension == 'mov'
+                  ? 'video/quicktime'
+                  : 'video/mp4',
+          upsert: false,
+        ),
+      );
+      final videoUrl = storage.getPublicUrl(uploadedPath);
+      final caption = shortCaptionCtrl.text.trim();
+      final row = await Supabase.instance.client
+          .from('short_videos')
+          .insert({
+            'user_id': user.id,
+            'storage_path': uploadedPath,
+            'video_url': videoUrl,
+            'caption': caption,
+            'filter_name': selectedVideoFilter,
+            'duration_seconds': durationSeconds,
+            'is_public': true,
+            'is_filter_baked': false,
+          })
+          .select('id,user_id,video_url,caption,filter_name,likes_count,created_at')
+          .single();
+
+      store.shortVideos.insert(0, {
+        'id': row['id'],
+        'author': store.currentUser['name'] ?? 'ZOONL User',
+        'authorId': user.id,
+        'caption': row['caption'],
+        'filter': row['filter_name'],
+        'likes': row['likes_count'],
+        'videoUrl': row['video_url'],
+        'mode': 'LIVE',
+      });
+      _pendingShortVideo = null;
+      shortCaptionCtrl.clear();
+      store.refresh();
+      _showMessage('Your Short Video was uploaded.');
+    } catch (error) {
+      if (uploadedPath != null) {
+        try {
+          await Supabase.instance.client.storage
+              .from('zoonl-shorts').remove([uploadedPath]);
+        } catch (_) {}
+      }
+      _showMessage('Video upload failed: $error');
+    } finally {
+      if (mounted) setState(() => postingShort = false);
+    }
+  }
+
   Widget _buildShortVideoSection() {
     const List<String> filters = <String>[
       'VIP Velvet Glow',
@@ -1403,63 +1501,26 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
               Row(
                 children: <Widget>[
                   ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        recordingShort = !recordingShort;
-                      });
-                      _showMessage(
-                        'Camera recording requires camera integration.',
-                      );
-                    },
-                    icon: Icon(
-                      recordingShort
-                          ? Icons.stop
-                          : Icons.fiber_manual_record,
-                    ),
-                    label: Text(
-                      recordingShort
-                          ? 'Stop Recording'
-                          : 'Record Video',
-                    ),
+                    onPressed: postingShort
+                        ? null
+                        : () async {
+                            final picked = await _shortVideoPicker.pickVideo(
+                              source: ImageSource.camera,
+                              maxDuration: const Duration(seconds: 60),
+                            );
+                            if (picked == null || !mounted) return;
+                            setState(() => _pendingShortVideo = picked);
+                            _showMessage('Video captured. Add a caption and tap Post Short.');
+                          },
+                    icon: const Icon(Icons.videocam),
+                    label: const Text('Capture Video'),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () {
-                        if (store.isLiveMode) {
-                          _showMessage(
-                            'Short upload requires the production storage service.',
-                          );
-                          return;
-                        }
-
-                        final String caption =
-                            shortCaptionCtrl.text.trim();
-
-                        store.shortVideos.insert(
-                          0,
-                          <String, dynamic>{
-                            'id':
-                                'TEST-SV-${DateTime.now().millisecondsSinceEpoch}',
-                            'author':
-                                store.currentUser['name'] ?? 'Test User',
-                            'authorId':
-                                store.currentUser['id'] ?? '',
-                            'caption': caption.isEmpty
-                                ? 'Test short video'
-                                : caption,
-                            'filter': selectedVideoFilter,
-                            'likes': 0,
-                            'mode': 'TEST',
-                          },
-                        );
-
-                        shortCaptionCtrl.clear();
-                        store.refresh();
-                        _showMessage('Short added in TEST mode.');
-                      },
+                      onPressed: postingShort ? null : _pickAndPostShort,
                       icon: const Icon(Icons.cloud_upload),
-                      label: const Text('Post Short'),
+                      label: Text(postingShort ? 'Uploading…' : (_pendingShortVideo == null ? 'Choose & Post Short' : 'Post Short')),
                     ),
                   ),
                 ],
@@ -2125,79 +2186,181 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   }
 
   Widget _buildVipHubSection() {
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title: 'VIP Top-Up & Backup Store',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text(
-                'Current VIP: ${store.currentUser['vipTier']} • Coins: ${store.currentUser['coins']}',
+    final String? userId = Backend.currentUserId;
+    if (userId == null) {
+      return _emptyState('Sign in required', 'Sign in to view your personal items and rewards.');
+    }
+
+    final Future<List<dynamic>> bagFuture = Future.wait<dynamic>(<Future<dynamic>>[
+      Backend.client.from('profile_frame_inventory').select().eq('user_id', userId).order('acquired_at', ascending: false),
+      Backend.client.from('user_frames').select().eq('user_id', userId).order('created_at', ascending: false),
+      Backend.client.from('profile_frame_equipped').select('effect_id').eq('user_id', userId).maybeSingle(),
+      Backend.client.from('user_prime_memberships').select().eq('user_id', userId).order('started_at', ascending: false),
+      Backend.client.from('prime_tiers').select().eq('is_active', true).order('id'),
+      Backend.client.from('wealth_levels').select('level,tier_bracket,tier_name,title,required_exp,unlocked_perk,frame_name,chat_ribbon_theme,is_milestone').order('level'),
+    ]);
+
+    return FutureBuilder<List<dynamic>>(
+      future: bagFuture,
+      builder: (BuildContext context, AsyncSnapshot<List<dynamic>> snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError || !snapshot.hasData) {
+          return _emptyState(
+            'Your bag could not load',
+            'Your saved frames, VIP membership and level rewards are kept on your account. Please retry in a moment.',
+          );
+        }
+
+        final List<Map<String, dynamic>> profileFrames =
+            (snapshot.data![0] as List).cast<Map<String, dynamic>>();
+        final List<Map<String, dynamic>> userFrames =
+            (snapshot.data![1] as List).cast<Map<String, dynamic>>();
+        final Map<String, dynamic>? equippedRow =
+            snapshot.data![2] as Map<String, dynamic>?;
+        final List<Map<String, dynamic>> memberships =
+            (snapshot.data![3] as List).cast<Map<String, dynamic>>();
+        final List<Map<String, dynamic>> primeTiers =
+            (snapshot.data![4] as List).cast<Map<String, dynamic>>();
+        final List<Map<String, dynamic>> levels =
+            (snapshot.data![5] as List).cast<Map<String, dynamic>>();
+        final String equippedEffect = (equippedRow?['effect_id'] ?? '').toString();
+
+        Map<String, dynamic>? tierFor(Object? id) {
+          for (final Map<String, dynamic> tier in primeTiers) {
+            if (tier['id'].toString() == id.toString()) return tier;
+          }
+          return null;
+        }
+
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: <Widget>[
+            _luxuryCard(
+              title: 'MY BAG • PERSONAL INVENTORY',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('${profileFrames.length + userFrames.length} saved frame items',
+                      style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 10),
+                  if (profileFrames.isEmpty && userFrames.isEmpty)
+                    const Text('Your bag is ready. Frames and rewards you earn will appear here.')
+                  else ...<Widget>[
+                    ...profileFrames.map((Map<String, dynamic> item) {
+                      final String effectId = (item['effect_id'] ?? '').toString();
+                      final bool equipped = effectId.isNotEmpty && effectId == equippedEffect;
+                      final String expiry = (item['expires_at'] ?? '').toString();
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(equipped ? Icons.check_circle : Icons.auto_awesome,
+                            color: const Color(0xFFD6B46A)),
+                        title: Text('Profile Frame • ${effectId.isEmpty ? 'Uncatalogued item' : effectId.substring(0, effectId.length > 8 ? 8 : effectId.length)}'),
+                        subtitle: Text('Received: ${item['acquired_from'] ?? 'Account reward'} • ${expiry.isEmpty ? 'No expiry recorded' : 'Expires: ${expiry.split('T').first}'}'),
+                        trailing: Text(equipped ? 'EQUIPPED' : 'OWNED',
+                            style: const TextStyle(fontSize: 10, color: Color(0xFFD6B46A))),
+                      );
+                    }),
+                    ...userFrames.map((Map<String, dynamic> item) {
+                      return ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(item['is_equipped'] == true ? Icons.check_circle : Icons.workspace_premium,
+                            color: const Color(0xFFD6B46A)),
+                        title: Text('Level Frame • ${item['frame_level'] ?? '—'}'),
+                        subtitle: Text('Received: ${item['acquired_via'] ?? 'Level reward'}'),
+                        trailing: Text(item['is_equipped'] == true ? 'EQUIPPED' : 'OWNED',
+                            style: const TextStyle(fontSize: 10, color: Color(0xFFD6B46A))),
+                      );
+                    }),
+                  ],
+                ],
               ),
-              const SizedBox(height: 8),
-              ElevatedButton(
-                onPressed: () {
-                  _showMessage(
-                    'VIP/SVIP activation requires verified payment and server approval.',
-                  );
-                },
-                child: const Text('VIP / SVIP Top-Up'),
+            ),
+            _luxuryCard(
+              title: 'VIP / PRIME MEMBERSHIP',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  if (memberships.isEmpty)
+                    const Text('No active or previous VIP membership is recorded on this account.')
+                  else ...memberships.map((Map<String, dynamic> membership) {
+                    final Map<String, dynamic>? tier = tierFor(membership['prime_tier_id']);
+                    final String expiry = (membership['expires_at'] ?? '').toString();
+                    final bool active = membership['is_active'] == true &&
+                        (expiry.isEmpty || DateTime.tryParse(expiry)?.isAfter(DateTime.now()) == true);
+                    final Object? benefits = tier?['benefits'];
+                    return ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(Icons.workspace_premium, color: Color(0xFFD6B46A)),
+                      title: Text((tier?['tier_name'] ?? 'VIP Membership').toString()),
+                      subtitle: Text('Duration: ${tier?['duration_days'] ?? '—'} days • ${benefits is Map ? benefits.values.join(' • ') : 'Benefits are configured by ZOONL'}'),
+                      trailing: Text(active ? 'ACTIVE' : 'EXPIRED',
+                          style: TextStyle(fontSize: 10, color: active ? Colors.greenAccent : Colors.white54)),
+                    );
+                  }),
+                  if (primeTiers.isNotEmpty) ...<Widget>[
+                    const Divider(),
+                    const Text('Available membership tiers', style: TextStyle(color: Color(0xFFD6B46A))),
+                    ...primeTiers.map((Map<String, dynamic> tier) => ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: Text((tier['tier_name'] ?? 'VIP').toString()),
+                      subtitle: Text('${tier['duration_days'] ?? '—'} days • ${tier['coin_price'] ?? '—'} coins'),
+                    )),
+                  ],
+                ],
               ),
-              const SizedBox(height: 8),
-              if (store.backupStore.isEmpty)
-                const Text(
-                  'No saved rewards.',
-                  style: TextStyle(color: Colors.white60),
-                ),
-              ...store.backupStore.map(
-                (Map<String, dynamic> item) {
+            ),
+            _luxuryCard(
+              title: 'WEALTH LEVELS • 1 TO 100',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('${levels.length} configured levels • level rewards and chat benefits',
+                      style: const TextStyle(color: Colors.white70)),
+                  const SizedBox(height: 8),
+                  for (int start = 1; start <= 100; start += 10)
+                    ExpansionTile(
+                      tilePadding: EdgeInsets.zero,
+                      title: Text('Levels $start–${(start + 9).clamp(1, 100)}'),
+                      subtitle: Text('${levels.where((Map<String, dynamic> level) {
+                        final int number = (level['level'] as num?)?.toInt() ?? 0;
+                        return number >= start && number < start + 10;
+                      }).length} level records'),
+                      children: levels.where((Map<String, dynamic> level) {
+                        final int number = (level['level'] as num?)?.toInt() ?? 0;
+                        return number >= start && number < start + 10;
+                      }).map((Map<String, dynamic> level) {
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.only(left: 12),
+                          title: Text('Level ${level['level']} • ${level['title'] ?? level['tier_name'] ?? 'Wealth level'}'),
+                          subtitle: Text('Required EXP: ${level['required_exp'] ?? '—'} • Frame: ${level['frame_name'] ?? '—'}\nPerk: ${level['unlocked_perk'] ?? '—'} • Chat: ${level['chat_ribbon_theme'] ?? 'Default'}'),
+                          trailing: level['is_milestone'] == true
+                              ? const Icon(Icons.stars, color: Color(0xFFD6B46A))
+                              : const Icon(Icons.chevron_right),
+                        );
+                      }).toList(),
+                    ),
+                ],
+              ),
+            ),
+            _luxuryCard(
+              title: 'PRIVATE ROOMS',
+              child: Column(
+                children: store.privateRooms.map((Map<String, dynamic> room) {
                   return ListTile(
-                    title: Text(
-                      '${item['name']} (${item['type']})',
-                    ),
-                    trailing: Switch(
-                      value: item['equipped'] == true,
-                      onChanged: (bool value) {
-                        if (store.isLiveMode) {
-                          _showMessage(
-                            'Reward changes require server verification.',
-                          );
-                          return;
-                        }
-                        item['equipped'] = value;
-                        store.refresh();
-                      },
-                    ),
+                    leading: const Icon(Icons.lock, color: Color(0xFFD6B46A)),
+                    title: Text('Private Room ${room['roomId']}'),
+                    subtitle: const Text('Room access is verified by the server.'),
                   );
-                },
+                }).toList(),
               ),
-            ],
-          ),
-        ),
-        _luxuryCard(
-          title: 'Private Rooms',
-          child: Column(
-            children: store.privateRooms.map(
-              (Map<String, dynamic> room) {
-                return ListTile(
-                  leading: const Icon(
-                    Icons.lock,
-                    color: Color(0xFFD6B46A),
-                  ),
-                  title: Text(
-                    'Private Room ${room['roomId']}',
-                  ),
-                  subtitle: const Text(
-                    'Room key and access must be verified by the server.',
-                  ),
-                );
-              },
-            ).toList(),
-          ),
-        ),
-      ],
+            ),
+          ],
+        );
+      },
     );
   }
 

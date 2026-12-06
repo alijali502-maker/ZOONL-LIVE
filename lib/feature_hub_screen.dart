@@ -40,6 +40,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
   bool _loading = true;
   bool _canHost = false;
+  bool _canSeeAgencyPortal = false;
   bool _canSeeAdminPortal = false;
   int _registrationCount = 0;
   String? _officialAdminId;
@@ -156,6 +157,31 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           .maybeSingle();
 
       final owner = await Backend.isZoonlOwner();
+
+      // Agency portal entry requires an active server-side agency assignment.
+      var canSeeAgencyPortal = false;
+      if (!owner) {
+        try {
+          final access = await Backend.client
+              .from('owner_agency_access')
+              .select('id')
+              .eq('agency_owner_id', userId)
+              .eq('is_active', true)
+              .limit(1);
+          canSeeAgencyPortal = access is List && access.isNotEmpty;
+        } catch (_) {}
+        if (!canSeeAgencyPortal) {
+          try {
+            final memberships = await Backend.client
+                .from('agency_members')
+                .select('id')
+                .eq('user_id', userId)
+                .eq('member_status', 'active')
+                .limit(1);
+            canSeeAgencyPortal = memberships is List && memberships.isNotEmpty;
+          } catch (_) {}
+        }
+      }
       var registrationCount = 0;
       if (owner) {
         try {
@@ -276,6 +302,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           'zoonl_id': zoonlId,
         };
         _canHost = owner || profile?['is_verified'] == true;
+        _canSeeAgencyPortal = canSeeAgencyPortal;
         _canSeeAdminPortal = canSeeAdminPortal;
         _registrationCount = registrationCount;
         _officialAdminId = officialAdminId;
@@ -941,29 +968,40 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                   }).toList(),
                 ),
               ),
-            _sectionTitle('Platform Portals'),
-            Row(
-              children: [
-                Expanded(
-                  child: _portalButton(
-                    icon: Icons.business_center_rounded,
-                    title: 'AGENCY',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AgencyPortalScreen())),
-                  ),
-                ),
-                if (_canSeeAdminPortal) ...[
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: _portalButton(
-                      icon: Icons.admin_panel_settings_rounded,
-                      title: 'OWNER / ADMIN',
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RolePortalGateScreen())),
+            if (_canSeeAgencyPortal || _canSeeAdminPortal) ...[
+              _sectionTitle('Official Portals'),
+              Row(
+                children: [
+                  if (_canSeeAgencyPortal)
+                    Expanded(
+                      child: _portalButton(
+                        icon: Icons.business_center_rounded,
+                        title: 'AGENCY',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AgencyPortalScreen(),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                  if (_canSeeAgencyPortal && _canSeeAdminPortal)
+                    const SizedBox(width: 9),
+                  if (_canSeeAdminPortal)
+                    Expanded(
+                      child: _portalButton(
+                        icon: Icons.admin_panel_settings_rounded,
+                        title: 'OWNER / ADMIN',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const RolePortalGateScreen(),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
-              ],
-            ),
-            const SizedBox(height: 9),
+              ),
+              const SizedBox(height: 9),
+            ],
             _portalButton(
               icon: Icons.settings_rounded,
               title: 'SETTINGS CENTER',
