@@ -340,6 +340,7 @@ class _LiveScreenState extends State<LiveScreen> {
   final Map<String, String> _chatTiers = {};
   final Map<String, String> _chatColorHex = {};
   final Map<String, String> _chatFrameMedia = {};
+  final Map<String, String> _chatLevelBadgeImages = {};
   bool _canModerateChat = false;
 
   String? get _myId => _supabase.auth.currentUser?.id;
@@ -1905,6 +1906,7 @@ class _LiveScreenState extends State<LiveScreen> {
         'frameMedia': _chatFrameMedia[senderId] ?? '',
         'level': '${_chatLevels[senderId] ?? 1}',
         'avatar': _chatAvatars[senderId] ?? '',
+        'wealthBadgeImage': _chatLevelBadgeImages[senderId] ?? '',
       });
     });
   }
@@ -2011,16 +2013,10 @@ class _LiveScreenState extends State<LiveScreen> {
       final chatColor = (style['chat_color_hex'] ?? '').toString();
       final frameMedia = (style['frame_media_url'] ?? '').toString();
       final level = ((results[2] as num?)?.toInt() ?? 1).clamp(1, 100).toInt();
-      final levelDesignRaw = await safe(_supabase.from('wealth_levels')
-          .select('chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,badge_gradient,badge_border,motif')
-          .eq('level', level).maybeSingle());
-      final levelDesign = levelDesignRaw is Map
-          ? Map<String, dynamic>.from(levelDesignRaw) : <String, dynamic>{};
-      final levelRibbon = RegExp(r'#[0-9a-fA-F]{6}')
-          .allMatches((levelDesign['chat_ribbon_bg'] ?? levelDesign['badge_gradient'] ?? '').toString())
-          .map((m) => m.group(0)!).join(',');
-      final levelRibbonBorder = (levelDesign['chat_ribbon_border'] ?? '').toString();
-      final levelRibbonShadow = (levelDesign['chat_ribbon_shadow'] ?? '').toString();
+      final levelBadgeImage = _userLevelBadgeUrl(level);
+      const levelRibbon = '';
+      const levelRibbonBorder = '';
+      const levelRibbonShadow = '';
       final publicProfile = results[3] is Map ? results[3] as Map<String, dynamic> : null;
       final privateProfile = results[4] is Map ? results[4] as Map<String, dynamic> : null;
       final publicName = publicProfile?['username']?.toString().trim() ?? '';
@@ -2036,10 +2032,8 @@ class _LiveScreenState extends State<LiveScreen> {
           .eq('tier', talentTier).maybeSingle());
       final talentDesign = talentDesignRaw is Map
           ? Map<String, dynamic>.from(talentDesignRaw) : <String, dynamic>{};
-      final wealthBadgePalette = RegExp(r'#[0-9a-fA-F]{6}')
-          .allMatches((levelDesign['badge_gradient'] ?? '').toString())
-          .map((m) => m.group(0)!).join(',');
-      final wealthBadgeBorder = (levelDesign['badge_border'] ?? '').toString();
+      const wealthBadgePalette = '';
+      const wealthBadgeBorder = '';
       if (!mounted) return;
       setState(() {
         _chatBadges[senderId] = badge;
@@ -2047,6 +2041,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _chatColorHex[senderId] = chatColor;
         _chatFrameMedia[senderId] = frameMedia;
         _chatLevels[senderId] = level;
+        _chatLevelBadgeImages[senderId] = levelBadgeImage;
         if (levelRibbon.isNotEmpty) _chatColorHex[senderId] = levelRibbon;
         if (username.isNotEmpty) _chatNames[senderId] = username;
         if (avatar.startsWith('http')) _chatAvatars[senderId] = avatar;
@@ -2056,6 +2051,7 @@ class _LiveScreenState extends State<LiveScreen> {
             item['tier'] = tier;
             item['chatColor'] = chatColor;
             item['frameMedia'] = frameMedia;
+            item['wealthBadgeImage'] = levelBadgeImage;
             if (levelRibbon.isNotEmpty) item['levelRibbon'] = levelRibbon;
             item['chatRibbonBorder'] = levelRibbonBorder;
             item['chatRibbonShadow'] = levelRibbonShadow;
@@ -2077,6 +2073,24 @@ class _LiveScreenState extends State<LiveScreen> {
       _chatBadges[senderId] = 'NONE';
       _chatLevels[senderId] = 1;
     }
+  }
+
+  String _userLevelBadgeUrl(int level) {
+    const files = <String>[
+      'badge_lv_1_10_sword_bronze.jpeg.png',
+      'badge_lv_11_20_sword_gold.jpeg.png',
+      'badge_lv_21_30_shield_sky.jpeg.png',
+      'badge_lv_31_40_shield_emerald.jpeg.png',
+      'badge_lv_41_50_halberd_crimson.jpeg.png',
+      'badge_lv_51_60_wings_violet.jpeg.png',
+      'badge_lv_61_70_scepter_amber.jpeg.png',
+      'badge_lv_71_80_eagle_sapphire.jpeg.png',
+      'badge_lv_81_90_dragon_obsidian.jpeg.png',
+      'badge_lv_91_100_phoenix_prism.jpeg.png',
+    ];
+    final band = ((level.clamp(1, 100) - 1) ~/ 10).clamp(0, 9).toInt();
+    return _supabase.storage.from('zoonl-live-cosmetics')
+        .getPublicUrl('User level/${files[band]}');
   }
 
   List<Color> _chatRibbonColors(int level) {
@@ -2247,13 +2261,21 @@ class _LiveScreenState extends State<LiveScreen> {
                         ),
                         child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .4)),
                       ),
-                    _chatLevelSticker(
-                      prefix: 'W',
-                      level: level,
-                      colors: wealthBadgeColors.isEmpty ? colors : wealthBadgeColors,
-                      rim: wealthRim,
-                      marker: Icons.workspace_premium_rounded,
-                    ),
+                    if ((item['wealthBadgeImage'] ?? '').startsWith('http'))
+                      Tooltip(
+                        message: 'USER LEVEL $level',
+                        child: Image.network(
+                          item['wealthBadgeImage']!,
+                          width: 25,
+                          height: 25,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, __, ___) => Text('W$level',
+                            style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
+                        ),
+                      )
+                    else
+                      Text('W$level', style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
                     _chatLevelSticker(
                       prefix: 'T',
                       level: talentLevel,
