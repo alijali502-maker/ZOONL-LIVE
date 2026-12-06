@@ -561,10 +561,41 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     );
   }
 
+  String _userLevelBadgeUrl(int level) {
+    final groupStart = (((level.clamp(1, 100) - 1) ~/ 10) * 10) + 1;
+    const files = <int, String>{
+      1: 'badge_lv_1_10_sword_bronze.jpeg.png',
+      11: 'badge_lv_11_20_sword_gold.jpeg.png',
+      21: 'badge_lv_21_30_shield_sky.jpeg.png',
+      31: 'badge_lv_31_40_shield_emerald.jpeg.png',
+      41: 'badge_lv_41_50_halberd_crimson.jpeg.png',
+      51: 'badge_lv_51_60_wings_violet.jpeg.png',
+      61: 'badge_lv_61_70_scepter_amber.jpeg.png',
+      71: 'badge_lv_71_80_eagle_sapphire.jpeg.png',
+      81: 'badge_lv_81_90_dragon_obsidian.jpeg.png',
+      91: 'badge_lv_91_100_phoenix_prism.jpeg.png',
+    };
+    final file = files[groupStart];
+    if (file == null) return '';
+    return 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/$file';
+  }
+
+  List<Color> _userLevelGradientColors(dynamic raw, Color fallback) {
+    final matches = RegExp(r'#[0-9a-fA-F]{6}').allMatches(raw?.toString() ?? '');
+    final colors = matches
+        .map((match) => _colorFromHex(match.group(0), fallback))
+        .toList();
+    if (colors.length >= 3) return [colors.first, colors[1], colors.last];
+    if (colors.length == 2) return colors;
+    return [fallback.withValues(alpha: .9), fallback.withValues(alpha: .35)];
+  }
+
   Widget _userLevelCard({required int userLevel}) {
     final safeLvl = userLevel.clamp(1, 100);
-    final badgeColor = _colorForUserLevel(safeLvl);
     final dbRow = _userLevelRow(safeLvl);
+    final badgeColor = _colorFromHex(dbRow?['badge_border'], _colorForUserLevel(safeLvl));
+    final badgeColors = _userLevelGradientColors(dbRow?['badge_gradient'], badgeColor);
+    final badgeUrl = _userLevelBadgeUrl(safeLvl);
     final title = dbRow == null
         ? 'Supabase User Level 1–100'
         : (dbRow['title'] ?? dbRow['tier_name'] ?? 'Supabase User Level 1–100').toString();
@@ -579,27 +610,38 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                width: 58,
+                height: 58,
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [badgeColor.withValues(alpha: .95), badgeColor.withValues(alpha: .42)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: badgeColors,
                   ),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.white.withValues(alpha: .75), width: 1.2),
+                  border: Border.all(color: badgeColor, width: 1.4),
                   boxShadow: [
-                    BoxShadow(color: badgeColor.withValues(alpha: .42), blurRadius: 12, offset: const Offset(0, 4)),
-                  ],
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 17),
-                    const SizedBox(width: 5),
-                    Text(
-                      'USER LV.$safeLvl',
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
+                    BoxShadow(
+                      color: badgeColor.withValues(alpha: .35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
                     ),
                   ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: badgeUrl.isEmpty
+                      ? const Icon(Icons.broken_image_outlined, color: Colors.white)
+                      : Image.network(
+                          badgeUrl,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, __, ___) => const Icon(
+                            Icons.broken_image_outlined,
+                            color: Colors.white,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(width: 12),
