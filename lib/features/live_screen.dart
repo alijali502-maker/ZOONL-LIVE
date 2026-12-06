@@ -1998,7 +1998,7 @@ class _LiveScreenState extends State<LiveScreen> {
         safe(_supabase.from('user_public_profiles')
             .select('username').eq('user_id', senderId).maybeSingle()),
         safe(_supabase.from('profiles')
-            .select('display_name,avatar_url').eq('id', senderId).maybeSingle()),
+            .select('display_name,avatar_url,talent_level').eq('id', senderId).maybeSingle()),
       ]);
       final rows = results[0] is List ? results[0] as List : const [];
       final badge = rows.isNotEmpty && rows.first is Map
@@ -2012,7 +2012,7 @@ class _LiveScreenState extends State<LiveScreen> {
       final frameMedia = (style['frame_media_url'] ?? '').toString();
       final level = ((results[2] as num?)?.toInt() ?? 1).clamp(1, 100).toInt();
       final levelDesignRaw = await safe(_supabase.from('wealth_levels')
-          .select('chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,badge_gradient')
+          .select('chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,badge_gradient,badge_border,motif')
           .eq('level', level).maybeSingle());
       final levelDesign = levelDesignRaw is Map
           ? Map<String, dynamic>.from(levelDesignRaw) : <String, dynamic>{};
@@ -2027,6 +2027,19 @@ class _LiveScreenState extends State<LiveScreen> {
       final profileName = privateProfile?['display_name']?.toString().trim() ?? '';
       final username = profileName.isNotEmpty ? profileName : publicName;
       final avatar = privateProfile?['avatar_url']?.toString().trim() ?? '';
+      final talentLevel = ((privateProfile?['talent_level'] as num?)?.toInt() ?? 1).clamp(1, 50).toInt();
+      final talentLevelRaw = await safe(_supabase.from('talent_levels')
+          .select('tier').eq('level', talentLevel).maybeSingle());
+      final talentTier = ((talentLevelRaw is Map ? talentLevelRaw['tier'] : null) as num?)?.toInt() ?? 1;
+      final talentDesignRaw = await safe(_supabase.from('talent_tiers')
+          .select('name,shape,gradient_from,gradient_to,rim_color')
+          .eq('tier', talentTier).maybeSingle());
+      final talentDesign = talentDesignRaw is Map
+          ? Map<String, dynamic>.from(talentDesignRaw) : <String, dynamic>{};
+      final wealthBadgePalette = RegExp(r'#[0-9a-fA-F]{6}')
+          .allMatches((levelDesign['badge_gradient'] ?? '').toString())
+          .map((m) => m.group(0)!).join(',');
+      final wealthBadgeBorder = (levelDesign['badge_border'] ?? '').toString();
       if (!mounted) return;
       setState(() {
         _chatBadges[senderId] = badge;
@@ -2046,6 +2059,14 @@ class _LiveScreenState extends State<LiveScreen> {
             if (levelRibbon.isNotEmpty) item['levelRibbon'] = levelRibbon;
             item['chatRibbonBorder'] = levelRibbonBorder;
             item['chatRibbonShadow'] = levelRibbonShadow;
+            item['wealthBadgePalette'] = wealthBadgePalette;
+            item['wealthBadgeBorder'] = wealthBadgeBorder;
+            item['talentLevel'] = '$talentLevel';
+            item['talentName'] = (talentDesign['name'] ?? 'Talent').toString();
+            item['talentShape'] = (talentDesign['shape'] ?? 'heart').toString();
+            item['talentFrom'] = (talentDesign['gradient_from'] ?? '#FB7185').toString();
+            item['talentTo'] = (talentDesign['gradient_to'] ?? '#E11D48').toString();
+            item['talentRim'] = (talentDesign['rim_color'] ?? '#FDE047').toString();
             item['level'] = '$level';
             if (username.isNotEmpty) item['name'] = username;
             if (avatar.startsWith('http')) item['avatar'] = avatar;
@@ -2063,11 +2084,65 @@ class _LiveScreenState extends State<LiveScreen> {
     return const [Color(0xFF6B6280), Color(0xFF51465A), Color(0xFF332B3D)];
   }
 
+  IconData _chatTalentShapeIcon(String shape) {
+    switch (shape.toLowerCase()) {
+      case 'diamond': return Icons.diamond_rounded;
+      case 'crown': return Icons.workspace_premium_rounded;
+      case 'heart': return Icons.favorite_rounded;
+      default: return Icons.stars_rounded;
+    }
+  }
+
+  Widget _chatLevelSticker({
+    required String prefix,
+    required int level,
+    required List<Color> colors,
+    required Color rim,
+    required IconData marker,
+  }) {
+    final first = colors.isNotEmpty ? colors.first : const Color(0xFF6B6280);
+    final second = colors.length > 1 ? colors[1] : first;
+    final third = colors.length > 2 ? colors.last : second;
+    return Container(
+      height: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [first, second, third]),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: rim, width: .65),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(marker, size: 8, color: Colors.white),
+        const SizedBox(width: 2),
+        Text('$prefix$level', style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900,
+            shadows: [Shadow(color: Colors.black54, blurRadius: 2)])),
+      ]),
+    );
+  }
+
   Widget _buildChatLine(Map<String, String> item) {
     final tier = item['tier'] ?? 'NONE';
     final badge = tier == 'VIP' || tier == 'SVIP' || tier == 'VVIP'
         ? tier : (item['badge'] ?? 'NONE');
     final level = int.tryParse(item['level'] ?? '') ?? 1;
+    final talentLevel = int.tryParse(item['talentLevel'] ?? '') ?? 1;
+    final wealthBadgeColors = <Color>[];
+    for (final raw in (item['wealthBadgePalette'] ?? '').split(',')) {
+      final hex = raw.trim().replaceFirst('#', '');
+      final value = int.tryParse(hex, radix: 16);
+      if (value != null) wealthBadgeColors.add(Color(0xFF000000 | value));
+    }
+    final talentFromValue = int.tryParse((item['talentFrom'] ?? '#FB7185').replaceFirst('#', ''), radix: 16);
+    final talentToValue = int.tryParse((item['talentTo'] ?? '#E11D48').replaceFirst('#', ''), radix: 16);
+    final talentRimValue = int.tryParse((item['talentRim'] ?? '#FDE047').replaceFirst('#', ''), radix: 16);
+    final talentColors = [
+      Color(0xFF000000 | (talentFromValue ?? 0xFF7185)),
+      Color(0xFF000000 | (talentToValue ?? 0xFFE11D48)),
+    ];
+    final talentRim = Color(0xFF000000 | (talentRimValue ?? 0xFFFDE047));
+    final wealthRimHex = (item['wealthBadgeBorder'] ?? '').replaceFirst('#', '');
+    final wealthRimValue = int.tryParse(wealthRimHex, radix: 16);
+    final wealthRim = wealthRimValue == null ? colors[0] : Color(0xFF000000 | wealthRimValue);
     final rawPalette = ((item['levelRibbon']?.isNotEmpty == true)
         ? item['levelRibbon']! : (item['chatColor'] ?? '')).split(',');
     final customColors = <Color>[];
@@ -2170,14 +2245,19 @@ class _LiveScreenState extends State<LiveScreen> {
                         ),
                         child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .4)),
                       ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [colors[0], colors[1]]),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: Colors.white.withOpacity(.65), width: .5),
-                      ),
-                      child: Text('LV $level', style: const TextStyle(color: Color(0xFF101018), fontSize: 7, fontWeight: FontWeight.w900)),
+                    _chatLevelSticker(
+                      prefix: 'W',
+                      level: level,
+                      colors: wealthBadgeColors.isEmpty ? colors : wealthBadgeColors,
+                      rim: wealthRim,
+                      marker: Icons.workspace_premium_rounded,
+                    ),
+                    _chatLevelSticker(
+                      prefix: 'T',
+                      level: talentLevel,
+                      colors: talentColors,
+                      rim: talentRim,
+                      marker: _chatTalentShapeIcon(item['talentShape'] ?? 'heart'),
                     ),
                   ],
                 ),
