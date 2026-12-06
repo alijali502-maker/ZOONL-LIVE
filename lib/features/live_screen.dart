@@ -2140,12 +2140,6 @@ class _LiveScreenState extends State<LiveScreen> {
         ? tier : (item['badge'] ?? 'NONE');
     final level = int.tryParse(item['level'] ?? '') ?? 1;
     final talentLevel = int.tryParse(item['talentLevel'] ?? '') ?? 1;
-    final wealthBadgeColors = <Color>[];
-    for (final raw in (item['wealthBadgePalette'] ?? '').split(',')) {
-      final hex = raw.trim().replaceFirst('#', '');
-      final value = int.tryParse(hex, radix: 16);
-      if (value != null) wealthBadgeColors.add(Color(0xFF000000 | value));
-    }
     final talentFromValue = int.tryParse((item['talentFrom'] ?? '#FB7185').replaceFirst('#', ''), radix: 16);
     final talentToValue = int.tryParse((item['talentTo'] ?? '#E11D48').replaceFirst('#', ''), radix: 16);
     final talentRimValue = int.tryParse((item['talentRim'] ?? '#FDE047').replaceFirst('#', ''), radix: 16);
@@ -2154,9 +2148,6 @@ class _LiveScreenState extends State<LiveScreen> {
       Color(0xFF000000 | (talentToValue ?? 0x00E11D48)),
     ];
     final talentRim = Color(0xFF000000 | (talentRimValue ?? 0x00FDE047));
-    final wealthRimHex = (item['wealthBadgeBorder'] ?? '').replaceFirst('#', '');
-    final wealthRimValue = int.tryParse(wealthRimHex, radix: 16);
-    final wealthRim = wealthRimValue == null ? const Color(0xFF6B6280) : Color(0xFF000000 | wealthRimValue);
     final rawPalette = ((item['levelRibbon']?.isNotEmpty == true)
         ? item['levelRibbon']! : (item['chatColor'] ?? '')).split(',');
     final customColors = <Color>[];
