@@ -625,43 +625,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     return Color(int.parse(match.group(0)!.substring(1), radix: 16) | 0xFF000000);
   }
 
-  List<Color> _levelBadgeColors(Map<String, dynamic> row) {
-    final matches = RegExp(r'#[0-9A-Fa-f]{6}')
-        .allMatches(row['badge_gradient']?.toString() ?? '')
-        .map((match) => Color(int.parse(match.group(0)!.substring(1), radix: 16) | 0xFF000000))
-        .toList();
-    if (matches.isEmpty) {
-      return const [Color(0xFFD8C6EB), Color(0xFFB69ACF), Color(0xFFE8D4AE)];
-    }
-    if (matches.length == 1) return [matches.first, matches.first];
-    return [matches.first, matches[matches.length ~/ 2], matches.last];
-  }
-
-  IconData _talentShapeIcon(String shape) {
-    switch (shape.toLowerCase()) {
-      case 'diamond': return Icons.diamond_rounded;
-      case 'crown': return Icons.workspace_premium_rounded;
-      case 'heart': return Icons.favorite_rounded;
-      default: return Icons.workspace_premium_rounded;
-    }
-  }
-
-  IconData _wealthMotifIcon(String motif) {
-    switch (motif.toLowerCase()) {
-      case 'lion':
-      case 'tiger':
-        return Icons.pets_rounded;
-      case 'floral':
-        return Icons.local_florist_rounded;
-      case 'orbit':
-        return Icons.blur_circular_rounded;
-      case 'crown':
-        return Icons.workspace_premium_rounded;
-      default:
-        return Icons.stars_rounded;
-    }
-  }
-
   Widget _levelSticker({
     required String label,
     required dynamic level,
@@ -817,7 +780,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             )),
             if (label == 'USER LEVEL') ...[
               const SizedBox(height: 3),
-              const Text('Coins sent: ${_formatLevelExp(exp)}',
+              Text('Coins sent: ${_formatLevelExp(exp)}',
                 style: TextStyle(color: Color(0xFF9A6B36), fontSize: 9, fontWeight: FontWeight.w700)),
             ],
           ],
