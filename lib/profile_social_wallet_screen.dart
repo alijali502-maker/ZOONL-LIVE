@@ -689,6 +689,12 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final height = compact ? 23.0 : 26.0;
     if (threeD) {
       final badgeSize = compact ? 34.0 : 40.0;
+      final levelText = level is num
+          ? level.toInt().toString().padLeft(2, '0')
+          : level.toString();
+      // Receiver emblem stays clean: only the 3D diamond/crown symbol is inside the medallion.
+      // The level number sits on its own visible ribbon plate, colored from Supabase tier values.
+      final emblemShape = shape.toLowerCase() == 'heart' ? 'diamond' : shape.toLowerCase();
       return Tooltip(
         message: label,
         child: SizedBox(
@@ -701,39 +707,44 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 height: badgeSize,
                 child: CustomPaint(
                   painter: _ThreeDRewardPainter(
-                    shape: shape,
+                    shape: emblemShape,
                     from: base,
                     to: middle,
                     rim: rim,
                   ),
                 ),
               ),
-              const SizedBox(width: 3),
+              const SizedBox(width: 1),
               Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: compact ? 5 : 7,
-                  vertical: compact ? 3 : 4,
-                ),
-                decoration: BoxDecoration(
+                width: compact ? 58 : 68,
+                height: compact ? 20 : 23,
+                alignment: Alignment.center,
+                decoration: ShapeDecoration(
+                  shape: BeveledRectangleBorder(
+                    borderRadius: BorderRadius.circular(5),
+                    side: BorderSide(color: rim, width: 1.15),
+                  ),
                   gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
                     colors: [base, middle, accent],
                   ),
-                  borderRadius: BorderRadius.circular(7),
-                  border: Border.all(color: rim, width: 1.1),
-                  boxShadow: [
+                  shadows: [
                     BoxShadow(
-                      color: rim.withOpacity(.22),
+                      color: rim.withOpacity(.28),
                       blurRadius: 5,
                       offset: const Offset(0, 1),
                     ),
                   ],
                 ),
                 child: Text(
-                  'LV $level',
+                  'LV $levelText',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: compact ? 8 : 9,
                     fontWeight: FontWeight.w900,
+                    letterSpacing: .35,
                     shadows: const [
                       Shadow(color: Colors.black54, blurRadius: 2),
                     ],
