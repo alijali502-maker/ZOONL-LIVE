@@ -561,6 +561,24 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     ));
   }
 
+  Color _levelHexColor(dynamic value, Color fallback) {
+    final match = RegExp(r'#[0-9A-Fa-f]{6}').firstMatch(value?.toString() ?? '');
+    if (match == null) return fallback;
+    return Color(int.parse(match.group(0)!.substring(1), radix: 16) | 0xFF000000);
+  }
+
+  List<Color> _levelBadgeColors(Map<String, dynamic> row) {
+    final matches = RegExp(r'#[0-9A-Fa-f]{6}')
+        .allMatches(row['badge_gradient']?.toString() ?? '')
+        .map((match) => Color(int.parse(match.group(0)!.substring(1), radix: 16) | 0xFF000000))
+        .toList();
+    if (matches.isEmpty) {
+      return const [Color(0xFFD8C6EB), Color(0xFFB69ACF), Color(0xFFE8D4AE)];
+    }
+    if (matches.length == 1) return [matches.first, matches.first];
+    return [matches.first, matches[matches.length ~/ 2], matches.last];
+  }
+
   void _openLevelDetails() {
     final currentLevel = ((profile['user_level'] as num?)?.toInt() ?? 1).clamp(1, 100);
     final currentExp = (profile['wealth_exp'] as num?)?.toInt() ?? 0;
@@ -600,22 +618,50 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                       final level = (row['level'] as num?)?.toInt() ?? 0;
                       final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
                       final title = (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
+                      final tierName = (row['tier_name'] ?? 'User Level').toString();
                       final active = level == currentLevel;
-                      final accent = active ? const Color(0xFFD8C6EB) : const Color(0xFFF4DCE7);
+                      final milestone = row['is_milestone'] == true;
+                      final badgeColors = _levelBadgeColors(row);
+                      final badgeBorder = _levelHexColor(row['badge_border'], const Color(0xFFE8D4AE));
                       return Container(
-                        margin: const EdgeInsets.only(bottom: 5),
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                        decoration: BoxDecoration(color: active ? const Color(0xFFECE3F5) : const Color(0xFFFFFFFF), borderRadius: BorderRadius.circular(11), border: Border.all(color: active ? accent : ZoonlTheme.border, width: active ? 1.4 : .8)),
+                        margin: const EdgeInsets.only(bottom: 7),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: active ? const Color(0xFFECE3F5) : const Color(0xFFFFFFFF),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: active ? const Color(0xFFB69ACF) : ZoonlTheme.border, width: active ? 1.5 : .8),
+                        ),
                         child: Row(children: [
-                          Container(width: 29, height: 25, alignment: Alignment.center, decoration: BoxDecoration(color: accent.withOpacity(.16), borderRadius: BorderRadius.circular(7), border: Border.all(color: accent.withOpacity(.8))), child: Text('$level', style: TextStyle(color: const Color(0xFF51465A), fontSize: 11, fontWeight: FontWeight.w900))),
-                          const SizedBox(width: 9),
+                          Container(
+                            width: 42, height: 42,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft, end: Alignment.bottomRight,
+                                colors: badgeColors,
+                              ),
+                              border: Border.all(color: badgeBorder, width: milestone ? 2.6 : 1.8),
+                              boxShadow: [BoxShadow(color: badgeColors.last.withOpacity(.22), blurRadius: milestone ? 9 : 5, spreadRadius: 1)],
+                            ),
+                            child: Stack(alignment: Alignment.center, children: [
+                              Text('$level', style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, shadows: [Shadow(color: Colors.black45, blurRadius: 2)])),
+                              if (milestone) const Positioned(right: -1, top: -2, child: Icon(Icons.star_rounded, color: Color(0xFFFFF3C4), size: 13)),
+                            ]),
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                             Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 11, fontWeight: FontWeight.w800)),
-                            Text('${row['tier_name'] ?? 'User Level'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9)),
+                            const SizedBox(height: 2),
+                            Text(tierName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9)),
+                            if (milestone) const Text('MILESTONE BADGE', style: TextStyle(color: Color(0xFF9A7A48), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5)),
                           ])),
-                          const SizedBox(width: 8),
-                          Text('$requiredExp EXP', style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700)),
-                          if (active) ...[const SizedBox(width: 5), const Icon(Icons.check_circle_rounded, color: Color(0xFFB69ACF), size: 15)],
+                          const SizedBox(width: 7),
+                          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            Text('$requiredExp', style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 10, fontWeight: FontWeight.w800)),
+                            const Text('EXP REQUIRED', style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 7, fontWeight: FontWeight.w700)),
+                            if (active) const Icon(Icons.check_circle_rounded, color: Color(0xFF9A7AC1), size: 15),
+                          ]),
                         ]),
                       );
                     },
