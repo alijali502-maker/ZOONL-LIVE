@@ -164,57 +164,18 @@ class _ReceiverRoundLevelScreenState extends State<ReceiverRoundLevelScreen> {
     final from = _hexColor(tier['gradient_from'], fallback: _crimson);
     final to = _hexColor(tier['gradient_to'], fallback: _deepCrimson);
     final rim = _hexColor(tier['rim_color'], fallback: const Color(0xFFFFD76A));
-    final icon = _shapeIcon((tier['shape'] ?? 'crown').toString());
+    final shape = (tier['shape'] ?? 'crown').toString().toLowerCase();
 
-    return Container(
+    return SizedBox(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [from, to, to.withValues(alpha: .94)],
+      child: CustomPaint(
+        painter: _ThreeDRewardPainter(
+          shape: shape,
+          from: from,
+          to: to,
+          rim: rim,
         ),
-        border: Border.all(color: rim, width: 2.5),
-        boxShadow: [
-          BoxShadow(
-            color: to.withValues(alpha: .42),
-            blurRadius: 13,
-            spreadRadius: 1,
-            offset: const Offset(0, 5),
-          ),
-          const BoxShadow(
-            color: Color(0x88FFFFFF),
-            blurRadius: 3,
-            offset: Offset(-2, -2),
-          ),
-        ],
-      ),
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(
-            top: size * .12,
-            left: size * .18,
-            child: Container(
-              width: size * .35,
-              height: size * .13,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: .34),
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-          ),
-          Icon(
-            icon,
-            size: size * .54,
-            color: Colors.white,
-            shadows: const [
-              Shadow(color: Color(0x99000000), blurRadius: 5, offset: Offset(1, 3)),
-            ],
-          ),
-        ],
       ),
     );
   }
@@ -619,3 +580,138 @@ class _SunsetPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _SunsetPainter oldDelegate) => false;
 }
+
+
+class _ThreeDRewardPainter extends CustomPainter {
+  const _ThreeDRewardPainter({
+    required this.shape,
+    required this.from,
+    required this.to,
+    required this.rim,
+  });
+
+  final String shape;
+  final Color from;
+  final Color to;
+  final Color rim;
+
+  Path _symbolPath(String kind) {
+    if (kind == 'heart') {
+      return Path()
+        ..moveTo(50, 82)
+        ..cubicTo(42, 75, 12, 53, 12, 31)
+        ..cubicTo(12, 8, 40, 5, 50, 25)
+        ..cubicTo(60, 5, 88, 8, 88, 31)
+        ..cubicTo(88, 53, 58, 75, 50, 82)
+        ..close();
+    }
+    if (kind == 'diamond') {
+      return Path()
+        ..moveTo(50, 5)
+        ..lineTo(88, 35)
+        ..lineTo(50, 91)
+        ..lineTo(12, 35)
+        ..close();
+    }
+    return Path()
+      ..moveTo(9, 28)
+      ..lineTo(27, 43)
+      ..lineTo(39, 13)
+      ..lineTo(51, 42)
+      ..lineTo(68, 10)
+      ..lineTo(75, 43)
+      ..lineTo(92, 27)
+      ..lineTo(84, 78)
+      ..lineTo(17, 78)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 100;
+    canvas.save();
+    canvas.scale(scale, scale);
+
+    const center = Offset(50, 50);
+    canvas.drawCircle(center.translate(0, 3), 47, Paint()
+      ..color = const Color(0x77000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    canvas.drawCircle(center, 46, Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFFFFF), Color(0xFFFFDFA0), Color(0xFF8A4B22)],
+      ).createShader(const Rect.fromLTWH(4, 4, 92, 92)));
+    canvas.drawCircle(center, 40, Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [from.withValues(alpha: .98), to, to.withValues(alpha: .88)],
+      ).createShader(const Rect.fromLTWH(10, 10, 80, 80)));
+    canvas.drawCircle(center, 36, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = rim.withValues(alpha: .9));
+
+    final symbol = _symbolPath(shape);
+    final matrix = Matrix4.identity()
+      ..translate(12.0, 9.0)
+      ..scale(.76, .76);
+    final path = symbol.transform(matrix.storage);
+
+    canvas.drawPath(path.shift(const Offset(0, 7)), Paint()
+      ..color = const Color(0xFF28131D));
+    canvas.drawPath(path, Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          const Color(0xFFFFFFFF),
+          from.withValues(alpha: .98),
+          to,
+          Color.lerp(to, Colors.black, .30)!,
+        ],
+        stops: const [0, .24, .68, 1],
+      ).createShader(path.getBounds()));
+    canvas.drawPath(path, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeJoin = StrokeJoin.round
+      ..color = rim);
+
+    canvas.save();
+    canvas.clipPath(path);
+    final bounds = path.getBounds();
+    final facet = Path()
+      ..moveTo(bounds.left, bounds.top + bounds.height * .35)
+      ..lineTo(bounds.center.dx, bounds.top)
+      ..lineTo(bounds.center.dx - 2, bounds.center.dy)
+      ..close();
+    canvas.drawPath(facet, Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0x22FFFFFF)],
+      ).createShader(bounds));
+    final lowerFacet = Path()
+      ..moveTo(bounds.center.dx, bounds.center.dy)
+      ..lineTo(bounds.right, bounds.top + bounds.height * .34)
+      ..lineTo(bounds.center.dx, bounds.bottom)
+      ..close();
+    canvas.drawPath(lowerFacet, Paint()
+      ..color = Colors.white.withValues(alpha: .17));
+    canvas.restore();
+
+    canvas.drawCircle(const Offset(29, 23), 3.2, Paint()
+      ..color = Colors.white.withValues(alpha: .9));
+    canvas.drawCircle(const Offset(34, 19), 1.3, Paint()
+      ..color = Colors.white.withValues(alpha: .8));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _ThreeDRewardPainter oldDelegate) =>
+      shape != oldDelegate.shape ||
+      from != oldDelegate.from ||
+      to != oldDelegate.to ||
+      rim != oldDelegate.rim;
+}
+
