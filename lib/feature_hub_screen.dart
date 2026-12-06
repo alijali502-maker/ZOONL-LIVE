@@ -772,7 +772,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                             ],
                             const SizedBox(height: 4),
                             Text(
-                              'User ID: ${publicId.isEmpty ? 'Not assigned' : publicId}  •  User Lv.$userLevel  •  Round Lv.$talentLevel',
+                              'User ID: ${publicId.isEmpty ? 'Not assigned' : publicId}  •  User Lv.$userLevel',
                               style: const TextStyle(color: _muted, fontSize: 11),
                             ),
                           ],
