@@ -2084,7 +2084,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final borderHex = borderMatch?.group(0)?.substring(1);
     final borderValue = borderHex == null ? null : int.tryParse(borderHex, radix: 16);
     final ribbonBorder = borderValue == null ? colors[0] : Color(0xFF000000 | borderValue);
-    final shadowMatch = RegExp(r'rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([0-9.]+))?\\s*\\)').firstMatch(item['chatRibbonShadow'] ?? '');
+    final shadowMatch = RegExp(r'rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)').firstMatch(item['chatRibbonShadow'] ?? '');
     final shadowColor = shadowMatch == null
         ? colors[1].withOpacity(.18)
         : Color.fromRGBO(
