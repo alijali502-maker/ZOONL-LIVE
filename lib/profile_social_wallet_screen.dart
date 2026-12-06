@@ -470,6 +470,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 ],
                 rim: _levelHexColor(talentTierData['rim_color'], const Color(0xFFFDE047)),
                 marker: _talentShapeIcon(talentTierData['shape']?.toString() ?? 'heart'),
+                threeD: true,
+                shape: (talentTierData['shape'] ?? 'heart').toString(),
               ),
               if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
@@ -677,12 +679,72 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     required Color rim,
     required IconData marker,
     bool compact = false,
+    bool threeD = false,
+    String shape = 'crown',
   }) {
     final base = colors.isNotEmpty ? colors.first : const Color(0xFF8B78B8);
     final middle = colors.length > 1 ? colors[1] : base;
     final accent = colors.length > 2 ? colors.last : middle;
     final width = compact ? 68.0 : 76.0;
     final height = compact ? 23.0 : 26.0;
+    if (threeD) {
+      final badgeSize = compact ? 34.0 : 40.0;
+      return Tooltip(
+        message: label,
+        child: SizedBox(
+          height: badgeSize,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                width: badgeSize,
+                height: badgeSize,
+                child: CustomPaint(
+                  painter: _ThreeDRewardPainter(
+                    shape: shape,
+                    from: base,
+                    to: middle,
+                    rim: rim,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 3),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: compact ? 5 : 7,
+                  vertical: compact ? 3 : 4,
+                ),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [base, middle, accent],
+                  ),
+                  borderRadius: BorderRadius.circular(7),
+                  border: Border.all(color: rim, width: 1.1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: rim.withOpacity(.22),
+                      blurRadius: 5,
+                      offset: const Offset(0, 1),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  'LV $level',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: compact ? 8 : 9,
+                    fontWeight: FontWeight.w900,
+                    shadows: const [
+                      Shadow(color: Colors.black54, blurRadius: 2),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Tooltip(
       message: label,
       child: Container(
@@ -908,7 +970,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                         decoration: BoxDecoration(color: active ? const Color(0xFFF4DCE7) : Colors.white, borderRadius: BorderRadius.circular(11), border: Border.all(color: active ? rim : ZoonlTheme.border, width: active ? 1.5 : .8)),
                         child: Row(children: [
-                          _levelSticker(label: (design['name'] ?? 'Talent').toString(), level: level, colors: [from, to], rim: rim, marker: _talentShapeIcon(shape), compact: true),
+                          _levelSticker(label: (design['name'] ?? 'Talent').toString(), level: level, colors: [from, to], rim: rim, marker: _talentShapeIcon(shape), compact: true, threeD: true, shape: shape),
                           const SizedBox(width: 8),
                           Expanded(child: Text('Tier $tier  •  $shape', style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700))),
                           Text('$requiredExp EXP', style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 9, fontWeight: FontWeight.w800)),
@@ -1404,4 +1466,137 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
       ),
     );
   }
+}
+
+class _ThreeDRewardPainter extends CustomPainter {
+  const _ThreeDRewardPainter({
+    required this.shape,
+    required this.from,
+    required this.to,
+    required this.rim,
+  });
+
+  final String shape;
+  final Color from;
+  final Color to;
+  final Color rim;
+
+  Path _symbolPath(String kind) {
+    if (kind == 'heart') {
+      return Path()
+        ..moveTo(50, 82)
+        ..cubicTo(42, 75, 12, 53, 12, 31)
+        ..cubicTo(12, 8, 40, 5, 50, 25)
+        ..cubicTo(60, 5, 88, 8, 88, 31)
+        ..cubicTo(88, 53, 58, 75, 50, 82)
+        ..close();
+    }
+    if (kind == 'diamond') {
+      return Path()
+        ..moveTo(50, 5)
+        ..lineTo(88, 35)
+        ..lineTo(50, 91)
+        ..lineTo(12, 35)
+        ..close();
+    }
+    return Path()
+      ..moveTo(9, 28)
+      ..lineTo(27, 43)
+      ..lineTo(39, 13)
+      ..lineTo(51, 42)
+      ..lineTo(68, 10)
+      ..lineTo(75, 43)
+      ..lineTo(92, 27)
+      ..lineTo(84, 78)
+      ..lineTo(17, 78)
+      ..close();
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.width / 100;
+    canvas.save();
+    canvas.scale(scale, scale);
+
+    const center = Offset(50, 50);
+    canvas.drawCircle(center.translate(0, 3), 47, Paint()
+      ..color = const Color(0x77000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    canvas.drawCircle(center, 46, Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFFFFF), Color(0xFFFFDFA0), Color(0xFF8A4B22)],
+      ).createShader(const Rect.fromLTWH(4, 4, 92, 92)));
+    canvas.drawCircle(center, 40, Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [from.withValues(alpha: .98), to, to.withValues(alpha: .88)],
+      ).createShader(const Rect.fromLTWH(10, 10, 80, 80)));
+    canvas.drawCircle(center, 36, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = rim.withValues(alpha: .9));
+
+    final symbol = _symbolPath(shape);
+    final matrix = Matrix4.identity()
+      ..translate(12.0, 9.0)
+      ..scale(.76, .76);
+    final path = symbol.transform(matrix.storage);
+
+    canvas.drawPath(path.shift(const Offset(0, 7)), Paint()
+      ..color = const Color(0xFF28131D));
+    canvas.drawPath(path, Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          const Color(0xFFFFFFFF),
+          from.withValues(alpha: .98),
+          to,
+          Color.lerp(to, Colors.black, .30)!,
+        ],
+        stops: const [0, .24, .68, 1],
+      ).createShader(path.getBounds()));
+    canvas.drawPath(path, Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.2
+      ..strokeJoin = StrokeJoin.round
+      ..color = rim);
+
+    canvas.save();
+    canvas.clipPath(path);
+    final bounds = path.getBounds();
+    final facet = Path()
+      ..moveTo(bounds.left, bounds.top + bounds.height * .35)
+      ..lineTo(bounds.center.dx, bounds.top)
+      ..lineTo(bounds.center.dx - 2, bounds.center.dy)
+      ..close();
+    canvas.drawPath(facet, Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFFFFFFFF), Color(0x22FFFFFF)],
+      ).createShader(bounds));
+    final lowerFacet = Path()
+      ..moveTo(bounds.center.dx, bounds.center.dy)
+      ..lineTo(bounds.right, bounds.top + bounds.height * .34)
+      ..lineTo(bounds.center.dx, bounds.bottom)
+      ..close();
+    canvas.drawPath(lowerFacet, Paint()
+      ..color = Colors.white.withValues(alpha: .17));
+    canvas.restore();
+
+    canvas.drawCircle(const Offset(29, 23), 3.2, Paint()
+      ..color = Colors.white.withValues(alpha: .9));
+    canvas.drawCircle(const Offset(34, 19), 1.3, Paint()
+      ..color = Colors.white.withValues(alpha: .8));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _ThreeDRewardPainter oldDelegate) =>
+      shape != oldDelegate.shape ||
+      from != oldDelegate.from ||
+      to != oldDelegate.to ||
+      rim != oldDelegate.rim;
 }
