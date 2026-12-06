@@ -108,41 +108,47 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return ((_exp - _startExp) / span).clamp(0.0, 1.0).toDouble();
   }
 
-  String _badgeImageUrl(int level) {
-    final groupStart = (((level.clamp(1, 100) - 1) ~/ 10) * 10) + 1;
-    const files = <int, String>{
-      1: 'badge_lv_1_10_sword_bronze.jpeg.png',
-      11: 'badge_lv_11_20_sword_gold.jpeg.png',
-      21: 'badge_lv_21_30_shield_sky.jpeg.png',
-      31: 'badge_lv_31_40_shield_emerald.jpeg.png',
-      41: 'badge_lv_41_50_halberd_crimson.jpeg.png',
-      51: 'badge_lv_51_60_wings_violet.jpeg.png',
-      61: 'badge_lv_61_70_scepter_amber.jpeg.png',
-      71: 'badge_lv_71_80_eagle_sapphire.jpeg.png',
-      81: 'badge_lv_81_90_dragon_obsidian.jpeg.png',
-      91: 'badge_lv_91_100_phoenix_prism.jpeg.png',
-    };
-    final file = files[groupStart];
-    if (file == null) return '';
-    return 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/$file';
+  IconData _icon(Map<String, dynamic> row, int level) {
+    final hint = ((row['frame_name'] ?? '') + ' ' + (row['motif'] ?? '')).toString().toLowerCase();
+    if (hint.contains('dragon')) return Icons.whatshot_rounded;
+    if (hint.contains('wing') || hint.contains('angel')) return Icons.air_rounded;
+    if (hint.contains('lion') || hint.contains('tiger') || hint.contains('paw')) return Icons.pets_rounded;
+    if (hint.contains('rose') || hint.contains('floral') || hint.contains('lotus')) return Icons.local_florist_rounded;
+    if (level == 100) return Icons.diamond_rounded;
+    return Icons.workspace_premium_rounded;
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 72}) {
-    final url = _badgeImageUrl(level);
+    final accent = _hex(row['badge_border'], _gold);
+    final colors = _colors(row['badge_gradient'], accent);
     return SizedBox(
-      width: size,
-      height: size,
-      child: url.isEmpty
-          ? const Icon(Icons.broken_image_outlined, color: _muted)
-          : Image.network(
-              url,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.broken_image_outlined,
-                color: _muted,
-              ),
-            ),
+      width: size, height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        Transform.translate(
+          offset: Offset(0, size * .07),
+          child: Container(width: size * .88, height: size * .88,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black,
+              boxShadow: [BoxShadow(color: accent.withValues(alpha: .65), blurRadius: size * .22, spreadRadius: 1)])),
+        ),
+        Container(width: size * .92, height: size * .92,
+          decoration: BoxDecoration(shape: BoxShape.circle,
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Colors.white.withValues(alpha: .85), accent, const Color(0xFF111827)]),
+            boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 8, offset: Offset(0, 5))])),
+        Container(width: size * .76, height: size * .76,
+          decoration: BoxDecoration(shape: BoxShape.circle,
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+            border: Border.all(color: Colors.white.withValues(alpha: .8), width: 1.2))),
+        Container(width: size * .56, height: size * .56,
+          decoration: BoxDecoration(shape: BoxShape.circle,
+            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [Color(0x88FFFFFF), Color(0x22334155), Color(0xCC000000)]),
+            border: Border.all(color: Colors.white54)),
+          child: Icon(_icon(row, level), color: Colors.white, size: size * .32,
+            shadows: const [Shadow(color: Colors.black, blurRadius: 5, offset: Offset(1, 3))])),
+        Positioned(top: size * .05, right: size * .12,
+          child: Icon(Icons.auto_awesome, color: Colors.white, size: size * .15)),
+      ]),
     );
   }
 
@@ -210,7 +216,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
             borderRadius: const BorderRadius.only(topLeft: Radius.circular(13), topRight: Radius.circular(13), bottomRight: Radius.circular(13)),
             border: Border.all(color: accent), boxShadow: [BoxShadow(color: accent.withValues(alpha: .3), blurRadius: 13)]),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _emblem(row, _level, size: 34),
+            const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 17),
             const SizedBox(width: 6),
             Text('LV.' + _level.toString(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
             const SizedBox(width: 8),
