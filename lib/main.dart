@@ -2706,22 +2706,78 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     );
   }
 
-  Widget _buildRoundLevelProfileTile() {
+  Future<Map<String, dynamic>> _loadRoundLevelProfileData() async {
     final userId = Backend.currentUserId;
-    if (userId == null) return const SizedBox.shrink();
+    if (userId == null) return <String, dynamic>{};
 
-    return FutureBuilder<Map<String, dynamic>?>(
-      future: Backend.client
-          .from('profiles')
-          .select('talent_exp, talent_level')
-          .eq('id', userId)
-          .maybeSingle(),
+    final profile = await Backend.client
+        .from('profiles')
+        .select('talent_exp, talent_level')
+        .eq('id', userId)
+        .maybeSingle();
+    final roundLevel = (profile?['talent_level'] as num?)?.toInt() ?? 1;
+    final tier = await Backend.client
+        .from('talent_tiers')
+        .select('name, shape, pill_color, gradient_from, gradient_to, rim_color')
+        .lte('min_level', roundLevel)
+        .gte('max_level', roundLevel)
+        .maybeSingle();
+
+    return <String, dynamic>{
+      'profile': profile ?? <String, dynamic>{},
+      'tier': tier ?? <String, dynamic>{},
+    };
+  }
+
+  Color _roundLevelColor(dynamic raw, Color fallback) {
+    final value = raw?.toString().trim() ?? '';
+    if (!value.startsWith('#') || value.length != 7) return fallback;
+    try {
+      return Color(0xFF000000 | int.parse(value.substring(1), radix: 16));
+    } catch (_) {
+      return fallback;
+    }
+  }
+
+  IconData _roundLevelIcon(String shape) {
+    if (shape == 'heart') return Icons.favorite_rounded;
+    if (shape == 'diamond') return Icons.diamond_rounded;
+    return Icons.workspace_premium_rounded;
+  }
+
+  Widget _buildRoundLevelProfileTile() {
+    if (Backend.currentUserId == null) return const SizedBox.shrink();
+
+    return FutureBuilder<Map<String, dynamic>>(
+      future: _loadRoundLevelProfileData(),
       builder: (context, snapshot) {
-        final profile = snapshot.data ?? <String, dynamic>{};
+        final data = snapshot.data ?? <String, dynamic>{};
+        final profile = data['profile'] is Map
+            ? Map<String, dynamic>.from(data['profile'] as Map)
+            : <String, dynamic>{};
+        final tier = data['tier'] is Map
+            ? Map<String, dynamic>.from(data['tier'] as Map)
+            : <String, dynamic>{};
         final roundLevel =
             (profile['talent_level'] as num?)?.toInt() ?? 1;
         final roundExp =
             (profile['talent_exp'] as num?)?.toInt() ?? 0;
+        final gradientStart = _roundLevelColor(
+          tier['gradient_from'],
+          const Color(0xFFFB7185),
+        );
+        final gradientEnd = _roundLevelColor(
+          tier['gradient_to'],
+          const Color(0xFFE11D48),
+        );
+        final rim = _roundLevelColor(
+          tier['rim_color'],
+          const Color(0xFFFDE047),
+        );
+        final pill = _roundLevelColor(
+          tier['pill_color'],
+          const Color(0xFFC81E4E),
+        );
 
         return Container(
           margin: const EdgeInsets.only(top: 8),
@@ -2737,21 +2793,28 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
               height: 43,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFFFB7185), Color(0xFFE11D48)],
+                  colors: [gradientStart, gradientEnd],
                 ),
-                border: Border.all(color: const Color(0xFFFDE047), width: 2),
-                boxShadow: const [
+                border: Border.all(color: rim, width: 2),
+                boxShadow: [
                   BoxShadow(
-                    color: Color(0x66E11D48),
+                    color: pill.withValues(alpha: .36),
                     blurRadius: 9,
-                    offset: Offset(0, 3),
+                    offset: const Offset(0, 3),
                   ),
                 ],
               ),
-              child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 22),
+              child: Icon(
+                _roundLevelIcon((tier['shape'] ?? 'heart').toString()),
+                color: Colors.white,
+                size: 22,
+                shadows: const [
+                  Shadow(color: Color(0x88000000), blurRadius: 4, offset: Offset(1, 2)),
+                ],
+              ),
             ),
             title: const Text(
               'Receiver Round Level (1–50)',
