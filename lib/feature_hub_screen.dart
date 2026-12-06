@@ -87,441 +87,63 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     return _talentTiers[index];
   }
 
-  Color _colorForUserLevel(int level) {
-    final clamped = level.clamp(1, 100);
-    final idx = ((clamped - 1) ~/ 5) % _userLevelColors.length;
-    return _userLevelColors[idx];
+  String _userLevelBadgeUrl(int level) {
+    const files = <String>[
+      'badge_lv_1_10_sword_bronze.jpeg.png',
+      'badge_lv_11_20_sword_gold.jpeg.png',
+      'badge_lv_21_30_shield_sky.jpeg.png',
+      'badge_lv_31_40_shield_emerald.jpeg.png',
+      'badge_lv_41_50_halberd_crimson.jpeg.png',
+      'badge_lv_51_60_wings_violet.jpeg.png',
+      'badge_lv_61_70_scepter_amber.jpeg.png',
+      'badge_lv_71_80_eagle_sapphire.jpeg.png',
+      'badge_lv_81_90_dragon_obsidian.jpeg.png',
+      'badge_lv_91_100_phoenix_prism.jpeg.png',
+    ];
+    final band = ((level.clamp(1, 100) - 1) ~/ 10).clamp(0, 9).toInt();
+    return Backend.client.storage.from('zoonl-live-cosmetics')
+        .getPublicUrl('User level/${files[band]}');
   }
 
-  IconData _shapeIcon(String shape) {
-    if (shape == 'heart') return Icons.favorite;
-    if (shape == 'diamond') return Icons.diamond;
-    return Icons.workspace_premium;
-  }
-
-  int _requiredExpForTalentLevel(int level) {
-    final clamped = level.clamp(1, 50);
-    for (final row in _talentLevels) {
-      final lvl = (row['level'] as num?)?.toInt() ?? 0;
-      if (lvl == clamped) {
-        return (row['required_exp'] as num?)?.toInt() ?? 0;
-      }
+  String _formatUserLevelValue(int value) {
+    final digits = value.toString();
+    final out = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+      out.write(digits[i]);
     }
-    return 0;
-  }
-
-  Map<String, dynamic>? _userLevelRow(int level) {
-    final clamped = level.clamp(1, 100);
-    for (final row in _userLevels) {
-      final lvl = (row['level'] as num?)?.toInt() ?? 0;
-      if (lvl == clamped) return row;
-    }
-    return null;
-  }
-
-  Future<void> _loadDashboard() async {
-    if (!mounted) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-      _optionalNote = null;
-    });
-
-    try {
-      final userId = Backend.currentUserId;
-      if (userId == null) {
-        throw StateError('Login required.');
-      }
-
-      // ---- Core data: if this fails the dashboard cannot work ----
-      final profile = await Backend.client
-          .from('profiles')
-          .select('username, display_name, avatar_url, user_level, is_verified')
-          .eq('id', userId)
-          .maybeSingle();
-
-      final owner = await Backend.isZoonlOwner();
-      var registrationCount = 0;
-      if (owner) {
-        try {
-          final stats = await Backend.client.rpc('zoonl_country_registration_stats');
-          if (stats is List) {
-            for (final row in stats) {
-              final item = _map(row);
-              registrationCount += (item['user_count'] as num?)?.toInt() ?? 0;
-            }
-          }
-        } catch (_) {
-          // Registration totals are owner-only optional dashboard data.
-        }
-      }
-      var canSeeAdminPortal = owner;
-      String? officialAdminId;
-      String? officialAdminRole;
-      if (!owner) {
-        for (final permission in const [
-          'manage_users',
-          'manage_topups',
-          'review_hosts',
-          'send_notifications',
-          'view_reports',
-          'manage_rooms',
-        ]) {
-          try {
-            if (await Backend.isZoonlAdminAllowed(permission)) {
-              canSeeAdminPortal = true;
-            }
-          } catch (_) {}
-        }
-      }
-      try {
-        final adminRows = await Backend.client
-            .from('admin_roles')
-            .select('admin_role, official_admin_id')
-            .eq('user_id', userId)
-            .eq('is_active', true)
-            .order('created_at', ascending: false)
-            .limit(1);
-        if (adminRows is List && adminRows.isNotEmpty) {
-          final adminRow = _map(adminRows.first);
-          officialAdminRole = adminRow['admin_role']?.toString();
-          officialAdminId = adminRow['official_admin_id']?.toString();
-        }
-      } catch (_) {}
-
-      final roomsRaw = await Backend.client
-          .from('live_rooms')
-          .select('id, owner_id, room_name, room_type, viewer_count, is_private, is_locked')
-          .eq('is_live', true)
-          .eq('is_private', false)
-          .eq('is_locked', false)
-          .order('created_at', ascending: false)
-          .limit(30);
-
-      final roomsWithHosts = _rows(roomsRaw);
-      for (final room in roomsWithHosts) {
-        final ownerId = (room['owner_id'] ?? '').toString();
-        if (ownerId.isEmpty) continue;
-        try {
-          final host = await Backend.client
-              .from('profiles')
-              .select('display_name, avatar_url, username')
-              .eq('id', ownerId)
-              .maybeSingle();
-          final publicProfile = await Backend.client
-              .from('user_public_profiles')
-              .select('zoonl_id')
-              .eq('user_id', ownerId)
-              .maybeSingle();
-          room['host_name'] = host?['display_name'] ?? host?['username'] ?? 'ZOONL Host';
-          room['host_avatar'] = host?['avatar_url'] ?? publicProfile?['avatar_url'] ?? '';
-          room['host_zoonl_id'] = publicProfile?['zoonl_id'] ?? host?['username'] ?? '';
-        } catch (_) {
-          room['host_name'] = 'ZOONL Host';
-          room['host_avatar'] = '';
-          room['host_zoonl_id'] = '';
-        }
-      }
-
-      final giftsRaw = await Backend.client
-          .from('gifts')
-          .select('id, gift_name, coin_price')
-          .eq('is_active', true)
-          .order('coin_price', ascending: true)
-          .limit(8);
-
-      // ---- Optional data: a failure here must not blank the dashboard ----
-      final notes = <String>[];
-
-      Map<String, dynamic> extra = <String, dynamic>{};
-      try {
-        final e = await Backend.client
-            .from('profiles')
-            .select('talent_exp, talent_level, gift_send_exp')
-            .eq('id', userId)
-            .maybeSingle();
-        extra = _map(e);
-      } catch (_) {
-        notes.add('talent columns');
-      }
-
-      String zoonlId = '';
-      try {
-        final z = await Backend.client
-            .from('user_public_profiles')
-            .select('zoonl_id')
-            .eq('user_id', userId)
-            .maybeSingle();
-        zoonlId = (z?['zoonl_id'] ?? '').toString();
-      } catch (_) {}
-
-      List<Map<String, dynamic>> talentLevels = <Map<String, dynamic>>[];
-      try {
-        final levelsRaw = await Backend.client
-            .from('talent_levels')
-            .select('level, tier, required_exp, required_coins')
-            .order('level', ascending: true);
-        talentLevels = _rows(levelsRaw);
-      } catch (_) {
-        notes.add('talent_levels');
-      }
-
-      List<Map<String, dynamic>> userLevels = <Map<String, dynamic>>[];
-      try {
-        final userLvlRaw = await Backend.client
-            .from('wealth_levels')
-            .select()
-            .order('level', ascending: true);
-        userLevels = _rows(userLvlRaw);
-      } catch (_) {
-        notes.add('wealth_levels');
-      }
-
-      if (!mounted) return;
-      setState(() {
-        _profile = {
-          ..._map(profile),
-          ...extra,
-          'zoonl_id': zoonlId,
-        };
-        _canHost = owner || profile?['is_verified'] == true;
-        _canSeeAdminPortal = canSeeAdminPortal;
-        _registrationCount = registrationCount;
-        _officialAdminId = officialAdminId;
-        _officialAdminRole = officialAdminRole;
-        _rooms = roomsWithHosts;
-        _gifts = _rows(giftsRaw);
-        _talentLevels = talentLevels;
-        _userLevels = userLevels;
-        _optionalNote = notes.isEmpty
-            ? null
-            : 'Some level data is not available yet: ${notes.join(', ')}';
-        _loading = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _error = error.toString();
-        _loading = false;
-      });
-    }
-  }
-
-  void _notice(String message) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
-  }
-
-  // Gifts are sent only inside a live room, through the server function
-  // send_live_gift. The home page never changes coins or EXP by itself.
-  void _giftInfo(Map<String, dynamic> gift) {
-    _notice(
-      '${gift['gift_name']} (🪙 ${gift['coin_price']} Coins): '
-      'gift भेजने के लिए किसी live room में जाइए।',
-    );
-  }
-
-  Future<void> _startLive({required String roomType}) async {
-    if (!_canHost) {
-      _notice('Broadcasting is available to the Owner or an approved Host only.');
-      return;
-    }
-
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => LiveScreen(
-          userName: (_profile['display_name'] ?? 'ZOONL Host').toString(),
-          userId: _publicId(),
-          roomType: roomType,
-        ),
-      ),
-    );
-    _loadDashboard();
-  }
-
-  Future<void> _joinRoom(Map<String, dynamic> room) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => LiveScreen(
-          userName: (_profile['display_name'] ?? 'ZOONL User').toString(),
-          userId: _publicId(),
-          joinRoomId: room['id'].toString(),
-          roomType: (room['room_type'] ?? 'video').toString(),
-        ),
-      ),
-    );
-    _loadDashboard();
-  }
-
-  // The public ZOONL ID: prefer the protected zoonl_id, fall back to username.
-  String _publicId() {
-    final zid = (_profile['zoonl_id'] ?? '').toString();
-    if (zid.isNotEmpty) return zid;
-    return (_profile['username'] ?? '').toString();
-  }
-
-  Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.all(15)}) {
-    return Container(
-      width: double.infinity,
-      padding: padding,
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xF7FFFFFF), Color(0xF1F7F1FF), Color(0xEDEAF7FF)]),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: const Color(0xFFDCCFF4), width: 1.25),
-        boxShadow: const [
-          BoxShadow(color: Color(0x287B63B8), blurRadius: 24, offset: Offset(0, 10)),
-          BoxShadow(color: Color(0xCCFFFFFF), blurRadius: 0, offset: Offset(-1, -1)),
-        ],
-      ),
-      child: child,
-    );
-  }
-
-  Widget _sectionTitle(String title, {String? trailing, VoidCallback? onTap}) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 20, 2, 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title.toUpperCase(),
-              style: const TextStyle(
-                color: const Color(0xFF7951B8),
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 1.35,
-                shadows: [Shadow(color: Color(0x558B5CF6), blurRadius: 9, offset: Offset(0, 1))],
-              ),
-            ),
-          ),
-          if (trailing != null)
-            TextButton(
-              onPressed: onTap,
-              child: Text(trailing, style: const TextStyle(color: Color(0xFF278DAD), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .35)),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _avatarWithTalentFrame({
-    required String? avatarUrl,
-    required int talentLevel,
-  }) {
-    final tier = _tierForTalentLevel(talentLevel);
-    final Color pillColor = tier['pill'] as Color;
-    final Color gradA = tier['gradA'] as Color;
-    final Color gradB = tier['gradB'] as Color;
-    final Color rimColor = tier['rim'] as Color;
-    final String shape = tier['shape'] as String;
-
-    return SizedBox(
-      width: 74,
-      height: 74,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(colors: [gradA, gradB]),
-              border: Border.all(color: rimColor, width: 2.2),
-              boxShadow: [
-                BoxShadow(
-                  color: pillColor.withValues(alpha: 0.45),
-                  blurRadius: 12,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-          ),
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: _panelRaised,
-            backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
-                ? NetworkImage(avatarUrl)
-                : null,
-            child: (avatarUrl == null || avatarUrl.isEmpty)
-                ? const Icon(Icons.person, color: Colors.white, size: 28)
-                : null,
-          ),
-          Positioned(
-            bottom: 0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-              decoration: BoxDecoration(
-                color: pillColor,
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white, width: 1),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(_shapeIcon(shape), color: Colors.white, size: 11),
-                  const SizedBox(width: 3),
-                  Text(
-                    'Lv.$talentLevel',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return out.toString();
   }
 
   Widget _userLevelCard({required int userLevel}) {
     final safeLvl = userLevel.clamp(1, 100);
-    final badgeColor = _colorForUserLevel(safeLvl);
-    final dbRow = _userLevelRow(safeLvl);
-    final extraInfo = dbRow != null ? ' • DB Matched' : '';
-
     return _panelCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: badgeColor.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: badgeColor, width: 1.5),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.pets_rounded, color: badgeColor, size: 16),
-                const SizedBox(width: 5),
-                Text(
-                  'User Lv.$safeLvl',
-                  style: TextStyle(
-                    color: badgeColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
+      child: Row(children: [
+        Image.network(
+          _userLevelBadgeUrl(safeLvl),
+          width: 58,
+          height: 58,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, __, ___) => const Icon(
+            Icons.workspace_premium_rounded,
+            color: Color(0xFF8A72B5),
+            size: 40,
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'User Level System (1–100)$extraInfo',
-              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('USER LEVEL $safeLvl',
+              style: const TextStyle(color: Color(0xFF40345F), fontSize: 13, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 3),
+            const Text('Official ZOONL level badge',
+              style: TextStyle(color: Color(0xFF766A83), fontSize: 10, fontWeight: FontWeight.w600)),
+          ],
+        )),
+      ]),
     );
   }
 
@@ -529,89 +151,76 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     final rows = List<Map<String, dynamic>>.from(_userLevels)
       ..sort((a, b) => ((a['level'] as num?)?.toInt() ?? 0)
           .compareTo((b['level'] as num?)?.toInt() ?? 0));
-
     if (rows.isEmpty) {
       return _panelCard(
-        child: const Text(
-          'No wealth level records are available from Supabase yet.',
-          style: TextStyle(color: _muted, fontSize: 12),
-        ),
+        child: const Text('No user level records are available from Supabase yet.',
+          style: TextStyle(color: _muted, fontSize: 12)),
       );
     }
-
-    return Column(
-      children: rows.map((row) {
-        final level = (row['level'] as num?)?.toInt() ?? 0;
-        final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
-        final requiredCoins = (row['required_coins'] as num?)?.toInt() ?? 0;
-        final title =
-            (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
-        final current = level == userLevel;
-        final color = _colorForUserLevel(level);
-
-        return Container(
-          margin: const EdgeInsets.only(top: 7),
-          decoration: BoxDecoration(
-            color: current ? color.withValues(alpha: .12) : _panel,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: current ? color : const Color(0xFFDCCFF4),
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x167D68B0),
-                blurRadius: 12,
-                offset: Offset(0, 4),
+    return Column(children: List.generate(10, (groupIndex) {
+      final firstLevel = groupIndex * 10 + 1;
+      final lastLevel = firstLevel + 9;
+      final groupRows = rows.where((row) {
+        final value = (row['level'] as num?)?.toInt() ?? 0;
+        return value >= firstLevel && value <= lastLevel;
+      }).toList();
+      if (groupRows.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 9),
+        child: _panelCard(
+          padding: const EdgeInsets.all(10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('LEVEL $firstLevel–$lastLevel',
+              style: const TextStyle(color: Color(0xFF40345F), fontSize: 11, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: groupRows.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 5,
+                mainAxisSpacing: 7,
+                crossAxisSpacing: 5,
+                childAspectRatio: .82,
               ),
-            ],
-          ),
-          child: ListTile(
-            dense: true,
-            visualDensity: VisualDensity.compact,
-            leading: CircleAvatar(
-              radius: 16,
-              backgroundColor: color.withValues(alpha: .18),
-              child: Text(
-                '$level',
-                style: TextStyle(
-                  color: color,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-            title: Text(
-              title,
-              style: TextStyle(
-                color: current ? color : const Color(0xFF40345F),
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            subtitle: Row(
-              children: [
-                Text('EXP: $requiredExp  •  ',
-                    style: const TextStyle(
-                      color: Color(0xFF766A83),
-                      fontSize: 10,
+              itemBuilder: (context, index) {
+                final row = groupRows[index];
+                final level = (row['level'] as num?)?.toInt() ?? firstLevel + index;
+                final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
+                final current = level == userLevel;
+                return Container(
+                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                  decoration: BoxDecoration(
+                    color: current ? const Color(0xFFF0E8FA) : const Color(0xFFF8F6FB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: current ? const Color(0xFF8A72B5) : const Color(0xFFE6DEEF), width: current ? 1.5 : .8),
+                  ),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Expanded(child: Image.network(
+                      _userLevelBadgeUrl(level),
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFF8A72B5), size: 25),
                     )),
-                const Icon(Icons.monetization_on_rounded,
-                    color: Color(0xFFE0A82E), size: 13),
-                const SizedBox(width: 3),
-                Text('$requiredCoins',
-                    style: const TextStyle(
-                      color: Color(0xFF766A83),
-                      fontSize: 10,
-                    )),
-              ],
+                    Text('$level', style: TextStyle(
+                      color: current ? const Color(0xFF674A91) : const Color(0xFF40345F),
+                      fontSize: 10, fontWeight: FontWeight.w900)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('C ${_formatUserLevelValue(requiredExp)}',
+                        style: const TextStyle(color: Color(0xFF766A83), fontSize: 8, fontWeight: FontWeight.w800)),
+                    ),
+                  ]),
+                );
+              },
             ),
-            trailing: current
-                ? const Icon(Icons.check_circle, color: Color(0xFF35BFAF), size: 18)
-                : null,
-          ),
-        );
-      }).toList(),
-    );
+            const SizedBox(height: 5),
+            const Text('C = cumulative coins sent through gifts',
+              style: TextStyle(color: Color(0xFF766A83), fontSize: 8, fontWeight: FontWeight.w600)),
+          ]),
+        ),
+      );
+    }));
   }
 
   Widget _talentProgressionSection({
