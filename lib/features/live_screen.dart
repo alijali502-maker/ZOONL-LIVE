@@ -2014,9 +2014,6 @@ class _LiveScreenState extends State<LiveScreen> {
       final frameMedia = (style['frame_media_url'] ?? '').toString();
       final level = ((results[2] as num?)?.toInt() ?? 1).clamp(1, 100).toInt();
       final levelBadgeImage = _userLevelBadgeUrl(level);
-      const levelRibbon = '';
-      const levelRibbonBorder = '';
-      const levelRibbonShadow = '';
       final publicProfile = results[3] is Map ? results[3] as Map<String, dynamic> : null;
       final privateProfile = results[4] is Map ? results[4] as Map<String, dynamic> : null;
       final publicName = publicProfile?['username']?.toString().trim() ?? '';
@@ -2032,8 +2029,6 @@ class _LiveScreenState extends State<LiveScreen> {
           .eq('tier', talentTier).maybeSingle());
       final talentDesign = talentDesignRaw is Map
           ? Map<String, dynamic>.from(talentDesignRaw) : <String, dynamic>{};
-      const wealthBadgePalette = '';
-      const wealthBadgeBorder = '';
       if (!mounted) return;
       setState(() {
         _chatBadges[senderId] = badge;
@@ -2042,7 +2037,6 @@ class _LiveScreenState extends State<LiveScreen> {
         _chatFrameMedia[senderId] = frameMedia;
         _chatLevels[senderId] = level;
         _chatLevelBadgeImages[senderId] = levelBadgeImage;
-        if (levelRibbon.isNotEmpty) _chatColorHex[senderId] = levelRibbon;
         if (username.isNotEmpty) _chatNames[senderId] = username;
         if (avatar.startsWith('http')) _chatAvatars[senderId] = avatar;
         for (final item in _messages) {
@@ -2052,11 +2046,6 @@ class _LiveScreenState extends State<LiveScreen> {
             item['chatColor'] = chatColor;
             item['frameMedia'] = frameMedia;
             item['wealthBadgeImage'] = levelBadgeImage;
-            if (levelRibbon.isNotEmpty) item['levelRibbon'] = levelRibbon;
-            item['chatRibbonBorder'] = levelRibbonBorder;
-            item['chatRibbonShadow'] = levelRibbonShadow;
-            item['wealthBadgePalette'] = wealthBadgePalette;
-            item['wealthBadgeBorder'] = wealthBadgeBorder;
             item['talentLevel'] = '$talentLevel';
             item['talentName'] = (talentDesign['name'] ?? 'Talent').toString();
             item['talentShape'] = (talentDesign['shape'] ?? 'heart').toString();
@@ -2148,8 +2137,7 @@ class _LiveScreenState extends State<LiveScreen> {
       Color(0xFF000000 | (talentToValue ?? 0x00E11D48)),
     ];
     final talentRim = Color(0xFF000000 | (talentRimValue ?? 0x00FDE047));
-    final rawPalette = ((item['levelRibbon']?.isNotEmpty == true)
-        ? item['levelRibbon']! : (item['chatColor'] ?? '')).split(',');
+    final rawPalette = (item['chatColor'] ?? '').split(',');
     final customColors = <Color>[];
     for (final raw in rawPalette.take(3)) {
       final hex = raw.trim().replaceFirst('#', '');
