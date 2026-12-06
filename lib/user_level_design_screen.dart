@@ -50,7 +50,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       setState(() {
         _exp = (profile?['wealth_exp'] as num?)?.toInt() ?? 0;
         _level = ((profile?['wealth_level'] as num?)?.toInt() ??
-            (profile?['user_level'] as num?)?.toInt() ?? 1).clamp(1, 100);
+            (profile?['user_level'] as num?)?.toInt() ?? 1).clamp(1, 100).toInt();
         _levels = rows;
         _loading = false;
       });
@@ -100,12 +100,12 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
 
   int get _nextExp => _level >= 100 ? _value(_row(100), 'required_exp') : _value(_row(_level + 1), 'required_exp');
   int get _startExp => _level <= 1 ? 0 : _value(_row(_level), 'required_exp');
-  int get _remaining => (_nextExp - _exp).clamp(0, 1 << 62);
+  int get _remaining => (_nextExp - _exp).clamp(0, 1 << 62).toInt();
   double get _progress {
     if (_level >= 100) return 1;
     final span = _nextExp - _startExp;
     if (span <= 0) return 0;
-    return ((_exp - _startExp) / span).clamp(0.0, 1.0);
+    return ((_exp - _startExp) / span).clamp(0.0, 1.0).toDouble();
   }
 
   IconData _icon(Map<String, dynamic> row, int level) {
