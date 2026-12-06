@@ -2136,13 +2136,13 @@ class _LiveScreenState extends State<LiveScreen> {
     final talentToValue = int.tryParse((item['talentTo'] ?? '#E11D48').replaceFirst('#', ''), radix: 16);
     final talentRimValue = int.tryParse((item['talentRim'] ?? '#FDE047').replaceFirst('#', ''), radix: 16);
     final talentColors = [
-      Color(0xFF000000 | (talentFromValue ?? 0xFF7185)),
-      Color(0xFF000000 | (talentToValue ?? 0xFFE11D48)),
+      Color(0xFF000000 | (talentFromValue ?? 0x00FB7185)),
+      Color(0xFF000000 | (talentToValue ?? 0x00E11D48)),
     ];
-    final talentRim = Color(0xFF000000 | (talentRimValue ?? 0xFFFDE047));
+    final talentRim = Color(0xFF000000 | (talentRimValue ?? 0x00FDE047));
     final wealthRimHex = (item['wealthBadgeBorder'] ?? '').replaceFirst('#', '');
     final wealthRimValue = int.tryParse(wealthRimHex, radix: 16);
-    final wealthRim = wealthRimValue == null ? colors[0] : Color(0xFF000000 | wealthRimValue);
+    final wealthRim = wealthRimValue == null ? const Color(0xFF6B6280) : Color(0xFF000000 | wealthRimValue);
     final rawPalette = ((item['levelRibbon']?.isNotEmpty == true)
         ? item['levelRibbon']! : (item['chatColor'] ?? '')).split(',');
     final customColors = <Color>[];
