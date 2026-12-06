@@ -72,7 +72,7 @@ class _RegistrationCompletionScreenState
     }
 
     // Never replace a country already assigned to this account.
-    if (_country.text.trim().isEmpty) {
+    if (_country.text.trim().isEmpty || _countryCode == null || _countryCode!.isEmpty) {
       _detectCountry();
     }
   }
@@ -86,7 +86,12 @@ class _RegistrationCompletionScreenState
   }
 
   Future<void> _detectCountry() async {
-    if (_detectingCountry || _country.text.trim().isNotEmpty) return;
+    if (_detectingCountry ||
+        (_country.text.trim().isNotEmpty &&
+            _countryCode != null &&
+            _countryCode!.isNotEmpty)) {
+      return;
+    }
     setState(() {
       _detectingCountry = true;
       _countryError = null;
@@ -107,7 +112,9 @@ class _RegistrationCompletionScreenState
 
       if (!mounted) return;
       setState(() {
-        _country.text = countryName;
+        if (_country.text.trim().isEmpty) {
+          _country.text = countryName;
+        }
         _countryCode = code;
       });
     } catch (error) {
@@ -388,7 +395,7 @@ class _RegistrationCompletionScreenState
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        else if (_country.text.isEmpty)
+                        else if (_countryCode == null || _countryCode!.isEmpty)
                           IconButton(
                             onPressed: _saving ? null : _detectCountry,
                             icon: const Icon(Icons.refresh),
@@ -444,7 +451,11 @@ class _RegistrationCompletionScreenState
                   SizedBox(
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: _saving || _detectingCountry || _country.text.isEmpty
+                      onPressed: _saving ||
+                              _detectingCountry ||
+                              _country.text.isEmpty ||
+                              _countryCode == null ||
+                              _countryCode!.isEmpty
                           ? null
                           : _save,
                       style: ElevatedButton.styleFrom(
