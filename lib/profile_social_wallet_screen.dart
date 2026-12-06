@@ -688,9 +688,11 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final width = compact ? 68.0 : 76.0;
     final height = compact ? 23.0 : 26.0;
     if (threeD) {
-      final badgeSize = compact ? 42.0 : 48.0;
-      final ribbonWidth = compact ? 48.0 : 56.0;
-      final ribbonHeight = compact ? 19.0 : 21.0;
+      // Keep the receiver Crown/Demon emblem compact and proportionate to its
+      // short level ribbon. The ribbon stays short; the emblem slightly overlaps it.
+      final badgeSize = compact ? 40.0 : 42.0;
+      final ribbonWidth = compact ? 46.0 : 48.0;
+      final ribbonHeight = compact ? 18.0 : 19.0;
       final levelText = level is num
           ? level.toInt().toString().padLeft(2, '0')
           : level.toString();
@@ -700,14 +702,14 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       return Tooltip(
         message: label,
         child: SizedBox(
-          width: badgeSize + ribbonWidth - 10,
+          width: badgeSize + ribbonWidth - 8,
           height: badgeSize,
           child: Stack(
             alignment: Alignment.centerLeft,
             clipBehavior: Clip.none,
             children: [
               Positioned(
-                left: badgeSize - 10,
+                left: badgeSize - 8,
                 child: Container(
                   width: ribbonWidth,
                   height: ribbonHeight,
