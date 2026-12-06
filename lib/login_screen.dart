@@ -190,7 +190,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (_loading || !_formKey.currentState!.validate()) return;
-    if (!_validateRegistrationDetails()) return;
 
     FocusScope.of(context).unfocus();
     setState(() => _loading = true);
@@ -204,7 +203,6 @@ class _LoginScreenState extends State<LoginScreen> {
           email: email,
           password: password,
           emailRedirectTo: _redirectTo,
-          data: _registrationMetadata(),
         );
 
         if (!mounted) return;
@@ -479,17 +477,6 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_register) ...[
-            TextFormField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              autofillHints: const [AutofillHints.name],
-              style: const TextStyle(color: Color(0xFF2D2140)),
-              decoration: _input('Full Name', Icons.person_outline),
-            ),
-            const SizedBox(height: 16),
-            _registrationFields(),
-          ],
           TextFormField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
@@ -722,37 +709,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 22),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _modeButton(
-                          'EMAIL',
-                          !_phoneMode,
-                          () {
-                            setState(() {
-                              _phoneMode = false;
-                              _otpSent = false;
-                              _otp.clear();
-                            });
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _modeButton(
-                          'PHONE OTP',
-                          _phoneMode,
-                          () {
-                            setState(() {
-                              _phoneMode = true;
-                              _otpSent = false;
-                              _otp.clear();
-                            });
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 20),
                   if (_phoneMode) _phoneForm() else _emailForm(),
                   const SizedBox(height: 14),
@@ -805,11 +761,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     OAuthProvider.google,
                   ),
                   const SizedBox(height: 10),
-                  _socialButton(
-                    'Continue with Facebook',
-                    Icons.facebook,
-                    OAuthProvider.facebook,
-                  ),
                   const SizedBox(height: 18),
                   const Text(
                     'Your permanent ZOONL ID is assigned by the secure registration system.',
