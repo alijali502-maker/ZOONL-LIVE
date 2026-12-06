@@ -157,13 +157,29 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _show(String text) {
     if (!mounted) return;
+    final lower = text.toLowerCase();
+    final isError = lower.contains('सही नहीं') || lower.contains('नहीं हुआ') ||
+        lower.contains('नहीं जा') || lower.contains('पूरा नहीं') ||
+        lower.contains('failed') || lower.contains('error') ||
+        lower.contains('invalid') || lower.contains('not found') ||
+        lower.contains('disabled') || lower.contains('required') ||
+        lower.contains('जाँचें') || lower.contains('भरें') ||
+        lower.contains('चुनें') || lower.contains('पहले');
+    final isSuccess = lower.contains('सफल') || lower.contains('success') ||
+        lower.contains('भेजने का अनुरोध सफल');
+    final background = isError
+        ? const Color(0xFFB42332)
+        : isSuccess
+            ? const Color(0xFF176B4A)
+            : const Color(0xFF244B72);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text(text),
-          backgroundColor: const Color(0xFFEAF5FF),
+          content: Text(text, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          backgroundColor: background,
           behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 4),
         ),
       );
   }
