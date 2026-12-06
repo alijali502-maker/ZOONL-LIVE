@@ -5,6 +5,7 @@ import 'features/live_screen.dart';
 import 'role_portals_screen.dart';
 import 'settings_center_screen.dart';
 import 'receiver_round_level_screen.dart';
+import 'user_level_design_screen.dart';
 
 class FeatureHubScreen extends StatefulWidget {
   const FeatureHubScreen({super.key});
@@ -552,145 +553,102 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     );
   }
 
+  void _openUserLevelDesign() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => const UserLevelDesignScreen(),
+      ),
+    );
+  }
+
   Widget _userLevelCard({required int userLevel}) {
     final safeLvl = userLevel.clamp(1, 100);
     final badgeColor = _colorForUserLevel(safeLvl);
     final dbRow = _userLevelRow(safeLvl);
-    final extraInfo = dbRow != null ? ' • DB Matched' : '';
+    final title = dbRow == null
+        ? 'Supabase User Level 1–100'
+        : (dbRow['title'] ?? dbRow['tier_name'] ?? 'Supabase User Level 1–100').toString();
 
-    return _panelCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: badgeColor.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: badgeColor, width: 1.5),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.pets_rounded, color: badgeColor, size: 16),
-                const SizedBox(width: 5),
-                Text(
-                  'User Lv.$safeLvl',
-                  style: TextStyle(
-                    color: badgeColor,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: _openUserLevelDesign,
+        child: _panelCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [badgeColor.withValues(alpha: .95), badgeColor.withValues(alpha: .42)],
                   ),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white.withValues(alpha: .75), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(color: badgeColor.withValues(alpha: .42), blurRadius: 12, offset: const Offset(0, 4)),
+                  ],
                 ),
-              ],
-            ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 17),
+                    const SizedBox(width: 5),
+                    Text(
+                      'USER LV.$safeLvl',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    const Text('Open 3D level badges and live chat design',
+                      style: TextStyle(color: _muted, fontSize: 10)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: _teal, size: 24),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'User Level System (1–100)$extraInfo',
-              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
   Widget _userLevelLadder({required int userLevel}) {
-    return Column(
-      children: List<Widget>.generate(5, (index) {
-        final start = index * 20 + 1;
-        final end = start + 19;
-        final rows = _userLevels.where((row) {
-          final level = (row['level'] as num?)?.toInt() ?? 0;
-          return level >= start && level <= end;
-        }).toList()
-          ..sort((a, b) => ((a['level'] as num?)?.toInt() ?? 0)
-              .compareTo((b['level'] as num?)?.toInt() ?? 0));
-
-        return Container(
-          margin: const EdgeInsets.only(top: 7),
-          decoration: BoxDecoration(
-            color: _panel,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF354653)),
-          ),
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              dividerColor: Colors.transparent,
-              splashColor: _teal.withValues(alpha: .08),
-            ),
-            child: ExpansionTile(
-              initiallyExpanded: userLevel >= start && userLevel <= end,
-              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-              childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-              leading: const Icon(Icons.workspace_premium_rounded, color: _gold),
-              title: Text(
-                'Levels $start–$end',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                ),
+    return _panelCard(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: _openUserLevelDesign,
+        child: const Row(
+          children: [
+            Icon(Icons.auto_awesome_rounded, color: _gold, size: 25),
+            SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('OPEN USER LEVEL GALLERY',
+                    style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                  SizedBox(height: 3),
+                  Text('100 Supabase levels • 3D badge styling • chat ribbon preview',
+                    style: TextStyle(color: _muted, fontSize: 9)),
+                ],
               ),
-              subtitle: Text(
-                '${rows.length} Supabase levels',
-                style: const TextStyle(color: _muted, fontSize: 10),
-              ),
-              children: rows.map((row) {
-                final level = (row['level'] as num?)?.toInt() ?? 0;
-                final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
-                final requiredCoins = (row['required_coins'] as num?)?.toInt() ?? 0;
-                final title = (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
-                final current = level == userLevel;
-                final color = _colorForUserLevel(level);
-                return Container(
-                  margin: const EdgeInsets.symmetric(vertical: 3),
-                  decoration: BoxDecoration(
-                    color: current ? color.withValues(alpha: .12) : _panelRaised,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: current ? color : const Color(0xFF354653),
-                    ),
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    visualDensity: VisualDensity.compact,
-                    leading: CircleAvatar(
-                      radius: 15,
-                      backgroundColor: color.withValues(alpha: .2),
-                      child: Text(
-                        '$level',
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    title: Text(
-                      title,
-                      style: TextStyle(
-                        color: current ? color : Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Text(
-                      'EXP: $requiredExp  •  Coins: $requiredCoins',
-                      style: const TextStyle(color: _muted, fontSize: 9),
-                    ),
-                    trailing: current
-                        ? const Icon(Icons.check_circle, color: _teal, size: 18)
-                        : null,
-                  ),
-                );
-              }).toList(),
             ),
-          ),
-        );
-      }),
+            Icon(Icons.arrow_forward_ios_rounded, color: _teal, size: 16),
+          ],
+        ),
+      ),
     );
   }
 
