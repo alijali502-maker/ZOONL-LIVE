@@ -20,7 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   // (AndroidManifest / Info.plist) और Supabase Dashboard ->
   // Authentication -> URL Configuration -> Redirect URLs में add होना चाहिए।
   static const String _mobileRedirect =
-      'io.supabase.flutter://login-callback/';
+      'zoonllive://login-callback/';
 
   String? get _redirectTo => kIsWeb ? null : _mobileRedirect;
 
