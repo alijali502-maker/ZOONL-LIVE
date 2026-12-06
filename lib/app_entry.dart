@@ -110,7 +110,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
 
             final profile = profileSnapshot.data!;
 
-            if (_needsRegistration(user, profile)) {
+            if (_needsRegistration(profile)) {
               return RegistrationCompletionScreen(
                 user: user,
                 initialProfile: profile,
@@ -229,7 +229,6 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   }
 
   bool _needsRegistration(
-    User user,
     Map<String, dynamic> profile,
   ) {
     // Existing Owner account (canonical ZOONL ID 10001) is already registered.
