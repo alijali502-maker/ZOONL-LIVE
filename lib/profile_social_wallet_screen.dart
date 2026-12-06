@@ -87,18 +87,29 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         // The main profile remains available if optional Talent presentation data is unavailable.
       }
       String loadedFrameUrl = '';
+      String equippedBackgroundUrl = '';
       try {
         final activeStyle = await db.from('zoonl_live_active_styles')
-            .select('active_frame_code').eq('user_id', uid).maybeSingle();
+            .select('active_frame_code,active_profile_bg_code')
+            .eq('user_id', uid)
+            .eq('project_name', 'ZOONL LIVE')
+            .maybeSingle();
         final frameCode = (activeStyle?['active_frame_code'] ?? '').toString();
+        final backgroundCode = (activeStyle?['active_profile_bg_code'] ?? '').toString();
         if (frameCode.isNotEmpty) {
           final frameItem = await db.from('zoonl_live_cosmetics')
               .select('media_url,item_type').eq('zoonl_item_code', frameCode)
               .eq('item_type', 'AVATAR_FRAME').maybeSingle();
           loadedFrameUrl = (frameItem?['media_url'] ?? '').toString();
         }
+        if (backgroundCode.isNotEmpty) {
+          final backgroundItem = await db.from('zoonl_live_cosmetics')
+              .select('media_url,item_type').eq('zoonl_item_code', backgroundCode)
+              .eq('item_type', 'PROFILE_BG').maybeSingle();
+          equippedBackgroundUrl = (backgroundItem?['media_url'] ?? '').toString();
+        }
       } catch (_) {
-        // A missing/unavailable frame must not prevent the profile from loading.
+        // Cosmetic loading must never block the main profile.
       }
       final followerRows = await db.from('user_follows').select('follower_id,following_id').eq('following_id', uid);
       final followingRows = await db.from('user_follows').select('follower_id,following_id').eq('follower_id', uid);
@@ -108,6 +119,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       profileFrameUrl = loadedFrameUrl;
       profile = Map<String, dynamic>.from(profileRow ?? {});
       if (authoritativeWealthLevel != null) profile['wealth_level'] = authoritativeWealthLevel;
+      final uploadedBackground = (profile['profile_background_url'] ?? '').toString();
+      if (uploadedBackground.isEmpty && equippedBackgroundUrl.startsWith('http')) {
+        profile['profile_background_url'] = equippedBackgroundUrl;
+      }
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       wallet = Map<String, dynamic>.from(walletRow ?? {});
       wealthLevelData = Map<String, dynamic>.from(wealthRow ?? {});
@@ -371,14 +386,19 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       color: ZoonlTheme.background,
       child: RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
-        color: const Color(0xFFECE3F5),
+        color: profileBackground.startsWith('http') ? const Color(0xFF49395F) : null,
+        gradient: profileBackground.startsWith('http') ? null : const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF4B3D61), Color(0xFF6A547D), Color(0xFF3F3455)],
+        ),
         image: profileBackground.startsWith('http')
             ? DecorationImage(
                 image: NetworkImage(profileBackground),
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
                 colorFilter: ColorFilter.mode(
-                  Colors.black.withOpacity(.22),
+                  Colors.black.withOpacity(.46),
                   BlendMode.darken,
                 ),
               )
@@ -421,7 +441,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           ]),
           const SizedBox(height: 12),
           Text(name, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
-          Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFD8D0EA))),
+          Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
           if ((profile['bio'] ?? publicProfile['bio'] ?? '').toString().isNotEmpty)
             Padding(padding: const EdgeInsets.only(top: 10), child: Text((profile['bio'] ?? publicProfile['bio']).toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
           const SizedBox(height: 18),
@@ -439,7 +459,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 level: profile['wealth_level'] ?? 1,
                 colors: _levelBadgeColors(wealthLevelData),
                 rim: _levelHexColor(wealthLevelData['badge_border'], const Color(0xFFD8C6EB)),
-                marker: Icons.workspace_premium_rounded,
+                marker: _wealthMotifIcon((wealthLevelData['motif'] ?? '').toString()),
               ),
               _levelSticker(
                 label: (talentTierData['name'] ?? 'TALENT / CROWN').toString(),
@@ -632,6 +652,22 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     }
   }
 
+  IconData _wealthMotifIcon(String motif) {
+    switch (motif.toLowerCase()) {
+      case 'lion':
+      case 'tiger':
+        return Icons.pets_rounded;
+      case 'floral':
+        return Icons.local_florist_rounded;
+      case 'orbit':
+        return Icons.blur_circular_rounded;
+      case 'crown':
+        return Icons.workspace_premium_rounded;
+      default:
+        return Icons.stars_rounded;
+    }
+  }
+
   Widget _levelSticker({
     required String label,
     required dynamic level,
@@ -641,29 +677,120 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     bool compact = false,
   }) {
     final base = colors.isNotEmpty ? colors.first : const Color(0xFF8B78B8);
-    final accent = colors.length > 1 ? colors[1] : base;
-    return Container(
-      width: compact ? 132 : 158,
-      height: compact ? 31 : 38,
-      padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 7, vertical: 3),
-      decoration: BoxDecoration(
-        color: base,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: rim, width: compact ? 1.2 : 1.7),
-        boxShadow: [BoxShadow(color: accent.withOpacity(.22), blurRadius: compact ? 4 : 8, offset: const Offset(0, 2))],
-      ),
-      child: Row(children: [
-        Icon(marker, color: Colors.white, size: compact ? 15 : 19, shadows: const [Shadow(color: Colors.black45, blurRadius: 2)]),
-        const SizedBox(width: 5),
-        Expanded(child: Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: compact ? 7 : 8, fontWeight: FontWeight.w900, letterSpacing: .35, shadows: const [Shadow(color: Colors.black45, blurRadius: 2)]))),
-        Container(
-          constraints: BoxConstraints(minWidth: compact ? 23 : 29),
-          padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 6, vertical: 3),
-          decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(5), border: Border.all(color: rim, width: 1.1)),
-          child: Text('$level', textAlign: TextAlign.center, style: TextStyle(color: const Color(0xFF21172B), fontSize: compact ? 9 : 11, fontWeight: FontWeight.w900)),
+    final middle = colors.length > 1 ? colors[1] : base;
+    final accent = colors.length > 2 ? colors.last : middle;
+    final width = compact ? 68.0 : 76.0;
+    final height = compact ? 23.0 : 26.0;
+    return Tooltip(
+      message: label,
+      child: Container(
+        width: width,
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [base, middle, accent],
+          ),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: rim, width: compact ? 1.0 : 1.35),
+          boxShadow: [
+            BoxShadow(color: rim.withOpacity(.25), blurRadius: compact ? 4 : 6, offset: const Offset(0, 1)),
+          ],
         ),
-      ]),
+        child: Row(
+          children: [
+            Icon(marker, color: Colors.white, size: compact ? 12 : 14,
+                shadows: const [Shadow(color: Colors.black54, blurRadius: 2)]),
+            const Spacer(),
+            Container(
+              constraints: BoxConstraints(minWidth: compact ? 20 : 23),
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: BorderRadius.circular(4),
+                border: Border.all(color: rim.withOpacity(.95), width: .8),
+                boxShadow: [BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 2, offset: const Offset(0, 1))],
+              ),
+              child: Text(
+                '$level',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: compact ? 8 : 9, fontWeight: FontWeight.w900,
+                    shadows: const [Shadow(color: Colors.black54, blurRadius: 2)]),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
+  }
+
+  Widget _levelProgressCard({
+    required String label,
+    required int level,
+    required int exp,
+    required List<Map<String, dynamic>> rows,
+    required Color accent,
+  }) {
+    final currentRow = rows.firstWhere(
+      (row) => (row['level'] as num?)?.toInt() == level,
+      orElse: () => <String, dynamic>{},
+    );
+    final nextRow = rows.firstWhere(
+      (row) => (row['level'] as num?)?.toInt() == level + 1,
+      orElse: () => <String, dynamic>{},
+    );
+    final currentThreshold = level == 1
+        ? 0
+        : ((currentRow['required_exp'] as num?)?.toInt() ?? 0);
+    final nextThreshold = (nextRow['required_exp'] as num?)?.toInt();
+    final progress = nextThreshold == null
+        ? 1.0
+        : ((exp - currentThreshold) / (nextThreshold - currentThreshold).clamp(1, 1 << 62)).clamp(0.0, 1.0).toDouble();
+    final nextText = nextThreshold == null
+        ? 'MAX LEVEL'
+        : 'Next: Level \${level + 1} at \${_formatLevelExp(nextThreshold)} EXP';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: accent.withOpacity(.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(children: [
+            Expanded(child: Text('$label  $level', style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 11))),
+            Text('\${_formatLevelExp(exp)} EXP', style: TextStyle(color: accent, fontWeight: FontWeight.w900, fontSize: 10)),
+          ]),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: LinearProgressIndicator(
+              value: progress,
+              minHeight: 6,
+              backgroundColor: accent.withOpacity(.13),
+              valueColor: AlwaysStoppedAnimation<Color>(accent),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(nextText, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+
+  String _formatLevelExp(int value) {
+    final digits = value.toString();
+    final out = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
+      out.write(digits[i]);
+    }
+    return out.toString();
   }
 
   void _openLevelDetails() {
