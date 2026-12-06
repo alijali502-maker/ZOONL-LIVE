@@ -633,13 +633,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     bool compact = false,
   }) {
     final base = colors.isNotEmpty ? colors.first : const Color(0xFF8B78B8);
-    final accent = colors.length > 1 ? colors.last : base;
+    final accent = colors.length > 1 ? colors[1] : base;
     return Container(
       width: compact ? 132 : 158,
       height: compact ? 31 : 38,
       padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 7, vertical: 3),
       decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: [base, accent]),
+        color: base,
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: rim, width: compact ? 1.2 : 1.7),
         boxShadow: [BoxShadow(color: accent.withOpacity(.22), blurRadius: compact ? 4 : 8, offset: const Offset(0, 2))],
@@ -651,7 +651,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         Container(
           constraints: BoxConstraints(minWidth: compact ? 23 : 29),
           padding: EdgeInsets.symmetric(horizontal: compact ? 4 : 6, vertical: 3),
-          decoration: BoxDecoration(color: rim, borderRadius: BorderRadius.circular(5), border: Border.all(color: Colors.white.withOpacity(.7), width: .6)),
+          decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(5), border: Border.all(color: rim, width: 1.1)),
           child: Text('$level', textAlign: TextAlign.center, style: TextStyle(color: const Color(0xFF21172B), fontSize: compact ? 9 : 11, fontWeight: FontWeight.w900)),
         ),
       ]),
