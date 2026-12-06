@@ -505,7 +505,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
               onSelected: (_) => _select(i),
               selectedColor: _gold.withOpacity(.22),
               backgroundColor: _panel,
-              labelStyle: TextStyle(color: selected == i ? _gold : _muted, fontSize: 11, fontWeight: FontWeight.w700),
+              labelStyle: TextStyle(color: selected == i ? _portalText : _muted, fontSize: 11, fontWeight: FontWeight.w700),
               side: BorderSide(color: selected == i ? _gold : _portalBorder),
             ),
           ),
