@@ -15,14 +15,34 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   // IMPORTANT: यह deep link आपके app के setup से मेल खाना चाहिए
   // (AndroidManifest / Info.plist) और Supabase Dashboard ->
   // Authentication -> URL Configuration -> Redirect URLs में add होना चाहिए।
   static const String _mobileRedirect =
-      'io.supabase.flutter://login-callback/';
+      'zoonllive://login-callback/';
 
   String? get _redirectTo => kIsWeb ? null : _mobileRedirect;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_oauthWaitingForReturn) return;
+    if (state == AppLifecycleState.inactive || state == AppLifecycleState.paused) {
+      _oauthLeftApp = true;
+      return;
+    }
+    if (state == AppLifecycleState.resumed && _oauthLeftApp) {
+      _oauthWaitingForReturn = false;
+      _oauthLeftApp = false;
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -42,6 +62,8 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _hidePassword = true;
   bool _phoneMode = false;
   bool _otpSent = false;
+  bool _oauthWaitingForReturn = false;
+  bool _oauthLeftApp = false;
 
   String get _normalizedCountryCode {
     final code = _countryCode.text.trim().replaceAll(' ', '');
@@ -190,7 +212,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     if (_loading || !_formKey.currentState!.validate()) return;
-    if (!_validateRegistrationDetails()) return;
 
     FocusScope.of(context).unfocus();
     setState(() => _loading = true);
@@ -204,7 +225,6 @@ class _LoginScreenState extends State<LoginScreen> {
           email: email,
           password: password,
           emailRedirectTo: _redirectTo,
-          data: _registrationMetadata(),
         );
 
         if (!mounted) return;
@@ -333,11 +353,12 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _socialLogin(OAuthProvider provider) async {
-    if (_loading) return;
+    if (_loading || _oauthWaitingForReturn) return;
 
     setState(() => _loading = true);
+    var launched = false;
     try {
-      final launched = await _supabase.auth.signInWithOAuth(
+      launched = await _supabase.auth.signInWithOAuth(
         provider,
         redirectTo: _redirectTo,
         authScreenLaunchMode: kIsWeb
@@ -347,13 +368,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if (!launched) {
         _show('Google sign-in page नहीं खुला। Internet और Google login settings जाँचें।');
+      } else if (!kIsWeb) {
+        // Keep the button locked while the external browser owns the OAuth flow.
+        // Re-enable it only after Android returns to this app.
+        _oauthWaitingForReturn = true;
+        _oauthLeftApp = false;
       }
     } on AuthException catch (error) {
       _show(error.message);
     } catch (error) {
       _show('Social Login पूरा नहीं हुआ: $error');
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && !launched) setState(() => _loading = false);
     }
   }
 
@@ -479,17 +505,6 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (_register) ...[
-            TextFormField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              autofillHints: const [AutofillHints.name],
-              style: const TextStyle(color: Color(0xFF2D2140)),
-              decoration: _input('Full Name', Icons.person_outline),
-            ),
-            const SizedBox(height: 16),
-            _registrationFields(),
-          ],
           TextFormField(
             controller: _email,
             keyboardType: TextInputType.emailAddress,
@@ -667,32 +682,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _modeButton(
-    String label,
-    bool selected,
-    VoidCallback onTap,
-  ) {
-    return OutlinedButton(
-      onPressed: _loading ? null : onTap,
-      style: OutlinedButton.styleFrom(
-        backgroundColor: selected
-            ? const Color(0xFF263746)
-            : const Color(0xFFF7F2FF),
-        foregroundColor: Colors.white,
-        side: BorderSide(
-          color: selected
-              ? const Color(0xFF35C6D0)
-              : const Color(0xFFFFFFFF),
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 13),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(13),
-        ),
-      ),
-      child: Text(label),
-    );
-  }
-
   @override
   void dispose() {
     _email.dispose();
@@ -703,6 +692,7 @@ class _LoginScreenState extends State<LoginScreen> {
     _phone.dispose();
     _otp.dispose();
     _countryCode.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -722,37 +712,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 22),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _modeButton(
-                          'EMAIL',
-                          !_phoneMode,
-                          () {
-                            setState(() {
-                              _phoneMode = false;
-                              _otpSent = false;
-                              _otp.clear();
-                            });
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _modeButton(
-                          'PHONE OTP',
-                          _phoneMode,
-                          () {
-                            setState(() {
-                              _phoneMode = true;
-                              _otpSent = false;
-                              _otp.clear();
-                            });
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
                   const SizedBox(height: 20),
                   if (_phoneMode) _phoneForm() else _emailForm(),
                   const SizedBox(height: 14),
@@ -805,11 +764,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     OAuthProvider.google,
                   ),
                   const SizedBox(height: 10),
-                  _socialButton(
-                    'Continue with Facebook',
-                    Icons.facebook,
-                    OAuthProvider.facebook,
-                  ),
                   const SizedBox(height: 18),
                   const Text(
                     'Your permanent ZOONL ID is assigned by the secure registration system.',
