@@ -398,63 +398,51 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   }) {
     final tier = _tierForTalentLevel(talentLevel);
     final Color pillColor = tier['pill'] as Color;
-    final Color gradA = tier['gradA'] as Color;
-    final Color gradB = tier['gradB'] as Color;
-    final Color rimColor = tier['rim'] as Color;
     final String shape = tier['shape'] as String;
-
     return SizedBox(
       width: 74,
       height: 74,
       child: Stack(
+        clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(colors: [gradA, gradB]),
-              border: Border.all(color: rimColor, width: 2.2),
-              boxShadow: [
-                BoxShadow(
-                  color: pillColor.withValues(alpha: 0.45),
-                  blurRadius: 12,
-                  spreadRadius: 1,
-                ),
-              ],
+          Positioned(
+            top: 7,
+            child: CircleAvatar(
+              radius: 27,
+              backgroundColor: _panelRaised,
+              backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
+                  ? NetworkImage(avatarUrl)
+                  : null,
+              child: (avatarUrl == null || avatarUrl.isEmpty)
+                  ? const Icon(Icons.person, color: Colors.white, size: 27)
+                  : null,
             ),
           ),
-          CircleAvatar(
-            radius: 28,
-            backgroundColor: _panelRaised,
-            backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
-                ? NetworkImage(avatarUrl)
-                : null,
-            child: (avatarUrl == null || avatarUrl.isEmpty)
-                ? const Icon(Icons.person, color: Colors.white, size: 28)
-                : null,
-          ),
           Positioned(
-            bottom: 0,
+            top: 0,
+            right: 0,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
               decoration: BoxDecoration(
                 color: pillColor,
                 borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: Colors.white, width: 1),
+                border: Border.all(color: const Color(0xFFFFD76A), width: 1.5),
+                boxShadow: [
+                  BoxShadow(color: pillColor.withValues(alpha: .42), blurRadius: 5),
+                ],
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(_shapeIcon(shape), color: Colors.white, size: 11),
-                  const SizedBox(width: 3),
+                  Icon(_shapeIcon(shape), color: Colors.white, size: 10),
+                  const SizedBox(width: 2),
                   Text(
-                    'Lv.$talentLevel',
+                    '$talentLevel',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 9,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ],
@@ -700,7 +688,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     final publicId = _publicId();
     final avatarUrl = _profile['avatar_url']?.toString();
     final userLevel = (_profile['user_level'] as num?)?.toInt() ?? 1;
-    final talentExp = (_profile['talent_exp'] as num?)?.toInt() ?? 0;
     final talentLevel = (_profile['talent_level'] as num?)?.toInt() ?? 1;
 
     return Scaffold(
@@ -872,11 +859,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
                   style: TextStyle(color: _muted, fontSize: 11),
                 ),
               ),
-            _sectionTitle('Receiver Round Level (1–50)'),
-            _roundLevelCard(
-              roundLevel: talentLevel,
-              roundExp: talentExp,
-            ),
             _sectionTitle('Live Now', trailing: 'REFRESH', onTap: _loadDashboard),
             if (_loading)
               const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(color: _gold)))
