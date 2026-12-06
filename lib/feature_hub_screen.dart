@@ -34,20 +34,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     {'tier': 10, 'min': 46, 'max': 50, 'name': 'Celestial Crown', 'shape': 'crown', 'pill': Color(0xFF5B21B6), 'gradA': Color(0xFFC084FC), 'gradB': Color(0xFF6D28D9), 'rim': Color(0xFFFEF08A)},
   ];
 
-  // 1-100 User Level colours (colour changes every 5 levels)
-  static const List<Color> _userLevelColors = [
-    Color(0xFF8B5CF6),
-    Color(0xFF35C6D0),
-    Color(0xFF38BDF8),
-    Color(0xFFA78BFA),
-    Color(0xFFFB7185),
-    Color(0xFFFBBF24),
-    Color(0xFF34D399),
-    Color(0xFFF97316),
-    Color(0xFF60A5FA),
-    Color(0xFFE879F9),
-  ];
-
   bool _loading = true;
   bool _canHost = false;
   bool _canSeeAdminPortal = false;
