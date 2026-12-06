@@ -2155,6 +2155,8 @@ class _LiveScreenState extends State<LiveScreen> {
     final colors = isVip
         ? const [Color(0xFFFF6478), Color(0xFFD52D4C), Color(0xFF5B1426)]
         : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
+    // The chat message ribbon is always unlocked by Wealth Level, never by a store purchase.
+    final ribbonColors = customColors.length >= 3 ? customColors : _chatRibbonColors(level);
     final borderMatch = RegExp(r'#[0-9a-fA-F]{6}').firstMatch(item['chatRibbonBorder'] ?? '');
     final borderHex = borderMatch?.group(0)?.substring(1);
     final borderValue = borderHex == null ? null : int.tryParse(borderHex, radix: 16);
@@ -2183,10 +2185,10 @@ class _LiveScreenState extends State<LiveScreen> {
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [colors[2].withOpacity(.88), colors[1].withOpacity(.30), Colors.transparent],
+          colors: [ribbonColors[0].withOpacity(.16), ribbonColors[1].withOpacity(.08), Colors.transparent],
         ),
         borderRadius: BorderRadius.circular(9),
-        border: Border.all(color: ribbonBorder.withOpacity(.88), width: 1.15),
+        border: Border.all(color: ribbonBorder.withOpacity(.48), width: .7),
         boxShadow: [BoxShadow(color: shadowColor, blurRadius: 9, spreadRadius: .2)],
       ),
       child: Row(
@@ -2262,14 +2264,37 @@ class _LiveScreenState extends State<LiveScreen> {
                   ],
                 ),
                 const SizedBox(height: 1),
-                Text(item['message'] ?? '', style: TextStyle(
-                  color: isVip ? const Color(0xFFFF6478) : (badge == 'NONE' ? Colors.white : colors[0]),
-                  fontFamily: 'sans-serif-medium',
-                  fontSize: 11.5, height: 1.18,
-                  letterSpacing: .12,
-                  fontWeight: isVip ? FontWeight.w900 : (badge == 'NONE' ? FontWeight.w500 : FontWeight.w700),
-                  shadows: isVip ? const [Shadow(color: Color(0x99FF304F), blurRadius: 7)] : const [],
-                )),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: ribbonColors,
+                      ),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: ribbonBorder.withOpacity(.95), width: .85),
+                      boxShadow: [
+                        BoxShadow(color: shadowColor.withOpacity(.32), blurRadius: 6, spreadRadius: .1),
+                      ],
+                    ),
+                    child: Text(
+                      item['message'] ?? '',
+                      softWrap: true,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'sans-serif-medium',
+                        fontSize: 11.5,
+                        height: 1.18,
+                        letterSpacing: .12,
+                        fontWeight: FontWeight.w700,
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 2)],
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
