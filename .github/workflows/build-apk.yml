@@ -10,12 +10,13 @@ on:
   push:
     branches:
       - main
+      - fix/email-auth-onboarding-20261206
 
 permissions:
   contents: read
 
 concurrency:
-  group: zoonl-live-main
+  group: zoonl-live-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
