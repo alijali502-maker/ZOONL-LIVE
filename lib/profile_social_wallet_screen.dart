@@ -338,19 +338,23 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final tabs = {'Friends': friends, 'Followers': followers, 'Following': following};
     final people = tabs[selectedList]!;
     return Container(
-      decoration: BoxDecoration(
-        image: profileBackground.startsWith('http')
-            ? DecorationImage(image: NetworkImage(profileBackground), fit: BoxFit.cover)
-            : null,
-        gradient: profileBackground.startsWith('http')
-            ? null
-            : const LinearGradient(colors: [Color(0xFF536FAD), Color(0xFF8668B9), Color(0xFF397E91)]),
-      ),
+      color: ZoonlTheme.background,
       child: RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
       Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
-        color: Colors.black.withOpacity(.22),
+        color: const Color(0xFFECE3F5),
+        image: profileBackground.startsWith('http')
+            ? DecorationImage(
+                image: NetworkImage(profileBackground),
+                fit: BoxFit.contain,
+                alignment: Alignment.center,
+                colorFilter: ColorFilter.mode(
+                  Colors.black.withOpacity(.22),
+                  BlendMode.darken,
+                ),
+              )
+            : null,
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0xFFB7C7F5))),
+        border: Border.all(color: const Color(0xFFD8C6EB))),
         child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             const SizedBox(width: 44),
