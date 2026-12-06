@@ -3018,9 +3018,27 @@ class _LiveScreenState extends State<LiveScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
+    final lower = message.toLowerCase();
+    final isError = lower.contains('failed') || lower.contains('error') ||
+        lower.contains('could not') || lower.contains('not available') ||
+        lower.contains('not found') || lower.contains('required') ||
+        lower.contains('नहीं') || lower.contains('पहले login');
+    final isSuccess = lower.contains('success') || lower.contains('sent') ||
+        lower.contains('unmuted') || lower.contains('completed') ||
+        lower.contains('सफल');
+    final background = isError
+        ? const Color(0xFFB42332)
+        : isSuccess
+            ? const Color(0xFF176B4A)
+            : const Color(0xFF244B72);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(
+        content: Text(message, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        backgroundColor: background,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+      ));
   }
 
   Widget _control({
