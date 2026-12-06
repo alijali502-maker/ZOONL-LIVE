@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'app_entry.dart' as entry;
 import 'core/app_config.dart';
 import 'core/backend.dart';
+import 'receiver_round_level_screen.dart';
 import 'core/zoonl_theme.dart';
 import 'profile_edit_screen.dart';
 import 'feature_hub_screen.dart';
@@ -2622,8 +2623,9 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 ],
               ),
               const Divider(height: 24),
-              _profileInfoRow(Icons.workspace_premium, 'Level',
+              _profileInfoRow(Icons.workspace_premium, 'User Level (1–100)',
                   '${store.currentUser['level'] ?? 1}  •  VIP ${store.currentUser['vipTier'] ?? 'NONE'}'),
+              _buildRoundLevelProfileTile(),
               _profileInfoRow(Icons.flag_outlined, 'Country', country),
               _profileInfoRow(Icons.info_outline, 'Bio',
                   bio.isEmpty ? 'Add a short introduction' : bio),
@@ -2701,6 +2703,86 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildRoundLevelProfileTile() {
+    final userId = Backend.currentUserId;
+    if (userId == null) return const SizedBox.shrink();
+
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: Backend.client
+          .from('profiles')
+          .select('talent_exp, talent_level')
+          .eq('id', userId)
+          .maybeSingle(),
+      builder: (context, snapshot) {
+        final profile = snapshot.data ?? <String, dynamic>{};
+        final roundLevel =
+            (profile['talent_level'] as num?)?.toInt() ?? 1;
+        final roundExp =
+            (profile['talent_exp'] as num?)?.toInt() ?? 0;
+
+        return Container(
+          margin: const EdgeInsets.only(top: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFF17232E),
+            borderRadius: BorderRadius.circular(15),
+            border: Border.all(color: const Color(0x66D6B46A)),
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 2),
+            leading: Container(
+              width: 43,
+              height: 43,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFB7185), Color(0xFFE11D48)],
+                ),
+                border: Border.all(color: const Color(0xFFFDE047), width: 2),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x66E11D48),
+                    blurRadius: 9,
+                    offset: Offset(0, 3),
+                  ),
+                ],
+              ),
+              child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 22),
+            ),
+            title: const Text(
+              'Receiver Round Level (1–50)',
+              style: TextStyle(
+                color: Color(0xFFFFA6B6),
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            subtitle: Text(
+              snapshot.connectionState == ConnectionState.waiting
+                  ? 'Loading Supabase level…'
+                  : snapshot.hasError
+                      ? 'Round level data unavailable'
+                      : 'Round Lv.$roundLevel  •  Received Gift EXP: $roundExp',
+              style: const TextStyle(color: Colors.white70, fontSize: 10),
+            ),
+            trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFFD6B46A)),
+            onTap: snapshot.hasError
+                ? null
+                : () async {
+                    await Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) => const ReceiverRoundLevelScreen(),
+                      ),
+                    );
+                    if (mounted) setState(() {});
+                  },
+          ),
+        );
+      },
     );
   }
 
