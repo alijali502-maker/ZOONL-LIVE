@@ -52,9 +52,16 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     setState(() { loading = true; error = null; });
     try {
       final profileRow = await db.from('profiles').select().eq('id', uid).maybeSingle();
+      int? authoritativeWealthLevel;
+      try {
+        final levelValue = await db.rpc('zoonl_my_level');
+        if (levelValue is num) authoritativeWealthLevel = levelValue.toInt();
+      } catch (_) {
+        // Fall back to the synchronized profiles.wealth_level value if RPC is unavailable.
+      }
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
-      final wealthRow = await db.from('wealth_levels').select().eq('level', profileRow?['wealth_level'] ?? 1).maybeSingle();
+      final wealthRow = await db.from('wealth_levels').select().eq('level', authoritativeWealthLevel ?? profileRow?['wealth_level'] ?? 1).maybeSingle();
       final talentRow = await db.from('talent_levels').select('level,tier,required_exp,required_coins').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
       List<Map<String, dynamic>> loadedUserLevelRows = <Map<String, dynamic>>[];
       List<Map<String, dynamic>> loadedTalentLevelRows = <Map<String, dynamic>>[];
@@ -100,6 +107,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final requestRows = await db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending');
       profileFrameUrl = loadedFrameUrl;
       profile = Map<String, dynamic>.from(profileRow ?? {});
+      if (authoritativeWealthLevel != null) profile['wealth_level'] = authoritativeWealthLevel;
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       wallet = Map<String, dynamic>.from(walletRow ?? {});
       wealthLevelData = Map<String, dynamic>.from(wealthRow ?? {});
