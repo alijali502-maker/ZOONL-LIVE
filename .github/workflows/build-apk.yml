@@ -6,6 +6,7 @@ on:
   pull_request:
     branches:
       - main
+      - repair/restore-app-background-20261205
   push:
     branches:
       - main
