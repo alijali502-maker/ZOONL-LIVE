@@ -110,7 +110,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
 
             final profile = profileSnapshot.data!;
 
-            if (_needsGoogleRegistration(user, profile)) {
+            if (_needsRegistration(user, profile)) {
               return RegistrationCompletionScreen(
                 user: user,
                 initialProfile: profile,
@@ -228,34 +228,20 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
     );
   }
 
-  bool _needsGoogleRegistration(
+  bool _needsRegistration(
     User user,
     Map<String, dynamic> profile,
   ) {
-    final provider = user.appMetadata['provider']?.toString().toLowerCase();
-    final hasGoogleIdentity = user.identities?.any(
-          (identity) => identity.provider.toLowerCase() == 'google',
-        ) ??
-        false;
-    if (provider != 'google' && !hasGoogleIdentity) return false;
-
     // Existing Owner account (canonical ZOONL ID 10001) is already registered.
-    // Missing optional legacy profile fields must never send it through signup.
     if ((profile['username']?.toString().trim() ?? '') == '10001') {
       return false;
     }
 
-    // Existing accounts were backfilled as complete in Supabase.
-    // Newly created profiles default to registration_completed=false.
-    if (profile['registration_completed'] == true) return false;
-
-    final country = profile['country']?.toString().trim() ?? '';
-    final dob = profile['date_of_birth']?.toString().trim() ?? '';
-    final gender = profile['gender']?.toString().trim() ?? '';
-
-    return country.isEmpty ||
-        dob.isEmpty ||
-        (gender != 'Male' && gender != 'Female');
+    // Existing users were backfilled as complete. New email/password and
+    // Google accounts both start with registration_completed=false.
+    // Do not infer onboarding from the provider: every new provider must
+    // complete the same profile step after returning to the app.
+    return profile['registration_completed'] != true;
   }
 
   Future<_HomeData> _loadHomeData(String authUserId) async {
