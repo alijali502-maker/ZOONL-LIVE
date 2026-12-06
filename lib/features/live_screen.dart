@@ -2012,13 +2012,15 @@ class _LiveScreenState extends State<LiveScreen> {
       final frameMedia = (style['frame_media_url'] ?? '').toString();
       final level = ((results[2] as num?)?.toInt() ?? 1).clamp(1, 100).toInt();
       final levelDesignRaw = await safe(_supabase.from('wealth_levels')
-          .select('chat_ribbon_bg,chat_ribbon_border,badge_gradient')
+          .select('chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,badge_gradient')
           .eq('level', level).maybeSingle());
       final levelDesign = levelDesignRaw is Map
           ? Map<String, dynamic>.from(levelDesignRaw) : <String, dynamic>{};
       final levelRibbon = RegExp(r'#[0-9a-fA-F]{6}')
           .allMatches((levelDesign['chat_ribbon_bg'] ?? levelDesign['badge_gradient'] ?? '').toString())
-          .map((m) => m.group(0)!.substring(1)).join(',');
+          .map((m) => m.group(0)!).join(',');
+      final levelRibbonBorder = (levelDesign['chat_ribbon_border'] ?? '').toString();
+      final levelRibbonShadow = (levelDesign['chat_ribbon_shadow'] ?? '').toString();
       final publicProfile = results[3] is Map ? results[3] as Map<String, dynamic> : null;
       final privateProfile = results[4] is Map ? results[4] as Map<String, dynamic> : null;
       final publicName = publicProfile?['username']?.toString().trim() ?? '';
@@ -2042,6 +2044,8 @@ class _LiveScreenState extends State<LiveScreen> {
             item['chatColor'] = chatColor;
             item['frameMedia'] = frameMedia;
             if (levelRibbon.isNotEmpty) item['levelRibbon'] = levelRibbon;
+            item['chatRibbonBorder'] = levelRibbonBorder;
+            item['chatRibbonShadow'] = levelRibbonShadow;
             item['level'] = '$level';
             if (username.isNotEmpty) item['name'] = username;
             if (avatar.startsWith('http')) item['avatar'] = avatar;
@@ -2055,12 +2059,8 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   List<Color> _chatRibbonColors(int level) {
-    if (level >= 91) return const [Color(0xFFFFE9A8), Color(0xFFB77A22), Color(0xFF57320D)];
-    if (level >= 71) return const [Color(0xFFB8A4FF), Color(0xFF6846B5), Color(0xFF27164F)];
-    if (level >= 51) return const [Color(0xFFFFC4EF), Color(0xFF9A3F8C), Color(0xFF42163F)];
-    if (level >= 31) return const [Color(0xFF9CEBFF), Color(0xFF347FAE), Color(0xFF15334F)];
-    if (level >= 11) return const [Color(0xFFB8E4D2), Color(0xFF367F70), Color(0xFF163D3A)];
-    return const [Color(0xFFE4D0AA), Color(0xFF98734A), Color(0xFF45301F)];
+    // DB theme is authoritative; this neutral fallback is used only if a row cannot be read.
+    return const [Color(0xFF6B6280), Color(0xFF51465A), Color(0xFF332B3D)];
   }
 
   Widget _buildChatLine(Map<String, String> item) {
@@ -2080,6 +2080,19 @@ class _LiveScreenState extends State<LiveScreen> {
     final colors = isVip
         ? const [Color(0xFFFF6478), Color(0xFFD52D4C), Color(0xFF5B1426)]
         : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
+    final borderMatch = RegExp(r'#[0-9a-fA-F]{6}').firstMatch(item['chatRibbonBorder'] ?? '');
+    final borderHex = borderMatch?.group(0)?.substring(1);
+    final borderValue = borderHex == null ? null : int.tryParse(borderHex, radix: 16);
+    final ribbonBorder = borderValue == null ? colors[0] : Color(0xFF000000 | borderValue);
+    final shadowMatch = RegExp(r'rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)(?:\\s*,\\s*([0-9.]+))?\\s*\\)').firstMatch(item['chatRibbonShadow'] ?? '');
+    final shadowColor = shadowMatch == null
+        ? colors[1].withOpacity(.18)
+        : Color.fromRGBO(
+            int.parse(shadowMatch.group(1)!),
+            int.parse(shadowMatch.group(2)!),
+            int.parse(shadowMatch.group(3)!),
+            double.tryParse(shadowMatch.group(4) ?? '0.2') ?? .2,
+          );
     final name = item['name'] ?? 'User';
     final initial = name.isEmpty ? 'U' : name.substring(0, 1).toUpperCase();
     final avatar = item['avatar'] ?? '';
@@ -2098,8 +2111,8 @@ class _LiveScreenState extends State<LiveScreen> {
           colors: [colors[2].withOpacity(.88), colors[1].withOpacity(.30), Colors.transparent],
         ),
         borderRadius: BorderRadius.circular(9),
-        border: Border(left: BorderSide(color: colors[0], width: 2.2)),
-        boxShadow: [BoxShadow(color: colors[1].withOpacity(.16), blurRadius: 8)],
+        border: Border.all(color: ribbonBorder.withOpacity(.88), width: 1.15),
+        boxShadow: [BoxShadow(color: shadowColor, blurRadius: 9, spreadRadius: .2)],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
