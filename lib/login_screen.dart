@@ -654,32 +654,6 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _modeButton(
-    String label,
-    bool selected,
-    VoidCallback onTap,
-  ) {
-    return OutlinedButton(
-      onPressed: _loading ? null : onTap,
-      style: OutlinedButton.styleFrom(
-        backgroundColor: selected
-            ? const Color(0xFF263746)
-            : const Color(0xFFF7F2FF),
-        foregroundColor: Colors.white,
-        side: BorderSide(
-          color: selected
-              ? const Color(0xFF35C6D0)
-              : const Color(0xFFFFFFFF),
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 13),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(13),
-        ),
-      ),
-      child: Text(label),
-    );
-  }
-
   @override
   void dispose() {
     _email.dispose();
