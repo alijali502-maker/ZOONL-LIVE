@@ -420,8 +420,18 @@ class _LiveScreenState extends State<LiveScreen> {
           backgroundColor: ZoonlTheme.surface,
           title: Text('Unlock ${selectedTheme['theme_name']}',
               style: const TextStyle(color: ZoonlTheme.champagne)),
-          content: Text('Unlock this animated audio background for $price coins?',
-              style: const TextStyle(color: Colors.white70)),
+          content: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.monetization_on_rounded,
+                  color: Color(0xFFFFD36A), size: 25),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text('Unlock this animated audio background for $price coins?',
+                    style: const TextStyle(color: Colors.white70)),
+              ),
+            ],
+          ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false),
                 child: const Text('CANCEL')),
@@ -517,14 +527,25 @@ class _LiveScreenState extends State<LiveScreen> {
                           style: const TextStyle(color: Colors.white)),
                       subtitle: Text(item['description'].toString(),
                           style: const TextStyle(color: Colors.white54, fontSize: 11)),
-                      trailing: Text(
-                        owned ? (code == _audioThemeCode ? 'ACTIVE' : 'APPLY')
-                            : '$price COINS',
-                        style: TextStyle(
-                          color: owned ? const Color(0xFF77DCCB) : const Color(0xFFE6C47A),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      trailing: owned
+                          ? Text(code == _audioThemeCode ? 'ACTIVE' : 'APPLY',
+                              style: const TextStyle(
+                                color: Color(0xFF77DCCB),
+                                fontWeight: FontWeight.bold,
+                              ))
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.monetization_on_rounded,
+                                    color: Color(0xFFFFD36A), size: 18),
+                                const SizedBox(width: 4),
+                                Text('$price',
+                                    style: const TextStyle(
+                                      color: Color(0xFFE6C47A),
+                                      fontWeight: FontWeight.bold,
+                                    )),
+                              ],
+                            ),
                       onTap: () async {
                         Navigator.of(sheetContext).pop();
                         await _chooseAudioTheme(code);
@@ -982,6 +1003,13 @@ class _LiveScreenState extends State<LiveScreen> {
 
       await _connectLiveKit(roomId);
       _subscribeRealtime(roomId);
+      // The host's own equipped Entry effect must fire when their broadcast starts.
+      unawaited(
+        _supabase.rpc(
+          'zoonl_emit_room_entry',
+          params: <String, dynamic>{'p_room_id': roomId},
+        ).then((_) {}).catchError((_) {}),
+      );
 
       if (!mounted) return;
       setState(() {
@@ -1815,13 +1843,14 @@ class _LiveScreenState extends State<LiveScreen> {
       final publicProfile = profileResults[0] as Map<String, dynamic>?;
       final privateProfile = profileResults[1] as Map<String, dynamic>?;
       final code = member['entry_code']?.toString() ?? '';
+      // No equipped Entry means no arrival animation/banner.
+      if (code.isEmpty) return;
       Map<String, dynamic>? effect;
       if (code.isNotEmpty) {
         effect = await _supabase.from('zoonl_live_cosmetics')
             .select('zoonl_item_name,media_url,color_theme_hex')
             .eq('project_name', 'ZOONL LIVE')
             .eq('zoonl_item_code', code)
-            .eq('is_active', true)
             .maybeSingle();
       }
       if (!mounted) return;
@@ -1969,7 +1998,7 @@ class _LiveScreenState extends State<LiveScreen> {
         safe(_supabase.from('user_public_profiles')
             .select('username').eq('user_id', senderId).maybeSingle()),
         safe(_supabase.from('profiles')
-            .select('display_name,avatar_url').eq('id', senderId).maybeSingle()),
+            .select('display_name,avatar_url,talent_level').eq('id', senderId).maybeSingle()),
       ]);
       final rows = results[0] is List ? results[0] as List : const [];
       final badge = rows.isNotEmpty && rows.first is Map
@@ -1983,19 +2012,34 @@ class _LiveScreenState extends State<LiveScreen> {
       final frameMedia = (style['frame_media_url'] ?? '').toString();
       final level = ((results[2] as num?)?.toInt() ?? 1).clamp(1, 100).toInt();
       final levelDesignRaw = await safe(_supabase.from('wealth_levels')
-          .select('chat_ribbon_bg,chat_ribbon_border,badge_gradient')
+          .select('chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,badge_gradient,badge_border,motif')
           .eq('level', level).maybeSingle());
       final levelDesign = levelDesignRaw is Map
           ? Map<String, dynamic>.from(levelDesignRaw) : <String, dynamic>{};
       final levelRibbon = RegExp(r'#[0-9a-fA-F]{6}')
           .allMatches((levelDesign['chat_ribbon_bg'] ?? levelDesign['badge_gradient'] ?? '').toString())
-          .map((m) => m.group(0)!.substring(1)).join(',');
+          .map((m) => m.group(0)!).join(',');
+      final levelRibbonBorder = (levelDesign['chat_ribbon_border'] ?? '').toString();
+      final levelRibbonShadow = (levelDesign['chat_ribbon_shadow'] ?? '').toString();
       final publicProfile = results[3] is Map ? results[3] as Map<String, dynamic> : null;
       final privateProfile = results[4] is Map ? results[4] as Map<String, dynamic> : null;
       final publicName = publicProfile?['username']?.toString().trim() ?? '';
       final profileName = privateProfile?['display_name']?.toString().trim() ?? '';
       final username = profileName.isNotEmpty ? profileName : publicName;
       final avatar = privateProfile?['avatar_url']?.toString().trim() ?? '';
+      final talentLevel = ((privateProfile?['talent_level'] as num?)?.toInt() ?? 1).clamp(1, 50).toInt();
+      final talentLevelRaw = await safe(_supabase.from('talent_levels')
+          .select('tier').eq('level', talentLevel).maybeSingle());
+      final talentTier = ((talentLevelRaw is Map ? talentLevelRaw['tier'] : null) as num?)?.toInt() ?? 1;
+      final talentDesignRaw = await safe(_supabase.from('talent_tiers')
+          .select('name,shape,gradient_from,gradient_to,rim_color')
+          .eq('tier', talentTier).maybeSingle());
+      final talentDesign = talentDesignRaw is Map
+          ? Map<String, dynamic>.from(talentDesignRaw) : <String, dynamic>{};
+      final wealthBadgePalette = RegExp(r'#[0-9a-fA-F]{6}')
+          .allMatches((levelDesign['badge_gradient'] ?? '').toString())
+          .map((m) => m.group(0)!).join(',');
+      final wealthBadgeBorder = (levelDesign['badge_border'] ?? '').toString();
       if (!mounted) return;
       setState(() {
         _chatBadges[senderId] = badge;
@@ -2013,6 +2057,16 @@ class _LiveScreenState extends State<LiveScreen> {
             item['chatColor'] = chatColor;
             item['frameMedia'] = frameMedia;
             if (levelRibbon.isNotEmpty) item['levelRibbon'] = levelRibbon;
+            item['chatRibbonBorder'] = levelRibbonBorder;
+            item['chatRibbonShadow'] = levelRibbonShadow;
+            item['wealthBadgePalette'] = wealthBadgePalette;
+            item['wealthBadgeBorder'] = wealthBadgeBorder;
+            item['talentLevel'] = '$talentLevel';
+            item['talentName'] = (talentDesign['name'] ?? 'Talent').toString();
+            item['talentShape'] = (talentDesign['shape'] ?? 'heart').toString();
+            item['talentFrom'] = (talentDesign['gradient_from'] ?? '#FB7185').toString();
+            item['talentTo'] = (talentDesign['gradient_to'] ?? '#E11D48').toString();
+            item['talentRim'] = (talentDesign['rim_color'] ?? '#FDE047').toString();
             item['level'] = '$level';
             if (username.isNotEmpty) item['name'] = username;
             if (avatar.startsWith('http')) item['avatar'] = avatar;
@@ -2026,12 +2080,44 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   List<Color> _chatRibbonColors(int level) {
-    if (level >= 91) return const [Color(0xFFFFE9A8), Color(0xFFB77A22), Color(0xFF57320D)];
-    if (level >= 71) return const [Color(0xFFB8A4FF), Color(0xFF6846B5), Color(0xFF27164F)];
-    if (level >= 51) return const [Color(0xFFFFC4EF), Color(0xFF9A3F8C), Color(0xFF42163F)];
-    if (level >= 31) return const [Color(0xFF9CEBFF), Color(0xFF347FAE), Color(0xFF15334F)];
-    if (level >= 11) return const [Color(0xFFB8E4D2), Color(0xFF367F70), Color(0xFF163D3A)];
-    return const [Color(0xFFE4D0AA), Color(0xFF98734A), Color(0xFF45301F)];
+    // DB theme is authoritative; this neutral fallback is used only if a row cannot be read.
+    return const [Color(0xFF6B6280), Color(0xFF51465A), Color(0xFF332B3D)];
+  }
+
+  IconData _chatTalentShapeIcon(String shape) {
+    switch (shape.toLowerCase()) {
+      case 'diamond': return Icons.diamond_rounded;
+      case 'crown': return Icons.workspace_premium_rounded;
+      case 'heart': return Icons.favorite_rounded;
+      default: return Icons.stars_rounded;
+    }
+  }
+
+  Widget _chatLevelSticker({
+    required String prefix,
+    required int level,
+    required List<Color> colors,
+    required Color rim,
+    required IconData marker,
+  }) {
+    final first = colors.isNotEmpty ? colors.first : const Color(0xFF6B6280);
+    final second = colors.length > 1 ? colors[1] : first;
+    final third = colors.length > 2 ? colors.last : second;
+    return Container(
+      height: 16,
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [first, second, third]),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: rim, width: .65),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(marker, size: 8, color: Colors.white),
+        const SizedBox(width: 2),
+        Text('$prefix$level', style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900,
+            shadows: [Shadow(color: Colors.black54, blurRadius: 2)])),
+      ]),
+    );
   }
 
   Widget _buildChatLine(Map<String, String> item) {
@@ -2039,6 +2125,24 @@ class _LiveScreenState extends State<LiveScreen> {
     final badge = tier == 'VIP' || tier == 'SVIP' || tier == 'VVIP'
         ? tier : (item['badge'] ?? 'NONE');
     final level = int.tryParse(item['level'] ?? '') ?? 1;
+    final talentLevel = int.tryParse(item['talentLevel'] ?? '') ?? 1;
+    final wealthBadgeColors = <Color>[];
+    for (final raw in (item['wealthBadgePalette'] ?? '').split(',')) {
+      final hex = raw.trim().replaceFirst('#', '');
+      final value = int.tryParse(hex, radix: 16);
+      if (value != null) wealthBadgeColors.add(Color(0xFF000000 | value));
+    }
+    final talentFromValue = int.tryParse((item['talentFrom'] ?? '#FB7185').replaceFirst('#', ''), radix: 16);
+    final talentToValue = int.tryParse((item['talentTo'] ?? '#E11D48').replaceFirst('#', ''), radix: 16);
+    final talentRimValue = int.tryParse((item['talentRim'] ?? '#FDE047').replaceFirst('#', ''), radix: 16);
+    final talentColors = [
+      Color(0xFF000000 | (talentFromValue ?? 0x00FB7185)),
+      Color(0xFF000000 | (talentToValue ?? 0x00E11D48)),
+    ];
+    final talentRim = Color(0xFF000000 | (talentRimValue ?? 0x00FDE047));
+    final wealthRimHex = (item['wealthBadgeBorder'] ?? '').replaceFirst('#', '');
+    final wealthRimValue = int.tryParse(wealthRimHex, radix: 16);
+    final wealthRim = wealthRimValue == null ? const Color(0xFF6B6280) : Color(0xFF000000 | wealthRimValue);
     final rawPalette = ((item['levelRibbon']?.isNotEmpty == true)
         ? item['levelRibbon']! : (item['chatColor'] ?? '')).split(',');
     final customColors = <Color>[];
@@ -2051,6 +2155,21 @@ class _LiveScreenState extends State<LiveScreen> {
     final colors = isVip
         ? const [Color(0xFFFF6478), Color(0xFFD52D4C), Color(0xFF5B1426)]
         : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
+    // The chat message ribbon is always unlocked by Wealth Level, never by a store purchase.
+    final ribbonColors = customColors.length >= 3 ? customColors : _chatRibbonColors(level);
+    final borderMatch = RegExp(r'#[0-9a-fA-F]{6}').firstMatch(item['chatRibbonBorder'] ?? '');
+    final borderHex = borderMatch?.group(0)?.substring(1);
+    final borderValue = borderHex == null ? null : int.tryParse(borderHex, radix: 16);
+    final ribbonBorder = borderValue == null ? colors[0] : Color(0xFF000000 | borderValue);
+    final shadowMatch = RegExp(r'rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)').firstMatch(item['chatRibbonShadow'] ?? '');
+    final shadowColor = shadowMatch == null
+        ? colors[1].withOpacity(.18)
+        : Color.fromRGBO(
+            int.parse(shadowMatch.group(1)!),
+            int.parse(shadowMatch.group(2)!),
+            int.parse(shadowMatch.group(3)!),
+            double.tryParse(shadowMatch.group(4) ?? '0.2') ?? .2,
+          );
     final name = item['name'] ?? 'User';
     final initial = name.isEmpty ? 'U' : name.substring(0, 1).toUpperCase();
     final avatar = item['avatar'] ?? '';
@@ -2066,11 +2185,11 @@ class _LiveScreenState extends State<LiveScreen> {
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
           end: Alignment.centerRight,
-          colors: [colors[2].withOpacity(.88), colors[1].withOpacity(.30), Colors.transparent],
+          colors: [ribbonColors[0].withOpacity(.16), ribbonColors[1].withOpacity(.08), Colors.transparent],
         ),
         borderRadius: BorderRadius.circular(9),
-        border: Border(left: BorderSide(color: colors[0], width: 2.2)),
-        boxShadow: [BoxShadow(color: colors[1].withOpacity(.16), blurRadius: 8)],
+        border: Border.all(color: ribbonBorder.withOpacity(.48), width: .7),
+        boxShadow: [BoxShadow(color: shadowColor, blurRadius: 9, spreadRadius: .2)],
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2128,26 +2247,54 @@ class _LiveScreenState extends State<LiveScreen> {
                         ),
                         child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .4)),
                       ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(colors: [colors[0], colors[1]]),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(color: Colors.white.withOpacity(.65), width: .5),
-                      ),
-                      child: Text('LV $level', style: const TextStyle(color: Color(0xFF101018), fontSize: 7, fontWeight: FontWeight.w900)),
+                    _chatLevelSticker(
+                      prefix: 'W',
+                      level: level,
+                      colors: wealthBadgeColors.isEmpty ? colors : wealthBadgeColors,
+                      rim: wealthRim,
+                      marker: Icons.workspace_premium_rounded,
+                    ),
+                    _chatLevelSticker(
+                      prefix: 'T',
+                      level: talentLevel,
+                      colors: talentColors,
+                      rim: talentRim,
+                      marker: _chatTalentShapeIcon(item['talentShape'] ?? 'heart'),
                     ),
                   ],
                 ),
                 const SizedBox(height: 1),
-                Text(item['message'] ?? '', style: TextStyle(
-                  color: isVip ? const Color(0xFFFF6478) : (badge == 'NONE' ? Colors.white : colors[0]),
-                  fontFamily: 'sans-serif-medium',
-                  fontSize: 11.5, height: 1.18,
-                  letterSpacing: .12,
-                  fontWeight: isVip ? FontWeight.w900 : (badge == 'NONE' ? FontWeight.w500 : FontWeight.w700),
-                  shadows: isVip ? const [Shadow(color: Color(0x99FF304F), blurRadius: 7)] : const [],
-                )),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: ribbonColors,
+                      ),
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: ribbonBorder.withOpacity(.95), width: .85),
+                      boxShadow: [
+                        BoxShadow(color: shadowColor.withOpacity(.32), blurRadius: 6, spreadRadius: .1),
+                      ],
+                    ),
+                    child: Text(
+                      item['message'] ?? '',
+                      softWrap: true,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'sans-serif-medium',
+                        fontSize: 11.5,
+                        height: 1.18,
+                        letterSpacing: .12,
+                        fontWeight: FontWeight.w700,
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 2)],
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -2375,18 +2522,28 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<List<Map<String, dynamic>>> _loadLiveGifts() async {
-    final rows = await _supabase.from('gifts')
-      .select('id, gift_name, image_url, animation_url, animation_3d_url, sound_url, preview_url, coin_price, diamond_value, category')
-      .eq('is_active', true).order('coin_price', ascending: true);
+    // Use the existing ZOONL LIVE catalogue consumed by zoonl_send_live_gift.
+    final rows = await _supabase.from('zoonl_live_gifts')
+      .select('id,zoonl_gift_code,zoonl_gift_name,category,animation_url,sound_url,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
+      .eq('is_active', true).order('sort_order', ascending: true);
     return (rows as List).map((row) {
-      final gift = Map<String, dynamic>.from(row as Map);
-      for (final field in const ['image_url', 'animation_url', 'animation_3d_url', 'sound_url', 'preview_url']) {
-        final value = gift[field];
-        if (value != null && value.toString().trim().isNotEmpty) {
-          gift[field] = _resolveGiftAssetUrl(value);
-        }
-      }
-      return gift;
+      final source = Map<String, dynamic>.from(row as Map);
+      final animation = _resolveGiftAssetUrl(source['animation_url']);
+      return <String, dynamic>{
+        'id': source['id'],
+        'zoonl_gift_code': source['zoonl_gift_code'],
+        'gift_name': source['zoonl_gift_name'],
+        'category': source['category'] ?? 'General',
+        'image_url': animation,
+        'preview_url': animation,
+        'animation_url': animation,
+        'animation_3d_url': '',
+        'sound_url': _resolveGiftAssetUrl(source['sound_url']),
+        'coin_price': source['coin_price'],
+        'diamond_value': source['creator_remuneration_coins'],
+        'broadcast_duration_sec': source['broadcast_duration_sec'],
+        'reward_points': source['reward_points'],
+      };
     }).toList();
   }
 
@@ -2502,17 +2659,36 @@ class _LiveScreenState extends State<LiveScreen> {
                       onTap: sending || _isHost ? null : () async {
                         setSheetState(() => sending = true);
                         try {
-                          final response = await _supabase.rpc('send_live_gift', params: {
-                            'p_gift_id': gift['id'], 'p_room_id': roomId, 'p_quantity': quantity,
-                          });
-                          final result = response is Map ? Map<String, dynamic>.from(response) : <String, dynamic>{};
+                          final senderId = _myId;
+                          final receiverId = _roomOwnerId;
+                          if (senderId == null || receiverId == null) {
+                            throw StateError('Sender or live host account is unavailable.');
+                          }
+                          var sentCount = 0;
+                          var spentCoins = 0;
+                          for (var giftIndex = 0; giftIndex < quantity; giftIndex++) {
+                            final response = await _supabase.rpc('zoonl_send_live_gift', params: {
+                              'p_sender_id': senderId,
+                              'p_receiver_id': receiverId,
+                              'p_zoonl_gift_code': gift['zoonl_gift_code'],
+                            });
+                            final result = response is Map
+                                ? Map<String, dynamic>.from(response)
+                                : <String, dynamic>{};
+                            if (result['success'] != true) {
+                              throw StateError((result['message'] ?? 'Gift transaction was rejected.').toString());
+                            }
+                            sentCount++;
+                            spentCoins += ((result['coins_spent'] as num?)?.toInt() ??
+                                (gift['coin_price'] as num? ?? 0).toInt());
+                          }
                           _setGiftBanner({
                             'gift_name': gift['gift_name'], 'image_url': imageUrl,
                             'media_url': mediaUrl, 'sound_url': gift['sound_url'],
-                            'sender_name': widget.userName, 'quantity': quantity,
-                            'total_coins': result['total_coins'] ?? ((gift['coin_price'] as num? ?? 0) * quantity),
+                            'sender_name': widget.userName, 'quantity': sentCount,
+                            'total_coins': spentCoins,
                           });
-                          if (mounted) _showMessage('Gift sent: ${gift['gift_name']} ×$quantity');
+                          if (mounted) _showMessage('Gift sent: ${gift['gift_name']} ×$sentCount');
                           if (sheetContext.mounted) Navigator.pop(sheetContext);
                         } catch (error) {
                           if (mounted) _showMessage('Gift not sent: ${_readable(error)}');
@@ -2531,7 +2707,17 @@ class _LiveScreenState extends State<LiveScreen> {
                           Text((gift['gift_name'] ?? 'Gift').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white, fontSize: 11)),
                           const SizedBox(height: 3),
-                          Text('${gift['coin_price'] ?? 0} coins', style: const TextStyle(color: Color(0xFFB9AEFF), fontSize: 10)),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.monetization_on_rounded,
+                                  color: Color(0xFFFFD36A), size: 14),
+                              const SizedBox(width: 3),
+                              Text('${gift['coin_price'] ?? 0}',
+                                  style: const TextStyle(
+                                      color: Color(0xFFB9AEFF), fontSize: 10)),
+                            ],
+                          ),
                         ]),
                       ),
                     );
@@ -2937,9 +3123,27 @@ class _LiveScreenState extends State<LiveScreen> {
 
   void _showMessage(String message) {
     if (!mounted) return;
+    final lower = message.toLowerCase();
+    final isError = lower.contains('failed') || lower.contains('error') ||
+        lower.contains('could not') || lower.contains('not available') ||
+        lower.contains('not found') || lower.contains('required') ||
+        lower.contains('नहीं') || lower.contains('पहले login');
+    final isSuccess = lower.contains('success') || lower.contains('sent') ||
+        lower.contains('unmuted') || lower.contains('completed') ||
+        lower.contains('सफल');
+    final background = isError
+        ? const Color(0xFFB42332)
+        : isSuccess
+            ? const Color(0xFF176B4A)
+            : const Color(0xFF244B72);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(SnackBar(
+        content: Text(message, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        backgroundColor: background,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+      ));
   }
 
   Widget _control({
@@ -3526,7 +3730,7 @@ class _LiveScreenState extends State<LiveScreen> {
               child:Column(mainAxisSize:MainAxisSize.min,children:[
                 Row(children:[const Icon(Icons.chat_bubble,color:Color(0xFFE6C47A),size:13),const SizedBox(width:6),
                   const Text('LIVE CHAT',style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.w900,letterSpacing:1)),
-                  const Spacer(),Text('\${_messages.length} messages',style:const TextStyle(color:Colors.white38,fontSize:8))]),
+                  const Spacer(),Text('${_messages.length} messages',style:const TextStyle(color:Colors.white38,fontSize:8))]),
                 const SizedBox(height:4),
                 SizedBox(height:102,child:ListView.builder(reverse:true,itemCount:_messages.length.clamp(0,3),itemBuilder:(context,index){
                   final item=_messages[_messages.length-1-index];final senderId=item['sender_id']??'';return Padding(padding:const EdgeInsets.symmetric(vertical:2),child:GestureDetector(onLongPress:_canModerateChat && senderId.isNotEmpty && senderId!=_myId ? ()=>_moderateChatUser(senderId) : null,child:_buildChatLine(item)));})),

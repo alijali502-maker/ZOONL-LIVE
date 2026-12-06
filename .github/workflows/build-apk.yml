@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --quiet pillow
-          curl --fail --location --retry 3 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/file_00000000fe5081f8b538f52cf31bbadb.png' --output /tmp/zoonl-live-logo.png
+          curl --fail --location --retry 3 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg' --output /tmp/zoonl-live-logo.png
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image
@@ -116,6 +116,23 @@ jobs:
 
           p.write_text(s)
           print("Internet, Camera, Microphone, audio permissions, and Supabase OAuth deep link configured.")
+          PY
+
+      - name: Verify Android OAuth return link
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
+          required = [
+              'android:scheme="io.supabase.flutter"',
+              'android:host="login-callback"',
+              'android:launchMode="singleTop"',
+          ]
+          missing = [item for item in required if item not in manifest]
+          if missing:
+              raise SystemExit("Android OAuth return configuration is incomplete: " + ", ".join(missing))
+          print("Verified the Supabase OAuth deep link and singleTop activity mode.")
           PY
 
       - name: Add MediaPipe optional proto R8 rules

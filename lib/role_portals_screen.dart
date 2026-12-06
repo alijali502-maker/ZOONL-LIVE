@@ -4,13 +4,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/backend.dart';
 import 'owner_agency_review_screen.dart';
 import 'admin_actions_panel.dart';
+import 'profile_social_wallet_screen.dart';
 
-const Color _bg = Color(0xFF080D14);
-const Color _panel = Color(0xFF17232E);
-const Color _raised = Color(0xFF1D2B37);
-const Color _gold = Color(0xFFD6B46A);
-const Color _teal = Color(0xFF4BC2B0);
-const Color _muted = Color(0xFFAAB5BE);
+
+
+const Color _bg = Color(0xFFFFFBF7);
+const Color _panel = Color(0xFFFFFFFF);
+const Color _raised = Color(0xFFECE3F5);
+const Color _gold = Color(0xFFE8D4AE);
+const Color _teal = Color(0xFFF0C9DA);
+const Color _muted = Color(0xFF8A8191);
+const Color _portalText = Color(0xFF51465A);
+const Color _portalBorder = Color(0xFFE8DDEB);
 
 class RolePortalGateScreen extends StatefulWidget {
   const RolePortalGateScreen({super.key});
@@ -98,7 +103,7 @@ class _RolePortalGateScreenState extends State<RolePortalGateScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.shield_outlined, color: _gold, size: 42),
               const SizedBox(height: 14),
-              Text(title, style: const TextStyle(color: _gold, fontSize: 19, fontWeight: FontWeight.w800)),
+              Text(title, style: const TextStyle(color: _portalText, fontSize: 19, fontWeight: FontWeight.w800)),
               const SizedBox(height: 8),
               Text(detail, textAlign: TextAlign.center, style: const TextStyle(color: _muted, height: 1.5)),
             ]),
@@ -135,6 +140,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Payment Channels', Icons.account_balance_outlined),
     _PortalSection('Withdrawal Requests', Icons.request_quote_outlined),
     _PortalSection('Host Verification', Icons.verified_user_outlined),
+    _PortalSection('Store & Cosmetics', Icons.storefront_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -152,6 +158,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     'manual_topup_payment_channels',
     'withdrawal_requests',
     'host_verification_submissions',
+    '',
   ];
 
   String get _table => _portalTables[selected];
@@ -460,7 +467,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   }
 
   Future<void> _loadRecords() async {
-    if (selected == 0) {
+    if (selected == 0 || selected == 14) {
       setState(() { loading = false; error = null; records = []; });
       return;
     }
@@ -498,8 +505,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
               onSelected: (_) => _select(i),
               selectedColor: _gold.withOpacity(.22),
               backgroundColor: _panel,
-              labelStyle: TextStyle(color: selected == i ? _gold : _muted, fontSize: 11, fontWeight: FontWeight.w700),
-              side: BorderSide(color: selected == i ? _gold : const Color(0xFF354653)),
+              labelStyle: TextStyle(color: selected == i ? _portalText : _muted, fontSize: 11, fontWeight: FontWeight.w700),
+              side: BorderSide(color: selected == i ? _gold : _portalBorder),
             ),
           ),
         ),
@@ -509,7 +516,12 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             ? _overview()
             : selected == 2
                 ? const OwnerAgencyReviewScreen()
-                : _records(),
+                : selected == 14
+                    ? const ZoonlCosmeticCatalogScreen(
+                        bagOnly: false,
+                        ownerManagement: true,
+                      )
+                    : _records(),
       ),
     ]);
   }
@@ -569,11 +581,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           borderRadius: BorderRadius.circular(14),
           child: Container(
             padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF354653))),
+            decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(14), border: Border.all(color: _portalBorder)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
               Icon(items[i].$3, color: _gold, size: 23),
               const SizedBox(height: 7),
-              Text(items[i].$1, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+              Text(items[i].$1, style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700, fontSize: 12)),
               Text(items[i].$2, style: const TextStyle(color: _muted, fontSize: 10)),
             ]),
           ),
@@ -616,7 +628,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                     color: _panel,
                     child: ListTile(
                       leading: const Icon(Icons.storage_outlined, color: _gold),
-                      title: Text(title.toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
                       subtitle: Text(row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
                       trailing: selected == 6
                           ? IconButton(
@@ -745,7 +757,7 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
       for (final row in rows)
         Card(color: _panel, child: ListTile(
           leading: const Icon(Icons.business, color: _gold),
-          title: Text((row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Agency application').toString(), style: const TextStyle(color: Colors.white)),
+          title: Text((row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Agency application').toString(), style: const TextStyle(color: _portalText)),
           subtitle: Text(row.entries.take(4).map((e) => '${e.key}: ${e.value}').join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
         )),
       OutlinedButton.icon(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh), label: const Text('REFRESH')),
@@ -1056,7 +1068,7 @@ Widget _portalHeader(String title, String subtitle, IconData icon) => Container(
   margin: const EdgeInsets.fromLTRB(16, 14, 16, 8),
   padding: const EdgeInsets.all(17),
   decoration: BoxDecoration(
-    gradient: const LinearGradient(colors: [Color(0xFF293B49), _panel, _bg]),
+    gradient: const LinearGradient(colors: [Color(0xFFECE3F5), Color(0xFFF4DCE7), _bg]),
     borderRadius: BorderRadius.circular(18),
     border: Border.all(color: _gold.withOpacity(.55)),
   ),
@@ -1064,7 +1076,7 @@ Widget _portalHeader(String title, String subtitle, IconData icon) => Container(
     Container(width: 48, height: 48, decoration: BoxDecoration(color: _gold.withOpacity(.14), borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: _gold, size: 26)),
     const SizedBox(width: 13),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: _gold, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: .8)),
+      Text(title, style: const TextStyle(color: _portalText, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: .8)),
       const SizedBox(height: 4),
       Text(subtitle, style: const TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w700)),
     ])),
@@ -1075,12 +1087,12 @@ Widget _portalHeader(String title, String subtitle, IconData icon) => Container(
 Widget _portalCard(String title, String body, IconData icon) => Container(
   width: double.infinity,
   padding: const EdgeInsets.all(15),
-  decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF354653))),
+  decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(15), border: Border.all(color: _portalBorder)),
   child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Icon(icon, color: _gold, size: 24),
     const SizedBox(width: 12),
     Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.w800)),
+      Text(title, style: const TextStyle(color: _portalText, fontSize: 12, fontWeight: FontWeight.w800)),
       const SizedBox(height: 5),
       Text(body, style: const TextStyle(color: _muted, fontSize: 11, height: 1.45)),
     ])),

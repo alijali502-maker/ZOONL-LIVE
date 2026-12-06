@@ -13,11 +13,11 @@ class FeatureHubScreen extends StatefulWidget {
 }
 
 class _FeatureHubScreenState extends State<FeatureHubScreen> {
-  static const Color _bg = Color(0xFF080D14);
-  static const Color _panel = Color(0xFF17232E);
-  static const Color _panelRaised = Color(0xFF1D2B37);
-  static const Color _gold = Color(0xFFD6B46A);
-  static const Color _teal = Color(0xFF4BC2B0);
+  static const Color _bg = Color(0xFFF7F2FF);
+  static const Color _panel = Color(0xF7FFFFFF);
+  static const Color _panelRaised = Color(0xFFEAF5FF);
+  static const Color _gold = Color(0xFF8B5CF6);
+  static const Color _teal = Color(0xFF35C6D0);
   static const Color _muted = Color(0xFFAAB5BE);
 
   // 1-50 Talent / Gift Progression Tiers (every 5 levels a new colour and shape)
@@ -36,8 +36,8 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
   // 1-100 User Level colours (colour changes every 5 levels)
   static const List<Color> _userLevelColors = [
-    Color(0xFFD6B46A),
-    Color(0xFF4BC2B0),
+    Color(0xFF8B5CF6),
+    Color(0xFF35C6D0),
     Color(0xFF38BDF8),
     Color(0xFFA78BFA),
     Color(0xFFFB7185),
@@ -198,6 +198,31 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
           .order('created_at', ascending: false)
           .limit(30);
 
+      final roomsWithHosts = _rows(roomsRaw);
+      for (final room in roomsWithHosts) {
+        final ownerId = (room['owner_id'] ?? '').toString();
+        if (ownerId.isEmpty) continue;
+        try {
+          final host = await Backend.client
+              .from('profiles')
+              .select('display_name, avatar_url, username')
+              .eq('id', ownerId)
+              .maybeSingle();
+          final publicProfile = await Backend.client
+              .from('user_public_profiles')
+              .select('zoonl_id')
+              .eq('user_id', ownerId)
+              .maybeSingle();
+          room['host_name'] = host?['display_name'] ?? host?['username'] ?? 'ZOONL Host';
+          room['host_avatar'] = host?['avatar_url'] ?? publicProfile?['avatar_url'] ?? '';
+          room['host_zoonl_id'] = publicProfile?['zoonl_id'] ?? host?['username'] ?? '';
+        } catch (_) {
+          room['host_name'] = 'ZOONL Host';
+          room['host_avatar'] = '';
+          room['host_zoonl_id'] = '';
+        }
+      }
+
       final giftsRaw = await Backend.client
           .from('gifts')
           .select('id, gift_name, coin_price')
@@ -264,7 +289,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         _registrationCount = registrationCount;
         _officialAdminId = officialAdminId;
         _officialAdminRole = officialAdminRole;
-        _rooms = _rows(roomsRaw);
+        _rooms = roomsWithHosts;
         _gifts = _rows(giftsRaw);
         _talentLevels = talentLevels;
         _userLevels = userLevels;
@@ -293,7 +318,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   // send_live_gift. The home page never changes coins or EXP by itself.
   void _giftInfo(Map<String, dynamic> gift) {
     _notice(
-      '${gift['gift_name']} (${gift['coin_price']} Coins): '
+      '${gift['gift_name']} (🪙 ${gift['coin_price']} Coins): '
       'gift भेजने के लिए किसी live room में जाइए।',
     );
   }
@@ -342,9 +367,13 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: _panel,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF354653)),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xF7FFFFFF), Color(0xF1F7F1FF), Color(0xEDEAF7FF)]),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFFDCCFF4), width: 1.25),
+        boxShadow: const [
+          BoxShadow(color: Color(0x287B63B8), blurRadius: 24, offset: Offset(0, 10)),
+          BoxShadow(color: Color(0xCCFFFFFF), blurRadius: 0, offset: Offset(-1, -1)),
+        ],
       ),
       child: child,
     );
@@ -359,17 +388,18 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
             child: Text(
               title.toUpperCase(),
               style: const TextStyle(
-                color: _gold,
-                fontSize: 12,
+                color: const Color(0xFF7951B8),
+                fontSize: 13,
                 fontWeight: FontWeight.w900,
-                letterSpacing: 1.1,
+                letterSpacing: 1.35,
+                shadows: [Shadow(color: Color(0x558B5CF6), blurRadius: 9, offset: Offset(0, 1))],
               ),
             ),
           ),
           if (trailing != null)
             TextButton(
               onPressed: onTap,
-              child: Text(trailing, style: const TextStyle(color: _teal, fontSize: 11)),
+              child: Text(trailing, style: const TextStyle(color: Color(0xFF278DAD), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: .35)),
             ),
         ],
       ),
@@ -496,99 +526,91 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   }
 
   Widget _userLevelLadder({required int userLevel}) {
+    final rows = List<Map<String, dynamic>>.from(_userLevels)
+      ..sort((a, b) => ((a['level'] as num?)?.toInt() ?? 0)
+          .compareTo((b['level'] as num?)?.toInt() ?? 0));
+
+    if (rows.isEmpty) {
+      return _panelCard(
+        child: const Text(
+          'No wealth level records are available from Supabase yet.',
+          style: TextStyle(color: _muted, fontSize: 12),
+        ),
+      );
+    }
+
     return Column(
-      children: List<Widget>.generate(5, (index) {
-        final start = index * 20 + 1;
-        final end = start + 19;
-        final rows = _userLevels.where((row) {
-          final level = (row['level'] as num?)?.toInt() ?? 0;
-          return level >= start && level <= end;
-        }).toList()
-          ..sort((a, b) => ((a['level'] as num?)?.toInt() ?? 0)
-              .compareTo((b['level'] as num?)?.toInt() ?? 0));
+      children: rows.map((row) {
+        final level = (row['level'] as num?)?.toInt() ?? 0;
+        final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
+        final requiredCoins = (row['required_coins'] as num?)?.toInt() ?? 0;
+        final title =
+            (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
+        final current = level == userLevel;
+        final color = _colorForUserLevel(level);
 
         return Container(
           margin: const EdgeInsets.only(top: 7),
           decoration: BoxDecoration(
-            color: _panel,
+            color: current ? color.withValues(alpha: .12) : _panel,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFF354653)),
-          ),
-          child: Theme(
-            data: Theme.of(context).copyWith(
-              dividerColor: Colors.transparent,
-              splashColor: _teal.withValues(alpha: .08),
+            border: Border.all(
+              color: current ? color : const Color(0xFFDCCFF4),
             ),
-            child: ExpansionTile(
-              initiallyExpanded: userLevel >= start && userLevel <= end,
-              tilePadding: const EdgeInsets.symmetric(horizontal: 14),
-              childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-              leading: const Icon(Icons.workspace_premium_rounded, color: _gold),
-              title: Text(
-                'Levels $start–$end',
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x167D68B0),
+                blurRadius: 12,
+                offset: Offset(0, 4),
+              ),
+            ],
+          ),
+          child: ListTile(
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            leading: CircleAvatar(
+              radius: 16,
+              backgroundColor: color.withValues(alpha: .18),
+              child: Text(
+                '$level',
+                style: TextStyle(
+                  color: color,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
-              subtitle: Text(
-                '${rows.length} Supabase levels',
-                style: const TextStyle(color: _muted, fontSize: 10),
-              ),
-              children: rows.map((row) {
-                final level = (row['level'] as num?)?.toInt() ?? 0;
-                final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
-                final requiredCoins = (row['required_coins'] as num?)?.toInt() ?? 0;
-                final title = (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
-                final current = level == userLevel;
-                final color = _colorForUserLevel(level);
-                return Container(
-                  margin: const EdgeInsets.symmetric(vertical: 3),
-                  decoration: BoxDecoration(
-                    color: current ? color.withValues(alpha: .12) : _panelRaised,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: current ? color : const Color(0xFF354653),
-                    ),
-                  ),
-                  child: ListTile(
-                    dense: true,
-                    visualDensity: VisualDensity.compact,
-                    leading: CircleAvatar(
-                      radius: 15,
-                      backgroundColor: color.withValues(alpha: .2),
-                      child: Text(
-                        '$level',
-                        style: TextStyle(
-                          color: color,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                    title: Text(
-                      title,
-                      style: TextStyle(
-                        color: current ? color : Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    subtitle: Text(
-                      'EXP: $requiredExp  •  Coins: $requiredCoins',
-                      style: const TextStyle(color: _muted, fontSize: 9),
-                    ),
-                    trailing: current
-                        ? const Icon(Icons.check_circle, color: _teal, size: 18)
-                        : null,
-                  ),
-                );
-              }).toList(),
             ),
+            title: Text(
+              title,
+              style: TextStyle(
+                color: current ? color : const Color(0xFF40345F),
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            subtitle: Row(
+              children: [
+                Text('EXP: $requiredExp  •  ',
+                    style: const TextStyle(
+                      color: Color(0xFF766A83),
+                      fontSize: 10,
+                    )),
+                const Icon(Icons.monetization_on_rounded,
+                    color: Color(0xFFE0A82E), size: 13),
+                const SizedBox(width: 3),
+                Text('$requiredCoins',
+                    style: const TextStyle(
+                      color: Color(0xFF766A83),
+                      fontSize: 10,
+                    )),
+              ],
+            ),
+            trailing: current
+                ? const Icon(Icons.check_circle, color: Color(0xFF35BFAF), size: 18)
+                : null,
           ),
         );
-      }),
+      }).toList(),
     );
   }
 
@@ -729,284 +751,184 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = (_profile['display_name'] ?? 'ZOONL Member').toString();
-    final publicId = _publicId();
-    final avatarUrl = _profile['avatar_url']?.toString();
-    final userLevel = (_profile['user_level'] as num?)?.toInt() ?? 1;
-    final talentExp = (_profile['talent_exp'] as num?)?.toInt() ?? 0;
-    final talentLevel = (_profile['talent_level'] as num?)?.toInt() ?? 1;
-    final giftSendExp = (_profile['gift_send_exp'] as num?)?.toInt() ?? 0;
-
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: RefreshIndicator(
-        color: _gold,
-        backgroundColor: _panel,
-        onRefresh: _loadDashboard,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
-          children: [
-            _panelCard(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0x1AFFFFFF), Color(0x12DCEBFF), Color(0x18F1DFFF)],
+          ),
+        ),
+        child: RefreshIndicator(
+          color: const Color(0xFF8A58D6),
+          backgroundColor: Colors.white,
+          onRefresh: _loadDashboard,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.diamond_outlined, color: _gold, size: 27),
-                      const SizedBox(width: 9),
-                      const Expanded(
-                        child: Text(
-                          'ZOONL LIVE',
-                          style: TextStyle(
-                            color: _gold,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.4,
-                          ),
-                        ),
+                  const Expanded(
+                    child: Text(
+                      'LIVE NOW',
+                      style: TextStyle(
+                        color: Color(0xFF57347E),
+                        fontSize: 23,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
                       ),
-                      if (_canSeeAdminPortal)
-                        IconButton(
-                          tooltip: 'Owner / Admin Portal',
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const RolePortalGateScreen(),
-                            ),
-                          ),
-                          icon: const Icon(
-                            Icons.admin_panel_settings_rounded,
-                            color: _gold,
-                          ),
-                        ),
-                      IconButton(
-                        onPressed: _loading ? null : _loadDashboard,
-                        icon: const Icon(Icons.refresh_rounded, color: _teal),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Refresh live users',
+                    onPressed: _loading ? null : _loadDashboard,
+                    icon: const Icon(Icons.refresh_rounded, color: Color(0xFF7650B5)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Join a host who is broadcasting now.',
+                style: TextStyle(color: Color(0xFF766A83), fontSize: 13),
+              ),
+              const SizedBox(height: 18),
+              if (_canSeeAdminPortal) ...[
+                _portalButton(
+                  icon: Icons.admin_panel_settings_rounded,
+                  title: 'Owner / Admin Control Portal',
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const RolePortalGateScreen(),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+              ],
+              if (_loading)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 54),
+                  child: Center(child: CircularProgressIndicator(color: Color(0xFF8A58D6))),
+                )
+              else if (_error != null)
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .90),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: const Color(0xFFDCCFF4)),
+                    boxShadow: const [BoxShadow(color: Color(0x247D68B0), blurRadius: 20, offset: Offset(0, 8))],
+                  ),
+                  child: Text(
+                    'Live rooms could not be loaded. Pull down to retry.',
+                    style: const TextStyle(color: Color(0xFF694B79), fontSize: 13),
+                  ),
+                )
+              else if (_rooms.isEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 34),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: .92),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: const Color(0xFFE8DDF4)),
+                    boxShadow: const [
+                      BoxShadow(color: Color(0x1A7650B5), blurRadius: 22, offset: Offset(0, 8)),
+                    ],
+                  ),
+                  child: const Column(
+                    children: [
+                      Icon(Icons.sensors_rounded, color: Color(0xFF9A70D4), size: 42),
+                      SizedBox(height: 12),
+                      Text(
+                        'No one is live right now',
+                        style: TextStyle(color: Color(0xFF57347E), fontSize: 17, fontWeight: FontWeight.w800),
+                      ),
+                      SizedBox(height: 5),
+                      Text(
+                        'Live hosts will appear here with their ZOONL ID.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Color(0xFF81758B), fontSize: 12, height: 1.4),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      _avatarWithTalentFrame(
-                        avatarUrl: avatarUrl,
-                        talentLevel: talentLevel,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Welcome, $name',
-                              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
-                            ),
-                            if (_officialAdminId != null && _officialAdminId!.isNotEmpty) ...[
-                              const SizedBox(height: 5),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: _gold.withOpacity(.14),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: _gold.withOpacity(.65)),
-                                ),
-                                child: Text(
-                                  '${_officialAdminRole == 'super_admin' ? 'SUPER ADMIN' : 'OFFICIAL ADMIN'}  •  $_officialAdminId',
-                                  style: const TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w900),
+                )
+              else
+                ..._rooms.map((room) {
+                  final audio = (room['room_type'] ?? '').toString().toLowerCase() == 'audio';
+                  final avatar = (room['host_avatar'] ?? '').toString();
+                  final hostName = (room['host_name'] ?? 'ZOONL Host').toString();
+                  final zoonlId = (room['host_zoonl_id'] ?? '').toString();
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Material(
+                      color: Colors.white.withValues(alpha: .90),
+                      borderRadius: BorderRadius.circular(22),
+                      elevation: 5,
+                      shadowColor: const Color(0x227650B5),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(22),
+                        onTap: () => _joinRoom(room),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            children: [
+                              Stack(
+                                children: [
+                                  CircleAvatar(
+                                    radius: 29,
+                                    backgroundColor: const Color(0xFFF0E6FA),
+                                    backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
+                                    child: avatar.isEmpty
+                                        ? const Icon(Icons.person_rounded, color: Color(0xFF8A58D6), size: 28)
+                                        : null,
+                                  ),
+                                  Positioned(
+                                    right: 0,
+                                    bottom: 0,
+                                    child: Container(
+                                      width: 13,
+                                      height: 13,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFEF476F),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: Colors.white, width: 2),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(width: 13),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(hostName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Color(0xFF38264A), fontSize: 15, fontWeight: FontWeight.w800)),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      zoonlId.isEmpty ? 'ZOONL ID unavailable' : 'ZOONL ID: $zoonlId',
+                                      style: const TextStyle(color: Color(0xFF81758B), fontSize: 11, fontWeight: FontWeight.w600),
+                                    ),
+                                    const SizedBox(height: 5),
+                                    Text(
+                                      '${audio ? 'AUDIO LIVE' : 'VIDEO LIVE'}  •  ${room['viewer_count'] ?? 0} watching',
+                                      style: const TextStyle(color: Color(0xFF9A5BC4), fontSize: 10, fontWeight: FontWeight.w800),
+                                    ),
+                                  ],
                                 ),
                               ),
+                              const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF55BFAF), size: 34),
                             ],
-                            const SizedBox(height: 4),
-                            Text(
-                              'User ID: ${publicId.isEmpty ? 'Not assigned' : publicId}  •  User Lv.$userLevel  •  Talent Lv.$talentLevel',
-                              style: const TextStyle(color: _muted, fontSize: 11),
-                            ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  if (_canSeeAdminPortal) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: _panelRaised,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: _gold.withValues(alpha: .55)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.groups_rounded, color: _gold, size: 22),
-                          const SizedBox(width: 10),
-                          const Expanded(
-                            child: Text(
-                              'TOTAL REGISTERED USERS',
-                              style: TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: .7),
-                            ),
-                          ),
-                          Text(
-                            _registrationCount.toString(),
-                            style: const TextStyle(color: _gold, fontSize: 20, fontWeight: FontWeight.w900),
-                          ),
-                        ],
                       ),
                     ),
-                  ],
-                  const SizedBox(height: 15),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _canHost ? () => _startLive(roomType: 'video') : null,
-                          icon: const Icon(Icons.videocam_rounded),
-                          label: const Text('VIDEO LIVE'),
-                          style: FilledButton.styleFrom(backgroundColor: _teal, foregroundColor: const Color(0xFF071713)),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: _canHost ? () => _startLive(roomType: 'audio') : null,
-                          icon: const Icon(Icons.mic_rounded),
-                          label: const Text('AUDIO LIVE'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (!_canHost)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: Text(
-                        'Live publishing unlocks after Host approval. Owner accounts can broadcast.',
-                        style: TextStyle(color: _muted, fontSize: 10),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            if (_optionalNote != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                  _optionalNote!,
-                  style: const TextStyle(color: _muted, fontSize: 10),
-                ),
-              ),
-            _sectionTitle('User Level (1–100)'),
-            _userLevelCard(userLevel: userLevel),
-            if (_userLevels.isNotEmpty)
-              _userLevelLadder(userLevel: userLevel)
-            else
-              _panelCard(
-                child: const Text(
-                  'Supabase wealth_levels data is unavailable.',
-                  style: TextStyle(color: _muted, fontSize: 11),
-                ),
-              ),
-            if (_talentLevels.isNotEmpty) ...[
-              _sectionTitle('Talent & Gift Progression (1–50)'),
-              _talentProgressionSection(
-                talentLevel: talentLevel,
-                talentExp: talentExp,
-                giftSendExp: giftSendExp,
-              ),
+                  );
+                }),
             ],
-            _sectionTitle('Live Now', trailing: 'REFRESH', onTap: _loadDashboard),
-            if (_loading)
-              const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator(color: _gold)))
-            else if (_error != null)
-              _panelCard(
-                child: Text('Dashboard data could not load: $_error', style: const TextStyle(color: Colors.orangeAccent, fontSize: 12)),
-              )
-            else if (_rooms.isEmpty)
-              _panelCard(
-                child: const Row(
-                  children: [
-                    Icon(Icons.live_tv_outlined, color: _muted, size: 28),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'No public rooms are live right now. Approved Hosts can start a broadcast from this page.',
-                        style: TextStyle(color: _muted, fontSize: 12, height: 1.4),
-                      ),
-                    ),
-                  ],
-                ),
-              )
-            else
-              ..._rooms.map((room) {
-                final audio = (room['room_type'] ?? '').toString().toLowerCase() == 'audio';
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: _panelCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: CircleAvatar(
-                        backgroundColor: _panelRaised,
-                        child: Icon(audio ? Icons.graphic_eq : Icons.videocam_rounded, color: _gold),
-                      ),
-                      title: Text((room['room_name'] ?? 'ZOONL LIVE Room').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                      subtitle: Text('${audio ? 'Audio' : 'Video'}  •  ${room['viewer_count'] ?? 0} viewers', style: const TextStyle(color: _muted, fontSize: 11)),
-                      trailing: const Icon(Icons.play_circle_fill_rounded, color: _teal, size: 30),
-                      onTap: () => _joinRoom(room),
-                    ),
-                  ),
-                );
-              }),
-            _sectionTitle('Gift Collection'),
-            if (_gifts.isEmpty && !_loading)
-              _panelCard(child: const Text('Gift catalog is empty or unavailable.', style: TextStyle(color: _muted, fontSize: 12)))
-            else
-              _panelCard(
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: _gifts.map((gift) {
-                    return ActionChip(
-                      backgroundColor: _panelRaised,
-                      side: const BorderSide(color: Color(0xFF354653)),
-                      onPressed: () => _giftInfo(gift),
-                      label: Text(
-                        '${gift['gift_name']}  •  ${gift['coin_price']} Coins',
-                        style: const TextStyle(color: _gold, fontSize: 10),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            _sectionTitle('Platform Portals'),
-            Row(
-              children: [
-                Expanded(
-                  child: _portalButton(
-                    icon: Icons.business_center_rounded,
-                    title: 'AGENCY',
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AgencyPortalScreen())),
-                  ),
-                ),
-                if (_canSeeAdminPortal) ...[
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: _portalButton(
-                      icon: Icons.admin_panel_settings_rounded,
-                      title: 'OWNER / ADMIN',
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RolePortalGateScreen())),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 9),
-            _portalButton(
-              icon: Icons.settings_rounded,
-              title: 'SETTINGS CENTER',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen())),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -1022,14 +944,16 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 15),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(15),
-            border: Border.all(color: const Color(0xFF354653)),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFFFFF), Color(0xFFF3ECFF), Color(0xFFEAF7FF)]),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFDCCFF4), width: 1.2),
+            boxShadow: const [BoxShadow(color: Color(0x247D68B0), blurRadius: 18, offset: Offset(0, 7))],
           ),
           child: Row(
             children: [
               Icon(icon, color: _gold, size: 20),
               const SizedBox(width: 8),
-              Expanded(child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+              Expanded(child: Text(title.toUpperCase(), style: const TextStyle(color: Color(0xFF40345F), fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .7, shadows: [Shadow(color: Color(0x338B5CF6), blurRadius: 7, offset: Offset(0, 1))]))),
               const Icon(Icons.chevron_right_rounded, color: _teal, size: 18),
             ],
           ),
