@@ -10,12 +10,11 @@ class UserLevelDesignScreen extends StatefulWidget {
 }
 
 class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
-  static const _bg = Color(0xFF111827);
-  static const _panel = Color(0xFF202B3D);
-  static const _appBar = Color(0xFF0F141B);
+  static const _bg = Color(0xFF101A3A);
+  static const _panel = Color(0xFF14265B);
+  static const _appBar = Color(0xFF0C1530);
   static const _muted = Color(0xFFD5DBEA);
   static const _gold = Color(0xFFFBBF24);
-  static const _allLevelsSheetUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/zoonl_user_level_1_100_all_100_levels.jpeg.png';
 
   bool _loading = true;
   String? _error;
@@ -128,39 +127,28 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return Icons.workspace_premium_rounded;
   }
 
-  String _badgeImageUrl(int level) {
-    final groupStart = (((level.clamp(1, 100) - 1) ~/ 10) * 10) + 1;
-    const files = <int, String>{
-      1: 'badge_lv_1_10_sword_bronze.jpeg.png',
-      11: 'badge_lv_11_20_sword_gold.jpeg.png',
-      21: 'badge_lv_21_30_shield_sky.jpeg.png',
-      31: 'badge_lv_31_40_shield_emerald.jpeg.png',
-      41: 'badge_lv_41_50_halberd_crimson.jpeg.png',
-      51: 'badge_lv_51_60_wings_violet.jpeg.png',
-      61: 'badge_lv_61_70_scepter_amber.jpeg.png',
-      71: 'badge_lv_71_80_eagle_sapphire.jpeg.png',
-      81: 'badge_lv_81_90_dragon_obsidian.jpeg.png',
-      91: 'badge_lv_91_100_phoenix_prism.jpeg.png',
-    };
-    final file = files[groupStart];
-    if (file == null) return '';
-    return 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/$file';
-  }
-
-    Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
+  Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
+    final colors = _colors(row['badge_gradient'], _hex(row['badge_border'], _gold));
     final accent = _hex(row['badge_border'], _gold);
-    final url = _badgeImageUrl(level);
-    return SizedBox(width: size, height: size, child: Stack(alignment: Alignment.center, children: [
-      Positioned.fill(child: CustomPaint(painter: _UserBadgePlatePainter(accent: accent))),
-      Padding(padding: EdgeInsets.all(size * .19),
-        child: ClipRRect(borderRadius: BorderRadius.circular(size * .18),
-          child: Container(color: const Color(0xFFFFFDF8), padding: EdgeInsets.all(size * .025),
-            child: url.isEmpty ? Icon(Icons.workspace_premium_rounded, color: accent, size: size * .52)
-              : Image.network(url, fit: BoxFit.contain, filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => Icon(Icons.workspace_premium_rounded, color: accent, size: size * .52))))),
-      Positioned(top: size * .09, right: size * .11,
-        child: Icon(Icons.auto_awesome_rounded, color: Colors.white.withValues(alpha: .95), size: size * .15)),
-    ]));
+    return Container(
+      width: size, height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+        border: Border.all(color: accent, width: size * .055),
+        boxShadow: [BoxShadow(color: colors.first.withValues(alpha: .45), blurRadius: size * .22, spreadRadius: 1)],
+      ),
+      child: Container(
+        margin: EdgeInsets.all(size * .12),
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+            colors: [Color(0xFFFDFEFF), Color(0xFFD8E6FF), Color(0xFF8FA9D8)]),
+          border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1),
+        ),
+        child: Icon(_icon(row, level), color: colors.last, size: size * .48),
+      ),
+    );
   }
 
 Widget _hero(Map<String, dynamic> row) {
@@ -211,54 +199,6 @@ Widget _hero(Map<String, dynamic> row) {
     );
   }
 
-  Widget _originalHundredLevelDesign() {
-    return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: _appBar,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _gold.withValues(alpha: .7)),
-        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 12, offset: Offset(0, 4))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(3, 2, 3, 9),
-            child: Text('ORIGINAL USER LEVEL DESIGN • 1–100',
-              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .5)),
-          ),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: InteractiveViewer(
-              minScale: 1,
-              maxScale: 4,
-              child: Image.network(
-                _allLevelsSheetUrl,
-                width: double.infinity,
-                fit: BoxFit.fitWidth,
-                filterQuality: FilterQuality.high,
-                loadingBuilder: (context, child, progress) => progress == null
-                    ? child
-                    : SizedBox(height: 220, child: Center(
-                        child: CircularProgressIndicator(
-                          color: _gold,
-                          value: progress.expectedTotalBytes == null ? null :
-                            progress.cumulativeBytesLoaded / progress.expectedTotalBytes!,
-                        ),
-                      )),
-                errorBuilder: (context, error, stack) => const SizedBox(
-                  height: 150,
-                  child: Center(child: Text('Unable to load the original 1–100 design from Supabase.',
-                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 11))),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _chatPreview(Map<String, dynamic> row) {
     final accent = _hex(row['chat_ribbon_border'], _gold);
@@ -303,12 +243,11 @@ Widget _hero(Map<String, dynamic> row) {
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: finale ? const [Color(0xFFFFF8E7), Color(0xFFE8D7FF), Color(0xFFFFE8EF)] : const [Color(0xFFFFFFFF), Color(0xFFFFF8F3)]),
+          colors: colors.map((c) => c.withValues(alpha: .96)).toList()),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: finale ? _gold : selected ? accent : const Color(0xFFE7D4D0), width: finale ? 2 : selected ? 2 : 1),
+        border: Border.all(color: finale || selected ? _gold : accent.withValues(alpha: .9), width: finale || selected ? 2 : 1.2),
         boxShadow: [
-          BoxShadow(color: (finale ? _gold : accent).withValues(alpha: selected || finale ? .28 : .13), blurRadius: selected || finale ? 15 : 8, offset: const Offset(0, 5)),
-          const BoxShadow(color: Color(0x1A401018), blurRadius: 3, offset: Offset(0, 1)),
+          BoxShadow(color: (finale ? _gold : accent).withValues(alpha: selected || finale ? .38 : .22), blurRadius: selected || finale ? 15 : 9, offset: const Offset(0, 5)),
         ],
       ),
       child: Stack(children: [
@@ -329,12 +268,12 @@ Widget _hero(Map<String, dynamic> row) {
           _emblem(row, level, size: 58),
           const SizedBox(height: 3),
           Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-            style: TextStyle(color: const Color(0xFF24202A), fontSize: 10, fontWeight: FontWeight.w900)),
+            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
           Row(children: [
-            Expanded(child: _metricPill(icon: Icons.bolt_rounded, label: 'EXP', value: expValue, color: const Color(0xFFE0482B))),
+            Expanded(child: _metricPill(icon: Icons.bolt_rounded, label: 'EXP', value: expValue, color: const Color(0xFFFFC36B))),
             const SizedBox(width: 5),
-            Expanded(child: _metricPill(icon: Icons.monetization_on_rounded, label: 'COINS', value: coinValue, color: const Color(0xFFB77912))),
+            Expanded(child: _metricPill(icon: Icons.monetization_on_rounded, label: 'COINS', value: coinValue, color: const Color(0xFFFFE08A))),
           ]),
           const SizedBox(height: 5),
           Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 5),
@@ -356,13 +295,13 @@ Widget _hero(Map<String, dynamic> row) {
   Widget _metricPill({required IconData icon, required String label, required String value, required Color color}) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-      decoration: BoxDecoration(gradient: LinearGradient(colors: [color.withValues(alpha: .13), color.withValues(alpha: .06)]),
-        borderRadius: BorderRadius.circular(9), border: Border.all(color: color.withValues(alpha: .28)),
+      decoration: BoxDecoration(gradient: LinearGradient(colors: [Colors.black.withValues(alpha: .38), Colors.black.withValues(alpha: .2)]),
+        borderRadius: BorderRadius.circular(9), border: Border.all(color: color.withValues(alpha: .65)),
         boxShadow: [BoxShadow(color: color.withValues(alpha: .08), blurRadius: 4, offset: const Offset(0, 2))]),
       child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
         Icon(icon, color: color, size: 11), const SizedBox(width: 3),
         Flexible(child: Text('$label  $value', maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w900))),
+          style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900))),
       ]),
     );
   }
@@ -500,8 +439,6 @@ Widget _liveRoomShowcase() {
                 const Text('USER LEVEL 1–100',
                   style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: .8)),
                 const SizedBox(height: 7),
-                _originalHundredLevelDesign(),
-                const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(children: List.generate(25, (i) {
