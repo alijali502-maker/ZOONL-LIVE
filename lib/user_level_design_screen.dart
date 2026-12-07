@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'core/backend.dart';
 
@@ -43,7 +44,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       final profile = await Backend.client.from('profiles')
           .select('wealth_exp,wealth_level,user_level').eq('id', id).maybeSingle();
       final raw = await Backend.client.from('wealth_levels')
-          .select('level,tier_bracket,tier_name,title,required_exp,required_coins,badge_gradient,badge_border,badge_glow,chat_ribbon_theme,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,asset_url,motif,is_milestone')
+          .select('level,tier_bracket,tier_name,title,required_exp,required_coins,badge_gradient,badge_border,badge_glow,chat_ribbon_theme,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,asset_url,motif,badge_svg,is_milestone')
           .order('level');
       final rows = (raw as List).map((e) => _map(e)).toList();
       if (rows.length != 100) throw StateError('Supabase returned ' + rows.length.toString() + ' of 100 levels.');
@@ -123,46 +124,32 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 72}) {
+    final svg = row['badge_svg']?.toString();
+    if (svg != null && svg.startsWith('<svg')) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: SvgPicture.string(
+          svg,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          placeholderBuilder: (_) => const SizedBox.shrink(),
+        ),
+      );
+    }
     final rim = _hex(row['badge_border'], _gold);
     final colors = _colors(row['badge_gradient'], rim);
-    final iconSize = size * .48;
-    return SizedBox(
+    return Container(
       width: size,
       height: size,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(
-            center: const Alignment(-.35, -.45),
-            radius: .95,
-            colors: [Colors.white.withValues(alpha: .42), colors.first, colors.last],
-            stops: const [0, .24, 1],
-          ),
-          border: Border.all(color: rim, width: size * .045),
-          boxShadow: [
-            BoxShadow(color: rim.withValues(alpha: .48), blurRadius: size * .24, spreadRadius: 1),
-            const BoxShadow(color: Colors.black54, blurRadius: 7, offset: Offset(0, 4)),
-          ],
-        ),
-        child: Padding(
-          padding: EdgeInsets.all(size * .09),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [colors.last, colors.first, colors.length > 2 ? colors[1] : colors.last],
-              ),
-              border: Border.all(color: Colors.white.withValues(alpha: .72), width: 1.1),
-            ),
-            child: Center(
-              child: Icon(_emblemIcon(level), size: iconSize, color: Colors.white,
-                shadows: [Shadow(color: rim, blurRadius: 9), const Shadow(color: Colors.black54, blurRadius: 3, offset: Offset(0, 2))]),
-            ),
-          ),
-        ),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(colors: [Colors.white.withValues(alpha: .4), colors.first, colors.last]),
+        border: Border.all(color: rim, width: size * .045),
+        boxShadow: [BoxShadow(color: rim.withValues(alpha: .42), blurRadius: size * .2)],
       ),
+      child: Center(child: Icon(_emblemIcon(level), size: size * .48, color: Colors.white)),
     );
   }
 
