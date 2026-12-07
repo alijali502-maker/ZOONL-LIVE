@@ -276,7 +276,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: level < 16 ? BorderRadius.circular(12) : level < 26 ? const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5)) : (level % 2 == 0 ? const BorderRadius.only(topRight: Radius.circular(25), bottomLeft: Radius.circular(25), topLeft: Radius.circular(5), bottomRight: Radius.circular(5)) : const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5))),
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
           colors: current ? [colors.first.withValues(alpha: .55), _panel, colors.last.withValues(alpha: .3)]
             : [const Color(0xFF1B2A3D), const Color(0xFF0B1625)]),
@@ -297,8 +297,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
         Text(_title(row), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
           style: TextStyle(color: current ? accent : Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
         const SizedBox(height: 5),
-        Text('EXP ' + _fmt(_value(row, 'required_exp')),
-          style: const TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w600)),
+        Text('Coins: ' + (row['required_coins'] == null ? '—' : _fmt(_value(row, 'required_coins'))),
+          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
         if (level == 100) const Padding(padding: EdgeInsets.only(top: 5),
           child: Text('COSMIC FINALE', style: TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1))),
       ]),
@@ -310,7 +310,9 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     final current = _row(_level);
     final visible = _levels.where((r) {
       final l = (r['level'] as num?)?.toInt() ?? 0;
-      return l >= (_range * 20 + 1) && l <= ((_range + 1) * 20);
+      if (_range == 0) return true;
+      if (_range <= 4) { final low = (_range - 1) * 25 + 1; return l >= low && l <= low + 24; }
+      final low = (_range - 5) * 5 + 1; return l >= low && l <= low + 4;
     }).toList();
     return Scaffold(
       backgroundColor: _bg,
@@ -328,20 +330,22 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
             ])))
         : RefreshIndicator(color: _gold, onRefresh: _load,
             child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 28), children: [
+              ClipRRect(borderRadius: BorderRadius.circular(5), child: SizedBox(height: 176, width: double.infinity, child: Stack(fit: StackFit.expand, children: [
+                Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/zoonl_user_level_1_100_all_100_levels.jpeg.png', fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF1D4ED8))),
+                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xAA0F141B), Color(0xFF1D4ED8)]))),
+                const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('USER LEVEL 1–100', style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 1, shadows: [Shadow(color: Colors.black, blurRadius: 8)])), SizedBox(height: 5), Text('3D Swords, Shields, Wings & Imperial Crests', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))])),
+              ]))),
+              const SizedBox(height: 12),
               _hero(current ?? {'level': _level}),
               const SizedBox(height: 14),
               _chatPreview(current ?? {'level': _level}),
               const SizedBox(height: 18),
-              const Text('LEVEL COLLECTION', style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+              const Text('LEVELS 1–100', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
               const SizedBox(height: 9),
-              SingleChildScrollView(scrollDirection: Axis.horizontal,
-                child: Row(children: List.generate(5, (i) => Padding(
-                  padding: const EdgeInsets.only(right: 7),
-                  child: ChoiceChip(label: Text((i * 20 + 1).toString() + '–' + ((i + 1) * 20).toString()),
-                    selected: _range == i, onSelected: (_) => setState(() => _range = i),
-                    selectedColor: const Color(0xFF72532B), backgroundColor: _panel,
-                    labelStyle: TextStyle(color: _range == i ? Colors.white : _muted, fontSize: 10, fontWeight: FontWeight.w800),
-                    side: BorderSide(color: _range == i ? _gold : const Color(0xFF34465C))))))),
+              SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: List.generate(25, (i) {
+                final label = i == 0 ? 'All (1–100)' : i <= 4 ? 'Lv ${(i - 1) * 25 + 1}–${i * 25}' : 'Lv ${(i - 5) * 5 + 1}–${(i - 5) * 5 + 5}';
+                return Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(label), selected: _range == i, onSelected: (_) => setState(() => _range = i), selectedColor: const Color(0xFFF8F7FF), backgroundColor: const Color(0xFF0F141B), labelStyle: TextStyle(color: _range == i ? const Color(0xFF1D4ED8) : Colors.white, fontSize: 9, fontWeight: FontWeight.w800), side: BorderSide(color: _range == i ? const Color(0xFF60A5FA) : Colors.white24)));
+              }))),
               const SizedBox(height: 10),
               GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                 itemCount: visible.length,
