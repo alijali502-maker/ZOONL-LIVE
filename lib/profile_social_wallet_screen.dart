@@ -5,6 +5,7 @@ import 'profile_edit_screen.dart';
 import 'core/zoonl_theme.dart';
 import 'earnings_screen.dart';
 import 'receiver_round_level_screen.dart';
+import 'user_level_design_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
@@ -452,12 +453,19 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _levelSticker(
+              GestureDetector(
+                onTap: () {
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const UserLevelDesignScreen(),
+                  ));
+                },
+                child: _levelSticker(
                 label: 'USER LEVEL',
                 level: profile['wealth_level'] ?? 1,
                 colors: const [Color(0xFF8A72B5), Color(0xFFB9A4D2), Color(0xFFE8DDF3)],
                 rim: const Color(0xFFB9A4D2),
                 marker: Icons.workspace_premium_rounded,
+                ),
               ),
               GestureDetector(
                 onTap: () {
@@ -653,7 +661,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     bool compact = false,
   }) {
     if (label.toUpperCase() == 'USER LEVEL') {
-      final levelNumber = int.tryParse(level.toString()) ?? 1;
+      final levelNumber = (int.tryParse(level.toString()) ?? 1).clamp(1, 100);
       final row = userLevelRows.firstWhere(
         (item) => (item['level'] as num?)?.toInt() == levelNumber,
         orElse: () => <String, dynamic>{},
@@ -664,28 +672,100 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       return Tooltip(
         message: 'USER LEVEL $levelNumber • $title',
         child: Container(
-          padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 7, vertical: compact ? 3 : 4),
+          width: compact ? 82 : 174,
+          height: compact ? 48 : 68,
+          padding: EdgeInsets.all(compact ? 4 : 6),
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: themeColors),
-            borderRadius: BorderRadius.circular(compact ? 8 : 10),
-            border: Border.all(color: borderColor, width: compact ? 1 : 1.5),
-            boxShadow: [BoxShadow(color: borderColor.withOpacity(.38), blurRadius: compact ? 6 : 10, spreadRadius: .5)],
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Image.network(
-              _userLevelBadgeUrl(levelNumber),
-              width: compact ? 34 : 44,
-              height: compact ? 34 : 44,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, __, ___) => Icon(Icons.workspace_premium_rounded, color: borderColor, size: 26),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: themeColors,
             ),
-            const SizedBox(width: 4),
-            Text('$levelNumber', style: const TextStyle(
-              color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900,
-              shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
-            )),
-          ]),
+            borderRadius: BorderRadius.circular(compact ? 12 : 16),
+            border: Border.all(color: borderColor, width: compact ? 1.2 : 1.8),
+            boxShadow: [
+              BoxShadow(
+                color: borderColor.withOpacity(.48),
+                blurRadius: compact ? 8 : 15,
+                spreadRadius: .8,
+                offset: const Offset(0, 3),
+              ),
+              const BoxShadow(
+                color: Colors.black26,
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: compact ? 38 : 56,
+                height: compact ? 38 : 56,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withOpacity(.9),
+                      borderColor,
+                      const Color(0xFF111827),
+                    ],
+                  ),
+                  border: Border.all(color: Colors.white.withOpacity(.85), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(color: borderColor.withOpacity(.65), blurRadius: 9),
+                  ],
+                ),
+                child: Image.network(
+                  _userLevelBadgeUrl(levelNumber),
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => Icon(
+                    Icons.workspace_premium_rounded,
+                    color: Colors.white,
+                    size: compact ? 23 : 34,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'USER LEVEL $levelNumber',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: compact ? 9 : 11,
+                        fontWeight: FontWeight.w900,
+                        shadows: const [Shadow(color: Colors.black87, blurRadius: 4)],
+                      ),
+                    ),
+                    if (!compact) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 8,
+                          fontWeight: FontWeight.w800,
+                          shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
