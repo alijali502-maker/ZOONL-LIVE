@@ -97,7 +97,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   String _prettyTier(dynamic value) {
     final raw = (value ?? '').toString().trim();
     if (raw.isEmpty) return '';
-    return raw.replaceAll('_', ' ').split(RegExp(r'\\s+')).map((part) =>
+    return raw.replaceAll('_', ' ').split(RegExp(r'\s+')).map((part) =>
       part.isEmpty ? part : part[0].toUpperCase() + part.substring(1).toLowerCase()
     ).join(' ');
   }
@@ -138,25 +138,6 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     if (hint.contains('rose') || hint.contains('floral') || hint.contains('lotus')) return Icons.local_florist_rounded;
     if (level == 100) return Icons.diamond_rounded;
     return Icons.workspace_premium_rounded;
-  }
-
-  String _badgeImageUrl(int level) {
-    final groupStart = (((level.clamp(1, 100) - 1) ~/ 10) * 10) + 1;
-    const files = <int, String>{
-      1: 'badge_lv_1_10_sword_bronze.jpeg.png',
-      11: 'badge_lv_11_20_sword_gold.jpeg.png',
-      21: 'badge_lv_21_30_shield_sky.jpeg.png',
-      31: 'badge_lv_31_40_shield_emerald.jpeg.png',
-      41: 'badge_lv_41_50_halberd_crimson.jpeg.png',
-      51: 'badge_lv_51_60_wings_violet.jpeg.png',
-      61: 'badge_lv_61_70_scepter_amber.jpeg.png',
-      71: 'badge_lv_71_80_eagle_sapphire.jpeg.png',
-      81: 'badge_lv_81_90_dragon_obsidian.jpeg.png',
-      91: 'badge_lv_91_100_phoenix_prism.jpeg.png',
-    };
-    final file = files[groupStart];
-    if (file == null) return '';
-    return 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/$file';
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
