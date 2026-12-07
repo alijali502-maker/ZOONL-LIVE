@@ -191,7 +191,7 @@ class _ReceiverRoundLevelScreenState extends State<ReceiverRoundLevelScreen> {
         : _levels.firstWhere((row) => (row['level'] as num?)?.toInt() == _roundLevel, orElse: () => _levels.first);
     final nextExp = _requiredExp(nextRow);
     final previousExp = _roundLevel <= 1 ? 0 : _requiredExp(currentRow);
-    final progress = _roundLevel >= 50 || nextExp <= previousExp ? 1.0 : ((_roundExp - previousExp) / (nextExp - previousExp)).clamp(0.0, 1.0);
+    final progress = _roundLevel >= 50 || nextExp <= previousExp ? 1.0 : ((_roundExp - previousExp) / (nextExp - previousExp)).clamp(0.0, 1.0).toDouble();
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 0), padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
