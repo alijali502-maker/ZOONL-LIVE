@@ -241,7 +241,7 @@ Widget _hero(Map<String, dynamic> row) {
       decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16),
         border: Border.all(color: accent.withValues(alpha: .55))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('LIVE CHAT BADGE PREVIEW', style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+        Text('LIVE CHAT BADGE PREVIEW', style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
         const SizedBox(height: 10),
         Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(gradient: LinearGradient(colors: colors),
@@ -356,7 +356,7 @@ Widget _liveRoomShowcase() {
         children: [
           Row(
             children: [
-              const Icon(Icons.live_tv_rounded, color: _gold, size: 17),
+              Icon(Icons.live_tv_rounded, color: _gold, size: 17),
               const SizedBox(width: 6),
               const Expanded(
                 child: Text(
@@ -364,7 +364,7 @@ Widget _liveRoomShowcase() {
                   style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
                 ),
               ),
-              Text('SELECTED LV. $level', style: const TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900)),
+              Text('SELECTED LV. $level', style: TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900)),
             ],
           ),
           const SizedBox(height: 8),
@@ -432,7 +432,7 @@ Widget _liveRoomShowcase() {
       appBar: AppBar(backgroundColor: _appBar, foregroundColor: Colors.white,
         title: const Text('USER LEVEL 1–100', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))]),
-      body: _loading ? const Center(child: CircularProgressIndicator(color: _gold))
+      body: _loading ? Center(child: CircularProgressIndicator(color: _gold))
         : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.cloud_off_rounded, color: Colors.orangeAccent, size: 34),
@@ -464,7 +464,7 @@ Widget _liveRoomShowcase() {
                       ],
                     )),
                     Text(_level == 100 ? 'MAX' : _fmt(_remaining) + ' EXP',
-                      style: const TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w800)),
+                      style: TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w800)),
                   ]),
                 ),
                 const SizedBox(height: 10),
