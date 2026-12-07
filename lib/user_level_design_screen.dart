@@ -198,8 +198,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(23),
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: [Color(0xFF19314D), Color(0xFF0A1728), Color(0xFF281B3A)]),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: colors.map((color) => color.withValues(alpha: .94)).toList()),
         border: Border.all(color: accent.withValues(alpha: .8), width: 1.3),
         boxShadow: [BoxShadow(color: accent.withValues(alpha: .24), blurRadius: 22, offset: const Offset(0, 7))],
       ),
@@ -279,8 +279,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       decoration: BoxDecoration(
         borderRadius: level < 16 ? BorderRadius.circular(12) : level < 26 ? const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5)) : (level % 2 == 0 ? const BorderRadius.only(topRight: Radius.circular(25), bottomLeft: Radius.circular(25), topLeft: Radius.circular(5), bottomRight: Radius.circular(5)) : const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5))),
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: current ? [colors.first.withValues(alpha: .55), _panel, colors.last.withValues(alpha: .3)]
-            : [const Color(0xFF1B2A3D), const Color(0xFF0B1625)]),
+          colors: colors.map((color) => color.withValues(alpha: current ? .98 : .88)).toList()),
         border: Border.all(color: current ? accent : accent.withValues(alpha: .42), width: current ? 1.8 : 1),
         boxShadow: [BoxShadow(color: accent.withValues(alpha: current ? .25 : .1), blurRadius: current ? 17 : 8, offset: const Offset(0, 5)),
           const BoxShadow(color: Colors.black45, blurRadius: 7, offset: Offset(0, 4))],
@@ -296,7 +295,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
         _emblem(row, level, size: 72),
         const SizedBox(height: 7),
         Text(_title(row), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-          style: TextStyle(color: current ? accent : Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900,
+            shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
         const SizedBox(height: 5),
         Text('Coins: ' + (row['required_coins'] == null ? '—' : _fmt(_value(row, 'required_coins'))),
           style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
@@ -351,12 +351,6 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
             ])))
         : RefreshIndicator(color: _gold, onRefresh: _load,
             child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 28), children: [
-              ClipRRect(borderRadius: BorderRadius.circular(5), child: SizedBox(height: 176, width: double.infinity, child: Stack(fit: StackFit.expand, children: [
-                Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/zoonl_user_level_1_100_all_100_levels.jpeg.png', fit: BoxFit.cover, errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF1D4ED8))),
-                const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xAA0F141B), Color(0xFF1D4ED8)]))),
-                const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [Text('USER LEVEL 1–100', style: TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: 1, shadows: [Shadow(color: Colors.black, blurRadius: 8)])), SizedBox(height: 5), Text('3D Swords, Shields, Wings & Imperial Crests', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700))])),
-              ]))),
-              const SizedBox(height: 12),
               _hero(current ?? {'level': _level}),
               const SizedBox(height: 14),
               _chatPreview(_row(_selectedChatLevel) ?? current ?? {'level': _selectedChatLevel}),
