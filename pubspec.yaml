@@ -12,6 +12,7 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   supabase_flutter: ^2.9.0
+  flutter_svg: ^2.0.10+1
   url_launcher: ^6.3.2
   livekit_client: 2.8.1
   flutter_webrtc: 1.4.0
