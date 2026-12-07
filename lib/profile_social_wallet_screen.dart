@@ -796,7 +796,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('$label  $level', style: const TextStyle(
+            Text('$label  $level', style: TextStyle(
               color: label == 'USER LEVEL' ? Colors.white : ZoonlTheme.textPrimary,
               fontWeight: FontWeight.w900,
               fontSize: 12,
