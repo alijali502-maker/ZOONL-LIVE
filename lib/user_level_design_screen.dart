@@ -393,25 +393,83 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
               FilledButton(onPressed: _load, child: const Text('Retry')),
             ])))
         : RefreshIndicator(color: _gold, onRefresh: _load,
-            child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 28), children: [
-              _hero(current ?? {'level': _level}),
-              const SizedBox(height: 14),
-              _chatPreview(_row(_selectedChatLevel) ?? current ?? {'level': _selectedChatLevel}),
-              const SizedBox(height: 18),
-              const Text('LEVELS 1–100', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
-              const SizedBox(height: 9),
-              SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: List.generate(25, (i) {
-                final label = i == 0 ? 'All (1–100)' : i <= 4 ? 'Lv ${(i - 1) * 25 + 1}–${i * 25}' : 'Lv ${(i - 5) * 5 + 1}–${(i - 5) * 5 + 5}';
-                return Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(label), selected: _range == i, onSelected: (_) => setState(() => _range = i), selectedColor: _gold, backgroundColor: _panel, labelStyle: TextStyle(color: _range == i ? _appBar : Colors.white, fontSize: 9, fontWeight: FontWeight.w800), side: BorderSide(color: _range == i ? _gold : Colors.white24)));
-              }))),
-              const SizedBox(height: 10),
-              LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 8, runSpacing: 10, children: visible.map((row) {
-                final level = (row['level'] as num?)?.toInt() ?? 1;
-                final width = level == 100 ? constraints.maxWidth : (constraints.maxWidth - 8) / 2;
-                return SizedBox(width: width, child: GestureDetector(behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _selectedChatLevel = level), child: _card(row)));
-              }).toList())),
-            ])),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 22),
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: _appBar,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _gold.withValues(alpha: .65)),
+                  ),
+                  child: Row(children: [
+                    _emblem(current ?? {'level': _level}, _level, size: 30),
+                    const SizedBox(width: 8),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('USER LEVEL  $_level', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                        Text(current == null ? 'ZOONL LIVE' : _title(current), maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w600)),
+                      ],
+                    )),
+                    Text(_level == 100 ? 'MAX' : _fmt(_remaining) + ' EXP',
+                      style: const TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w800)),
+                  ]),
+                ),
+                const SizedBox(height: 10),
+                const Text('USER LEVEL 1–100',
+                  style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                const SizedBox(height: 7),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(children: List.generate(25, (i) {
+                    final label = i == 0 ? 'All 1–100' : i <= 4
+                      ? 'Lv ${(i - 1) * 25 + 1}–${i * 25}'
+                      : 'Lv ${(i - 5) * 5 + 1}–${(i - 5) * 5 + 5}';
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 5),
+                      child: ChoiceChip(
+                        label: Text(label),
+                        selected: _range == i,
+                        onSelected: (_) => setState(() => _range = i),
+                        selectedColor: _gold,
+                        backgroundColor: _panel,
+                        labelStyle: TextStyle(
+                          color: _range == i ? _appBar : Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                        ),
+                        side: BorderSide(color: _range == i ? _gold : Colors.white24),
+                        visualDensity: VisualDensity.compact,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    );
+                  })),
+                ),
+                const SizedBox(height: 9),
+                LayoutBuilder(builder: (context, constraints) {
+                  final cardWidth = (constraints.maxWidth - 8) / 2;
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 9,
+                    children: visible.map((row) {
+                      final level = (row['level'] as num?)?.toInt() ?? 1;
+                      return SizedBox(
+                        width: level == 100 ? constraints.maxWidth : cardWidth,
+                        height: level == 100 ? 164 : 158,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() => _selectedChatLevel = level),
+                          child: _card(row),
+                        ),
+                      );
+                    }).toList(),
+                  );
+                }),
+              ],
+            ));)),
     );
   }
 }
