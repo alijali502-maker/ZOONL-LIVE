@@ -50,7 +50,10 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       final rows = (raw as List).map((e) => _map(e)).toList();
       final historyRaw = await Backend.client.from('user_level_history')
           .select('progression_type,previous_level,new_level,exp_snapshot,event_type,created_at')
-          .eq('progression_type', 'WEALTH').order('created_at', ascending: false).limit(30);
+          .eq('user_id', id)
+          .eq('progression_type', 'WEALTH')
+          .order('created_at', ascending: false)
+          .limit(30);
       final historyRows = (historyRaw as List).map((e) => _map(e)).toList();
       if (rows.length != 100) throw StateError('Supabase returned ' + rows.length.toString() + ' of 100 levels.');
       if (!mounted) return;
