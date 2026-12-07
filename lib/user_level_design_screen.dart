@@ -306,6 +306,26 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     );
   }
 
+  Widget _liveRoomShowcase() {
+    const levels = <int>[1, 15, 35, 55, 75, 92, 99, 100];
+    const messages = <int, String>{1: 'Hello everyone! Excited to be here', 15: 'Awesome stream today!', 35: 'Sending gifts to the host!', 55: 'Let us light up the live room!', 75: 'Big support for ZOONL LIVE!', 92: 'Solar Flare energy in the chat!', 99: 'Almost at the Supreme Legend tier!', 100: 'ZOONL Supreme Legend has entered the broadcast!'};
+    return Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xF20F141B), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF0369A1))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Icon(Icons.live_tv, color: Color(0xFF38BDF8), size: 18), const SizedBox(width: 7), const Expanded(child: Text('Live Room Chat Preview', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900))), Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFB91C1C), borderRadius: BorderRadius.circular(20)), child: const Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))]),
+      const SizedBox(height: 7),
+      const Text('How each level badge and 3D chat bubble appears in a live broadcast room:', style: TextStyle(color: Colors.white70, fontSize: 10)),
+      const SizedBox(height: 10),
+      for (final lvl in levels) Builder(builder: (context) {
+        final row = _row(lvl) ?? {'level': lvl};
+        final accent = _hex(row['chat_ribbon_border'] ?? row['badge_border'], _gold);
+        final colors = _colors(row['chat_ribbon_bg'] ?? row['badge_gradient'], accent);
+        return Container(margin: const EdgeInsets.only(bottom: 7), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7), decoration: BoxDecoration(gradient: LinearGradient(colors: lvl == 100 ? [const Color(0xFF5B21B6), const Color(0xFF1D4ED8)] : [const Color(0xFF0F141B), colors.last.withValues(alpha: .45), const Color(0xFF0F141B)]), borderRadius: BorderRadius.circular(9), border: Border.all(color: accent.withValues(alpha: .7), width: lvl == 100 ? 2 : 1)), child: Row(children: [
+          _emblem(row, lvl, size: 27), const SizedBox(width: 7),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: colors.first, borderRadius: BorderRadius.circular(12), border: Border.all(color: accent)), child: Text('Lv ' + lvl.toString(), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
+          const SizedBox(width: 8), Expanded(child: Text((lvl == 100 ? 'Supreme Legend: ' : 'Member: ') + messages[lvl]!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600))),
+        ]));
+      }),
+    ]));
+  }
   @override
   Widget build(BuildContext context) {
     final current = _row(_level);
@@ -354,6 +374,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
                 return SizedBox(width: width, child: GestureDetector(behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() => _selectedChatLevel = level), child: _card(row)));
               }).toList())),
+              const SizedBox(height: 22),
+              _liveRoomShowcase(),
             ])),
     );
   }
