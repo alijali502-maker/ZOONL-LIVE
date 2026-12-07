@@ -676,8 +676,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           .split(RegExp(r'\s+'))
           .map((part) => part.isEmpty ? part : part[0].toUpperCase() + part.substring(1))
           .join(' ');
-      final title = frameName.isNotEmpty ? frameName
-          : tierName.isNotEmpty ? tierName
+      final title = tierName.isNotEmpty ? tierName
+          : frameName.isNotEmpty ? frameName
           : (row['title'] ?? 'User Level').toString();
       return Tooltip(
         message: 'USER LEVEL $levelNumber • $title',
