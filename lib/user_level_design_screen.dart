@@ -146,28 +146,42 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     final asset = (row['asset_url'] ?? '').toString().trim();
     final isRemoteAsset = asset.startsWith('https://') || asset.startsWith('http://');
     if (isRemoteAsset) {
+      final index = (level - 1).clamp(0, 99);
+      final col = index % 10;
+      final rowIndex = index ~/ 10;
       return SizedBox(
         width: size,
         height: size,
-        child: ColorFiltered(
-          colorFilter: const ColorFilter.matrix(<double>[
-            1, 0, 0, 0, 0,
-            0, 1, 0, 0, 0,
-            0, 0, 1, 0, 0,
-            -1, -1, -1, 0, 765,
-          ]),
-          child: Image.network(
-          asset,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.high,
-          errorBuilder: (_, __, ___) => Container(
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: LinearGradient(colors: colors),
-              border: Border.all(color: accent, width: size * .055),
+        child: ClipRect(
+          child: Align(
+            widthFactor: .1,
+            heightFactor: .1,
+            alignment: Alignment(-1 + (2 * col / 9), -1 + (2 * rowIndex / 9)),
+            child: ColorFiltered(
+              colorFilter: const ColorFilter.matrix(<double>[
+                1, 0, 0, 0, 0,
+                0, 1, 0, 0, 0,
+                0, 0, 1, 0, 0,
+                -1, -1, -1, 0, 765,
+              ]),
+              child: Image.network(
+                asset,
+                width: size * 10,
+                height: size * 10,
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => Container(
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(colors: colors),
+                    border: Border.all(color: accent, width: size * .055),
+                  ),
+                  child: Icon(_icon(row, level), color: Colors.white, size: size * .48),
+                ),
+              ),
             ),
-            child: Icon(_icon(row, level), color: Colors.white, size: size * .48),
-          ),
           ),
         ),
       );
