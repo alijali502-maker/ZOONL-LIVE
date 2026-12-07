@@ -15,6 +15,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   static const _appBar = Color(0xFF0F141B);
   static const _muted = Color(0xFFD5DBEA);
   static const _gold = Color(0xFFFBBF24);
+  static const _allLevelsSheetUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/zoonl_user_level_1_100_all_100_levels.jpeg.png';
 
   bool _loading = true;
   String? _error;
@@ -206,6 +207,55 @@ Widget _hero(Map<String, dynamic> row) {
             style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w900)),
         ]),
       ]),
+    );
+  }
+
+  Widget _originalHundredLevelDesign() {
+    return Container(
+      padding: const EdgeInsets.all(9),
+      decoration: BoxDecoration(
+        color: _appBar,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _gold.withValues(alpha: .7)),
+        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 12, offset: Offset(0, 4))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(3, 2, 3, 9),
+            child: Text('ORIGINAL USER LEVEL DESIGN • 1–100',
+              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .5)),
+          ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: InteractiveViewer(
+              minScale: 1,
+              maxScale: 4,
+              child: Image.network(
+                _allLevelsSheetUrl,
+                width: double.infinity,
+                fit: BoxFit.fitWidth,
+                filterQuality: FilterQuality.high,
+                loadingBuilder: (context, child, progress) => progress == null
+                    ? child
+                    : SizedBox(height: 220, child: Center(
+                        child: CircularProgressIndicator(
+                          color: _gold,
+                          value: progress.expectedTotalBytes == null ? null :
+                            progress.cumulativeBytesLoaded / progress.expectedTotalBytes!,
+                        ),
+                      )),
+                errorBuilder: (context, error, stack) => const SizedBox(
+                  height: 150,
+                  child: Center(child: Text('Unable to load the original 1–100 design from Supabase.',
+                    textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 11))),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -449,6 +499,8 @@ Widget _liveRoomShowcase() {
                 const Text('USER LEVEL 1–100',
                   style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: .8)),
                 const SizedBox(height: 7),
+                _originalHundredLevelDesign(),
+                const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(children: List.generate(25, (i) {
