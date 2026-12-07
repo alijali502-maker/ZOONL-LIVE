@@ -10,10 +10,10 @@ class UserLevelDesignScreen extends StatefulWidget {
 }
 
 class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
-  static const _bg = Color(0xFFC92B42);
-  static const _panel = Color(0xFF9E1B31);
+  static const _bg = Color(0xFF0B1020);
+  static const _panel = Color(0xFF151D33);
   static const _appBar = Color(0xFF0F141B);
-  static const _muted = Color(0xFFFFE7E7);
+  static const _muted = Color(0xFFD5DBEA);
   static const _gold = Color(0xFFFBBF24);
 
   bool _loading = true;
@@ -139,60 +139,46 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/$file';
   }
 
-  Widget _emblem(Map<String, dynamic> row, int level, {double size = 72}) {
+  Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
     final accent = _hex(row['badge_border'], _gold);
-    final colors = _colors(row['badge_gradient'], accent);
-    return SizedBox(
-      width: size, height: size,
-      child: Stack(alignment: Alignment.center, children: [
-        Transform.translate(
-          offset: Offset(0, size * .07),
-          child: Container(width: size * .88, height: size * .88,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black,
-              boxShadow: [BoxShadow(color: accent.withValues(alpha: .65), blurRadius: size * .22, spreadRadius: 1)])),
+    final url = _badgeImageUrl(level);
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Colors.white, accent, const Color(0xFF26304A)],
         ),
-        Container(width: size * .92, height: size * .92,
-          decoration: BoxDecoration(shape: BoxShape.circle,
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Colors.white.withValues(alpha: .85), accent, _appBar]),
-            boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 8, offset: Offset(0, 5))])),
-        Container(width: size * .76, height: size * .76,
-          decoration: BoxDecoration(shape: BoxShape.circle,
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-            border: Border.all(color: Colors.white.withValues(alpha: .8), width: 1.2))),
-        Container(width: size * .76, height: size * .76,
-          decoration: BoxDecoration(shape: BoxShape.circle,
-            gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter,
-              colors: [Color(0x88FFFFFF), Color(0x22334155), Color(0xCC000000)]),
-            border: Border.all(color: Colors.white54)),
-        ),
-        if (_badgeImageUrl(level).isNotEmpty)
-          Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.all(size * .13),
-              child: Image.network(
-                _badgeImageUrl(level),
-                fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
-                errorBuilder: (_, __, ___) => Icon(
-                  _icon(row, level),
-                  color: Colors.white,
-                  size: size * .42,
-                  shadows: const [Shadow(color: Colors.black, blurRadius: 5, offset: Offset(1, 3))],
+        boxShadow: [
+          BoxShadow(color: accent.withValues(alpha: .42), blurRadius: 9, spreadRadius: 1),
+        ],
+      ),
+      child: ClipOval(
+        child: Container(
+          color: const Color(0xFFF8F7F2),
+          padding: EdgeInsets.all(size * .08),
+          child: url.isEmpty
+              ? Icon(Icons.workspace_premium_rounded, color: accent, size: size * .62)
+              : Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => Icon(
+                    Icons.workspace_premium_rounded,
+                    color: accent,
+                    size: size * .62,
+                  ),
                 ),
-              ),
-            ),
-          )
-        else
-          Icon(_icon(row, level), color: Colors.white, size: size * .42,
-            shadows: const [Shadow(color: Colors.black, blurRadius: 5, offset: Offset(1, 3))]),
-        Positioned(top: size * .05, right: size * .12,
-          child: Icon(Icons.auto_awesome, color: Colors.white, size: size * .15)),
-      ]),
+        ),
+      ),
     );
   }
 
-  Widget _hero(Map<String, dynamic> row) {
+    Widget _hero(Map<String, dynamic> row) {
     final accent = _hex(row['badge_border'], _gold);
     final colors = _colors(row['badge_gradient'], accent);
     return Container(
@@ -276,39 +262,94 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     final current = level == _level;
     final unlocked = level <= _level;
     final finale = level == 100;
+    final chatLevel = 'Chat: Lv ' + level.toString();
+    final coinValue = row['required_coins'] == null ? '—' : _fmt(_value(row, 'required_coins'));
+
     return Container(
-      padding: EdgeInsets.all(finale ? 14 : 10),
+      padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
       decoration: BoxDecoration(
-        borderRadius: finale ? BorderRadius.circular(24) : level < 16 ? BorderRadius.circular(12) : level < 26 ? const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5)) : (level % 2 == 0 ? const BorderRadius.only(topRight: Radius.circular(25), bottomLeft: Radius.circular(25), topLeft: Radius.circular(5), bottomRight: Radius.circular(5)) : const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5))),
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: colors.map((color) => color.withValues(alpha: finale || current ? .98 : .88)).toList()),
-        border: Border.all(color: finale ? _gold : current ? accent : accent.withValues(alpha: .42), width: finale ? 2.5 : current ? 1.8 : 1),
-        boxShadow: [BoxShadow(color: (finale ? _gold : accent).withValues(alpha: finale ? .45 : current ? .25 : .1), blurRadius: finale ? 28 : current ? 17 : 8, offset: const Offset(0, 5)),
-          const BoxShadow(color: Colors.black45, blurRadius: 7, offset: Offset(0, 4))],
+        borderRadius: BorderRadius.circular(14),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors.map((color) => color.withValues(alpha: .96)).toList(),
+        ),
+        border: Border.all(
+          color: finale ? _gold : current ? Colors.white : accent.withValues(alpha: .85),
+          width: finale ? 2 : current ? 1.8 : 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: (finale ? _gold : accent).withValues(alpha: current ? .28 : .16),
+            blurRadius: current || finale ? 13 : 7,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
-      child: Column(children: [
-        Row(children: [
-          Text('LEVEL ' + level.toString(), style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w900)),
-          const Spacer(),
-          Icon(current ? Icons.check_circle : unlocked ? Icons.check_circle_outline : Icons.lock_rounded,
-            color: current || unlocked ? const Color(0xFF4DE1BC) : _muted, size: 16),
-        ]),
-        const SizedBox(height: 7),
-        _emblem(row, level, size: finale ? 100 : 72),
-        const SizedBox(height: 7),
-        Text(_title(row), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900,
-            shadows: [Shadow(color: Colors.black87, blurRadius: 4)])),
-        const SizedBox(height: 5),
-        Text('Coins: ' + (row['required_coins'] == null ? '—' : _fmt(_value(row, 'required_coins'))),
-          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-        if (finale) const Padding(padding: EdgeInsets.only(top: 7),
-          child: Text('SUPREME COSMIC FINALE', style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
-      ]),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(children: [
+            Text('LEVEL ' + level.toString(),
+              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+            const Spacer(),
+            Icon(
+              current ? Icons.check_circle : unlocked ? Icons.check_circle_outline : Icons.lock_outline,
+              color: current || unlocked ? const Color(0xFF64E6C3) : Colors.white70,
+              size: 14,
+            ),
+          ]),
+          const SizedBox(height: 5),
+          _emblem(row, level, size: finale ? 52 : 43),
+          const SizedBox(height: 5),
+          Text(
+            _title(row),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: FontWeight.w900,
+              shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
+            ),
+          ),
+          const SizedBox(height: 5),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: .58),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: Colors.white.withValues(alpha: .16)),
+            ),
+            child: Text(chatLevel, textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w700)),
+          ),
+          const SizedBox(height: 3),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(alpha: .72),
+              borderRadius: BorderRadius.circular(7),
+              border: Border.all(color: accent.withValues(alpha: .75)),
+            ),
+            child: Text('Coins: ' + coinValue, textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+          ),
+          if (finale)
+            const Padding(
+              padding: EdgeInsets.only(top: 4),
+              child: Text('SUPREME COSMIC FINALE',
+                style: TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            ),
+        ],
+      ),
     );
   }
 
-  Widget _liveRoomShowcase() {
+    Widget _liveRoomShowcase() {
     const levels = <int>[1, 15, 35, 55, 75, 92, 99, 100];
     const messages = <int, String>{1: 'Hello everyone! Excited to be here', 15: 'Awesome stream today!', 35: 'Sending gifts to the host!', 55: 'Let us light up the live room!', 75: 'Big support for ZOONL LIVE!', 92: 'Solar Flare energy in the chat!', 99: 'Almost at the Supreme Legend tier!', 100: 'ZOONL Supreme Legend has entered the broadcast!'};
     return Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: _appBar, borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -340,7 +381,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return Scaffold(
       backgroundColor: _bg,
       appBar: AppBar(backgroundColor: _appBar, foregroundColor: Colors.white,
-        title: const Text('USER LEVEL 1–100', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
+        title: const Text('USER LEVEL 1–100', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))]),
       body: _loading ? const Center(child: CircularProgressIndicator(color: _gold))
         : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(24),
@@ -364,14 +405,12 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
                 return Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(label), selected: _range == i, onSelected: (_) => setState(() => _range = i), selectedColor: _gold, backgroundColor: _panel, labelStyle: TextStyle(color: _range == i ? _appBar : Colors.white, fontSize: 9, fontWeight: FontWeight.w800), side: BorderSide(color: _range == i ? _gold : Colors.white24)));
               }))),
               const SizedBox(height: 10),
-              LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 10, runSpacing: 26, children: visible.map((row) {
+              LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 8, runSpacing: 10, children: visible.map((row) {
                 final level = (row['level'] as num?)?.toInt() ?? 1;
-                final width = level == 100 ? constraints.maxWidth : (constraints.maxWidth - 10) / 2;
+                final width = level == 100 ? constraints.maxWidth : (constraints.maxWidth - 8) / 2;
                 return SizedBox(width: width, child: GestureDetector(behavior: HitTestBehavior.opaque,
                   onTap: () => setState(() => _selectedChatLevel = level), child: _card(row)));
               }).toList())),
-              const SizedBox(height: 22),
-              _liveRoomShowcase(),
             ])),
     );
   }
