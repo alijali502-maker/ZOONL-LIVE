@@ -671,7 +671,14 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       );
       final themeColors = _levelGradientColors(row['badge_gradient'], colors);
       final borderColor = _levelHexColor(row['badge_border'], rim);
-      final title = (row['title'] ?? row['tier_name'] ?? 'User Level').toString();
+      final frameName = (row['frame_name'] ?? '').toString().trim();
+      final tierName = (row['tier_name'] ?? '').toString().replaceAll('_', ' ').toLowerCase()
+          .split(RegExp(r'\\s+'))
+          .map((part) => part.isEmpty ? part : part[0].toUpperCase() + part.substring(1))
+          .join(' ');
+      final title = frameName.isNotEmpty ? frameName
+          : tierName.isNotEmpty ? tierName
+          : (row['title'] ?? 'User Level').toString();
       return Tooltip(
         message: 'USER LEVEL $levelNumber • $title',
         child: Container(
@@ -722,14 +729,22 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                     BoxShadow(color: borderColor.withOpacity(.65), blurRadius: 9),
                   ],
                 ),
-                child: Image.network(
-                  _userLevelBadgeUrl(levelNumber),
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => Icon(
-                    Icons.workspace_premium_rounded,
-                    color: Colors.white,
-                    size: compact ? 23 : 34,
+                child: ColorFiltered(
+                  colorFilter: const ColorFilter.matrix(<double>[
+                    1, 0, 0, 0, 0,
+                    0, 1, 0, 0, 0,
+                    0, 0, 1, 0, 0,
+                    -1, -1, -1, 0, 765,
+                  ]),
+                  child: Image.network(
+                    _userLevelBadgeUrl(levelNumber),
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
+                    errorBuilder: (_, __, ___) => Icon(
+                      Icons.workspace_premium_rounded,
+                      color: Colors.white,
+                      size: compact ? 23 : 34,
+                    ),
                   ),
                 ),
               ),
@@ -833,6 +848,14 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       'badge_lv_81_90_dragon_obsidian.jpeg.png',
       'badge_lv_91_100_phoenix_prism.jpeg.png',
     ];
+    final row = userLevelRows.firstWhere(
+      (item) => (item['level'] as num?)?.toInt() == level,
+      orElse: () => <String, dynamic>{},
+    );
+    final storedUrl = (row['asset_url'] ?? '').toString().trim();
+    if (storedUrl.startsWith('https://') || storedUrl.startsWith('http://')) {
+      return storedUrl;
+    }
     final band = ((level.clamp(1, 100) - 1) ~/ 10).clamp(0, 9).toInt();
     return db.storage.from('zoonl-live-cosmetics')
         .getPublicUrl('User level/${files[band]}');
