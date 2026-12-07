@@ -109,41 +109,60 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return ((_exp - _startExp) / span).clamp(0.0, 1.0).toDouble();
   }
 
-  String _badgeImageUrl(int level) {
-    final groupStart = (((level.clamp(1, 100) - 1) ~/ 10) * 10) + 1;
-    const files = <int, String>{
-      1: 'badge_lv_1_10_sword_bronze.jpeg.png',
-      11: 'badge_lv_11_20_sword_gold.jpeg.png',
-      21: 'badge_lv_21_30_shield_sky.jpeg.png',
-      31: 'badge_lv_31_40_shield_emerald.jpeg.png',
-      41: 'badge_lv_41_50_halberd_crimson.jpeg.png',
-      51: 'badge_lv_51_60_wings_violet.jpeg.png',
-      61: 'badge_lv_61_70_scepter_amber.jpeg.png',
-      71: 'badge_lv_71_80_eagle_sapphire.jpeg.png',
-      81: 'badge_lv_81_90_dragon_obsidian.jpeg.png',
-      91: 'badge_lv_91_100_phoenix_prism.jpeg.png',
-    };
-    final file = files[groupStart];
-    if (file == null) return '';
-    return 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/$file';
+  IconData _emblemIcon(int level) {
+    if (level >= 91) return Icons.auto_awesome;
+    if (level >= 81) return Icons.diamond_rounded;
+    if (level >= 71) return Icons.public_rounded;
+    if (level >= 61) return Icons.workspace_premium_rounded;
+    if (level >= 51) return Icons.flare_rounded;
+    if (level >= 41) return Icons.stars_rounded;
+    if (level >= 31) return Icons.brightness_7_rounded;
+    if (level >= 21) return Icons.hexagon_rounded;
+    if (level >= 11) return Icons.star_rounded;
+    return Icons.circle_rounded;
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 72}) {
-    final url = _badgeImageUrl(level);
+    final rim = _hex(row['badge_border'], _gold);
+    final colors = _colors(row['badge_gradient'], rim);
+    final iconSize = size * .48;
     return SizedBox(
       width: size,
       height: size,
-      child: url.isEmpty
-          ? const Icon(Icons.broken_image_outlined, color: _muted)
-          : Image.network(
-              url,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.broken_image_outlined,
-                color: _muted,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: RadialGradient(
+            center: const Alignment(-.35, -.45),
+            radius: .95,
+            colors: [Colors.white.withValues(alpha: .42), colors.first, colors.last],
+            stops: const [0, .24, 1],
+          ),
+          border: Border.all(color: rim, width: size * .045),
+          boxShadow: [
+            BoxShadow(color: rim.withValues(alpha: .48), blurRadius: size * .24, spreadRadius: 1),
+            const BoxShadow(color: Colors.black54, blurRadius: 7, offset: Offset(0, 4)),
+          ],
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(size * .09),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [colors.last, colors.first, colors.length > 2 ? colors[1] : colors.last],
               ),
+              border: Border.all(color: Colors.white.withValues(alpha: .72), width: 1.1),
             ),
+            child: Center(
+              child: Icon(_emblemIcon(level), size: iconSize, color: Colors.white,
+                shadows: [Shadow(color: rim, blurRadius: 9), const Shadow(color: Colors.black54, blurRadius: 3, offset: Offset(0, 2))]),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
