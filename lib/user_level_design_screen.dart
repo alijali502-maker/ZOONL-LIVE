@@ -10,8 +10,8 @@ class UserLevelDesignScreen extends StatefulWidget {
 }
 
 class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
-  static const _bg = Color(0xFF0B1020);
-  static const _panel = Color(0xFF151D33);
+  static const _bg = Color(0xFFC92B42);
+  static const _panel = Color(0xFF9E1B31);
   static const _appBar = Color(0xFF0F141B);
   static const _muted = Color(0xFFD5DBEA);
   static const _gold = Color(0xFFFBBF24);
@@ -140,46 +140,23 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/$file';
   }
 
-  Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
+    Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
     final accent = _hex(row['badge_border'], _gold);
     final url = _badgeImageUrl(level);
-    return Container(
-      width: size,
-      height: size,
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Colors.white, accent, const Color(0xFF26304A)],
-        ),
-        boxShadow: [
-          BoxShadow(color: accent.withValues(alpha: .42), blurRadius: 9, spreadRadius: 1),
-        ],
-      ),
-      child: ClipOval(
-        child: Container(
-          color: const Color(0xFFF8F7F2),
-          padding: EdgeInsets.all(size * .08),
-          child: url.isEmpty
-              ? Icon(Icons.workspace_premium_rounded, color: accent, size: size * .62)
-              : Image.network(
-                  url,
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => Icon(
-                    Icons.workspace_premium_rounded,
-                    color: accent,
-                    size: size * .62,
-                  ),
-                ),
-        ),
-      ),
-    );
+    return SizedBox(width: size, height: size, child: Stack(alignment: Alignment.center, children: [
+      Positioned.fill(child: CustomPaint(painter: _UserBadgePlatePainter(accent: accent))),
+      Padding(padding: EdgeInsets.all(size * .19),
+        child: ClipRRect(borderRadius: BorderRadius.circular(size * .18),
+          child: Container(color: const Color(0xFFFFFDF8), padding: EdgeInsets.all(size * .025),
+            child: url.isEmpty ? Icon(Icons.workspace_premium_rounded, color: accent, size: size * .52)
+              : Image.network(url, fit: BoxFit.contain, filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => Icon(Icons.workspace_premium_rounded, color: accent, size: size * .52))))),
+      Positioned(top: size * .09, right: size * .11,
+        child: Icon(Icons.auto_awesome_rounded, color: Colors.white.withValues(alpha: .95), size: size * .15)),
+    ]));
   }
 
-    Widget _hero(Map<String, dynamic> row) {
+Widget _hero(Map<String, dynamic> row) {
     final accent = _hex(row['badge_border'], _gold);
     final colors = _colors(row['badge_gradient'], accent);
     return Container(
@@ -256,108 +233,85 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     );
   }
 
-  Widget _card(Map<String, dynamic> row) {
+    Widget _card(Map<String, dynamic> row) {
     final level = (row['level'] as num?)?.toInt() ?? 1;
     final accent = _hex(row['badge_border'], _gold);
     final colors = _colors(row['badge_gradient'], accent);
     final current = level == _level;
+    final selected = level == _selectedChatLevel;
     final unlocked = level <= _level;
     final finale = level == 100;
-    final chatLevel = 'Chat: Lv ' + level.toString();
-    final coinValue = row['required_coins'] == null ? '—' : _fmt(_value(row, 'required_coins'));
-
+    final expValue = _fmt(_value(row, 'required_exp'));
+    final coinValue = _fmt(_value(row, 'required_coins'));
     return Container(
-      padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
+      padding: EdgeInsets.all(finale ? 13 : 9),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: colors.map((color) => color.withValues(alpha: .96)).toList(),
-        ),
-        border: Border.all(
-          color: finale ? _gold : current ? Colors.white : accent.withValues(alpha: .85),
-          width: finale ? 2 : current ? 1.8 : 1,
-        ),
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: finale ? const [Color(0xFFFFF8E7), Color(0xFFE8D7FF), Color(0xFFFFE8EF)] : const [Color(0xFFFFFFFF), Color(0xFFFFF8F3)]),
+        borderRadius: BorderRadius.circular(finale ? 22 : 16),
+        border: Border.all(color: finale ? _gold : selected ? accent : const Color(0xFFE7D4D0), width: finale ? 2.5 : selected ? 2 : 1),
         boxShadow: [
-          BoxShadow(
-            color: (finale ? _gold : accent).withValues(alpha: current ? .28 : .16),
-            blurRadius: current || finale ? 13 : 7,
-            offset: const Offset(0, 3),
-          ),
+          BoxShadow(color: (finale ? _gold : accent).withValues(alpha: selected || finale ? .34 : .13), blurRadius: finale ? 22 : selected ? 15 : 8, offset: const Offset(0, 5)),
+          const BoxShadow(color: Color(0x1A401018), blurRadius: 3, offset: Offset(0, 1)),
         ],
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      child: Stack(children: [
+        if (finale) Positioned(right: -3, top: -5, child: Icon(Icons.auto_awesome_rounded, color: _gold.withValues(alpha: .35), size: 58)),
+        Column(mainAxisSize: MainAxisSize.min, children: [
           Row(children: [
-            Text('LEVEL ' + level.toString(),
-              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: accent.withValues(alpha: .85)),
+                boxShadow: [BoxShadow(color: accent.withValues(alpha: .25), blurRadius: 7, offset: const Offset(0, 2))]),
+              child: Text('LEVEL $level', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .5))),
             const Spacer(),
-            Icon(
-              current ? Icons.check_circle : unlocked ? Icons.check_circle_outline : Icons.lock_outline,
-              color: current || unlocked ? const Color(0xFF64E6C3) : Colors.white70,
-              size: 14,
-            ),
+            Icon(current ? Icons.verified_rounded : unlocked ? Icons.lock_open_rounded : Icons.lock_rounded,
+              color: current ? const Color(0xFF14966C) : unlocked ? accent : const Color(0xFF9A9290), size: 17),
+          ]),
+          SizedBox(height: finale ? 6 : 3),
+          _emblem(row, level, size: finale ? 78 : 62),
+          const SizedBox(height: 3),
+          Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+            style: TextStyle(color: const Color(0xFF24202A), fontSize: finale ? 14 : 10, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: _metricPill(icon: Icons.bolt_rounded, label: 'EXP', value: expValue, color: const Color(0xFFE0482B))),
+            const SizedBox(width: 5),
+            Expanded(child: _metricPill(icon: Icons.monetization_on_rounded, label: 'COINS', value: coinValue, color: const Color(0xFFB77912))),
           ]),
           const SizedBox(height: 5),
-          _emblem(row, level, size: finale ? 52 : 43),
-          const SizedBox(height: 5),
-          Text(
-            _title(row),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: FontWeight.w900,
-              shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
-            ),
-          ),
-          const SizedBox(height: 5),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 5),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .58),
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: Colors.white.withValues(alpha: .16)),
-            ),
-            child: Text(chatLevel, textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w700)),
-          ),
-          const SizedBox(height: 3),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: .72),
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: accent.withValues(alpha: .75)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.monetization_on_rounded, color: _gold, size: 11),
-                const SizedBox(width: 4),
-                Text('Coins: ' + coinValue,
-                  style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
-              ],
-            ),
-          ),
-          if (finale)
-            const Padding(
-              padding: EdgeInsets.only(top: 4),
-              child: Text('SUPREME COSMIC FINALE',
-                style: TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7)),
-            ),
-        ],
-      ),
+              gradient: LinearGradient(colors: current ? const [Color(0xFF15966B), Color(0xFF0E7556)]
+                : unlocked ? [accent.withValues(alpha: .16), accent.withValues(alpha: .08)] : const [Color(0xFFEDE9E8), Color(0xFFE2DDDC)]),
+              borderRadius: BorderRadius.circular(9), border: Border.all(color: current ? const Color(0xFF70E2B7) : accent.withValues(alpha: .24))),
+            child: Text(current ? 'CURRENT LEVEL' : unlocked ? 'UNLOCKED' : 'LOCKED', textAlign: TextAlign.center,
+              style: TextStyle(color: current ? Colors.white : unlocked ? accent : const Color(0xFF817977), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7))),
+          if (finale) ...[
+            const SizedBox(height: 6),
+            const Text('SUPREME COSMIC FINALE', style: TextStyle(color: Color(0xFF9A5A08), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          ],
+        ]),
+      ]),
     );
   }
 
-  Widget _liveRoomShowcase() {
+  Widget _metricPill({required IconData icon, required String label, required String value, required Color color}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 5),
+      decoration: BoxDecoration(gradient: LinearGradient(colors: [color.withValues(alpha: .13), color.withValues(alpha: .06)]),
+        borderRadius: BorderRadius.circular(9), border: Border.all(color: color.withValues(alpha: .28)),
+        boxShadow: [BoxShadow(color: color.withValues(alpha: .08), blurRadius: 4, offset: const Offset(0, 2))]),
+      child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, color: color, size: 11), const SizedBox(width: 3),
+        Flexible(child: Text('$label  $value', maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w900))),
+      ]),
+    );
+  }
+
+Widget _liveRoomShowcase() {
     final row = _row(_selectedChatLevel) ?? _row(_level) ?? <String, dynamic>{'level': _level};
     final level = (row['level'] as num?)?.toInt() ?? _level;
     final accent = _hex(row['chat_ribbon_border'] ?? row['badge_border'], _gold);
@@ -528,7 +482,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
                       final level = (row['level'] as num?)?.toInt() ?? 1;
                       return SizedBox(
                         width: level == 100 ? constraints.maxWidth : cardWidth,
-                        height: level == 100 ? 164 : 158,
+                        height: level == 100 ? 218 : 190,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => setState(() => _selectedChatLevel = level),
@@ -543,4 +497,30 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
           ),
     );
   }
+}
+
+class _UserBadgePlatePainter extends CustomPainter {
+  const _UserBadgePlatePainter({required this.accent});
+  final Color accent;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final path = Path()..moveTo(w * .50, h * .025)..lineTo(w * .88, h * .18)
+      ..lineTo(w * .96, h * .55)..lineTo(w * .76, h * .87)..lineTo(w * .50, h * .98)
+      ..lineTo(w * .24, h * .87)..lineTo(w * .04, h * .55)..lineTo(w * .12, h * .18)..close();
+    canvas.drawShadow(path, const Color(0x99000000), 5, true);
+    canvas.drawPath(path, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [Color(0xFFFFFFFF), Color(0xFFFFE8A4), Color(0xFF9A5B17), Color(0xFF3A241A)], stops: [0, .24, .72, 1]).createShader(Offset.zero & size));
+    final inner = Path()..moveTo(w * .50, h * .09)..lineTo(w * .82, h * .22)..lineTo(w * .88, h * .54)
+      ..lineTo(w * .70, h * .81)..lineTo(w * .50, h * .90)..lineTo(w * .30, h * .81)
+      ..lineTo(w * .12, h * .54)..lineTo(w * .18, h * .22)..close();
+    canvas.drawPath(inner, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [accent.withValues(alpha: .98), accent.withValues(alpha: .68), const Color(0xFF291A24)]).createShader(Offset.zero & size));
+    canvas.drawPath(inner, Paint()..style = PaintingStyle.stroke..strokeWidth = size.width * .025..color = const Color(0xFFFFF1C2));
+    final shine = Path()..moveTo(w * .16, h * .22)..lineTo(w * .50, h * .09)..lineTo(w * .82, h * .22)
+      ..lineTo(w * .74, h * .30)..lineTo(w * .50, h * .20)..lineTo(w * .25, h * .31)..close();
+    canvas.drawPath(shine, Paint()..color = Colors.white.withValues(alpha: .35));
+  }
+  @override
+  bool shouldRepaint(covariant _UserBadgePlatePainter oldDelegate) => accent != oldDelegate.accent;
 }
