@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'core/backend.dart';
 
@@ -19,7 +20,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   String? _error;
   int _level = 1;
   int _exp = 0;
-  int _range = 0;
+  String _range = 'all';
+  int _selectedChatLevel = 100;
   List<Map<String, dynamic>> _levels = [];
 
   @override
@@ -42,7 +44,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       final profile = await Backend.client.from('profiles')
           .select('wealth_exp,wealth_level,user_level').eq('id', id).maybeSingle();
       final raw = await Backend.client.from('wealth_levels')
-          .select('level,tier_bracket,tier_name,title,required_exp,required_coins,badge_gradient,badge_border,badge_glow,chat_ribbon_theme,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,asset_url,motif,is_milestone')
+          .select('level,tier_bracket,tier_name,title,required_exp,required_coins,badge_gradient,badge_border,badge_glow,chat_ribbon_theme,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,asset_url,motif,badge_svg,is_milestone')
           .order('level');
       final rows = (raw as List).map((e) => _map(e)).toList();
       if (rows.length != 100) throw StateError('Supabase returned ' + rows.length.toString() + ' of 100 levels.');
@@ -108,41 +110,46 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return ((_exp - _startExp) / span).clamp(0.0, 1.0).toDouble();
   }
 
-  String _badgeImageUrl(int level) {
-    final groupStart = (((level.clamp(1, 100) - 1) ~/ 10) * 10) + 1;
-    const files = <int, String>{
-      1: 'badge_lv_1_10_sword_bronze.jpeg.png',
-      11: 'badge_lv_11_20_sword_gold.jpeg.png',
-      21: 'badge_lv_21_30_shield_sky.jpeg.png',
-      31: 'badge_lv_31_40_shield_emerald.jpeg.png',
-      41: 'badge_lv_41_50_halberd_crimson.jpeg.png',
-      51: 'badge_lv_51_60_wings_violet.jpeg.png',
-      61: 'badge_lv_61_70_scepter_amber.jpeg.png',
-      71: 'badge_lv_71_80_eagle_sapphire.jpeg.png',
-      81: 'badge_lv_81_90_dragon_obsidian.jpeg.png',
-      91: 'badge_lv_91_100_phoenix_prism.jpeg.png',
-    };
-    final file = files[groupStart];
-    if (file == null) return '';
-    return 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/$file';
+  IconData _emblemIcon(int level) {
+    if (level >= 91) return Icons.auto_awesome;
+    if (level >= 81) return Icons.diamond_rounded;
+    if (level >= 71) return Icons.public_rounded;
+    if (level >= 61) return Icons.workspace_premium_rounded;
+    if (level >= 51) return Icons.flare_rounded;
+    if (level >= 41) return Icons.stars_rounded;
+    if (level >= 31) return Icons.brightness_7_rounded;
+    if (level >= 21) return Icons.hexagon_rounded;
+    if (level >= 11) return Icons.star_rounded;
+    return Icons.circle_rounded;
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 72}) {
-    final url = _badgeImageUrl(level);
-    return SizedBox(
+    final svg = row['badge_svg']?.toString();
+    if (svg != null && svg.startsWith('<svg')) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: SvgPicture.string(
+          svg,
+          width: size,
+          height: size,
+          fit: BoxFit.contain,
+          placeholderBuilder: (_) => const SizedBox.shrink(),
+        ),
+      );
+    }
+    final rim = _hex(row['badge_border'], _gold);
+    final colors = _colors(row['badge_gradient'], rim);
+    return Container(
       width: size,
       height: size,
-      child: url.isEmpty
-          ? const Icon(Icons.broken_image_outlined, color: _muted)
-          : Image.network(
-              url,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, __, ___) => const Icon(
-                Icons.broken_image_outlined,
-                color: _muted,
-              ),
-            ),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(colors: [Colors.white.withValues(alpha: .4), colors.first, colors.last]),
+        border: Border.all(color: rim, width: size * .045),
+        boxShadow: [BoxShadow(color: rim.withValues(alpha: .42), blurRadius: size * .2)],
+      ),
+      child: Center(child: Icon(_emblemIcon(level), size: size * .48, color: Colors.white)),
     );
   }
 
@@ -210,9 +217,9 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
             borderRadius: const BorderRadius.only(topLeft: Radius.circular(13), topRight: Radius.circular(13), bottomRight: Radius.circular(13)),
             border: Border.all(color: accent), boxShadow: [BoxShadow(color: accent.withValues(alpha: .3), blurRadius: 13)]),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _emblem(row, _level, size: 34),
+            _emblem(row, _selectedChatLevel, size: 34),
             const SizedBox(width: 6),
-            Text('LV.' + _level.toString(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+            Text('LV.' + _selectedChatLevel.toString(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
             const SizedBox(width: 8),
             Flexible(child: Text(theme, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
@@ -229,7 +236,10 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     final colors = _colors(row['badge_gradient'], accent);
     final current = level == _level;
     final unlocked = level <= _level;
-    return Container(
+    return InkWell(
+      onTap: () => setState(() => _selectedChatLevel = level),
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
@@ -258,15 +268,21 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
         if (level == 100) const Padding(padding: EdgeInsets.only(top: 5),
           child: Text('COSMIC FINALE', style: TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1))),
       ]),
-    );
-  }
+      ),
+    );  }
 
   @override
   Widget build(BuildContext context) {
     final current = _row(_level);
     final visible = _levels.where((r) {
-      final l = (r['level'] as num?)?.toInt() ?? 0;
-      return l >= (_range * 20 + 1) && l <= ((_range + 1) * 20);
+      final level = (r['level'] as num?)?.toInt() ?? 0;
+      if (_range == 'all') return true;
+      if (_range == '1-25') return level >= 1 && level <= 25;
+      if (_range == '26-50') return level >= 26 && level <= 50;
+      if (_range == '51-75') return level >= 51 && level <= 75;
+      if (_range == '76-100') return level >= 76 && level <= 100;
+      final tierIndex = int.tryParse(_range) ?? -1;
+      return tierIndex >= 0 && level >= tierIndex * 5 + 1 && level <= (tierIndex + 1) * 5;
     }).toList();
     return Scaffold(
       backgroundColor: _bg,
@@ -286,18 +302,37 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
             child: ListView(padding: const EdgeInsets.fromLTRB(14, 12, 14, 28), children: [
               _hero(current ?? {'level': _level}),
               const SizedBox(height: 14),
-              _chatPreview(current ?? {'level': _level}),
+              _chatPreview(_row(_selectedChatLevel) ?? current ?? {'level': _level}),
               const SizedBox(height: 18),
               const Text('LEVEL COLLECTION', style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.3)),
               const SizedBox(height: 9),
               SingleChildScrollView(scrollDirection: Axis.horizontal,
-                child: Row(children: List.generate(5, (i) => Padding(
-                  padding: const EdgeInsets.only(right: 7),
-                  child: ChoiceChip(label: Text((i * 20 + 1).toString() + '–' + ((i + 1) * 20).toString()),
-                    selected: _range == i, onSelected: (_) => setState(() => _range = i),
-                    selectedColor: const Color(0xFF72532B), backgroundColor: _panel,
-                    labelStyle: TextStyle(color: _range == i ? Colors.white : _muted, fontSize: 10, fontWeight: FontWeight.w800),
-                    side: BorderSide(color: _range == i ? _gold : const Color(0xFF34465C))))))),
+                child: Row(children: [
+                  ...[
+                    const ['all', 'All'], const ['1-25', '1–25'],
+                    const ['26-50', '26–50'], const ['51-75', '51–75'],
+                    const ['76-100', '76–100'],
+                  ].map((item) => Padding(
+                    padding: const EdgeInsets.only(right: 7),
+                    child: ChoiceChip(label: Text(item[1]), selected: _range == item[0],
+                      onSelected: (_) => setState(() => _range = item[0]),
+                      selectedColor: const Color(0xFF72532B), backgroundColor: _panel,
+                      labelStyle: TextStyle(color: _range == item[0] ? Colors.white : _muted,
+                        fontSize: 10, fontWeight: FontWeight.w800),
+                      side: BorderSide(color: _range == item[0] ? _gold : const Color(0xFF34465C))),
+                  )),
+                  ...List.generate(20, (i) {
+                    final value = i.toString();
+                    final label = (i * 5 + 1).toString() + '–' + ((i + 1) * 5).toString();
+                    return Padding(padding: const EdgeInsets.only(right: 7),
+                      child: ChoiceChip(label: Text(label), selected: _range == value,
+                        onSelected: (_) => setState(() => _range = value),
+                        selectedColor: const Color(0xFF72532B), backgroundColor: _panel,
+                        labelStyle: TextStyle(color: _range == value ? Colors.white : _muted,
+                          fontSize: 10, fontWeight: FontWeight.w800),
+                        side: BorderSide(color: _range == value ? _gold : const Color(0xFF34465C))));
+                  }),
+                ])),
               const SizedBox(height: 10),
               GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
                 itemCount: visible.length,

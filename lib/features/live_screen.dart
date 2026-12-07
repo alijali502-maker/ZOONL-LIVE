@@ -2034,6 +2034,19 @@ class _LiveScreenState extends State<LiveScreen> {
     return const [Color(0xFFE4D0AA), Color(0xFF98734A), Color(0xFF45301F)];
   }
 
+  IconData _chatLevelIcon(int level) {
+    if (level >= 91) return Icons.auto_awesome;
+    if (level >= 81) return Icons.diamond_rounded;
+    if (level >= 71) return Icons.public_rounded;
+    if (level >= 61) return Icons.workspace_premium_rounded;
+    if (level >= 51) return Icons.flare_rounded;
+    if (level >= 41) return Icons.stars_rounded;
+    if (level >= 31) return Icons.brightness_7_rounded;
+    if (level >= 21) return Icons.hexagon_rounded;
+    if (level >= 11) return Icons.star_rounded;
+    return Icons.circle_rounded;
+  }
+
   Widget _buildChatLine(Map<String, String> item) {
     final tier = item['tier'] ?? 'NONE';
     final badge = tier == 'VIP' || tier == 'SVIP' || tier == 'VVIP'
@@ -2135,7 +2148,11 @@ class _LiveScreenState extends State<LiveScreen> {
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: Colors.white.withOpacity(.65), width: .5),
                       ),
-                      child: Text('LV $level', style: const TextStyle(color: Color(0xFF101018), fontSize: 7, fontWeight: FontWeight.w900)),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(_chatLevelIcon(level), size: 9, color: const Color(0xFF101018)),
+                        const SizedBox(width: 2),
+                        Text('LV $level', style: const TextStyle(color: Color(0xFF101018), fontSize: 7, fontWeight: FontWeight.w900)),
+                      ]),
                     ),
                   ],
                 ),
