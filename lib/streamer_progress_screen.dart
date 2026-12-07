@@ -30,7 +30,7 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
       if (user == null) throw StateError('Sign in to view streamer progress.');
       final profile = await _client
           .from('profiles')
-          .select('display_name,user_level,wealth_level,talent_level,wealth_exp,talent_exp')
+          .select('display_name,wealth_level,talent_level,wealth_exp,talent_exp')
           .eq('id', user.id)
           .maybeSingle();
       final rows = await _client
@@ -70,7 +70,7 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final userLevel = (_profile['user_level'] as num?)?.toInt() ?? 1;
+    final userLevel = (_profile['wealth_level'] as num?)?.toInt() ?? 1;
         final talentLevel = (_profile['talent_level'] as num?)?.toInt() ?? 1;
     final totals = <String, double>{};
     for (final row in _earnings) {
@@ -117,7 +117,7 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
                                 ],
                               ),
                               const SizedBox(height: 10),
-                              Text('User EXP: ${_profile['wealth_exp'] ?? 0}   •   Talent EXP: ${_profile['talent_exp'] ?? 0}',
+                              Text('Wealth EXP: ${_profile['wealth_exp'] ?? 0}   •   Talent EXP: ${_profile['talent_exp'] ?? 0}',
                                   style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 12)),
                             ],
                           ),
