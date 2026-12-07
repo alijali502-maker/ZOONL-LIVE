@@ -736,16 +736,28 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                     0, 0, 1, 0, 0,
                     -1, -1, -1, 0, 765,
                   ]),
-                  child: Image.network(
-                    _userLevelBadgeUrl(levelNumber),
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => Icon(
-                      Icons.workspace_premium_rounded,
-                      color: Colors.white,
-                      size: compact ? 23 : 34,
+                  child: ClipRect(
+                    child: Align(
+                      widthFactor: .1,
+                      heightFactor: .1,
+                      alignment: Alignment(
+                        -1 + (2 * ((levelNumber - 1) % 10) / 9),
+                        -1 + (2 * ((levelNumber - 1) ~/ 10) / 9),
+                      ),
+                      child: Image.network(
+                        _userLevelBadgeUrl(levelNumber),
+                        width: (compact ? 23 : 34) * 10,
+                        height: (compact ? 23 : 34) * 10,
+                        fit: BoxFit.fill,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, __, ___) => Icon(
+                          Icons.workspace_premium_rounded,
+                          color: Colors.white,
+                          size: compact ? 23 : 34,
+                        ),
+                      ),
                     ),
-                  ),
+                  ),,
                 ),
               ),
               const SizedBox(width: 8),
