@@ -10,11 +10,11 @@ class UserLevelDesignScreen extends StatefulWidget {
 }
 
 class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
-  static const _bg = Color(0xFF101A3A);
-  static const _panel = Color(0xFF14265B);
-  static const _appBar = Color(0xFF0C1530);
+  Color get _gold => _hex(_row(_level)?['badge_border'], const Color(0xFFFBBF24));
+  Color get _bg => Color.lerp(_hex(_row(_level)?['glow_primary'], const Color(0xFF101A3A)), Colors.black, .88)!;
+  Color get _panel => Color.lerp(_hex(_row(_level)?['glow_core'], const Color(0xFF14265B)), Colors.black, .76)!;
+  Color get _appBar => Color.lerp(_hex(_row(_level)?['glow_primary'], const Color(0xFF0C1530)), Colors.black, .80)!;
   static const _muted = Color(0xFFD5DBEA);
-  static const _gold = Color(0xFFFBBF24);
 
   bool _loading = true;
   String? _error;
@@ -127,27 +127,43 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return Icons.workspace_premium_rounded;
   }
 
+  String _badgeImageUrl(int level) {
+    final groupStart = (((level.clamp(1, 100) - 1) ~/ 10) * 10) + 1;
+    const files = <int, String>{
+      1: 'badge_lv_1_10_sword_bronze.jpeg.png',
+      11: 'badge_lv_11_20_sword_gold.jpeg.png',
+      21: 'badge_lv_21_30_shield_sky.jpeg.png',
+      31: 'badge_lv_31_40_shield_emerald.jpeg.png',
+      41: 'badge_lv_41_50_halberd_crimson.jpeg.png',
+      51: 'badge_lv_51_60_wings_violet.jpeg.png',
+      61: 'badge_lv_61_70_scepter_amber.jpeg.png',
+      71: 'badge_lv_71_80_eagle_sapphire.jpeg.png',
+      81: 'badge_lv_81_90_dragon_obsidian.jpeg.png',
+      91: 'badge_lv_91_100_phoenix_prism.jpeg.png',
+    };
+    final file = files[groupStart];
+    if (file == null) return '';
+    return 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/User%20level/$file';
+  }
+
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
-    final colors = _colors(row['badge_gradient'], _hex(row['badge_border'], _gold));
     final accent = _hex(row['badge_border'], _gold);
-    return Container(
-      width: size, height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-        border: Border.all(color: accent, width: size * .055),
-        boxShadow: [BoxShadow(color: colors.first.withValues(alpha: .45), blurRadius: size * .22, spreadRadius: 1)],
-      ),
-      child: Container(
-        margin: EdgeInsets.all(size * .12),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-            colors: [Color(0xFFFDFEFF), Color(0xFFD8E6FF), Color(0xFF8FA9D8)]),
-          border: Border.all(color: Colors.white.withValues(alpha: .9), width: 1),
-        ),
-        child: Icon(_icon(row, level), color: colors.last, size: size * .48),
-      ),
+    final url = _badgeImageUrl(level);
+    return SizedBox(
+      width: size,
+      height: size,
+      child: url.isEmpty
+          ? Icon(Icons.workspace_premium_rounded, color: accent, size: size * .72)
+          : Image.network(
+              url,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (_, __, ___) => Icon(
+                Icons.workspace_premium_rounded,
+                color: accent,
+                size: size * .72,
+              ),
+            ),
     );
   }
 
