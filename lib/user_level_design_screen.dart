@@ -10,10 +10,10 @@ class UserLevelDesignScreen extends StatefulWidget {
 }
 
 class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
-  static const _bg = Color(0xFFC92B42);
-  static const _panel = Color(0xFF9E1B31);
-  static const _appBar = Color(0xFF0F141B);
-  static const _muted = Color(0xFFD5DBEA);
+  static const _bg = Color(0xFFF5F0FB);
+  static const _panel = Color(0xFF30213F);
+  static const _appBar = Color(0xFF241A32);
+  static const _muted = Color(0xFFE7DDF0);
   static const _gold = Color(0xFFFBBF24);
 
   bool _loading = true;
@@ -244,14 +244,14 @@ Widget _hero(Map<String, dynamic> row) {
     final expValue = _fmt(_value(row, 'required_exp'));
     final coinValue = _fmt(_value(row, 'required_coins'));
     return Container(
-      padding: EdgeInsets.all(finale ? 13 : 9),
+      padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
           colors: finale ? const [Color(0xFFFFF8E7), Color(0xFFE8D7FF), Color(0xFFFFE8EF)] : const [Color(0xFFFFFFFF), Color(0xFFFFF8F3)]),
-        borderRadius: BorderRadius.circular(finale ? 22 : 16),
-        border: Border.all(color: finale ? _gold : selected ? accent : const Color(0xFFE7D4D0), width: finale ? 2.5 : selected ? 2 : 1),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: finale ? _gold : selected ? accent : const Color(0xFFE7D4D0), width: finale ? 2 : selected ? 2 : 1),
         boxShadow: [
-          BoxShadow(color: (finale ? _gold : accent).withValues(alpha: selected || finale ? .34 : .13), blurRadius: finale ? 22 : selected ? 15 : 8, offset: const Offset(0, 5)),
+          BoxShadow(color: (finale ? _gold : accent).withValues(alpha: selected || finale ? .28 : .13), blurRadius: selected || finale ? 15 : 8, offset: const Offset(0, 5)),
           const BoxShadow(color: Color(0x1A401018), blurRadius: 3, offset: Offset(0, 1)),
         ],
       ),
@@ -269,11 +269,11 @@ Widget _hero(Map<String, dynamic> row) {
             Icon(current ? Icons.verified_rounded : unlocked ? Icons.lock_open_rounded : Icons.lock_rounded,
               color: current ? const Color(0xFF14966C) : unlocked ? accent : const Color(0xFF9A9290), size: 17),
           ]),
-          SizedBox(height: finale ? 6 : 3),
-          _emblem(row, level, size: finale ? 78 : 62),
+          const SizedBox(height: 3),
+          _emblem(row, level, size: 58),
           const SizedBox(height: 3),
           Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-            style: TextStyle(color: const Color(0xFF24202A), fontSize: finale ? 14 : 10, fontWeight: FontWeight.w900)),
+            style: TextStyle(color: const Color(0xFF24202A), fontSize: 10, fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
           Row(children: [
             Expanded(child: _metricPill(icon: Icons.bolt_rounded, label: 'EXP', value: expValue, color: const Color(0xFFE0482B))),
@@ -481,8 +481,8 @@ Widget _liveRoomShowcase() {
                     children: visible.map((row) {
                       final level = (row['level'] as num?)?.toInt() ?? 1;
                       return SizedBox(
-                        width: level == 100 ? constraints.maxWidth : cardWidth,
-                        height: level == 100 ? 240 : 190,
+                        width: cardWidth,
+                        height: 190,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => setState(() => _selectedChatLevel = level),
