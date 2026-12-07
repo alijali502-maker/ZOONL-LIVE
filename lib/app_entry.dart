@@ -110,7 +110,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
 
             final profile = profileSnapshot.data!;
 
-            if (_needsGoogleRegistration(user, profile)) {
+            if (_needsRegistration(profile)) {
               return RegistrationCompletionScreen(
                 user: user,
                 initialProfile: profile,
@@ -176,7 +176,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                       'isOwner': isOwner,
                       'trustedRole': isOwner ? 'OWNER' : 'USER',
                       'isVerifiedStreamer': profile['is_verified'] == true,
-                      'level': profile['user_level'] ?? 1,
+                      'level': profile['wealth_level'] ?? 1,
                       'coins': (home.wallet['coins'] as num?)?.toInt() ?? 0,
                       'diamonds': (home.wallet['diamonds'] as num?)?.toInt() ?? 0,
                       'sentCoins': 0,
@@ -228,34 +228,19 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
     );
   }
 
-  bool _needsGoogleRegistration(
-    User user,
+  bool _needsRegistration(
     Map<String, dynamic> profile,
   ) {
-    final provider = user.appMetadata['provider']?.toString().toLowerCase();
-    final hasGoogleIdentity = user.identities?.any(
-          (identity) => identity.provider.toLowerCase() == 'google',
-        ) ??
-        false;
-    if (provider != 'google' && !hasGoogleIdentity) return false;
-
     // Existing Owner account (canonical ZOONL ID 10001) is already registered.
-    // Missing optional legacy profile fields must never send it through signup.
     if ((profile['username']?.toString().trim() ?? '') == '10001') {
       return false;
     }
 
-    // Existing accounts were backfilled as complete in Supabase.
-    // Newly created profiles default to registration_completed=false.
-    if (profile['registration_completed'] == true) return false;
-
-    final country = profile['country']?.toString().trim() ?? '';
-    final dob = profile['date_of_birth']?.toString().trim() ?? '';
-    final gender = profile['gender']?.toString().trim() ?? '';
-
-    return country.isEmpty ||
-        dob.isEmpty ||
-        (gender != 'Male' && gender != 'Female');
+    // Existing users were backfilled as complete. New email/password and
+    // Google accounts both start with registration_completed=false.
+    // Do not infer onboarding from the provider: every new provider must
+    // complete the same profile step after returning to the app.
+    return profile['registration_completed'] != true;
   }
 
   Future<_HomeData> _loadHomeData(String authUserId) async {
@@ -303,7 +288,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
 
   static const String _profileColumns =
       'id, username, display_name, avatar_url, country, '
-      'language, bio, is_verified, user_level, gender, date_of_birth, calling_code, registration_completed';
+      'language, bio, is_verified, wealth_level, wealth_exp, talent_level, talent_exp, gender, date_of_birth, calling_code, registration_completed';
 
   String _newZoonlId() {
     // Numeric public ID only. This value never grants Owner/Admin access.

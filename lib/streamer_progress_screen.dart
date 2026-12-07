@@ -30,7 +30,7 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
       if (user == null) throw StateError('Sign in to view streamer progress.');
       final profile = await _client
           .from('profiles')
-          .select('display_name,user_level,wealth_level,talent_level,wealth_exp,talent_exp')
+          .select('display_name,wealth_level,talent_level,wealth_exp,talent_exp')
           .eq('id', user.id)
           .maybeSingle();
       final rows = await _client
@@ -70,9 +70,8 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final userLevel = (_profile['user_level'] as num?)?.toInt() ?? 1;
-    final wealthLevel = (_profile['wealth_level'] as num?)?.toInt() ?? 1;
-    final talentLevel = (_profile['talent_level'] as num?)?.toInt() ?? 1;
+    final userLevel = (_profile['wealth_level'] as num?)?.toInt() ?? 1;
+        final talentLevel = (_profile['talent_level'] as num?)?.toInt() ?? 1;
     final totals = <String, double>{};
     for (final row in _earnings) {
       final currency = (row['currency'] ?? 'USD').toString();
@@ -113,8 +112,7 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                                 children: [
-                                  _level('User', userLevel),
-                                  _level('Wealth', wealthLevel),
+                                  _userLevelStat(userLevel),
                                   _level('Talent', talentLevel),
                                 ],
                               ),
@@ -160,6 +158,41 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
                 ),
     );
   }
+
+  String _userLevelBadgeUrl(int level) {
+    const files = <String>[
+      'badge_lv_1_10_sword_bronze.jpeg.png',
+      'badge_lv_11_20_sword_gold.jpeg.png',
+      'badge_lv_21_30_shield_sky.jpeg.png',
+      'badge_lv_31_40_shield_emerald.jpeg.png',
+      'badge_lv_41_50_halberd_crimson.jpeg.png',
+      'badge_lv_51_60_wings_violet.jpeg.png',
+      'badge_lv_61_70_scepter_amber.jpeg.png',
+      'badge_lv_71_80_eagle_sapphire.jpeg.png',
+      'badge_lv_81_90_dragon_obsidian.jpeg.png',
+      'badge_lv_91_100_phoenix_prism.jpeg.png',
+    ];
+    final band = ((level.clamp(1, 100) - 1) ~/ 10).clamp(0, 9).toInt();
+    return _client.storage.from('zoonl-live-cosmetics')
+        .getPublicUrl('User level/${files[band]}');
+  }
+
+  Widget _userLevelStat(int level) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Image.network(
+        _userLevelBadgeUrl(level),
+        width: 46,
+        height: 46,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: ZoonlTheme.champagne, size: 28),
+      ),
+      const SizedBox(height: 3),
+      Text('USER $level', style: const TextStyle(
+        color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 11)),
+    ],
+  );
 
   Widget _level(String label, int level) => Column(
         children: [

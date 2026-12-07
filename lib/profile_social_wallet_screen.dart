@@ -4,6 +4,8 @@ import 'package:image_picker/image_picker.dart';
 import 'profile_edit_screen.dart';
 import 'core/zoonl_theme.dart';
 import 'earnings_screen.dart';
+import 'receiver_round_level_screen.dart';
+import 'user_level_design_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
@@ -20,7 +22,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> profile = {};
   Map<String, dynamic> publicProfile = {};
   Map<String, dynamic> wallet = {};
-  Map<String, dynamic> wealthLevelData = {};
   Map<String, dynamic> talentLevelData = {};
   List<Map<String, dynamic>> userLevelRows = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> talentLevelRows = <Map<String, dynamic>>[];
@@ -61,7 +62,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       }
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
-      final wealthRow = await db.from('wealth_levels').select().eq('level', authoritativeWealthLevel ?? profileRow?['wealth_level'] ?? 1).maybeSingle();
       final talentRow = await db.from('talent_levels').select('level,tier,required_exp,required_coins').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
       List<Map<String, dynamic>> loadedUserLevelRows = <Map<String, dynamic>>[];
       List<Map<String, dynamic>> loadedTalentLevelRows = <Map<String, dynamic>>[];
@@ -125,7 +125,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       }
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       wallet = Map<String, dynamic>.from(walletRow ?? {});
-      wealthLevelData = Map<String, dynamic>.from(wealthRow ?? {});
       talentLevelData = Map<String, dynamic>.from(talentRow ?? {});
       talentTierData = loadedTalentTier;
       userLevelRows = loadedUserLevelRows;
@@ -454,14 +453,28 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _levelSticker(
+              GestureDetector(
+                onTap: () {
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const UserLevelDesignScreen(),
+                  ));
+                },
+                child: _levelSticker(
                 label: 'USER LEVEL',
                 level: profile['wealth_level'] ?? 1,
-                colors: _levelBadgeColors(wealthLevelData),
-                rim: _levelHexColor(wealthLevelData['badge_border'], const Color(0xFFD8C6EB)),
-                marker: _wealthMotifIcon((wealthLevelData['motif'] ?? '').toString()),
+                colors: const [Color(0xFF8A72B5), Color(0xFFB9A4D2), Color(0xFFE8DDF3)],
+                rim: const Color(0xFFB9A4D2),
+                marker: Icons.workspace_premium_rounded,
+                compact: true,
+                ),
               ),
-              _levelSticker(
+              GestureDetector(
+                onTap: () {
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const ReceiverRoundLevelScreen(),
+                  ));
+                },
+                child: _levelSticker(
                 label: (talentTierData['name'] ?? 'TALENT / CROWN').toString(),
                 level: profile['talent_level'] ?? 1,
                 colors: [
@@ -470,21 +483,17 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 ],
                 rim: _levelHexColor(talentTierData['rim_color'], const Color(0xFFFDE047)),
                 marker: _talentShapeIcon(talentTierData['shape']?.toString() ?? 'heart'),
+                ),
               ),
               if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
             ],
           ),
-          if (wealthLevelData.isNotEmpty || talentLevelData.isNotEmpty)
+          if ((talentLevelData['tier'] ?? '').toString().isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                [
-                  if ((wealthLevelData['title'] ?? wealthLevelData['tier_name'] ?? '').toString().isNotEmpty)
-                    'Wealth: ${wealthLevelData['title'] ?? wealthLevelData['tier_name']}',
-                  if ((talentLevelData['tier'] ?? '').toString().isNotEmpty)
-                    'Talent tier: ${talentLevelData['tier']}',
-                ].join('  •  '),
+                'Talent tier: ${talentLevelData['tier']}',
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white70, fontSize: 11),
               ),
@@ -507,7 +516,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           _profileFolder(Icons.inventory_2_rounded, 'My Bag', const Color(0xFF35AFA8),
             () => _openCosmeticCatalog(bagOnly: true)),
           _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
-            () => _openLevelDetails()),
+            () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
+              builder: (_) => const UserLevelDesignScreen(),
+            ))),
           _profileFolder(Icons.auto_awesome_rounded, 'Frames', const Color(0xFFCE79D8),
             () => _openCosmeticCatalog(bagOnly: false, category: 'AVATAR_FRAME')),
           _profileFolder(Icons.wallpaper_rounded, 'Backgrounds', const Color(0xFF5D9ED8),
@@ -633,41 +644,15 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     return Color(int.parse(match.group(0)!.substring(1), radix: 16) | 0xFF000000);
   }
 
-  List<Color> _levelBadgeColors(Map<String, dynamic> row) {
-    final matches = RegExp(r'#[0-9A-Fa-f]{6}')
-        .allMatches(row['badge_gradient']?.toString() ?? '')
-        .map((match) => Color(int.parse(match.group(0)!.substring(1), radix: 16) | 0xFF000000))
-        .toList();
-    if (matches.isEmpty) {
-      return const [Color(0xFFD8C6EB), Color(0xFFB69ACF), Color(0xFFE8D4AE)];
-    }
-    if (matches.length == 1) return [matches.first, matches.first];
-    return [matches.first, matches[matches.length ~/ 2], matches.last];
-  }
-
-  IconData _talentShapeIcon(String shape) {
-    switch (shape.toLowerCase()) {
-      case 'diamond': return Icons.diamond_rounded;
-      case 'crown': return Icons.workspace_premium_rounded;
-      case 'heart': return Icons.favorite_rounded;
-      default: return Icons.workspace_premium_rounded;
-    }
-  }
-
-  IconData _wealthMotifIcon(String motif) {
-    switch (motif.toLowerCase()) {
-      case 'lion':
-      case 'tiger':
-        return Icons.pets_rounded;
-      case 'floral':
-        return Icons.local_florist_rounded;
-      case 'orbit':
-        return Icons.blur_circular_rounded;
-      case 'crown':
-        return Icons.workspace_premium_rounded;
-      default:
-        return Icons.stars_rounded;
-    }
+  List<Color> _levelGradientColors(dynamic value, List<Color> fallback) {
+    final matches = RegExp(r'#[0-9A-Fa-f]{6}').allMatches(value?.toString() ?? '');
+    final parsed = matches.map((match) {
+      final hex = match.group(0)!.substring(1);
+      return Color(int.parse(hex, radix: 16) | 0xFF000000);
+    }).toList();
+    if (parsed.isEmpty) return fallback;
+    if (parsed.length == 1) return [parsed.first, parsed.first];
+    return parsed.length > 3 ? parsed.take(3).toList() : parsed;
   }
 
   Widget _levelSticker({
@@ -678,6 +663,141 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     required IconData marker,
     bool compact = false,
   }) {
+    if (label.toUpperCase() == 'USER LEVEL') {
+      final levelNumber = (int.tryParse(level.toString()) ?? 1).clamp(1, 100);
+      final row = userLevelRows.firstWhere(
+        (item) => (item['level'] as num?)?.toInt() == levelNumber,
+        orElse: () => <String, dynamic>{},
+      );
+      final themeColors = _levelGradientColors(row['badge_gradient'], colors);
+      final borderColor = _levelHexColor(row['badge_border'], rim);
+      final frameName = (row['frame_name'] ?? '').toString().trim();
+      final tierName = (row['tier_name'] ?? '').toString().replaceAll('_', ' ').toLowerCase()
+          .split(RegExp(r'\s+'))
+          .map((part) => part.isEmpty ? part : part[0].toUpperCase() + part.substring(1))
+          .join(' ');
+      final title = tierName.isNotEmpty ? tierName
+          : frameName.isNotEmpty ? frameName
+          : (row['title'] ?? 'User Level').toString();
+      return Tooltip(
+        message: 'USER LEVEL $levelNumber • $title',
+        child: Container(
+          width: compact ? 154 : 174,
+          height: compact ? 52 : 68,
+          padding: EdgeInsets.all(compact ? 4 : 6),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: themeColors,
+            ),
+            borderRadius: BorderRadius.circular(compact ? 13 : 16),
+            border: Border.all(color: borderColor, width: compact ? 1.2 : 1.8),
+            boxShadow: [
+              BoxShadow(
+                color: borderColor.withOpacity(.48),
+                blurRadius: compact ? 8 : 15,
+                spreadRadius: .8,
+                offset: const Offset(0, 3),
+              ),
+              const BoxShadow(
+                color: Colors.black26,
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: compact ? 38 : 56,
+                height: compact ? 38 : 56,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Colors.white.withOpacity(.9),
+                      borderColor,
+                      const Color(0xFF111827),
+                    ],
+                  ),
+                  border: Border.all(color: Colors.white.withOpacity(.85), width: 1.2),
+                  boxShadow: [
+                    BoxShadow(color: borderColor.withOpacity(.65), blurRadius: 9),
+                  ],
+                ),
+                child: ColorFiltered(
+                  colorFilter: const ColorFilter.matrix(<double>[
+                    1, 0, 0, 0, 0,
+                    0, 1, 0, 0, 0,
+                    0, 0, 1, 0, 0,
+                    -1, -1, -1, 0, 765,
+                  ]),
+                  // Select the matching tile from the 100-level Supabase badge sheet.
+                  child: ClipRect(
+                    child: Align(
+                      widthFactor: .1,
+                      heightFactor: .1,
+                      alignment: Alignment(
+                        -1 + (2 * ((levelNumber - 1) % 10) / 9),
+                        -1 + (2 * ((levelNumber - 1) ~/ 10) / 9),
+                      ),
+                      child: Image.network(
+                        _userLevelBadgeUrl(levelNumber),
+                        width: (compact ? 23 : 34) * 10,
+                        height: (compact ? 23 : 34) * 10,
+                        fit: BoxFit.fill,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, __, ___) => Icon(
+                          Icons.workspace_premium_rounded,
+                          color: Colors.white,
+                          size: compact ? 23 : 34,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'USER LEVEL $levelNumber',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: compact ? 9 : 11,
+                        fontWeight: FontWeight.w900,
+                        shadows: const [Shadow(color: Colors.black87, blurRadius: 4)],
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      title,
+                      maxLines: compact ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: compact ? 7 : 8,
+                        fontWeight: FontWeight.w800,
+                        shadows: const [Shadow(color: Colors.black87, blurRadius: 3)],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final base = colors.isNotEmpty ? colors.first : const Color(0xFF8B78B8);
     final middle = colors.length > 1 ? colors[1] : base;
     final accent = colors.length > 2 ? colors.last : middle;
@@ -728,61 +848,64 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     );
   }
 
-  Widget _levelProgressCard({
-    required String label,
-    required int level,
-    required int exp,
-    required List<Map<String, dynamic>> rows,
-    required Color accent,
-  }) {
-    final currentRow = rows.firstWhere(
-      (row) => (row['level'] as num?)?.toInt() == level,
+  String _userLevelBadgeUrl(int level) {
+    const files = <String>[
+      'badge_lv_1_10_sword_bronze.jpeg.png',
+      'badge_lv_11_20_sword_gold.jpeg.png',
+      'badge_lv_21_30_shield_sky.jpeg.png',
+      'badge_lv_31_40_shield_emerald.jpeg.png',
+      'badge_lv_41_50_halberd_crimson.jpeg.png',
+      'badge_lv_51_60_wings_violet.jpeg.png',
+      'badge_lv_61_70_scepter_amber.jpeg.png',
+      'badge_lv_71_80_eagle_sapphire.jpeg.png',
+      'badge_lv_81_90_dragon_obsidian.jpeg.png',
+      'badge_lv_91_100_phoenix_prism.jpeg.png',
+    ];
+    final row = userLevelRows.firstWhere(
+      (item) => (item['level'] as num?)?.toInt() == level,
       orElse: () => <String, dynamic>{},
     );
-    final nextRow = rows.firstWhere(
-      (row) => (row['level'] as num?)?.toInt() == level + 1,
-      orElse: () => <String, dynamic>{},
-    );
-    final currentThreshold = level == 1
-        ? 0
-        : ((currentRow['required_exp'] as num?)?.toInt() ?? 0);
-    final nextThreshold = (nextRow['required_exp'] as num?)?.toInt();
-    final progress = nextThreshold == null
-        ? 1.0
-        : ((exp - currentThreshold) / (nextThreshold - currentThreshold).clamp(1, 1 << 62)).clamp(0.0, 1.0).toDouble();
-    final nextText = nextThreshold == null
-        ? 'MAX LEVEL'
-        : 'Next: Level ${level + 1} at ${_formatLevelExp(nextThreshold)} EXP';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withOpacity(.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(children: [
-            Expanded(child: Text('$label  $level', style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 11))),
-            Text('${_formatLevelExp(exp)} EXP', style: TextStyle(color: accent, fontWeight: FontWeight.w900, fontSize: 10)),
-          ]),
-          const SizedBox(height: 6),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 6,
-              backgroundColor: accent.withOpacity(.13),
-              valueColor: AlwaysStoppedAnimation<Color>(accent),
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(nextText, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w600)),
-        ],
-      ),
-    );
+    final storedUrl = (row['asset_url'] ?? '').toString().trim();
+    if (storedUrl.startsWith('https://') || storedUrl.startsWith('http://')) {
+      return storedUrl;
+    }
+    final band = ((level.clamp(1, 100) - 1) ~/ 10).clamp(0, 9).toInt();
+    return db.storage.from('zoonl-live-cosmetics')
+        .getPublicUrl('User level/${files[band]}');
+  }
+
+  IconData _talentShapeIcon(String shape) {
+    switch (shape.trim().toLowerCase()) {
+      case 'heart':
+      case 'love':
+        return Icons.favorite_rounded;
+      case 'star':
+        return Icons.star_rounded;
+      case 'crown':
+      case 'royal':
+        return Icons.workspace_premium_rounded;
+      case 'shield':
+        return Icons.shield_rounded;
+      case 'diamond':
+        return Icons.diamond_rounded;
+      case 'flame':
+      case 'fire':
+        return Icons.local_fire_department_rounded;
+      case 'flower':
+      case 'blossom':
+        return Icons.local_florist_rounded;
+      case 'bolt':
+      case 'lightning':
+        return Icons.bolt_rounded;
+      case 'moon':
+        return Icons.nightlight_round;
+      case 'sun':
+        return Icons.wb_sunny_rounded;
+      case 'butterfly':
+        return Icons.flutter_dash_rounded;
+      default:
+        return Icons.favorite_rounded;
+    }
   }
 
   String _formatLevelExp(int value) {
@@ -795,136 +918,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     return out.toString();
   }
 
-  void _openLevelDetails() {
-    final currentLevel = ((profile['wealth_level'] as num?)?.toInt() ?? 1).clamp(1, 100);
-    final currentExp = (profile['wealth_exp'] as num?)?.toInt() ?? 0;
-    final currentTalentLevel = ((profile['talent_level'] as num?)?.toInt() ?? 1).clamp(1, 50);
-    final currentTalentExp = (profile['talent_exp'] as num?)?.toInt() ?? 0;
-    final rows = List<Map<String, dynamic>>.from(userLevelRows)
-      ..sort((a, b) => ((a['level'] as num?)?.toInt() ?? 0)
-          .compareTo((b['level'] as num?)?.toInt() ?? 0));
-    showModalBottomSheet<void>(
-      context: context, isScrollControlled: true,
-      backgroundColor: ZoonlTheme.background,
-      builder: (ctx) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.of(ctx).size.height * .88,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: ZoonlTheme.border, borderRadius: BorderRadius.circular(4)))),
-              const SizedBox(height: 12),
-              const Text('USER LEVEL 1–100', textAlign: TextAlign.center, style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 16)),
-              const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                decoration: BoxDecoration(color: const Color(0xFFECE3F5), borderRadius: BorderRadius.circular(13), border: Border.all(color: const Color(0xFFD8C6EB))),
-                child: Row(children: [
-                  const Icon(Icons.workspace_premium_rounded, color: Color(0xFFB69ACF), size: 20),
-                  const SizedBox(width: 8),
-                  Expanded(child: Text('Current User Level  $currentLevel', style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 13))),
-                  Text('$currentExp EXP', style: const TextStyle(color: ZoonlTheme.textSecondary, fontWeight: FontWeight.w700, fontSize: 11)),
-                ]),
-              ),
-              _levelProgressCard(
-                label: 'USER LEVEL',
-                level: currentLevel,
-                exp: currentExp,
-                rows: rows,
-                accent: const Color(0xFF8B5CF6),
-              ),
-              const SizedBox(height: 9),
-              Expanded(
-                child: ListView(
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 7),
-                      child: Text('USER / WEALTH LEVEL 1–100', style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 12)),
-                    ),
-                    if (rows.isEmpty)
-                      const Padding(padding: EdgeInsets.all(12), child: Text('User level records are not available from Supabase.', style: TextStyle(color: ZoonlTheme.textSecondary)))
-                    else ...rows.map((row) {
-                      final level = (row['level'] as num?)?.toInt() ?? 0;
-                      final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
-                      final title = (row['title'] ?? row['tier_name'] ?? 'Level $level').toString();
-                      final active = level == currentLevel;
-                      final milestone = row['is_milestone'] == true;
-                      final badgeColors = _levelBadgeColors(row);
-                      final badgeBorder = _levelHexColor(row['badge_border'], const Color(0xFFE8D4AE));
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                        decoration: BoxDecoration(
-                          color: active ? const Color(0xFFECE3F5) : Colors.white,
-                          borderRadius: BorderRadius.circular(11),
-                          border: Border.all(color: active ? const Color(0xFFB69ACF) : ZoonlTheme.border, width: active ? 1.5 : .8),
-                        ),
-                        child: Row(children: [
-                          _levelSticker(label: title, level: level, colors: badgeColors, rim: badgeBorder, marker: milestone ? Icons.stars_rounded : Icons.workspace_premium_rounded, compact: true),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text('${row['tier_name'] ?? 'User Level'}${milestone ? '  •  MILESTONE' : ''}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700))),
-                          Text('$requiredExp EXP', style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 9, fontWeight: FontWeight.w800)),
-                          if (active) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.check_circle_rounded, color: Color(0xFF9A7AC1), size: 15)),
-                        ]),
-                      );
-                    }),
-                    const SizedBox(height: 10),
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 7, top: 2),
-                      child: Text('TALENT / CROWN LEVEL 1–50', style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900, fontSize: 12)),
-                    ),
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: const Color(0xFFF4DCE7), borderRadius: BorderRadius.circular(11), border: Border.all(color: const Color(0xFFE9B9D1))),
-                      child: Row(children: [
-                        Icon(_talentShapeIcon(talentTierData['shape']?.toString() ?? 'heart'), color: _levelHexColor(talentTierData['pill_color'], const Color(0xFFC81E4E))),
-                        const SizedBox(width: 8),
-                        Expanded(child: Text('Current ${talentTierData['name'] ?? 'Talent'}  $currentTalentLevel', style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 11))),
-                        Text('$currentTalentExp EXP', style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700)),
-                      ]),
-                    ),
-                    _levelProgressCard(
-                      label: 'TALENT / CROWN',
-                      level: currentTalentLevel,
-                      exp: currentTalentExp,
-                      rows: talentLevelRows,
-                      accent: const Color(0xFFC81E4E),
-                    ),
-                    if (talentLevelRows.isEmpty)
-                      const Padding(padding: EdgeInsets.all(12), child: Text('Talent level records are not available from Supabase.', style: TextStyle(color: ZoonlTheme.textSecondary)))
-                    else ...talentLevelRows.map((row) {
-                      final level = (row['level'] as num?)?.toInt() ?? 1;
-                      final tier = (row['tier'] as num?)?.toInt() ?? 1;
-                      final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
-                      final design = talentTierRows.firstWhere((item) => (item['tier'] as num?)?.toInt() == tier, orElse: () => <String, dynamic>{});
-                      final active = level == currentTalentLevel;
-                      final shape = (design['shape'] ?? 'heart').toString();
-                      final from = _levelHexColor(design['gradient_from'], const Color(0xFFFB7185));
-                      final to = _levelHexColor(design['gradient_to'], const Color(0xFFE11D48));
-                      final rim = _levelHexColor(design['rim_color'], const Color(0xFFFDE047));
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-                        decoration: BoxDecoration(color: active ? const Color(0xFFF4DCE7) : Colors.white, borderRadius: BorderRadius.circular(11), border: Border.all(color: active ? rim : ZoonlTheme.border, width: active ? 1.5 : .8)),
-                        child: Row(children: [
-                          _levelSticker(label: (design['name'] ?? 'Talent').toString(), level: level, colors: [from, to], rim: rim, marker: _talentShapeIcon(shape), compact: true),
-                          const SizedBox(width: 8),
-                          Expanded(child: Text('Tier $tier  •  $shape', style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700))),
-                          Text('$requiredExp EXP', style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 9, fontWeight: FontWeight.w800)),
-                          if (active) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.check_circle_rounded, color: Color(0xFFB91C1C), size: 15)),
-                        ]),
-                      );
-                    }),
-                  ],
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
-  }
   Widget _levelPill(String label, dynamic level, Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
     decoration: BoxDecoration(color: color.withOpacity(.16), borderRadius: BorderRadius.circular(18), border: Border.all(color: color.withOpacity(.8))),
