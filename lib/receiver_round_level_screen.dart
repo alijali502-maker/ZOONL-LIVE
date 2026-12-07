@@ -438,7 +438,7 @@ Widget _filterChip(String label) {
                             crossAxisCount: 3,
                             crossAxisSpacing: 9,
                             mainAxisSpacing: 10,
-                            childAspectRatio: .70,
+                            childAspectRatio: .62,
                           ),
                           itemBuilder: (context, index) => _levelCard(_visibleLevels[index]),
                         ),
