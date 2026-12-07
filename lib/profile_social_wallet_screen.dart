@@ -673,7 +673,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final borderColor = _levelHexColor(row['badge_border'], rim);
       final frameName = (row['frame_name'] ?? '').toString().trim();
       final tierName = (row['tier_name'] ?? '').toString().replaceAll('_', ' ').toLowerCase()
-          .split(RegExp(r'\\s+'))
+          .split(RegExp(r'\s+'))
           .map((part) => part.isEmpty ? part : part[0].toUpperCase() + part.substring(1))
           .join(' ');
       final title = frameName.isNotEmpty ? frameName
