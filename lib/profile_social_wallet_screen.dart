@@ -736,6 +736,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                     0, 0, 1, 0, 0,
                     -1, -1, -1, 0, 765,
                   ]),
+                  // Select the matching tile from the 100-level Supabase badge sheet.
                   child: ClipRect(
                     child: Align(
                       widthFactor: .1,
