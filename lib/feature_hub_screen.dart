@@ -73,6 +73,248 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     return _talentTiers[index];
   }
 
+
+  IconData _shapeIcon(String shape) {
+    switch (shape.toLowerCase()) {
+      case 'heart':
+      case 'love':
+        return Icons.favorite_rounded;
+      case 'diamond':
+        return Icons.diamond_rounded;
+      case 'star':
+        return Icons.star_rounded;
+      case 'shield':
+        return Icons.shield_rounded;
+      case 'flame':
+      case 'fire':
+        return Icons.local_fire_department_rounded;
+      case 'flower':
+        return Icons.local_florist_rounded;
+      case 'bolt':
+        return Icons.bolt_rounded;
+      case 'moon':
+        return Icons.nightlight_round;
+      case 'sun':
+        return Icons.wb_sunny_rounded;
+      default:
+        return Icons.workspace_premium_rounded;
+    }
+  }
+
+  int _requiredExpForTalentLevel(int level) {
+    for (final row in _talentLevels) {
+      final rowLevel = (row['level'] ?? row['talent_level'] ?? row['talentLevel']) as num?;
+      if (rowLevel?.toInt() == level) {
+        return (row['required_exp'] ?? row['requiredExp'] ?? row['exp_required'] ?? 0) as int;
+      }
+    }
+    return 0;
+  }
+
+  Future<void> _loadDashboard() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+      _optionalNote = null;
+    });
+    try {
+      final userId = Backend.currentUserId;
+      if (userId == null) throw StateError('Login required.');
+
+      final profileRaw = await Backend.client
+          .from('profiles')
+          .select('username, display_name, avatar_url, user_level, is_verified')
+          .eq('id', userId)
+          .maybeSingle();
+      final profile = _map(profileRaw);
+
+      final owner = await Backend.isZoonlOwner();
+      var canSeeAdminPortal = owner;
+      if (!owner) {
+        for (final permission in const [
+          'manage_users',
+          'manage_topups',
+          'review_hosts',
+          'send_notifications',
+          'view_reports',
+          'manage_rooms',
+        ]) {
+          try {
+            if (await Backend.isZoonlAdminAllowed(permission)) {
+              canSeeAdminPortal = true;
+              break;
+            }
+          } catch (_) {}
+        }
+      }
+
+      var registrationCount = 0;
+      if (owner) {
+        try {
+          final stats = await Backend.client.rpc('zoonl_country_registration_stats');
+          if (stats is List) {
+            for (final row in stats) {
+              registrationCount += (_map(row)['user_count'] as num?)?.toInt() ?? 0;
+            }
+          }
+        } catch (_) {}
+      }
+
+      String? officialAdminId;
+      String? officialAdminRole;
+      try {
+        final adminRows = await Backend.client
+            .from('admin_roles')
+            .select('admin_role, official_admin_id')
+            .eq('user_id', userId)
+            .eq('is_active', true)
+            .order('created_at', ascending: false)
+            .limit(1);
+        if (adminRows is List && adminRows.isNotEmpty) {
+          final admin = _map(adminRows.first);
+          officialAdminId = admin['official_admin_id']?.toString();
+          officialAdminRole = admin['admin_role']?.toString();
+        }
+      } catch (_) {}
+
+      final roomRows = await Backend.client
+          .from('live_rooms')
+          .select('id, owner_id, room_name, room_type, viewer_count, is_private, is_locked')
+          .eq('is_live', true)
+          .eq('is_private', false)
+          .eq('is_locked', false)
+          .order('created_at', ascending: false)
+          .limit(30);
+      final rooms = _rows(roomRows);
+      final ownerIds = rooms
+          .map((room) => room['owner_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+
+      final hostProfiles = <String, Map<String, dynamic>>{};
+      final publicIds = <String, String>{};
+      if (ownerIds.isNotEmpty) {
+        try {
+          final rows = await Backend.client
+              .from('profiles')
+              .select('id, username, display_name, avatar_url')
+              .inFilter('id', ownerIds);
+          for (final row in _rows(rows)) {
+            hostProfiles[row['id'].toString()] = row;
+          }
+        } catch (_) {}
+        try {
+          final rows = await Backend.client
+              .from('user_public_profiles')
+              .select('user_id, zoonl_id')
+              .inFilter('user_id', ownerIds);
+          for (final row in _rows(rows)) {
+            publicIds[row['user_id'].toString()] = (row['zoonl_id'] ?? '').toString();
+          }
+        } catch (_) {}
+      }
+      for (final room in rooms) {
+        final ownerKey = room['owner_id']?.toString() ?? '';
+        final host = hostProfiles[ownerKey] ?? <String, dynamic>{};
+        room['host_name'] = (host['display_name'] ?? host['username'] ?? room['room_name'] ?? 'ZOONL Host').toString();
+        room['host_avatar'] = (host['avatar_url'] ?? '').toString();
+        room['host_zoonl_id'] = publicIds[ownerKey] ?? (host['username'] ?? '').toString();
+      }
+
+      List<Map<String, dynamic>> gifts = <Map<String, dynamic>>[];
+      try {
+        gifts = _rows(await Backend.client
+            .from('gifts')
+            .select('id, gift_name, coin_price')
+            .eq('is_active', true)
+            .order('coin_price', ascending: true)
+            .limit(8));
+      } catch (_) {}
+
+      List<Map<String, dynamic>> userLevels = <Map<String, dynamic>>[];
+      try {
+        userLevels = _rows(await Backend.client
+            .from('wealth_levels')
+            .select('level, required_exp')
+            .order('level', ascending: true));
+      } catch (_) {}
+
+      List<Map<String, dynamic>> talentLevels = <Map<String, dynamic>>[];
+      try {
+        talentLevels = _rows(await Backend.client
+            .from('talent_levels')
+            .select()
+            .order('level', ascending: true));
+      } catch (_) {}
+
+      String zoonlId = '';
+      try {
+        final publicProfile = await Backend.client
+            .from('user_public_profiles')
+            .select('zoonl_id')
+            .eq('user_id', userId)
+            .maybeSingle();
+        zoonlId = (publicProfile?['zoonl_id'] ?? '').toString();
+      } catch (_) {}
+
+      if (!mounted) return;
+      setState(() {
+        _profile = {...profile, 'zoonl_id': zoonlId};
+        _canHost = owner || profile['is_verified'] == true;
+        _canSeeAdminPortal = canSeeAdminPortal;
+        _registrationCount = registrationCount;
+        _officialAdminId = officialAdminId;
+        _officialAdminRole = officialAdminRole;
+        _rooms = rooms;
+        _gifts = gifts;
+        _userLevels = userLevels;
+        _talentLevels = talentLevels;
+        _loading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _error = error.toString();
+        _loading = false;
+      });
+    }
+  }
+
+Future<void> _joinRoom(Map<String, dynamic> room) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LiveScreen(
+          userName: (_profile['display_name'] ?? 'ZOONL User').toString(),
+          userId: _publicId(),
+          joinRoomId: room['id'].toString(),
+          roomType: (room['room_type'] ?? 'video').toString(),
+        ),
+      ),
+    );
+    _loadDashboard();
+  }
+
+String _publicId() {
+    final zid = (_profile['zoonl_id'] ?? '').toString();
+    if (zid.isNotEmpty) return zid;
+    return (_profile['username'] ?? '').toString();
+  }
+
+Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.all(15)}) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: _panel,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF354653)),
+      ),
+      child: child,
+    );
+  }
+
   String _userLevelBadgeUrl(int level) {
     const files = <String>[
       'badge_lv_1_10_sword_bronze.jpeg.png',
