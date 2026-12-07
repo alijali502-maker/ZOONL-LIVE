@@ -103,10 +103,10 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
   String _title(Map<String, dynamic> row) {
-    final frame = (row['frame_name'] ?? '').toString().trim();
-    if (frame.isNotEmpty) return frame;
     final tier = _prettyTier(row['tier_name']);
     if (tier.isNotEmpty) return tier;
+    final frame = (row['frame_name'] ?? '').toString().trim();
+    if (frame.isNotEmpty) return frame;
     return (row['title'] ?? 'ZOONL Level').toString();
   }
 
