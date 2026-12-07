@@ -176,7 +176,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                       'isOwner': isOwner,
                       'trustedRole': isOwner ? 'OWNER' : 'USER',
                       'isVerifiedStreamer': profile['is_verified'] == true,
-                      'level': profile['user_level'] ?? 1,
+                      'level': profile['wealth_level'] ?? 1,
                       'coins': (home.wallet['coins'] as num?)?.toInt() ?? 0,
                       'diamonds': (home.wallet['diamonds'] as num?)?.toInt() ?? 0,
                       'sentCoins': 0,
@@ -288,7 +288,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
 
   static const String _profileColumns =
       'id, username, display_name, avatar_url, country, '
-      'language, bio, is_verified, user_level, gender, date_of_birth, calling_code, registration_completed';
+      'language, bio, is_verified, wealth_level, wealth_exp, talent_level, talent_exp, gender, date_of_birth, calling_code, registration_completed';
 
   String _newZoonlId() {
     // Numeric public ID only. This value never grants Owner/Admin access.
