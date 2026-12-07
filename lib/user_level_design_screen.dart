@@ -94,8 +94,21 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return [found.first, found[found.length ~/ 2], found.last];
   }
 
-  String _title(Map<String, dynamic> row) =>
-      (row['title'] ?? row['tier_name'] ?? row['frame_name'] ?? 'ZOONL Level').toString();
+  String _prettyTier(dynamic value) {
+    final raw = (value ?? '').toString().trim();
+    if (raw.isEmpty) return '';
+    return raw.replaceAll('_', ' ').split(RegExp(r'\\s+')).map((part) =>
+      part.isEmpty ? part : part[0].toUpperCase() + part.substring(1).toLowerCase()
+    ).join(' ');
+  }
+
+  String _title(Map<String, dynamic> row) {
+    final frame = (row['frame_name'] ?? '').toString().trim();
+    if (frame.isNotEmpty) return frame;
+    final tier = _prettyTier(row['tier_name']);
+    if (tier.isNotEmpty) return tier;
+    return (row['title'] ?? 'ZOONL Level').toString();
+  }
 
   String _fmt(int n) {
     final s = n.toString();
@@ -155,7 +168,14 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       return SizedBox(
         width: size,
         height: size,
-        child: Image.network(
+        child: ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            1, 0, 0, 0, 0,
+            0, 1, 0, 0, 0,
+            0, 0, 1, 0, 0,
+            -1, -1, -1, 0, 765,
+          ]),
+          child: Image.network(
           asset,
           fit: BoxFit.contain,
           filterQuality: FilterQuality.high,
@@ -166,6 +186,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
               border: Border.all(color: accent, width: size * .055),
             ),
             child: Icon(_icon(row, level), color: Colors.white, size: size * .48),
+          ),
           ),
         ),
       );
