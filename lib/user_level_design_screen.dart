@@ -472,16 +472,16 @@ Widget _liveRoomShowcase() {
                 Container(
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: _panel,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE4D9F0)),
-                    boxShadow: const [BoxShadow(color: Color(0x180F0B18), blurRadius: 12, offset: Offset(0, 4))],
+                    border: Border.all(color: _gold.withValues(alpha: .45)),
+                    boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
                   ),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    const Text('USER LEVEL HISTORY', style: TextStyle(color: Color(0xFF30213F), fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                    const Text('USER LEVEL HISTORY', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .7)),
                     const SizedBox(height: 8),
                     if (_history.isEmpty)
-                      const Text('No level changes recorded yet.', style: TextStyle(color: Color(0xFF766B80), fontSize: 10))
+                      const Text('No level changes recorded yet.', style: TextStyle(color: Colors.white70, fontSize: 10))
                     else
                       ..._history.map((item) {
                         final oldLevel = item['previous_level'];
@@ -497,8 +497,8 @@ Widget _liveRoomShowcase() {
                             Expanded(child: Text(event == 'BASELINE'
                               ? 'Current starting record • Level $newLevel'
                               : 'Level ${oldLevel ?? '—'} → $newLevel',
-                              style: const TextStyle(color: Color(0xFF30213F), fontSize: 10, fontWeight: FontWeight.w800))),
-                            Text(dateLabel, style: const TextStyle(color: Color(0xFF766B80), fontSize: 9)),
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+                            Text(dateLabel, style: const TextStyle(color: Colors.white60, fontSize: 9)),
                           ]),
                         );
                       }),
