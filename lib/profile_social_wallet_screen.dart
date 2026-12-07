@@ -625,6 +625,17 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     return Color(int.parse(match.group(0)!.substring(1), radix: 16) | 0xFF000000);
   }
 
+  List<Color> _levelGradientColors(dynamic value, List<Color> fallback) {
+    final matches = RegExp(r'#[0-9A-Fa-f]{6}').allMatches(value?.toString() ?? '');
+    final parsed = matches.map((match) {
+      final hex = match.group(0)!.substring(1);
+      return Color(int.parse(hex, radix: 16) | 0xFF000000);
+    }).toList();
+    if (parsed.isEmpty) return fallback;
+    if (parsed.length == 1) return [parsed.first, parsed.first];
+    return parsed.length > 3 ? parsed.take(3).toList() : parsed;
+  }
+
   Widget _levelSticker({
     required String label,
     required dynamic level,
@@ -635,28 +646,39 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   }) {
     if (label.toUpperCase() == 'USER LEVEL') {
       final levelNumber = int.tryParse(level.toString()) ?? 1;
+      final row = userLevelRows.firstWhere(
+        (item) => (item['level'] as num?)?.toInt() == levelNumber,
+        orElse: () => <String, dynamic>{},
+      );
+      final themeColors = _levelGradientColors(row['badge_gradient'], colors);
+      final borderColor = _levelHexColor(row['badge_border'], rim);
+      final title = (row['title'] ?? row['tier_name'] ?? 'User Level').toString();
       return Tooltip(
-        message: 'USER LEVEL $levelNumber',
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Image.network(
-            _userLevelBadgeUrl(levelNumber),
-            width: compact ? 34 : 44,
-            height: compact ? 34 : 44,
-            fit: BoxFit.contain,
-            filterQuality: FilterQuality.high,
-            errorBuilder: (_, __, ___) => const Icon(
-              Icons.workspace_premium_rounded,
-              color: Color(0xFF8A72B5),
-              size: 26,
-            ),
+        message: 'USER LEVEL $levelNumber • $title',
+        child: Container(
+          padding: EdgeInsets.symmetric(horizontal: compact ? 5 : 7, vertical: compact ? 3 : 4),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: themeColors),
+            borderRadius: BorderRadius.circular(compact ? 8 : 10),
+            border: Border.all(color: borderColor, width: compact ? 1 : 1.5),
+            boxShadow: [BoxShadow(color: borderColor.withOpacity(.38), blurRadius: compact ? 6 : 10, spreadRadius: .5)],
           ),
-          const SizedBox(width: 4),
-          Text('$levelNumber', style: const TextStyle(
-            color: ZoonlTheme.textPrimary,
-            fontSize: 12,
-            fontWeight: FontWeight.w900,
-          )),
-        ]),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Image.network(
+              _userLevelBadgeUrl(levelNumber),
+              width: compact ? 34 : 44,
+              height: compact ? 34 : 44,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.high,
+              errorBuilder: (_, __, ___) => Icon(Icons.workspace_premium_rounded, color: borderColor, size: 26),
+            ),
+            const SizedBox(width: 4),
+            Text('$levelNumber', style: const TextStyle(
+              color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900,
+              shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
+            )),
+          ]),
+        ),
       );
     }
     final base = colors.isNotEmpty ? colors.first : const Color(0xFF8B78B8);
@@ -740,9 +762,19 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: label == 'USER LEVEL'
+            ? LinearGradient(colors: _levelGradientColors(currentRow['badge_gradient'], [const Color(0xFF78350F), const Color(0xFFB45309)]))
+            : null,
+        color: label == 'USER LEVEL' ? null : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFD8CBEA)),
+        border: Border.all(
+          color: label == 'USER LEVEL'
+              ? _levelHexColor(currentRow['badge_border'], const Color(0xFFD97706))
+              : const Color(0xFFD8CBEA),
+        ),
+        boxShadow: label == 'USER LEVEL'
+            ? [BoxShadow(color: _levelHexColor(currentRow['badge_border'], const Color(0xFFD97706)).withOpacity(.28), blurRadius: 12)]
+            : const [],
       ),
       child: Row(children: [
         if (label == 'USER LEVEL')
@@ -765,7 +797,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('$label  $level', style: const TextStyle(
-              color: ZoonlTheme.textPrimary,
+              color: label == 'USER LEVEL' ? Colors.white : ZoonlTheme.textPrimary,
               fontWeight: FontWeight.w900,
               fontSize: 12,
             )),
@@ -954,9 +986,16 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                                 return Container(
                                   padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
                                   decoration: BoxDecoration(
-                                    color: active ? const Color(0xFFF0E8FA) : const Color(0xFFF8F6FB),
+                                    gradient: LinearGradient(colors: _levelGradientColors(row['badge_gradient'], [const Color(0xFF78350F), const Color(0xFFB45309)])),
                                     borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(color: active ? const Color(0xFF8A72B5) : const Color(0xFFE6DEEF), width: active ? 1.5 : .8),
+                                    border: Border.all(
+                                      color: _levelHexColor(row['badge_border'], active ? const Color(0xFFFDE68A) : const Color(0xFFD97706)),
+                                      width: active ? 2 : 1,
+                                    ),
+                                    boxShadow: [BoxShadow(
+                                      color: _levelHexColor(row['badge_border'], const Color(0xFFD97706)).withOpacity(active ? .42 : .2),
+                                      blurRadius: active ? 11 : 6,
+                                    )],
                                   ),
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
@@ -968,7 +1007,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                                         errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFF8A72B5), size: 25),
                                       )),
                                       Text('$number', style: TextStyle(
-                                        color: active ? const Color(0xFF674A91) : ZoonlTheme.textPrimary,
+                                        color: Colors.white,
+                                        shadows: const [Shadow(color: Colors.black54, blurRadius: 2)],
                                         fontSize: 10,
                                         fontWeight: FontWeight.w900,
                                       )),
@@ -983,7 +1023,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                               },
                             ),
                             const SizedBox(height: 5),
-                            const Text('EXP threshold = cumulative coins sent for gifts',
+                            const Text('Level artwork, badge colors and chat ribbon are loaded from Supabase.',
                               style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 8, fontWeight: FontWeight.w600)),
                           ],
                         ),
