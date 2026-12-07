@@ -674,8 +674,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       return Tooltip(
         message: 'USER LEVEL $levelNumber • $title',
         child: Container(
-          width: compact ? 82 : 174,
-          height: compact ? 48 : 68,
+          width: compact ? 154 : 174,
+          height: compact ? 52 : 68,
           padding: EdgeInsets.all(compact ? 4 : 6),
           decoration: BoxDecoration(
             gradient: LinearGradient(
@@ -683,7 +683,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               end: Alignment.bottomRight,
               colors: themeColors,
             ),
-            borderRadius: BorderRadius.circular(compact ? 12 : 16),
+            borderRadius: BorderRadius.circular(compact ? 13 : 16),
             border: Border.all(color: borderColor, width: compact ? 1.2 : 1.8),
             boxShadow: [
               BoxShadow(
