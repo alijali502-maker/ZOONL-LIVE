@@ -105,7 +105,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     for (final row in _talentLevels) {
       final rowLevel = (row['level'] ?? row['talent_level'] ?? row['talentLevel']) as num?;
       if (rowLevel?.toInt() == level) {
-        return (row['required_exp'] ?? row['requiredExp'] ?? row['exp_required'] ?? 0) as int;
+        return ((row['required_exp'] ?? row['requiredExp'] ?? row['exp_required']) as num?)?.toInt() ?? 0;
       }
     }
     return 0;
