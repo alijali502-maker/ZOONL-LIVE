@@ -482,7 +482,7 @@ Widget _liveRoomShowcase() {
                       final level = (row['level'] as num?)?.toInt() ?? 1;
                       return SizedBox(
                         width: level == 100 ? constraints.maxWidth : cardWidth,
-                        height: level == 100 ? 218 : 190,
+                        height: level == 100 ? 240 : 190,
                         child: GestureDetector(
                           behavior: HitTestBehavior.opaque,
                           onTap: () => setState(() => _selectedChatLevel = level),
