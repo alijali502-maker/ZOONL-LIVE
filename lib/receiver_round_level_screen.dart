@@ -183,8 +183,12 @@ class _ReceiverRoundLevelScreenState extends State<ReceiverRoundLevelScreen> {
     Widget _hero() {
     final tier = _tierForLevel(_roundLevel);
     final pill = _hexColor(tier['pill_color'], fallback: _crimson);
-    final nextRow = _levels.firstWhere((row) => (row['level'] as num?)?.toInt() == (_roundLevel + 1).clamp(1, 50), orElse: () => _levels.last);
-    final currentRow = _levels.firstWhere((row) => (row['level'] as num?)?.toInt() == _roundLevel, orElse: () => _levels.first);
+    final nextRow = _levels.isEmpty
+        ? <String, dynamic>{'required_exp': 0}
+        : _levels.firstWhere((row) => (row['level'] as num?)?.toInt() == (_roundLevel + 1).clamp(1, 50), orElse: () => _levels.last);
+    final currentRow = _levels.isEmpty
+        ? <String, dynamic>{'required_exp': 0}
+        : _levels.firstWhere((row) => (row['level'] as num?)?.toInt() == _roundLevel, orElse: () => _levels.first);
     final nextExp = _requiredExp(nextRow);
     final previousExp = _roundLevel <= 1 ? 0 : _requiredExp(currentRow);
     final progress = _roundLevel >= 50 || nextExp <= previousExp ? 1.0 : ((_roundExp - previousExp) / (nextExp - previousExp)).clamp(0.0, 1.0);
