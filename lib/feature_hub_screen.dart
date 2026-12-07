@@ -124,7 +124,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
       final profileRaw = await Backend.client
           .from('profiles')
-          .select('username, display_name, avatar_url, user_level, is_verified')
+          .select('username, display_name, avatar_url, wealth_level, wealth_exp, talent_level, talent_exp, is_verified')
           .eq('id', userId)
           .maybeSingle();
       final profile = _map(profileRaw);
