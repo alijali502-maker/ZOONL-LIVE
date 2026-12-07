@@ -2001,6 +2001,10 @@ class _LiveScreenState extends State<LiveScreen> {
             .select('username').eq('user_id', senderId).maybeSingle()),
         safe(_supabase.from('profiles')
             .select('display_name,avatar_url,talent_level').eq('id', senderId).maybeSingle()),
+        safe(_supabase.from('wealth_levels')
+            .select('badge_gradient,badge_border,badge_glow,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,title,tier_name')
+            .eq('level', ((results[2] as num?)?.toInt() ?? 1).clamp(1, 100))
+            .maybeSingle()),
       ]);
       final rows = results[0] is List ? results[0] as List : const [];
       final badge = rows.isNotEmpty && rows.first is Map
@@ -2016,6 +2020,12 @@ class _LiveScreenState extends State<LiveScreen> {
       final levelBadgeImage = _userLevelBadgeUrl(level);
       final publicProfile = results[3] is Map ? results[3] as Map<String, dynamic> : null;
       final privateProfile = results[4] is Map ? results[4] as Map<String, dynamic> : null;
+      final wealthStyle = results[5] is Map
+          ? Map<String, dynamic>.from(results[5] as Map) : <String, dynamic>{};
+      final ribbonPalette = RegExp(r'#[0-9A-Fa-f]{6}')
+          .allMatches((wealthStyle['chat_ribbon_bg'] ?? '').toString())
+          .map((match) => match.group(0)!)
+          .join(',');
       final publicName = publicProfile?['username']?.toString().trim() ?? '';
       final profileName = privateProfile?['display_name']?.toString().trim() ?? '';
       final username = profileName.isNotEmpty ? profileName : publicName;
@@ -2046,6 +2056,10 @@ class _LiveScreenState extends State<LiveScreen> {
             item['chatColor'] = chatColor;
             item['frameMedia'] = frameMedia;
             item['wealthBadgeImage'] = levelBadgeImage;
+            item['chatColor'] = ribbonPalette;
+            item['chatRibbonBorder'] = (wealthStyle['chat_ribbon_border'] ?? wealthStyle['badge_border'] ?? '').toString();
+            item['chatRibbonShadow'] = (wealthStyle['chat_ribbon_shadow'] ?? wealthStyle['badge_glow'] ?? '').toString();
+            item['wealthBadgeTitle'] = (wealthStyle['title'] ?? wealthStyle['tier_name'] ?? '').toString();
             item['talentLevel'] = '$talentLevel';
             item['talentName'] = (talentDesign['name'] ?? 'Talent').toString();
             item['talentShape'] = (talentDesign['shape'] ?? 'heart').toString();
