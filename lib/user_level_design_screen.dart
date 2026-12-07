@@ -53,6 +53,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
         _exp = (profile?['wealth_exp'] as num?)?.toInt() ?? 0;
         _level = ((profile?['wealth_level'] as num?)?.toInt() ?? 1)
             .clamp(1, 100).toInt();
+        _selectedChatLevel = _level;
         _levels = rows;
         _loading = false;
       });
@@ -335,8 +336,15 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
               borderRadius: BorderRadius.circular(7),
               border: Border.all(color: accent.withValues(alpha: .75)),
             ),
-            child: Text('Coins: ' + coinValue, textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const Icon(Icons.monetization_on_rounded, color: _gold, size: 11),
+                const SizedBox(width: 4),
+                Text('Coins: ' + coinValue,
+                  style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+              ],
+            ),
           ),
           if (finale)
             const Padding(
@@ -349,26 +357,86 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     );
   }
 
-    Widget _liveRoomShowcase() {
-    const levels = <int>[1, 15, 35, 55, 75, 92, 99, 100];
-    const messages = <int, String>{1: 'Hello everyone! Excited to be here', 15: 'Awesome stream today!', 35: 'Sending gifts to the host!', 55: 'Let us light up the live room!', 75: 'Big support for ZOONL LIVE!', 92: 'Solar Flare energy in the chat!', 99: 'Almost at the Supreme Legend tier!', 100: 'ZOONL Supreme Legend has entered the broadcast!'};
-    return Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: _appBar, borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [const Icon(Icons.live_tv, color: _gold, size: 18), const SizedBox(width: 7), const Expanded(child: Text('Live Room Chat Preview', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900))), Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFB91C1C), borderRadius: BorderRadius.circular(20)), child: const Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))]),
-      const SizedBox(height: 7),
-      const Text('How each level badge and 3D chat bubble appears in a live broadcast room:', style: TextStyle(color: Colors.white70, fontSize: 10)),
-      const SizedBox(height: 10),
-      for (final lvl in levels) Builder(builder: (context) {
-        final row = _row(lvl) ?? {'level': lvl};
-        final accent = _hex(row['chat_ribbon_border'] ?? row['badge_border'], _gold);
-        final colors = _colors(row['chat_ribbon_bg'] ?? row['badge_gradient'], accent);
-        return Container(margin: const EdgeInsets.only(bottom: 7), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7), decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: colors), borderRadius: BorderRadius.circular(9), border: Border.all(color: accent.withValues(alpha: .9), width: lvl == 100 ? 2 : 1)), child: Row(children: [
-          _emblem(row, lvl, size: 27), const SizedBox(width: 7),
-          Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: colors.first, borderRadius: BorderRadius.circular(12), border: Border.all(color: accent)), child: Text('Lv ' + lvl.toString(), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
-          const SizedBox(width: 8), Expanded(child: Text((lvl == 100 ? 'Supreme Legend: ' : 'Member: ') + messages[lvl]!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600))),
-        ]));
-      }),
-    ]));
+  Widget _liveRoomShowcase() {
+    final row = _row(_selectedChatLevel) ?? _row(_level) ?? <String, dynamic>{'level': _level};
+    final level = (row['level'] as num?)?.toInt() ?? _level;
+    final accent = _hex(row['chat_ribbon_border'] ?? row['badge_border'], _gold);
+    final colors = _colors(row['chat_ribbon_bg'] ?? row['badge_gradient'], accent);
+    final theme = (row['chat_ribbon_theme'] ?? 'ZOONL LIVE').toString();
+    return Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: _appBar,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _gold.withValues(alpha: .75)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.live_tv_rounded, color: _gold, size: 17),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'LIVE ROOM CHAT PREVIEW',
+                  style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
+                ),
+              ),
+              Text('SELECTED LV. $level', style: const TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: colors,
+              ),
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(color: accent, width: level == 100 ? 2 : 1),
+              boxShadow: [
+                BoxShadow(color: accent.withValues(alpha: .24), blurRadius: 10, offset: const Offset(0, 3)),
+              ],
+            ),
+            child: Row(
+              children: [
+                _emblem(row, level, size: 34),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(theme, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
+                      Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: .35),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: accent.withValues(alpha: .9)),
+                  ),
+                  child: Text('LV $level', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 5),
+          const Text('Tap any level card below to preview its live chat badge and ribbon.',
+            style: TextStyle(color: Colors.white60, fontSize: 8)),
+        ],
+      ),
+    );
   }
+
   @override
   Widget build(BuildContext context) {
     final current = _row(_level);
@@ -448,6 +516,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
                     );
                   })),
                 ),
+                const SizedBox(height: 9),
+                _liveRoomShowcase(),
                 const SizedBox(height: 9),
                 LayoutBuilder(builder: (context, constraints) {
                   final cardWidth = (constraints.maxWidth - 8) / 2;
