@@ -147,23 +147,39 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
+    final colors = _colors(row['badge_gradient'], _hex(row['badge_border'], _gold));
     final accent = _hex(row['badge_border'], _gold);
-    final url = _badgeImageUrl(level);
-    return SizedBox(
+    final asset = (row['asset_url'] ?? '').toString().trim();
+    final isRemoteAsset = asset.startsWith('https://') || asset.startsWith('http://');
+    if (isRemoteAsset) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: Image.network(
+          asset,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, __, ___) => Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(colors: colors),
+              border: Border.all(color: accent, width: size * .055),
+            ),
+            child: Icon(_icon(row, level), color: Colors.white, size: size * .48),
+          ),
+        ),
+      );
+    }
+    return Container(
       width: size,
       height: size,
-      child: url.isEmpty
-          ? Icon(Icons.workspace_premium_rounded, color: accent, size: size * .72)
-          : Image.network(
-              url,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, __, ___) => Icon(
-                Icons.workspace_premium_rounded,
-                color: accent,
-                size: size * .72,
-              ),
-            ),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+        border: Border.all(color: accent, width: size * .055),
+        boxShadow: [BoxShadow(color: colors.first.withValues(alpha: .45), blurRadius: size * .22, spreadRadius: 1)],
+      ),
+      child: Icon(_icon(row, level), color: Colors.white, size: size * .48),
     );
   }
 
