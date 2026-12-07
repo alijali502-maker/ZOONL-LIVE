@@ -10,10 +10,10 @@ class UserLevelDesignScreen extends StatefulWidget {
 }
 
 class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
-  static const _bg = Color(0xFFF5F0FB);
-  static const _panel = Color(0xFF30213F);
-  static const _appBar = Color(0xFF241A32);
-  static const _muted = Color(0xFFE7DDF0);
+  static const _bg = Color(0xFFC92B42);
+  static const _panel = Color(0xFF9E1B31);
+  static const _appBar = Color(0xFF0F141B);
+  static const _muted = Color(0xFFD5DBEA);
   static const _gold = Color(0xFFFBBF24);
 
   bool _loading = true;
