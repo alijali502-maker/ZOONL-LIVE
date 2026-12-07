@@ -20,20 +20,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   static const Color _teal = Color(0xFF35C6D0);
   static const Color _muted = Color(0xFFAAB5BE);
 
-  // 1-50 Talent / Gift Progression Tiers (every 5 levels a new colour and shape)
-  static const List<Map<String, dynamic>> _talentTiers = [
-    {'tier': 1, 'min': 1, 'max': 5, 'name': 'Rose Heart', 'shape': 'heart', 'pill': Color(0xFFC81E4E), 'gradA': Color(0xFFFB7185), 'gradB': Color(0xFFE11D48), 'rim': Color(0xFFFDE047)},
-    {'tier': 2, 'min': 6, 'max': 10, 'name': 'Sky Diamond', 'shape': 'diamond', 'pill': Color(0xFF0369A1), 'gradA': Color(0xFF38BDF8), 'gradB': Color(0xFF0284C7), 'rim': Color(0xFFFDE047)},
-    {'tier': 3, 'min': 11, 'max': 15, 'name': 'Emerald Diamond', 'shape': 'diamond', 'pill': Color(0xFF047857), 'gradA': Color(0xFF34D399), 'gradB': Color(0xFF059669), 'rim': Color(0xFFFDE047)},
-    {'tier': 4, 'min': 16, 'max': 20, 'name': 'Crimson Crown', 'shape': 'crown', 'pill': Color(0xFFB91C1C), 'gradA': Color(0xFFF87171), 'gradB': Color(0xFFDC2626), 'rim': Color(0xFFFBBF24)},
-    {'tier': 5, 'min': 21, 'max': 25, 'name': 'Violet Crown', 'shape': 'crown', 'pill': Color(0xFF6D28D9), 'gradA': Color(0xFFA78BFA), 'gradB': Color(0xFF7C3AED), 'rim': Color(0xFFFBBF24)},
-    {'tier': 6, 'min': 26, 'max': 30, 'name': 'Amber Gold Crown', 'shape': 'crown', 'pill': Color(0xFFB45309), 'gradA': Color(0xFFFBBF24), 'gradB': Color(0xFFB45309), 'rim': Color(0xFFFEF08A)},
-    {'tier': 7, 'min': 31, 'max': 35, 'name': 'Sapphire Crown', 'shape': 'crown', 'pill': Color(0xFF1D4ED8), 'gradA': Color(0xFF60A5FA), 'gradB': Color(0xFF1D4ED8), 'rim': Color(0xFFFDE047)},
-    {'tier': 8, 'min': 36, 'max': 40, 'name': 'Ruby Crown', 'shape': 'crown', 'pill': Color(0xFF9F1239), 'gradA': Color(0xFFFB7185), 'gradB': Color(0xFF9F1239), 'rim': Color(0xFFFBBF24)},
-    {'tier': 9, 'min': 41, 'max': 45, 'name': 'Obsidian Crown', 'shape': 'crown', 'pill': Color(0xFF334155), 'gradA': Color(0xFF94A3B8), 'gradB': Color(0xFF1E293B), 'rim': Color(0xFFE2E8F0)},
-    {'tier': 10, 'min': 46, 'max': 50, 'name': 'Celestial Crown', 'shape': 'crown', 'pill': Color(0xFF5B21B6), 'gradA': Color(0xFFC084FC), 'gradB': Color(0xFF6D28D9), 'rim': Color(0xFFFEF08A)},
-  ];
-
   bool _loading = true;
   bool _canHost = false;
   bool _canSeeAdminPortal = false;
@@ -45,8 +31,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   Map<String, dynamic> _profile = {};
   List<Map<String, dynamic>> _rooms = [];
   List<Map<String, dynamic>> _gifts = [];
-  List<Map<String, dynamic>> _talentLevels = [];
-  List<Map<String, dynamic>> _userLevels = [];
 
   @override
   void initState() {
@@ -65,50 +49,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   List<Map<String, dynamic>> _rows(dynamic raw) {
     if (raw is! List) return <Map<String, dynamic>>[];
     return raw.map((row) => _map(row)).toList();
-  }
-
-  Map<String, dynamic> _tierForTalentLevel(int level) {
-    final clamped = level.clamp(1, 50);
-    final index = ((clamped - 1) ~/ 5).clamp(0, _talentTiers.length - 1);
-    return _talentTiers[index];
-  }
-
-
-  IconData _shapeIcon(String shape) {
-    switch (shape.toLowerCase()) {
-      case 'heart':
-      case 'love':
-        return Icons.favorite_rounded;
-      case 'diamond':
-        return Icons.diamond_rounded;
-      case 'star':
-        return Icons.star_rounded;
-      case 'shield':
-        return Icons.shield_rounded;
-      case 'flame':
-      case 'fire':
-        return Icons.local_fire_department_rounded;
-      case 'flower':
-        return Icons.local_florist_rounded;
-      case 'bolt':
-        return Icons.bolt_rounded;
-      case 'moon':
-        return Icons.nightlight_round;
-      case 'sun':
-        return Icons.wb_sunny_rounded;
-      default:
-        return Icons.workspace_premium_rounded;
-    }
-  }
-
-  int _requiredExpForTalentLevel(int level) {
-    for (final row in _talentLevels) {
-      final rowLevel = (row['level'] ?? row['talent_level'] ?? row['talentLevel']) as num?;
-      if (rowLevel?.toInt() == level) {
-        return ((row['required_exp'] ?? row['requiredExp'] ?? row['exp_required']) as num?)?.toInt() ?? 0;
-      }
-    }
-    return 0;
   }
 
   Future<void> _loadDashboard() async {
@@ -233,14 +173,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
             .limit(8));
       } catch (_) {}
 
-      List<Map<String, dynamic>> talentLevels = <Map<String, dynamic>>[];
-      try {
-        talentLevels = _rows(await Backend.client
-            .from('talent_levels')
-            .select()
-            .order('level', ascending: true));
-      } catch (_) {}
-
       String zoonlId = '';
       try {
         final publicProfile = await Backend.client
@@ -261,7 +193,6 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         _officialAdminRole = officialAdminRole;
         _rooms = rooms;
         _gifts = gifts;
-        _talentLevels = talentLevels;
         _loading = false;
       });
     } catch (error) {
@@ -303,141 +234,6 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
         border: Border.all(color: const Color(0xFF354653)),
       ),
       child: child,
-    );
-  }
-
-  Widget _talentProgressionSection({
-    required int talentLevel,
-    required int talentExp,
-    required int giftSendExp,
-  }) {
-    final currentTier = _tierForTalentLevel(talentLevel);
-    final currentFloor = _requiredExpForTalentLevel(talentLevel);
-    final nextLvl = talentLevel < 50 ? talentLevel + 1 : 50;
-    final nextTarget = _requiredExpForTalentLevel(nextLvl);
-
-    double progress = 1.0;
-    if (talentLevel < 50 && nextTarget > currentFloor) {
-      progress = ((talentExp - currentFloor) / (nextTarget - currentFloor))
-          .clamp(0.0, 1.0)
-          .toDouble();
-    }
-
-    return _panelCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: currentTier['pill'] as Color,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(_shapeIcon(currentTier['shape'] as String), color: Colors.white, size: 15),
-                    const SizedBox(width: 5),
-                    Text(
-                      'Lv.$talentLevel • ${currentTier['name']}',
-                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800),
-                    ),
-                  ],
-                ),
-              ),
-              const Spacer(),
-              Text(
-                'EXP: $talentExp',
-                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Sent EXP: $giftSendExp  •  Next Lv.$nextLvl: $nextTarget EXP',
-            style: const TextStyle(color: _muted, fontSize: 10),
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 7,
-              backgroundColor: _panelRaised,
-              valueColor: AlwaysStoppedAnimation<Color>(currentTier['pill'] as Color),
-            ),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 92,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: 50,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (_, idx) {
-                final lvl = idx + 1;
-                final t = _tierForTalentLevel(lvl);
-                final req = _requiredExpForTalentLevel(lvl);
-                final unlocked = talentExp >= req;
-
-                return Container(
-                  width: 86,
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: _panelRaised,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: lvl == talentLevel
-                          ? (t['pill'] as Color)
-                          : const Color(0xFF354653),
-                      width: lvl == talentLevel ? 1.8 : 1.0,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: t['pill'] as Color,
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(_shapeIcon(t['shape'] as String), color: Colors.white, size: 11),
-                            const SizedBox(width: 3),
-                            Text(
-                              'Lv.$lvl',
-                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        unlocked ? 'Unlocked' : 'Locked',
-                        style: TextStyle(
-                          color: unlocked ? _teal : _muted,
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        'Exp:$req',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
     );
   }
 
