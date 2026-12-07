@@ -465,6 +465,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 colors: const [Color(0xFF8A72B5), Color(0xFFB9A4D2), Color(0xFFE8DDF3)],
                 rim: const Color(0xFFB9A4D2),
                 marker: Icons.workspace_premium_rounded,
+                compact: true,
                 ),
               ),
               GestureDetector(
@@ -749,20 +750,18 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                         shadows: const [Shadow(color: Colors.black87, blurRadius: 4)],
                       ),
                     ),
-                    if (!compact) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 8,
-                          fontWeight: FontWeight.w800,
-                          shadows: [Shadow(color: Colors.black87, blurRadius: 3)],
-                        ),
+                    const SizedBox(height: 2),
+                    Text(
+                      title,
+                      maxLines: compact ? 1 : 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: compact ? 7 : 8,
+                        fontWeight: FontWeight.w800,
+                        shadows: const [Shadow(color: Colors.black87, blurRadius: 3)],
                       ),
-                    ],
+                    ),
                   ],
                 ),
               ),
