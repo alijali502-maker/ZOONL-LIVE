@@ -758,7 +758,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                         ),
                       ),
                     ),
-                  ),,
+                  ),
                 ),
               ),
               const SizedBox(width: 8),
