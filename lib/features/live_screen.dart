@@ -2056,7 +2056,7 @@ class _LiveScreenState extends State<LiveScreen> {
             item['chatColor'] = chatColor;
             item['frameMedia'] = frameMedia;
             item['wealthBadgeImage'] = levelBadgeImage;
-            item['chatColor'] = ribbonPalette;
+            item['wealthRibbonPalette'] = ribbonPalette;
             item['chatRibbonBorder'] = (wealthStyle['chat_ribbon_border'] ?? wealthStyle['badge_border'] ?? '').toString();
             item['chatRibbonShadow'] = (wealthStyle['chat_ribbon_shadow'] ?? wealthStyle['badge_glow'] ?? '').toString();
             item['wealthBadgeTitle'] = (wealthStyle['title'] ?? wealthStyle['tier_name'] ?? '').toString();
@@ -2151,19 +2151,25 @@ class _LiveScreenState extends State<LiveScreen> {
       Color(0xFF000000 | (talentToValue ?? 0x00E11D48)),
     ];
     final talentRim = Color(0xFF000000 | (talentRimValue ?? 0x00FDE047));
-    final rawPalette = (item['chatColor'] ?? '').split(',');
-    final customColors = <Color>[];
-    for (final raw in rawPalette.take(3)) {
-      final hex = raw.trim().replaceFirst('#', '');
-      final value = int.tryParse(hex, radix: 16);
-      if (value != null) customColors.add(Color(0xFF000000 | value));
+    List<Color> parsePalette(String rawValue) {
+      final parsed = <Color>[];
+      for (final raw in rawValue.split(',').take(3)) {
+        final hex = raw.trim().replaceFirst('#', '');
+        final value = int.tryParse(hex, radix: 16);
+        if (value != null) parsed.add(Color(0xFF000000 | value));
+      }
+      return parsed;
     }
+    final customColors = parsePalette(item['chatColor'] ?? '');
+    final wealthRibbonColors = parsePalette(item['wealthRibbonPalette'] ?? '');
     final isVip = badge == 'VIP' || badge == 'SVIP' || badge == 'VVIP';
     final colors = isVip
         ? const [Color(0xFFFF6478), Color(0xFFD52D4C), Color(0xFF5B1426)]
         : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
     // The chat message ribbon is always unlocked by Wealth Level, never by a store purchase.
-    final ribbonColors = customColors.length >= 3 ? customColors : _chatRibbonColors(level);
+    final ribbonColors = customColors.length >= 3
+        ? customColors
+        : (wealthRibbonColors.length >= 2 ? wealthRibbonColors : _chatRibbonColors(level));
     final borderMatch = RegExp(r'#[0-9a-fA-F]{6}').firstMatch(item['chatRibbonBorder'] ?? '');
     final borderHex = borderMatch?.group(0)?.substring(1);
     final borderValue = borderHex == null ? null : int.tryParse(borderHex, radix: 16);
