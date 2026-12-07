@@ -10,10 +10,11 @@ class UserLevelDesignScreen extends StatefulWidget {
 }
 
 class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
-  static const _bg = Color(0xFF07111E);
-  static const _panel = Color(0xFF101F31);
-  static const _muted = Color(0xFFB7C6D8);
-  static const _gold = Color(0xFFFFD778);
+  static const _bg = Color(0xFFC92B42);
+  static const _panel = Color(0xFF9E1B31);
+  static const _appBar = Color(0xFF0F141B);
+  static const _muted = Color(0xFFFFE7E7);
+  static const _gold = Color(0xFFFBBF24);
 
   bool _loading = true;
   String? _error;
@@ -153,7 +154,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
         Container(width: size * .92, height: size * .92,
           decoration: BoxDecoration(shape: BoxShape.circle,
             gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Colors.white.withValues(alpha: .85), accent, const Color(0xFF111827)]),
+              colors: [Colors.white.withValues(alpha: .85), accent, _appBar]),
             boxShadow: const [BoxShadow(color: Colors.black87, blurRadius: 8, offset: Offset(0, 5))])),
         Container(width: size * .76, height: size * .76,
           decoration: BoxDecoration(shape: BoxShape.circle,
@@ -195,9 +196,9 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     final accent = _hex(row['badge_border'], _gold);
     final colors = _colors(row['badge_gradient'], accent);
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(23),
+        borderRadius: BorderRadius.circular(18),
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
           colors: colors.map((color) => color.withValues(alpha: .94)).toList()),
         border: Border.all(color: accent.withValues(alpha: .8), width: 1.3),
@@ -205,7 +206,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       ),
       child: Column(children: [
         Row(children: [
-          _emblem(row, _level, size: 82),
+          _emblem(row, _level, size: 66),
           const SizedBox(width: 13),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('YOUR USER LEVEL', style: TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
@@ -215,7 +216,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
             Text('Total EXP: ' + _fmt(_exp), style: const TextStyle(color: _muted, fontSize: 10)),
           ])),
         ]),
-        const SizedBox(height: 17),
+        const SizedBox(height: 10),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           const Text('NEXT LEVEL PROGRESS', style: TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
           Text(_level == 100 ? 'MAX LEVEL' : (_progress * 100).round().toString() + '%',
@@ -223,7 +224,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
         ]),
         const SizedBox(height: 8),
         ClipRRect(borderRadius: BorderRadius.circular(20),
-          child: Container(height: 12, color: Colors.black45, alignment: Alignment.centerLeft,
+          child: Container(height: 8, color: Colors.black45, alignment: Alignment.centerLeft,
             child: FractionallySizedBox(widthFactor: _progress,
               child: DecoratedBox(decoration: BoxDecoration(
                 gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(20),
@@ -245,7 +246,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     final theme = (row['chat_ribbon_theme'] ?? 'ZOONL LIVE').toString();
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(19),
+      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16),
         border: Border.all(color: accent.withValues(alpha: .55))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('LIVE CHAT BADGE PREVIEW', style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
@@ -274,14 +275,15 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     final colors = _colors(row['badge_gradient'], accent);
     final current = level == _level;
     final unlocked = level <= _level;
+    final finale = level == 100;
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: EdgeInsets.all(finale ? 14 : 10),
       decoration: BoxDecoration(
-        borderRadius: level < 16 ? BorderRadius.circular(12) : level < 26 ? const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5)) : (level % 2 == 0 ? const BorderRadius.only(topRight: Radius.circular(25), bottomLeft: Radius.circular(25), topLeft: Radius.circular(5), bottomRight: Radius.circular(5)) : const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5))),
+        borderRadius: finale ? BorderRadius.circular(24) : level < 16 ? BorderRadius.circular(12) : level < 26 ? const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5)) : (level % 2 == 0 ? const BorderRadius.only(topRight: Radius.circular(25), bottomLeft: Radius.circular(25), topLeft: Radius.circular(5), bottomRight: Radius.circular(5)) : const BorderRadius.only(topLeft: Radius.circular(25), bottomRight: Radius.circular(25), topRight: Radius.circular(5), bottomLeft: Radius.circular(5))),
         gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: colors.map((color) => color.withValues(alpha: current ? .98 : .88)).toList()),
-        border: Border.all(color: current ? accent : accent.withValues(alpha: .42), width: current ? 1.8 : 1),
-        boxShadow: [BoxShadow(color: accent.withValues(alpha: current ? .25 : .1), blurRadius: current ? 17 : 8, offset: const Offset(0, 5)),
+          colors: colors.map((color) => color.withValues(alpha: finale || current ? .98 : .88)).toList()),
+        border: Border.all(color: finale ? _gold : current ? accent : accent.withValues(alpha: .42), width: finale ? 2.5 : current ? 1.8 : 1),
+        boxShadow: [BoxShadow(color: (finale ? _gold : accent).withValues(alpha: finale ? .45 : current ? .25 : .1), blurRadius: finale ? 28 : current ? 17 : 8, offset: const Offset(0, 5)),
           const BoxShadow(color: Colors.black45, blurRadius: 7, offset: Offset(0, 4))],
       ),
       child: Column(children: [
@@ -292,7 +294,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
             color: current || unlocked ? const Color(0xFF4DE1BC) : _muted, size: 16),
         ]),
         const SizedBox(height: 7),
-        _emblem(row, level, size: 72),
+        _emblem(row, level, size: finale ? 100 : 72),
         const SizedBox(height: 7),
         Text(_title(row), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900,
@@ -300,8 +302,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
         const SizedBox(height: 5),
         Text('Coins: ' + (row['required_coins'] == null ? '—' : _fmt(_value(row, 'required_coins'))),
           style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-        if (level == 100) const Padding(padding: EdgeInsets.only(top: 5),
-          child: Text('COSMIC FINALE', style: TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1))),
+        if (finale) const Padding(padding: EdgeInsets.only(top: 7),
+          child: Text('SUPREME COSMIC FINALE', style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
       ]),
     );
   }
@@ -309,8 +311,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   Widget _liveRoomShowcase() {
     const levels = <int>[1, 15, 35, 55, 75, 92, 99, 100];
     const messages = <int, String>{1: 'Hello everyone! Excited to be here', 15: 'Awesome stream today!', 35: 'Sending gifts to the host!', 55: 'Let us light up the live room!', 75: 'Big support for ZOONL LIVE!', 92: 'Solar Flare energy in the chat!', 99: 'Almost at the Supreme Legend tier!', 100: 'ZOONL Supreme Legend has entered the broadcast!'};
-    return Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: const Color(0xF20F141B), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF0369A1))), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Row(children: [const Icon(Icons.live_tv, color: Color(0xFF38BDF8), size: 18), const SizedBox(width: 7), const Expanded(child: Text('Live Room Chat Preview', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900))), Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFB91C1C), borderRadius: BorderRadius.circular(20)), child: const Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))]),
+    return Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(color: _appBar, borderRadius: BorderRadius.circular(16), border: Border.all(color: _gold)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [const Icon(Icons.live_tv, color: _gold, size: 18), const SizedBox(width: 7), const Expanded(child: Text('Live Room Chat Preview', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900))), Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3), decoration: BoxDecoration(color: const Color(0xFFB91C1C), borderRadius: BorderRadius.circular(20)), child: const Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)))]),
       const SizedBox(height: 7),
       const Text('How each level badge and 3D chat bubble appears in a live broadcast room:', style: TextStyle(color: Colors.white70, fontSize: 10)),
       const SizedBox(height: 10),
@@ -318,7 +320,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
         final row = _row(lvl) ?? {'level': lvl};
         final accent = _hex(row['chat_ribbon_border'] ?? row['badge_border'], _gold);
         final colors = _colors(row['chat_ribbon_bg'] ?? row['badge_gradient'], accent);
-        return Container(margin: const EdgeInsets.only(bottom: 7), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7), decoration: BoxDecoration(gradient: LinearGradient(colors: lvl == 100 ? [const Color(0xFF5B21B6), const Color(0xFF1D4ED8)] : [const Color(0xFF0F141B), colors.last.withValues(alpha: .45), const Color(0xFF0F141B)]), borderRadius: BorderRadius.circular(9), border: Border.all(color: accent.withValues(alpha: .7), width: lvl == 100 ? 2 : 1)), child: Row(children: [
+        return Container(margin: const EdgeInsets.only(bottom: 7), padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7), decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.centerLeft, end: Alignment.centerRight, colors: colors), borderRadius: BorderRadius.circular(9), border: Border.all(color: accent.withValues(alpha: .9), width: lvl == 100 ? 2 : 1)), child: Row(children: [
           _emblem(row, lvl, size: 27), const SizedBox(width: 7),
           Container(padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3), decoration: BoxDecoration(color: colors.first, borderRadius: BorderRadius.circular(12), border: Border.all(color: accent)), child: Text('Lv ' + lvl.toString(), style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
           const SizedBox(width: 8), Expanded(child: Text((lvl == 100 ? 'Supreme Legend: ' : 'Member: ') + messages[lvl]!, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600))),
@@ -337,7 +339,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     }).toList();
     return Scaffold(
       backgroundColor: _bg,
-      appBar: AppBar(backgroundColor: _bg, foregroundColor: Colors.white,
+      appBar: AppBar(backgroundColor: _appBar, foregroundColor: Colors.white,
         title: const Text('USER LEVEL 1–100', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900)),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))]),
       body: _loading ? const Center(child: CircularProgressIndicator(color: _gold))
@@ -359,7 +361,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
               const SizedBox(height: 9),
               SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: List.generate(25, (i) {
                 final label = i == 0 ? 'All (1–100)' : i <= 4 ? 'Lv ${(i - 1) * 25 + 1}–${i * 25}' : 'Lv ${(i - 5) * 5 + 1}–${(i - 5) * 5 + 5}';
-                return Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(label), selected: _range == i, onSelected: (_) => setState(() => _range = i), selectedColor: const Color(0xFFF8F7FF), backgroundColor: const Color(0xFF0F141B), labelStyle: TextStyle(color: _range == i ? const Color(0xFF1D4ED8) : Colors.white, fontSize: 9, fontWeight: FontWeight.w800), side: BorderSide(color: _range == i ? const Color(0xFF60A5FA) : Colors.white24)));
+                return Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(label), selected: _range == i, onSelected: (_) => setState(() => _range = i), selectedColor: _gold, backgroundColor: _panel, labelStyle: TextStyle(color: _range == i ? _appBar : Colors.white, fontSize: 9, fontWeight: FontWeight.w800), side: BorderSide(color: _range == i ? _gold : Colors.white24)));
               }))),
               const SizedBox(height: 10),
               LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 10, runSpacing: 26, children: visible.map((row) {
