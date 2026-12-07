@@ -1756,7 +1756,7 @@ class _LiveScreenState extends State<LiveScreen> {
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
           schema: 'public',
-          table: 'gift_sends',
+          table: 'zoonl_live_gift_transactions',
           filter: PostgresChangeFilter(
             type: PostgresChangeFilterType.eq,
             column: 'room_id',
@@ -2692,6 +2692,7 @@ class _LiveScreenState extends State<LiveScreen> {
                               'p_sender_id': senderId,
                               'p_receiver_id': receiverId,
                               'p_zoonl_gift_code': gift['zoonl_gift_code'],
+                              'p_room_id': roomId,
                             });
                             final result = response is Map
                                 ? Map<String, dynamic>.from(response)
@@ -2769,21 +2770,34 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<void> _showRemoteGift(Map<String, dynamic> row) async {
+    if (row['sender_id']?.toString() == _myId) return;
     try {
-      final gift = await _supabase.from('gifts').select('gift_name,image_url,animation_url,animation_3d_url,sound_url,coin_price').eq('id', row['gift_id']).maybeSingle();
-      final sender = await _supabase.from('profiles').select('display_name').eq('id', row['sender_id']).maybeSingle();
-      if (!mounted || gift == null) return;
-      _playGiftSound((gift['sound_url'] ?? '').toString());
+      final giftId = (row['zoonl_gift_id'] as num?)?.toInt();
+      final gift = giftId == null
+          ? null
+          : await _supabase.from('zoonl_live_gifts')
+              .select('zoonl_gift_name,animation_url,sound_url')
+              .eq('id', giftId)
+              .maybeSingle();
+      final sender = await _supabase.from('profiles')
+          .select('display_name')
+          .eq('id', row['sender_id'])
+          .maybeSingle();
+      if (!mounted) return;
+      final animationUrl = _resolveGiftAssetUrl(gift?['animation_url']);
+      final soundUrl = _resolveGiftAssetUrl(gift?['sound_url']);
+      _playGiftSound(soundUrl);
       _setGiftBanner({
-        'gift_name': gift['gift_name'], 'image_url': gift['image_url'],
-        'media_url': ((gift['animation_3d_url'] ?? '').toString().trim().isNotEmpty ? gift['animation_3d_url'] : ((gift['animation_url'] ?? '').toString().trim().isNotEmpty ? gift['animation_url'] : gift['image_url'])),
-        'sound_url': gift['sound_url'],
-        'sender_name': sender?['display_name'] ?? 'Viewer', 'quantity': row['quantity'] ?? 1,
-        'total_coins': row['total_coins'] ?? gift['coin_price'] ?? 0,
+        'gift_name': row['zoonl_gift_name'] ?? gift?['zoonl_gift_name'] ?? 'ZOONL LIVE Gift',
+        'image_url': animationUrl,
+        'media_url': animationUrl,
+        'sound_url': soundUrl,
+        'sender_name': sender?['display_name'] ?? 'Viewer',
+        'quantity': 1,
+        'total_coins': row['coins_spent'] ?? 0,
       });
     } catch (_) {}
   }
-
 
   Future<void> _playGiftSound(String url) async {
     if (url.trim().isEmpty) return;
