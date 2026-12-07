@@ -10,8 +10,8 @@ class UserLevelDesignScreen extends StatefulWidget {
 }
 
 class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
-  static const _bg = Color(0xFFC92B42);
-  static const _panel = Color(0xFF9E1B31);
+  static const _bg = Color(0xFF111827);
+  static const _panel = Color(0xFF202B3D);
   static const _appBar = Color(0xFF0F141B);
   static const _muted = Color(0xFFD5DBEA);
   static const _gold = Color(0xFFFBBF24);
@@ -23,7 +23,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   int _exp = 0;
   int _range = 0;
   int _selectedChatLevel = 100;
-  List<Map<String, dynamic>> _levels = [];\n  List<Map<String, dynamic>> _history = [];
+  List<Map<String, dynamic>> _levels = [];
+  List<Map<String, dynamic>> _history = [];
 
   @override
   void initState() {
