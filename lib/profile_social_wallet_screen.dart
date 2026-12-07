@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'profile_edit_screen.dart';
 import 'core/zoonl_theme.dart';
 import 'earnings_screen.dart';
+import 'receiver_round_level_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
@@ -458,7 +459,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 rim: const Color(0xFFB9A4D2),
                 marker: Icons.workspace_premium_rounded,
               ),
-              _levelSticker(
+              GestureDetector(
+                onTap: () {
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const ReceiverRoundLevelScreen(),
+                  ));
+                },
+                child: _levelSticker(
                 label: (talentTierData['name'] ?? 'TALENT / CROWN').toString(),
                 level: profile['talent_level'] ?? 1,
                 colors: [
@@ -467,6 +474,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 ],
                 rim: _levelHexColor(talentTierData['rim_color'], const Color(0xFFFDE047)),
                 marker: _talentShapeIcon(talentTierData['shape']?.toString() ?? 'heart'),
+                ),
               ),
               if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
@@ -1054,140 +1062,29 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                     ),
                     if (talentLevelRows.isEmpty)
                       const Padding(padding: EdgeInsets.all(12), child: Text('Talent level records are not available from Supabase.', style: TextStyle(color: ZoonlTheme.textSecondary)))
-                    else GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: talentLevelRows.length,
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        mainAxisSpacing: 8,
-                        crossAxisSpacing: 8,
-                        childAspectRatio: .78,
-                      ),
-                      itemBuilder: (context, index) {
-                        final row = talentLevelRows[index];
-                        final level = (row['level'] as num?)?.toInt() ?? index + 1;
-                        final tier = (row['tier'] as num?)?.toInt() ?? 1;
-                        final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
-                        final design = talentTierRows.firstWhere(
-                          (item) => (item['tier'] as num?)?.toInt() == tier,
-                          orElse: () => <String, dynamic>{},
-                        );
-                        final active = level == currentTalentLevel;
-                        final shape = (design['shape'] ?? 'heart').toString();
-                        final pill = _levelHexColor(
-                          design['pill_color'],
-                          const Color(0xFFC81E4E),
-                        );
-                        final from = _levelHexColor(
-                          design['gradient_from'],
-                          const Color(0xFFFB7185),
-                        );
-                        final to = _levelHexColor(
-                          design['gradient_to'],
-                          const Color(0xFFE11D48),
-                        );
-                        final rim = _levelHexColor(
-                          design['rim_color'],
-                          const Color(0xFFFDE047),
-                        );
-                        final title = (design['name'] ?? 'Talent').toString();
-                        return Container(
-                          padding: const EdgeInsets.all(7),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(13),
-                            border: Border.all(
-                              color: active ? rim : const Color(0xFFE9B9D1),
-                              width: active ? 1.8 : 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: pill.withOpacity(active ? .22 : .10),
-                                blurRadius: active ? 10 : 5,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 3,
-                                  vertical: 5,
-                                ),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(colors: [from, to]),
-                                  borderRadius: BorderRadius.circular(9),
-                                  border: Border.all(color: rim, width: 1),
-                                ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Icon(
-                                      _talentShapeIcon(shape),
-                                      color: Colors.white,
-                                      size: 13,
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Flexible(
-                                      child: Text(
-                                        title.toUpperCase(),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 7,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Text(
-                                '$level',
-                                style: TextStyle(
-                                  color: pill,
-                                  fontSize: 23,
-                                  fontWeight: FontWeight.w900,
-                                  height: 1,
-                                ),
-                              ),
-                              Text(
-                                'LEVEL',
-                                style: TextStyle(
-                                  color: pill,
-                                  fontSize: 7,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: .7,
-                                ),
-                              ),
-                              Text(
-                                '${_formatLevelExp(requiredExp)} EXP',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: ZoonlTheme.textSecondary,
-                                  fontSize: 8,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              if (active)
-                                Icon(
-                                  Icons.check_circle_rounded,
-                                  color: pill,
-                                  size: 15,
-                                )
-                              else
-                                const SizedBox(height: 15),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
+                    else ...talentLevelRows.map((row) {
+                      final level = (row['level'] as num?)?.toInt() ?? 1;
+                      final tier = (row['tier'] as num?)?.toInt() ?? 1;
+                      final requiredExp = (row['required_exp'] as num?)?.toInt() ?? 0;
+                      final design = talentTierRows.firstWhere((item) => (item['tier'] as num?)?.toInt() == tier, orElse: () => <String, dynamic>{});
+                      final active = level == currentTalentLevel;
+                      final shape = (design['shape'] ?? 'heart').toString();
+                      final from = _levelHexColor(design['gradient_from'], const Color(0xFFFB7185));
+                      final to = _levelHexColor(design['gradient_to'], const Color(0xFFE11D48));
+                      final rim = _levelHexColor(design['rim_color'], const Color(0xFFFDE047));
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                        decoration: BoxDecoration(color: active ? const Color(0xFFF4DCE7) : Colors.white, borderRadius: BorderRadius.circular(11), border: Border.all(color: active ? rim : ZoonlTheme.border, width: active ? 1.5 : .8)),
+                        child: Row(children: [
+                          _levelSticker(label: (design['name'] ?? 'Talent').toString(), level: level, colors: [from, to], rim: rim, marker: _talentShapeIcon(shape), compact: true),
+                          const SizedBox(width: 8),
+                          Expanded(child: Text('Tier $tier  •  $shape', style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9, fontWeight: FontWeight.w700))),
+                          Text('$requiredExp EXP', style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 9, fontWeight: FontWeight.w800)),
+                          if (active) const Padding(padding: EdgeInsets.only(left: 5), child: Icon(Icons.check_circle_rounded, color: Color(0xFFB91C1C), size: 15)),
+                        ]),
+                      );
+                    }),
                   ],
                 ),
               ),
