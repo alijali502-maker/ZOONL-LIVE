@@ -20,6 +20,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   int _level = 1;
   int _exp = 0;
   int _range = 0;
+  int _selectedChatLevel = 100;
   List<Map<String, dynamic>> _levels = [];
 
   @override
@@ -338,7 +339,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
               const SizedBox(height: 12),
               _hero(current ?? {'level': _level}),
               const SizedBox(height: 14),
-              _chatPreview(current ?? {'level': _level}),
+              _chatPreview(_row(_selectedChatLevel) ?? current ?? {'level': _selectedChatLevel}),
               const SizedBox(height: 18),
               const Text('LEVELS 1–100', style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: 1.1)),
               const SizedBox(height: 9),
@@ -347,11 +348,12 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
                 return Padding(padding: const EdgeInsets.only(right: 6), child: ChoiceChip(label: Text(label), selected: _range == i, onSelected: (_) => setState(() => _range = i), selectedColor: const Color(0xFFF8F7FF), backgroundColor: const Color(0xFF0F141B), labelStyle: TextStyle(color: _range == i ? const Color(0xFF1D4ED8) : Colors.white, fontSize: 9, fontWeight: FontWeight.w800), side: BorderSide(color: _range == i ? const Color(0xFF60A5FA) : Colors.white24)));
               }))),
               const SizedBox(height: 10),
-              GridView.builder(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(),
-                itemCount: visible.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2, mainAxisSpacing: 10, crossAxisSpacing: 10, childAspectRatio: .79),
-                itemBuilder: (_, i) => _card(visible[i])),
+              LayoutBuilder(builder: (context, constraints) => Wrap(spacing: 10, runSpacing: 26, children: visible.map((row) {
+                final level = (row['level'] as num?)?.toInt() ?? 1;
+                final width = level == 100 ? constraints.maxWidth : (constraints.maxWidth - 10) / 2;
+                return SizedBox(width: width, child: GestureDetector(behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _selectedChatLevel = level), child: _card(row)));
+              }).toList())),
             ])),
     );
   }
