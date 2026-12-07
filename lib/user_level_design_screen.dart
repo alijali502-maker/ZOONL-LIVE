@@ -469,7 +469,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
                   );
                 }),
               ],
-            ));)),
+            ),
+          ),
     );
   }
 }
