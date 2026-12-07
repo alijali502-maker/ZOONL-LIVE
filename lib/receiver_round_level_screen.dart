@@ -180,83 +180,51 @@ class _ReceiverRoundLevelScreenState extends State<ReceiverRoundLevelScreen> {
     );
   }
 
-  Widget _hero() {
-    return SizedBox(
-      height: 178,
-      child: ClipRRect(
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0xFFFFB65C),
-                    Color(0xFFF36B4D),
-                    Color(0xFFC92B42),
-                    Color(0xFF9E1B31),
-                  ],
-                ),
-              ),
-            ),
-            CustomPaint(painter: _SunsetPainter()),
-            Positioned(
-              left: 20,
-              right: 20,
-              bottom: 18,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'RECEIVER ROUND',
-                    style: TextStyle(
-                      color: Color(0xFFFFE7D5),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 2.2,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  const Text(
-                    'TALENT LEVEL',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 28,
-                      height: 1,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: .6,
-                      shadows: [
-                        Shadow(color: Color(0x77000000), blurRadius: 10, offset: Offset(0, 3)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    '1–50  •  ${_tierName(_tierForLevel(_roundLevel))}',
-                    style: const TextStyle(
-                      color: Color(0xFFFFF0E9),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Positioned(
-              top: 18,
-              right: 24,
-              child: _badge(_tierForLevel(_roundLevel), size: 74),
-            ),
-          ],
-        ),
-      ),
+    Widget _hero() {
+    final tier = _tierForLevel(_roundLevel);
+    final pill = _hexColor(tier['pill_color'], fallback: _crimson);
+    final nextRow = _levels.firstWhere((row) => (row['level'] as num?)?.toInt() == (_roundLevel + 1).clamp(1, 50), orElse: () => _levels.last);
+    final currentRow = _levels.firstWhere((row) => (row['level'] as num?)?.toInt() == _roundLevel, orElse: () => _levels.first);
+    final nextExp = _requiredExp(nextRow);
+    final previousExp = _roundLevel <= 1 ? 0 : _requiredExp(currentRow);
+    final progress = _roundLevel >= 50 || nextExp <= previousExp ? 1.0 : ((_roundExp - previousExp) / (nextExp - previousExp)).clamp(0.0, 1.0);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0), padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [Color(0xFF17131D), Color(0xFF4C1427), Color(0xFF9E1B31)]),
+        borderRadius: BorderRadius.circular(20), border: Border.all(color: const Color(0xFFFFD76A), width: 1.2),
+        boxShadow: const [BoxShadow(color: Color(0x66320B18), blurRadius: 18, offset: Offset(0, 7))]),
+      child: Row(children: [
+        Container(padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(shape: BoxShape.circle,
+            gradient: const LinearGradient(colors: [Color(0xFFFFFFFF), Color(0xFFFFD76A), Color(0xFF8B4C20)]),
+            boxShadow: [BoxShadow(color: pill.withValues(alpha: .55), blurRadius: 14, spreadRadius: 1)]),
+          child: _badge(tier, size: 66)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('TALENT / CROWN LEVEL', style: TextStyle(color: Color(0xFFFFE9D8), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
+          const SizedBox(height: 2),
+          Text('LEVEL $_roundLevel', style: const TextStyle(color: Colors.white, fontSize: 23, height: 1, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 3),
+          Text(_tierName(tier), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: _hexColor(tier['gradient_from'], fallback: const Color(0xFFFFD76A)), fontSize: 11, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 7),
+          ClipRRect(borderRadius: BorderRadius.circular(12),
+            child: Container(height: 7, color: Colors.black45, alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(widthFactor: progress,
+                child: DecoratedBox(decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFFFE59A), Color(0xFFFFA52F), Color(0xFFE0482B)]),
+                  borderRadius: BorderRadius.circular(12)))))),
+          const SizedBox(height: 4),
+          Text(_roundExp.toString() + ' GIFT EXP  •  ' + (_roundLevel >= 50 ? 'MAX LEVEL' : (progress * 100).round().toString() + '% TO NEXT'),
+            style: const TextStyle(color: Color(0xFFFFE9D8), fontSize: 8, fontWeight: FontWeight.w800)),
+        ])),
+      ]),
     );
   }
 
-  Widget _filterChip(String label) {
+Widget _filterChip(String label) {
     final selected = _filter == label;
     final tier = _tiers.firstWhere(
       (row) => _tierName(row) == label,
@@ -287,125 +255,71 @@ class _ReceiverRoundLevelScreenState extends State<ReceiverRoundLevelScreen> {
     );
   }
 
-  Widget _levelCard(Map<String, dynamic> row) {
+    Widget _levelCard(Map<String, dynamic> row) {
     final level = (row['level'] as num?)?.toInt() ?? 1;
     final tier = _tierForLevel(level);
     final pill = _hexColor(tier['pill_color'], fallback: _crimson);
     final unlocked = _roundExp >= _requiredExp(row);
     final current = level == _roundLevel;
-
+    final from = _hexColor(tier['gradient_from'], fallback: _crimson);
+    final to = _hexColor(tier['gradient_to'], fallback: _deepCrimson);
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBFC),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: current ? pill : const Color(0xFFF0D9DE),
-          width: current ? 2 : 1,
-        ),
+        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFFFFF), Color(0xFFFFF4F5), Color(0xFFF2E7E9)]),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: current ? const Color(0xFFFFD76A) : pill.withValues(alpha: .32), width: current ? 2.2 : 1),
         boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF6B1B2C).withValues(alpha: current ? .17 : .07),
-            blurRadius: current ? 13 : 7,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(7, 9, 7, 8),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: pill,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(color: pill.withValues(alpha: .3), blurRadius: 5, offset: const Offset(0, 2)),
-                    ],
-                  ),
-                  child: Text(
-                    'LEVEL $level',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: .4,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            _badge(tier, size: 52),
-            Text(
-              _tierName(tier),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFF30232A),
-                fontSize: 10,
-                height: 1.1,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              decoration: BoxDecoration(
-                color: pill.withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                'EXP  ' + _requiredExp(row).toString(),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: pill, fontSize: 8, fontWeight: FontWeight.w900),
-              ),
-            ),
-            Text(
-              'Coins  ' + _requiredCoins(row).toString(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: _muted, fontSize: 8, fontWeight: FontWeight.w700),
-            ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              decoration: BoxDecoration(
-                color: current
-                    ? const Color(0xFF198754)
-                    : unlocked
-                        ? const Color(0xFFE8F7EE)
-                        : const Color(0xFFF0ECEE),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                current ? 'CURRENT' : unlocked ? 'UNLOCKED' : 'LOCKED',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: current
-                      ? Colors.white
-                      : unlocked
-                          ? const Color(0xFF167342)
-                          : const Color(0xFF82777D),
-                  fontSize: 8,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: .4,
-                ),
-              ),
-            ),
-          ],
+          BoxShadow(color: pill.withValues(alpha: current ? .28 : .13), blurRadius: current ? 15 : 8, offset: const Offset(0, 5)),
+          const BoxShadow(color: Color(0x22FFFFFF), blurRadius: 2, offset: Offset(0, 1)),
+        ]),
+      child: Stack(children: [
+        Positioned(top: 0, left: 0, right: 0, height: 5,
+          child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [from, to, pill]), borderRadius: const BorderRadius.vertical(top: Radius.circular(15))))),
+        Padding(padding: const EdgeInsets.fromLTRB(7, 10, 7, 7),
+          child: Column(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Container(padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(gradient: LinearGradient(colors: [from, to]), borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFFE7A0), width: .7),
+                  boxShadow: [BoxShadow(color: pill.withValues(alpha: .28), blurRadius: 5, offset: const Offset(0, 2))]),
+                child: Text('LV $level', style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .5))),
+              Icon(current ? Icons.verified_rounded : unlocked ? Icons.lock_open_rounded : Icons.lock_rounded,
+                color: current ? const Color(0xFF15966B) : unlocked ? pill : const Color(0xFF9C8D91), size: 13),
+            ]),
+            const SizedBox(height: 3),
+            Container(padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(shape: BoxShape.circle,
+                gradient: const LinearGradient(colors: [Color(0xFFFFFFFF), Color(0xFFFFE6A2), Color(0xFF96602C)]),
+                boxShadow: [BoxShadow(color: pill.withValues(alpha: .26), blurRadius: 9, offset: const Offset(0, 3))]),
+              child: _badge(tier, size: 53)),
+            Text(_tierName(tier), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Color(0xFF30232A), fontSize: 9, height: 1.05, fontWeight: FontWeight.w900)),
+            Container(width: double.infinity, padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 4),
+              decoration: BoxDecoration(gradient: LinearGradient(colors: [pill.withValues(alpha: .17), pill.withValues(alpha: .06)]),
+                borderRadius: BorderRadius.circular(7), border: Border.all(color: pill.withValues(alpha: .18))),
+              child: Text('EXP  ' + _requiredExp(row).toString(), textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: pill, fontSize: 8, fontWeight: FontWeight.w900))),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.monetization_on_rounded, color: Color(0xFFB77912), size: 10),
+              const SizedBox(width: 3),
+              Flexible(child: Text(_requiredCoins(row).toString() + ' COINS', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Color(0xFF8A641D), fontSize: 8, fontWeight: FontWeight.w900))),
+            ]),
+            Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 4),
+              decoration: BoxDecoration(gradient: LinearGradient(colors: current
+                ? const [Color(0xFF15966B), Color(0xFF0D7655)]
+                : unlocked ? const [Color(0xFFE3F6EA), Color(0xFFC8EBD6)] : const [Color(0xFFECE8E9), Color(0xFFDCD6D8)]),
+                borderRadius: BorderRadius.circular(7)),
+              child: Text(current ? 'CURRENT' : unlocked ? 'UNLOCKED' : 'LOCKED', textAlign: TextAlign.center,
+                style: TextStyle(color: current ? Colors.white : unlocked ? const Color(0xFF167342) : const Color(0xFF82777D),
+                  fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .4))),
+          ]),
         ),
-      ),
+      ]),
     );
   }
 
-  @override
+@override
   Widget build(BuildContext context) {
     final filters = <String>[
       'All',
