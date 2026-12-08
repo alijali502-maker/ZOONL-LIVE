@@ -11,6 +11,7 @@ on:
     branches:
       - main
       - fix/email-auth-onboarding-20261206
+      - fix/level-badges-design-20261208
 
 permissions:
   contents: read
