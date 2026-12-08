@@ -31,7 +31,7 @@ class UserLevelSpec {
     return Color(0xFF000000 | int.parse(value, radix: 16));
   }
 
-  factory UserLevelSpec.fromRow(Map<String, dynamic> row, String supabaseUrl) {
+  factory UserLevelSpec.fromRow(Map<String, dynamic> row) {
     final file = (row['badge_file'] ?? '').toString().trim();
     final badgeUrl = file.isEmpty
         ? ''
@@ -67,7 +67,7 @@ class ZoonlUserLevelSticker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spec = UserLevelSpec.fromRow(row, Supabase.instance.client.supabaseUrl);
+    final spec = UserLevelSpec.fromRow(row);
     final emblemSize = compact ? 18.0 : 22.0;
     return Tooltip(
       message: 'Level $level • ${spec.tierName}',
