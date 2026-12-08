@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Data adapter for the exact ZOONL LIVE User Level design.
@@ -12,8 +11,6 @@ class UserLevelSpec {
   final Color c3;
   final Color rimColor;
   final String badgeUrl;
-  final String badgeSvg;
-  final String shapeVariant;
 
   const UserLevelSpec({
     required this.level,
@@ -24,8 +21,6 @@ class UserLevelSpec {
     required this.c3,
     required this.rimColor,
     required this.badgeUrl,
-    required this.badgeSvg,
-    required this.shapeVariant,
   });
 
   static Color _hex(String? hex) {
@@ -44,8 +39,6 @@ class UserLevelSpec {
             .from('zoonl-live-cosmetics')
             .getPublicUrl(file);
     return UserLevelSpec(
-      badgeSvg: (row['badge_svg'] ?? '').toString(),
-      shapeVariant: (row['shape_variant'] ?? 'blade').toString(),
       level: (row['level'] as num?)?.toInt() ?? 1,
       tierName: (row['tier_name'] ?? 'ZOONL User').toString(),
       coinsRequired: (row['coins_required'] as num?)?.toInt() ?? 0,
@@ -55,31 +48,6 @@ class UserLevelSpec {
       rimColor: _hex(row['rim_hex']?.toString()),
       badgeUrl: badgeUrl,
     );
-  }
-
-  bool get hasBadge => badgeSvg.trim().isNotEmpty || badgeUrl.isNotEmpty;
-
-  Widget buildBadge({required double width, required double height}) {
-    if (badgeSvg.trim().isNotEmpty) {
-      return SvgPicture.string(
-        badgeSvg,
-        width: width,
-        height: height,
-        fit: BoxFit.contain,
-        placeholderBuilder: (_) => const SizedBox.shrink(),
-      );
-    }
-    if (badgeUrl.isNotEmpty) {
-      return Image.network(
-        badgeUrl,
-        width: width,
-        height: height,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.high,
-        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-      );
-    }
-    return const SizedBox.shrink();
   }
 }
 
@@ -100,8 +68,7 @@ class ZoonlUserLevelSticker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = UserLevelSpec.fromRow(row);
-    final emblemWidth = compact ? 21.0 : 25.0;
-    final emblemHeight = compact ? 23.0 : 28.0;
+    final emblemSize = compact ? 18.0 : 22.0;
     return Tooltip(
       message: 'Level $level • ${spec.tierName}',
       child: Container(
@@ -117,9 +84,16 @@ class ZoonlUserLevelSticker extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (spec.hasBadge)
-              spec.buildBadge(width: emblemWidth, height: emblemHeight),
-            if (spec.hasBadge) SizedBox(width: compact ? 4 : 6),
+            if (spec.badgeUrl.isNotEmpty)
+              Image.network(
+                spec.badgeUrl,
+                width: emblemSize,
+                height: emblemSize,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            if (spec.badgeUrl.isNotEmpty) SizedBox(width: compact ? 4 : 6),
             Text(
               'Lv ${spec.level}',
               style: TextStyle(
@@ -229,8 +203,12 @@ class ZoonlUserLevelCard extends StatelessWidget {
                 border: Border.all(color: spec.rimColor, width: 2),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (spec.hasBadge)
-                  spec.buildBadge(width: 22, height: 25),
+                if (spec.badgeUrl.isNotEmpty)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: Image.network(spec.badgeUrl, width: 18, height: 18, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  ),
                 const SizedBox(width: 6),
                 Text('Lv ${spec.level}',
                     style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
@@ -305,8 +283,9 @@ class LiveRoomChatBubble extends StatelessWidget {
             border: Border.all(color: spec.rimColor),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (spec.hasBadge)
-              spec.buildBadge(width: 17, height: 19),
+            if (spec.badgeUrl.isNotEmpty)
+              Image.network(spec.badgeUrl, width: 14, height: 14, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
             const SizedBox(width: 4),
             Text('Lv ${spec.level}',
                 style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
