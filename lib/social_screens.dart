@@ -187,10 +187,76 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     return d.inSeconds.toString() + 's';
   }
 
-  Widget count(String label, dynamic value) => Expanded(child: Column(children: [
-    Text((value ?? 0).toString(), style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w700)),
-    const SizedBox(height: 3), Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
-  ]));
+  Widget count(String label, dynamic value, VoidCallback onTap) => Expanded(
+    child: GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Column(children: [
+        Text((value ?? 0).toString(), style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 3), Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+      ]),
+    ),
+  );
+
+  Future<void> showConnections(String title) async {
+    try {
+      final followerRows = await db.from('user_follows').select('follower_id').eq('following_id', target);
+      final followingRows = await db.from('user_follows').select('following_id').eq('follower_id', target);
+      final followers = List<Map<String, dynamic>>.from(followerRows)
+          .map((r) => r['follower_id'].toString()).toSet();
+      final following = List<Map<String, dynamic>>.from(followingRows)
+          .map((r) => r['following_id'].toString()).toSet();
+      List<String> ids;
+      if (title == 'Followers') {
+        ids = followers.toList();
+      } else if (title == 'Following') {
+        ids = following.toList();
+      } else {
+        ids = followers.intersection(following).toList();
+      }
+      List<Map<String, dynamic>> people = [];
+      if (ids.isNotEmpty) {
+        final raw = await db.from('user_public_profiles')
+            .select('user_id,zoonl_id,username,display_name,avatar_url,bio')
+            .inFilter('user_id', ids);
+        people = List<Map<String, dynamic>>.from(raw);
+      }
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: const Color(0xFF172234),
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .58,
+            child: Column(children: [
+              Padding(padding: const EdgeInsets.all(16), child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800))),
+              Expanded(child: people.isEmpty
+                ? const Center(child: Text('No users in this list yet.', style: TextStyle(color: Colors.white70)))
+                : ListView.builder(itemCount: people.length, itemBuilder: (_, i) {
+                    final person = people[i];
+                    final image = (person['avatar_url'] ?? '').toString();
+                    return ListTile(
+                      leading: CircleAvatar(backgroundImage: image.startsWith('http') ? NetworkImage(image) : null,
+                        child: image.startsWith('http') ? null : const Icon(Icons.person)),
+                      title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white)),
+                      subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: Colors.white60)),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => PublicUserProfileScreen(initialUser: person),
+                        ));
+                      },
+                    );
+                  })),
+            ]),
+          ),
+        ),
+      );
+    } catch (e) {
+      notice('Could not load this list: $e');
+    }
+  }
 
   Widget preview(IconData icon, String label, dynamic value) => Container(
     padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
@@ -258,7 +324,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                 style: TextStyle(color: live ? Colors.redAccent : (online ? Colors.greenAccent : Colors.white70), fontWeight: FontWeight.w700)),
               Text('Joined ' + elapsed(user['registered_at']) + ' ago', style: const TextStyle(color: Colors.white54, fontSize: 11)),
               const SizedBox(height: 18),
-              Row(children: [count('Friends', user['friend_count']), count('Followers', user['follower_count']), count('Following', user['following_count'])]),
+              Row(children: [count('Friends', user['friend_count'], () => showConnections('Friends')), count('Followers', user['follower_count'], () => showConnections('Followers')), count('Following', user['following_count'], () => showConnections('Following'))]),
             ]),
           ),
           const SizedBox(height: 14),
