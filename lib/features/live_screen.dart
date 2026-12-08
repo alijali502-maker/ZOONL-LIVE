@@ -2253,7 +2253,6 @@ class _LiveScreenState extends State<LiveScreen> {
                   username: name,
                   message: (item['message'] ?? '').toString(),
                 ),
-                ),
               ],
             ),
           ),
