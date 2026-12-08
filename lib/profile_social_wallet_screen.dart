@@ -144,7 +144,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
 
   Future<List<Map<String, dynamic>>> _profilesFor(List<String> ids) async {
     if (ids.isEmpty) return [];
-    final rows = await db.from('user_public_profiles').select('user_id,zoonl_id,username,avatar_url,bio').inFilter('user_id', ids);
+    final rows = await db.from('user_public_profiles').select('user_id,zoonl_id,username,display_name,avatar_url,bio').inFilter('user_id', ids);
     return List<Map<String, dynamic>>.from(rows);
   }
 
