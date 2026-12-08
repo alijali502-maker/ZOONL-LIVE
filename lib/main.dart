@@ -695,8 +695,9 @@ class ZoonlMainShell extends StatefulWidget {
   State<ZoonlMainShell> createState() => _ZoonlMainShellState();
 }
 
-class _ZoonlMainShellState extends State<ZoonlMainShell> {
+class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObserver {
   final ZoonlStore store = ZoonlStore.instance;
+  Timer? _presenceTimer;
 
   int topTabIndex = 0;
   int bottomIndex = 0;
@@ -704,12 +705,44 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     store.checkTrialExpiryAndMoveToBackup();
     store.addListener(_onStoreChanged);
+    _startPresenceHeartbeat();
+    _touchPresence();
+  }
+
+  void _startPresenceHeartbeat() {
+    _presenceTimer?.cancel();
+    _presenceTimer = Timer.periodic(const Duration(seconds: 45), (_) => _touchPresence());
+  }
+
+  Future<void> _touchPresence() async {
+    if (Backend.currentUserId == null) return;
+    try {
+      await Backend.client.rpc('touch_zoonl_presence');
+    } catch (_) {
+      // Presence is optional and must never block the live app.
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startPresenceHeartbeat();
+      _touchPresence();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _presenceTimer?.cancel();
+      _presenceTimer = null;
+    }
   }
 
   @override
   void dispose() {
+    _presenceTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     store.removeListener(_onStoreChanged);
     super.dispose();
   }
