@@ -2212,9 +2212,6 @@ class _LiveScreenState extends State<LiveScreen> {
                 Wrap(
                   spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: isVip ? const Color(0xFFFF6478) : colors[0], fontSize: 10, fontWeight: FontWeight.w900,
-                        shadows: [Shadow(color: colors[1].withOpacity(.8), blurRadius: 5)])),
                     if (badge == 'VIP' || badge == 'SVIP' || badge == 'VVIP')
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
@@ -2246,36 +2243,16 @@ class _LiveScreenState extends State<LiveScreen> {
                   ],
                 ),
                 const SizedBox(height: 1),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: ribbonColors,
-                      ),
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: ribbonBorder.withOpacity(.95), width: .85),
-                      boxShadow: [
-                        BoxShadow(color: shadowColor.withOpacity(.32), blurRadius: 6, spreadRadius: .1),
-                      ],
-                    ),
-                    child: Text(
-                      item['message'] ?? '',
-                      softWrap: true,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontFamily: 'sans-serif-medium',
-                        fontSize: 11.5,
-                        height: 1.18,
-                        letterSpacing: .12,
-                        fontWeight: FontWeight.w700,
-                        shadows: [Shadow(color: Colors.black54, blurRadius: 2)],
-                      ),
-                    ),
+                LiveRoomChatBubble(
+                  spec: UserLevelSpec.fromRow(
+                    item['userLevelSpec'] is Map
+                        ? Map<String, dynamic>.from(item['userLevelSpec'] as Map)
+                        : <String, dynamic>{'level': level},
+                    _supabase.supabaseUrl,
                   ),
+                  username: name,
+                  message: (item['message'] ?? '').toString(),
+                ),
                 ),
               ],
             ),
