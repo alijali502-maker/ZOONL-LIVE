@@ -278,11 +278,12 @@ Widget _liveRoomShowcase() {
   @override
   Widget build(BuildContext context) {
     final current = _row(_level);
+    // Show each level exactly once in ascending five-level groups.
+    final rangeStart = _range * 5 + 1;
+    final rangeEnd = rangeStart + 4;
     final visible = _levels.where((r) {
       final l = (r['level'] as num?)?.toInt() ?? 0;
-      if (_range == 0) return true;
-      if (_range <= 4) { final low = (_range - 1) * 25 + 1; return l >= low && l <= low + 24; }
-      final low = (_range - 5) * 5 + 1; return l >= low && l <= low + 4;
+      return l >= rangeStart && l <= rangeEnd;
     }).toList();
     return Scaffold(
       backgroundColor: _bg,
@@ -329,10 +330,10 @@ Widget _liveRoomShowcase() {
                 const SizedBox(height: 7),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: Row(children: List.generate(25, (i) {
-                    final label = i == 0 ? 'All 1–100' : i <= 4
-                      ? 'Lv ${(i - 1) * 25 + 1}–${i * 25}'
-                      : 'Lv ${(i - 5) * 5 + 1}–${(i - 5) * 5 + 5}';
+                  child: Row(children: List.generate(20, (i) {
+                    final first = i * 5 + 1;
+                    final last = first + 4;
+                    final label = 'Lv $first–$last';
                     return Padding(
                       padding: const EdgeInsets.only(right: 5),
                       child: ChoiceChip(
