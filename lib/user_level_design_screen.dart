@@ -150,20 +150,35 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     // Render the exact level's Supabase badge artwork without a fabricated
     // plate or a generic icon layered over the user's badge.
     if (svg.startsWith('<svg') && svg.contains('</svg>')) {
+      final assetUrl = (row['asset_url'] ?? '').toString().trim();
       return SizedBox(
         width: size,
         height: size,
-        child: SvgPicture.string(
-          svg,
-          fit: BoxFit.contain,
-          placeholderBuilder: (_) => SizedBox(
-            width: size,
-            height: size,
-            child: Center(
-              child: Text('LV $level',
-                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Positioned.fill(
+              child: SvgPicture.string(
+                svg,
+                fit: BoxFit.contain,
+                placeholderBuilder: (_) => Center(
+                  child: Text('LV $level',
+                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                ),
+              ),
             ),
-          ),
+            if (assetUrl.startsWith('https://'))
+              Padding(
+                padding: EdgeInsets.all(size * .13),
+                child: Image.network(
+                  assetUrl,
+                  width: size * .74,
+                  height: size * .74,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              ),
+          ],
         ),
       );
     }
