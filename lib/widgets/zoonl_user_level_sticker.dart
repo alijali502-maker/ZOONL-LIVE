@@ -70,7 +70,15 @@ class ZoonlUserLevelSticker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spec = UserLevelSpec.fromRow(row);
+    // Profile can still supply the correct level when the optional Supabase
+    // level-row lookup is empty or temporarily unavailable. Preserve every
+    // field from a real row, and only fall back for the missing level number.
+    final rowLevel = (row['level'] as num?)?.toInt();
+    final resolvedRow = <String, dynamic>{
+      ...row,
+      'level': rowLevel ?? level,
+    };
+    final spec = UserLevelSpec.fromRow(resolvedRow);
     final emblemSize = compact ? 18.0 : 22.0;
     final isFinalLevel = spec.level == 100;
     // Level 100 uses three clearly separated jewel colors, including true red.
