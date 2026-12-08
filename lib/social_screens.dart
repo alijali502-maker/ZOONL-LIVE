@@ -1,0 +1,357 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/zoonl_theme.dart';
+import 'widgets/zoonl_user_level_sticker.dart';
+
+class UserSearchScreen extends StatefulWidget {
+  const UserSearchScreen({super.key});
+  @override
+  State<UserSearchScreen> createState() => _UserSearchScreenState();
+}
+class _UserSearchScreenState extends State<UserSearchScreen> {
+  final db = Supabase.instance.client;
+  final query = TextEditingController();
+  bool loading = false;
+  String? error;
+  List<Map<String, dynamic>> results = [];
+  @override
+  void dispose() { query.dispose(); super.dispose(); }
+
+  Future<void> search([String? value]) async {
+    final term = (value ?? query.text).trim();
+    if (term.isEmpty) { setState(() { results = []; error = null; }); return; }
+    setState(() { loading = true; error = null; });
+    try {
+      final raw = await db.rpc('search_zoonl_users', params: {'p_query': term});
+      final rows = raw is List ? raw.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+      if (mounted) setState(() => results = rows);
+    } catch (e) { if (mounted) setState(() => error = 'Search failed: $e'); }
+    finally { if (mounted) setState(() => loading = false); }
+  }
+
+  String presence(Map<String, dynamic> row) {
+    if (row['is_live'] == true) return 'LIVE NOW';
+    if (row['is_online'] == true) return 'Online';
+    final d = DateTime.tryParse(row['last_seen_at']?.toString() ?? '');
+    if (d == null) return 'Offline';
+    final elapsed = DateTime.now().toUtc().difference(d.toUtc());
+    if (elapsed.inDays > 0) return 'Offline ' + elapsed.inDays.toString() + 'd ago';
+    if (elapsed.inHours > 0) return 'Offline ' + elapsed.inHours.toString() + 'h ago';
+    if (elapsed.inMinutes > 0) return 'Offline ' + elapsed.inMinutes.toString() + 'm ago';
+    return 'Offline just now';
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: ZoonlTheme.background,
+    appBar: AppBar(title: const Text('Find ZOONL Users')),
+    body: Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+        child: TextField(
+          controller: query, textInputAction: TextInputAction.search,
+          onSubmitted: search,
+          style: const TextStyle(color: ZoonlTheme.textPrimary),
+          decoration: InputDecoration(
+            hintText: 'Search ZOONL ID or username',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: IconButton(onPressed: loading ? null : () => search(), icon: const Icon(Icons.arrow_forward)),
+            filled: true, fillColor: Colors.white,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide.none),
+          ),
+        ),
+      ),
+      if (loading) const LinearProgressIndicator(),
+      if (error != null) Padding(padding: const EdgeInsets.all(12), child: Text(error!, style: const TextStyle(color: Colors.redAccent))),
+      Expanded(child: results.isEmpty
+        ? Center(child: Text(loading ? 'Searching…' : 'Search by ZOONL ID or username', style: const TextStyle(color: ZoonlTheme.textSecondary)))
+        : ListView.separated(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
+          itemCount: results.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 8),
+          itemBuilder: (context, i) {
+            final row = results[i];
+            final avatar = (row['avatar_url'] ?? '').toString();
+            return Material(
+              color: Colors.white, borderRadius: BorderRadius.circular(16),
+              child: ListTile(
+                leading: CircleAvatar(backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                  child: avatar.startsWith('http') ? null : const Icon(Icons.person)),
+                title: Text((row['display_name'] ?? row['username'] ?? 'ZOONL User').toString(),
+                  style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800)),
+                subtitle: Text('ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + presence(row),
+                  style: const TextStyle(color: ZoonlTheme.textSecondary)),
+                trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => PublicUserProfileScreen(initialUser: row))),
+              ),
+            );
+          },
+        )),
+    ]),
+  );
+}
+
+class PublicUserProfileScreen extends StatefulWidget {
+  final Map<String, dynamic> initialUser;
+  const PublicUserProfileScreen({super.key, required this.initialUser});
+  @override
+  State<PublicUserProfileScreen> createState() => _PublicUserProfileScreenState();
+}
+class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
+  final db = Supabase.instance.client;
+  Map<String, dynamic> user = {};
+  Map<String, dynamic> levelRow = {};
+  bool loading = true, busy = false;
+  String get uid => db.auth.currentUser?.id ?? '';
+  String get target => (user['user_id'] ?? widget.initialUser['user_id']).toString();
+
+  @override
+  void initState() { super.initState(); user = Map<String, dynamic>.from(widget.initialUser); load(); }
+
+  Future<void> load() async {
+    try {
+      final raw = await db.rpc('search_zoonl_users', params: {'p_query': (user['zoonl_id'] ?? widget.initialUser['zoonl_id']).toString()});
+      final rows = raw is List ? raw.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+      final found = rows.where((r) => r['user_id'].toString() == target);
+      if (found.isNotEmpty) user = found.first;
+      final lv = (user['user_level'] as num?)?.toInt() ?? 1;
+      final spec = await db.from('user_levels').select().eq('level', lv).maybeSingle();
+      if (mounted) setState(() { levelRow = Map<String, dynamic>.from(spec ?? {}); loading = false; });
+    } catch (_) { if (mounted) setState(() => loading = false); }
+  }
+
+  void notice(String value) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value))); }
+
+  Future<void> toggleFollow() async {
+    if (busy || uid.isEmpty || target == uid) return;
+    setState(() => busy = true);
+    try {
+      if (user['is_following'] == true) {
+        await db.from('user_follows').delete().eq('follower_id', uid).eq('following_id', target);
+      } else {
+        await db.from('user_follows').insert({'follower_id': uid, 'following_id': target});
+      }
+      await load();
+      notice(user['is_friend'] == true ? 'You are now friends.' : 'Follow updated.');
+    } catch (e) { notice('Follow could not be updated: $e'); }
+    finally { if (mounted) setState(() => busy = false); }
+  }
+
+  Future<void> openChat() async {
+    try {
+      final allowed = await db.rpc('can_message_user', params: {'target_user': target});
+      if (allowed != true) { notice('Chat is available to friends or if this user allows messages from everyone.'); return; }
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrivateChatScreen(
+        peerId: target, peerName: (user['display_name'] ?? user['username'] ?? 'ZOONL User').toString(),
+        peerAvatar: (user['avatar_url'] ?? '').toString())));
+    } catch (e) { notice('Chat could not be opened: $e'); }
+  }
+
+  Future<void> blockUser() async {
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Block this user?'),
+      content: const Text('Messaging between these accounts will be disabled.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Block')),
+      ]));
+    if (yes != true) return;
+    try { await db.from('user_blocks').insert({'blocker_id': uid, 'blocked_id': target}); notice('User blocked.'); if (mounted) Navigator.pop(context); }
+    catch (e) { notice('Could not block user: $e'); }
+  }
+
+  Future<void> reportUser() async {
+    final c = TextEditingController();
+    final reason = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Report user'),
+      content: TextField(controller: c, minLines: 2, maxLines: 4, decoration: const InputDecoration(hintText: 'Describe the concern')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Submit')),
+      ]));
+    if (reason == null || reason.isEmpty) { c.dispose(); return; }
+    try { await db.from('user_reports').insert({'reporter_id': uid, 'reported_user_id': target, 'report_type': 'profile', 'description': reason}); notice('Report sent.'); }
+    catch (e) { notice('Report failed: $e'); }
+    finally { c.dispose(); }
+  }
+
+  String elapsed(dynamic raw) {
+    final date = DateTime.tryParse(raw?.toString() ?? '');
+    if (date == null) return 'not available';
+    final d = DateTime.now().toUtc().difference(date.toUtc());
+    if (d.inDays > 0) return d.inDays.toString() + 'd';
+    if (d.inHours > 0) return d.inHours.toString() + 'h';
+    if (d.inMinutes > 0) return d.inMinutes.toString() + 'm';
+    return d.inSeconds.toString() + 's';
+  }
+
+  Widget count(String label, dynamic value) => Expanded(child: Column(children: [
+    Text((value ?? 0).toString(), style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w700)),
+    const SizedBox(height: 3), Text(label, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+  ]));
+
+  Widget preview(IconData icon, String label, dynamic value) => Container(
+    padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
+    decoration: BoxDecoration(color: const Color(0xFF182235), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF2C3B52))),
+    child: Row(children: [
+      Icon(icon, color: const Color(0xFFDA8CEB), size: 23), const SizedBox(width: 8),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+        Text((value ?? 0).toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 18)),
+      ])),
+    ]),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final avatar = (user['avatar_url'] ?? '').toString();
+    final bg = (user['profile_background_url'] ?? '').toString();
+    final name = (user['display_name'] ?? user['username'] ?? 'ZOONL User').toString();
+    final own = target == uid, live = user['is_live'] == true, online = user['is_online'] == true;
+    final friend = user['is_friend'] == true, following = user['is_following'] == true;
+    return Scaffold(
+      backgroundColor: const Color(0xFF07111E),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF101A2C), title: const Text('ZOONL PROFILE'),
+        actions: [if (!own) PopupMenuButton<String>(
+          onSelected: (v) { if (v == 'block') blockUser(); if (v == 'report') reportUser(); },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'block', child: Text('Block user')),
+            PopupMenuItem(value: 'report', child: Text('Report user')),
+          ])],
+      ),
+      body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
+        onRefresh: load,
+        child: ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 26), children: [
+          Container(
+            padding: const EdgeInsets.fromLTRB(18, 24, 18, 20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26), border: Border.all(color: const Color(0xFF2B4963)),
+              image: bg.startsWith('http') ? DecorationImage(image: NetworkImage(bg), fit: BoxFit.cover) : null,
+              gradient: bg.startsWith('http') ? null : const LinearGradient(colors: [Color(0xFF1B3760), Color(0xFF101A2B), Color(0xFF111B31)]),
+            ),
+            child: Column(children: [
+              Stack(alignment: Alignment.center, children: [
+                CircleAvatar(radius: 66, backgroundColor: const Color(0xFF8CCEF2),
+                  backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                  child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 56, color: Colors.white)),
+                if (live) Positioned(bottom: 2, child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(20)),
+                  child: const Text('LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)))),
+              ]),
+              const SizedBox(height: 12),
+              Text(name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              Text('ID: ' + (user['zoonl_id'] ?? '—').toString() + '  |  ' + (user['country'] ?? 'Country not set').toString(), style: const TextStyle(color: Colors.white70)),
+              if ((user['bio'] ?? '').toString().trim().isNotEmpty)
+                Padding(padding: const EdgeInsets.only(top: 7), child: Text(user['bio'].toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
+              const SizedBox(height: 8),
+              Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+                ZoonlUserLevelSticker(level: (user['user_level'] as num?)?.toInt() ?? 1, row: levelRow, compact: true),
+                if (user['is_verified'] == true) const Icon(Icons.verified, color: Color(0xFF31C5E8), size: 22),
+              ]),
+              const SizedBox(height: 10),
+              Text(live ? 'Live now' : (online ? 'Online' : 'Offline ' + elapsed(user['last_seen_at']) + ' ago'),
+                style: TextStyle(color: live ? Colors.redAccent : (online ? Colors.greenAccent : Colors.white70), fontWeight: FontWeight.w700)),
+              Text('Joined ' + elapsed(user['registered_at']) + ' ago', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              const SizedBox(height: 18),
+              Row(children: [count('Friends', user['friend_count']), count('Followers', user['follower_count']), count('Following', user['following_count'])]),
+            ]),
+          ),
+          const SizedBox(height: 14),
+          Row(children: [
+            Expanded(child: preview(Icons.inventory_2_outlined, 'Baggage', user['bag_count'])),
+            const SizedBox(width: 10),
+            Expanded(child: preview(Icons.workspace_premium_outlined, 'Badges', user['badge_count'])),
+          ]),
+          const SizedBox(height: 18),
+          if (!own) Row(children: [
+            Expanded(child: FilledButton.icon(
+              onPressed: busy ? null : toggleFollow,
+              icon: Icon(friend ? Icons.people_alt : (following ? Icons.check : Icons.add), color: Colors.white),
+              label: Text(friend ? 'Friend' : (following ? 'Following' : (user['is_followed_by'] == true ? 'Follow back' : 'Follow'))),
+              style: FilledButton.styleFrom(backgroundColor: friend ? const Color(0xFF243746) : const Color(0xFFE83E83), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+            )),
+            const SizedBox(width: 10),
+            Expanded(child: OutlinedButton.icon(onPressed: openChat, icon: const Icon(Icons.chat_bubble_outline), label: const Text('Chat'),
+              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF75D9E7), side: const BorderSide(color: Color(0xFF75D9E7)), padding: const EdgeInsets.symmetric(vertical: 14)))),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+class PrivateChatScreen extends StatefulWidget {
+  final String peerId, peerName, peerAvatar;
+  const PrivateChatScreen({super.key, required this.peerId, required this.peerName, this.peerAvatar = ''});
+  @override
+  State<PrivateChatScreen> createState() => _PrivateChatScreenState();
+}
+class _PrivateChatScreenState extends State<PrivateChatScreen> {
+  final db = Supabase.instance.client;
+  final message = TextEditingController();
+  List<Map<String, dynamic>> messages = [];
+  bool loading = true, sending = false;
+  String get uid => db.auth.currentUser?.id ?? '';
+  @override
+  void initState() { super.initState(); load(); }
+  @override
+  void dispose() { message.dispose(); super.dispose(); }
+
+  Future<void> load() async {
+    final filter = 'and(sender_id.eq.' + uid + ',receiver_id.eq.' + widget.peerId + '),and(sender_id.eq.' + widget.peerId + ',receiver_id.eq.' + uid + ')';
+    try {
+      final raw = await db.from('private_messages').select('id,sender_id,receiver_id,message,created_at').or(filter).order('created_at');
+      if (mounted) setState(() { messages = List<Map<String, dynamic>>.from(raw); loading = false; });
+    } catch (e) {
+      if (mounted) { setState(() => loading = false); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load chat: $e'))); }
+    }
+  }
+
+  Future<void> send() async {
+    final text = message.text.trim();
+    if (text.isEmpty || sending) return;
+    setState(() => sending = true);
+    try {
+      final allowed = await db.rpc('can_message_user', params: {'target_user': widget.peerId});
+      if (allowed != true) throw StateError('Messaging is not allowed by this user’s privacy settings.');
+      await db.from('private_messages').insert({'sender_id': uid, 'receiver_id': widget.peerId, 'message': text});
+      message.clear(); await load();
+    } catch (e) { ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Message not sent: $e'))); }
+    finally { if (mounted) setState(() => sending = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: ZoonlTheme.background,
+    appBar: AppBar(title: Row(children: [
+      CircleAvatar(radius: 16, backgroundImage: widget.peerAvatar.startsWith('http') ? NetworkImage(widget.peerAvatar) : null,
+        child: widget.peerAvatar.startsWith('http') ? null : const Icon(Icons.person, size: 17)),
+      const SizedBox(width: 9), Expanded(child: Text(widget.peerName, maxLines: 1, overflow: TextOverflow.ellipsis)),
+    ]), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
+    body: Column(children: [
+      Expanded(child: loading ? const Center(child: CircularProgressIndicator()) :
+        messages.isEmpty ? const Center(child: Text('No messages yet.')) :
+        ListView.builder(padding: const EdgeInsets.all(12), itemCount: messages.length, itemBuilder: (context, i) {
+          final row = messages[i], mine = row['sender_id'] == uid;
+          return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+            child: Container(
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+              margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+              decoration: BoxDecoration(color: mine ? const Color(0xFFDCCBFA) : Colors.white, borderRadius: BorderRadius.circular(15)),
+              child: Text(row['message']?.toString() ?? '', style: const TextStyle(color: Color(0xFF21182B))),
+            ));
+        })),
+      SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), child: Row(children: [
+        Expanded(child: TextField(controller: message, minLines: 1, maxLines: 4, maxLength: 2000,
+          decoration: const InputDecoration(hintText: 'Message', filled: true, fillColor: Colors.white))),
+        const SizedBox(width: 8),
+        IconButton.filled(onPressed: sending ? null : send, icon: sending ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.send)),
+      ]))),
+    ]),
+  );
+}
