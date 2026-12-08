@@ -580,12 +580,28 @@ Widget _liveChatLevelBadge(
     ]),
   );
   if (spec.level <= 15) return badge;
-  return ClipPath(
+  final shaped = ClipPath(
     clipper: _SmallLevelBadgeClipper(
       spec.level,
       _smallBadgeShapeForSpec(spec.level, spec.shapeVariant),
     ),
     child: badge,
+  );
+  // Keep the rim light outside the clip so the edge remains visible without
+  // moving, scaling, or repainting the 3D PNG inside the badge.
+  return Container(
+    decoration: BoxDecoration(
+      boxShadow: [
+        BoxShadow(
+          color: isFinalLevel
+              ? const Color(0xCC7C3AED)
+              : spec.rimColor.withOpacity(glowAlpha),
+          blurRadius: isFinalLevel ? 18 : glowBlur,
+          spreadRadius: isFinalLevel ? 1.4 : edgeStep * 0.10,
+        ),
+      ],
+    ),
+    child: shaped,
   );
 }
 
