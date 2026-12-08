@@ -7,6 +7,7 @@ import 'earnings_screen.dart';
 import 'receiver_round_level_screen.dart';
 import 'user_level_design_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'widgets/zoonl_user_level_sticker.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
   const ProfileSocialWalletScreen({super.key});
@@ -68,7 +69,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       List<Map<String, dynamic>> loadedTalentTierRows = <Map<String, dynamic>>[];
       Map<String, dynamic> loadedTalentTier = <String, dynamic>{};
       try {
-        final levelRows = await db.from('wealth_levels').select().order('level', ascending: true);
+        final levelRows = await db.from('user_levels').select().order('level', ascending: true);
         loadedUserLevelRows = List<Map<String, dynamic>>.from(levelRows);
       } catch (_) {
         // Keep the profile visible even if the optional level ladder is unavailable.
@@ -397,8 +398,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
               )
-            : null,
-        borderRadius: BorderRadius.circular(26),
+            : null,        borderRadius: BorderRadius.circular(26),
         border: Border.all(color: const Color(0xFFD8C6EB))),
         child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -457,7 +457,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 },
                 child: _levelSticker(
                 label: 'USER LEVEL',
-                level: profile['wealth_level'] ?? 1,
+                level: profile['user_level'] ?? profile['wealth_level'] ?? 1,
                 colors: const [Color(0xFF8A72B5), Color(0xFFB9A4D2), Color(0xFFE8DDF3)],
                 rim: const Color(0xFFB9A4D2),
                 marker: Icons.workspace_premium_rounded,
@@ -665,140 +665,12 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         (item) => (item['level'] as num?)?.toInt() == levelNumber,
         orElse: () => <String, dynamic>{},
       );
-      final themeColors = _levelGradientColors(row['badge_gradient'], colors);
-      final borderColor = _levelHexColor(row['badge_border'], rim);
-      final frameName = (row['frame_name'] ?? '').toString().trim();
-      final tierName = (row['tier_name'] ?? '').toString().replaceAll('_', ' ').toLowerCase()
-          .split(RegExp(r'\s+'))
-          .map((part) => part.isEmpty ? part : part[0].toUpperCase() + part.substring(1))
-          .join(' ');
-      final title = tierName.isNotEmpty ? tierName
-          : frameName.isNotEmpty ? frameName
-          : (row['title'] ?? 'User Level').toString();
-      return Tooltip(
-        message: 'USER LEVEL $levelNumber • $title',
-        child: Container(
-          width: compact ? 154 : 174,
-          height: compact ? 52 : 68,
-          padding: EdgeInsets.all(compact ? 4 : 6),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: themeColors,
-            ),
-            borderRadius: BorderRadius.circular(compact ? 13 : 16),
-            border: Border.all(color: borderColor, width: compact ? 1.2 : 1.8),
-            boxShadow: [
-              BoxShadow(
-                color: borderColor.withOpacity(.48),
-                blurRadius: compact ? 8 : 15,
-                spreadRadius: .8,
-                offset: const Offset(0, 3),
-              ),
-              const BoxShadow(
-                color: Colors.black26,
-                blurRadius: 4,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: compact ? 38 : 56,
-                height: compact ? 38 : 56,
-                padding: const EdgeInsets.all(2),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Colors.white.withOpacity(.9),
-                      borderColor,
-                      const Color(0xFF111827),
-                    ],
-                  ),
-                  border: Border.all(color: Colors.white.withOpacity(.85), width: 1.2),
-                  boxShadow: [
-                    BoxShadow(color: borderColor.withOpacity(.65), blurRadius: 9),
-                  ],
-                ),
-                child: ColorFiltered(
-                  colorFilter: const ColorFilter.matrix(<double>[
-                    1, 0, 0, 0, 0,
-                    0, 1, 0, 0, 0,
-                    0, 0, 1, 0, 0,
-                    -1, -1, -1, 0, 765,
-                  ]),
-                  // Select the matching tile from the 100-level Supabase badge sheet.
-                  child: ClipRect(
-                    child: Align(
-                      widthFactor: .1,
-                      heightFactor: .1,
-                      alignment: Alignment(
-                        -1 + (2 * ((levelNumber - 1) % 10) / 9),
-                        -1 + (2 * ((levelNumber - 1) ~/ 10) / 9),
-                      ),
-                      child: Image.network(
-                        _userLevelBadgeUrl(levelNumber),
-                        width: (compact ? 23 : 34) * 10,
-                        height: (compact ? 23 : 34) * 10,
-                        fit: BoxFit.fill,
-                        filterQuality: FilterQuality.high,
-                        errorBuilder: (_, __, ___) => Icon(
-                          Icons.workspace_premium_rounded,
-                          color: Colors.white,
-                          size: compact ? 23 : 34,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'USER LEVEL $levelNumber',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: compact ? 9 : 11,
-                        fontWeight: FontWeight.w900,
-                        shadows: const [Shadow(color: Colors.black87, blurRadius: 4)],
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      title,
-                      maxLines: compact ? 1 : 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: compact ? 7 : 8,
-                        fontWeight: FontWeight.w800,
-                        shadows: const [Shadow(color: Colors.black87, blurRadius: 3)],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
+      return ZoonlUserLevelSticker(level: levelNumber, row: row, compact: compact);
     }
     final base = colors.isNotEmpty ? colors.first : const Color(0xFF8B78B8);
     final middle = colors.length > 1 ? colors[1] : base;
     final accent = colors.length > 2 ? colors.last : middle;
-    final width = compact ? 68.0 : 76.0;
-    final height = compact ? 23.0 : 26.0;
+    final width = compact ? 68.0 : 76.0;    final height = compact ? 23.0 : 26.0;
     return Tooltip(
       message: label,
       child: Container(
@@ -844,31 +716,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     );
   }
 
-  String _userLevelBadgeUrl(int level) {
-    const files = <String>[
-      'badge_lv_1_10_sword_bronze.jpeg.png',
-      'badge_lv_11_20_sword_gold.jpeg.png',
-      'badge_lv_21_30_shield_sky.jpeg.png',
-      'badge_lv_31_40_shield_emerald.jpeg.png',
-      'badge_lv_41_50_halberd_crimson.jpeg.png',
-      'badge_lv_51_60_wings_violet.jpeg.png',
-      'badge_lv_61_70_scepter_amber.jpeg.png',
-      'badge_lv_71_80_eagle_sapphire.jpeg.png',
-      'badge_lv_81_90_dragon_obsidian.jpeg.png',
-      'badge_lv_91_100_phoenix_prism.jpeg.png',
-    ];
-    final row = userLevelRows.firstWhere(
-      (item) => (item['level'] as num?)?.toInt() == level,
-      orElse: () => <String, dynamic>{},
-    );
-    final storedUrl = (row['asset_url'] ?? '').toString().trim();
-    if (storedUrl.startsWith('https://') || storedUrl.startsWith('http://')) {
-      return storedUrl;
-    }
-    final band = ((level.clamp(1, 100) - 1) ~/ 10).clamp(0, 9).toInt();
-    return db.storage.from('zoonl-live-cosmetics')
-        .getPublicUrl('User level/${files[band]}');
-  }
+  String _userLevelBadgeUrl(int level) => '';
 
   IconData _talentShapeIcon(String shape) {
     switch (shape.trim().toLowerCase()) {
@@ -1197,8 +1045,7 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
     }
   }
 
-  Future<void> _itemAction(Map<String, dynamic> item) async {
-    if (busy) return;
+  Future<void> _itemAction(Map<String, dynamic> item) async {    if (busy) return;
     setState(() => busy = true);
     try {
       final code = item['zoonl_item_code'].toString();
