@@ -72,87 +72,140 @@ class ZoonlUserLevelSticker extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = UserLevelSpec.fromRow(row);
     final emblemSize = compact ? 18.0 : 22.0;
-    final shape = spec.level <= 15
-        ? BorderRadius.circular(999)
-        : BorderRadius.circular(7);
+    final isFinalLevel = spec.level == 100;
+    final badgeColors = isFinalLevel
+        ? const [
+            Color(0xFF1D4ED8),
+            Color(0xFF7C3AED),
+            Color(0xFFBE185D),
+          ]
+        : [spec.c2, spec.c3, spec.c1];
     final badge = Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
         vertical: compact ? 3 : 4,
       ),
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: [spec.c2, spec.c3, spec.c1]),
-        borderRadius: shape,
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: badgeColors,
+          stops: isFinalLevel ? const [0.0, 0.50, 1.0] : null,
+        ),
+        borderRadius: BorderRadius.circular(7),
         border: Border.all(
-          color: spec.rimColor,
-          width: spec.level == 100 ? 2.0 : (compact ? 1.2 : 2),
+          color: isFinalLevel ? const Color(0xFFFFD6F5) : spec.rimColor,
+          width: isFinalLevel ? 2.2 : (compact ? 1.2 : 2),
         ),
         boxShadow: [
           BoxShadow(
-            color: spec.rimColor.withOpacity(spec.level == 100 ? 0.72 : 0.35),
-            blurRadius: spec.level == 100 ? 13 : 5,
-            spreadRadius: spec.level == 100 ? 1.5 : 0,
+            color: isFinalLevel
+                ? const Color(0xCC2563EB)
+                : spec.rimColor.withOpacity(0.35),
+            blurRadius: isFinalLevel ? 15 : 5,
+            spreadRadius: isFinalLevel ? 1.4 : 0,
           ),
-          if (spec.level == 100)
-            BoxShadow(
-              color: spec.c2.withOpacity(0.55),
-              blurRadius: 19,
+          if (isFinalLevel)
+            const BoxShadow(
+              color: Color(0xB86D28D9),
+              blurRadius: 20,
               spreadRadius: 1,
+            ),
+          if (isFinalLevel)
+            const BoxShadow(
+              color: Color(0x99BE185D),
+              blurRadius: 17,
+              spreadRadius: 1,
+              offset: Offset(2, 1),
             ),
         ],
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Stack(
         children: [
-          if (spec.badgeUrl.isNotEmpty)
-            Image.network(
-              spec.badgeUrl,
-              width: emblemSize,
-              height: emblemSize,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-            ),
-          if (spec.badgeUrl.isNotEmpty) SizedBox(width: compact ? 4 : 6),
-          Text(
-            'Lv ${spec.level}',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: compact ? 10 : 12,
-              fontWeight: FontWeight.w700,
-            ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (spec.badgeUrl.isNotEmpty)
+                Image.network(
+                  spec.badgeUrl,
+                  width: emblemSize,
+                  height: emblemSize,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                ),
+              if (spec.badgeUrl.isNotEmpty) SizedBox(width: compact ? 4 : 6),
+              Text(
+                'Lv ${spec.level}',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: compact ? 10 : 12,
+                  fontWeight: FontWeight.w700,
+                  shadows: isFinalLevel
+                      ? const [
+                          Shadow(color: Color(0xCCFFFFFF), blurRadius: 5),
+                          Shadow(color: Color(0xFF1D4ED8), blurRadius: 8),
+                        ]
+                      : null,
+                ),
+              ),
+            ],
           ),
+          if (isFinalLevel)
+            Positioned.fill(
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(5),
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      stops: [0.0, 0.22, 0.58, 1.0],
+                      colors: [
+                        Color(0x66FFFFFF),
+                        Color(0x12FFFFFF),
+                        Color(0x00FFFFFF),
+                        Color(0x38FFB8E8),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
+    final shapedBadge = spec.level <= 15
+        ? badge
+        : ClipPath(
+            clipper: _SmallLevelBadgeClipper(spec.level, spec.shapeVariant),
+            child: badge,
+          );
     return Tooltip(
       message: 'Level $level • ${spec.tierName}',
       child: spec.level <= 15
-          ? badge
+          ? shapedBadge
           : Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(9),
                 boxShadow: [
                   BoxShadow(
-                    color: spec.level == 100
-                        ? spec.c2.withOpacity(0.78)
+                    color: isFinalLevel
+                        ? const Color(0xCC2563EB)
                         : spec.rimColor.withOpacity(0.28),
-                    blurRadius: spec.level == 100 ? 18 : 5,
-                    spreadRadius: spec.level == 100 ? 2 : 0,
+                    blurRadius: isFinalLevel ? 19 : 5,
+                    spreadRadius: isFinalLevel ? 2 : 0,
                   ),
-                  if (spec.level == 100)
-                    BoxShadow(
-                      color: spec.c3.withOpacity(0.65),
-                      blurRadius: 25,
+                  if (isFinalLevel)
+                    const BoxShadow(
+                      color: Color(0x99BE185D),
+                      blurRadius: 22,
                       spreadRadius: 1,
-                      offset: const Offset(0, 3),
+                      offset: Offset(3, 0),
                     ),
                 ],
               ),
-              child: ClipPath(
-                clipper: _SmallLevelBadgeClipper(spec.level, spec.shapeVariant),
-                child: badge,
-              ),
+              child: shapedBadge,
             ),
     );
   }
