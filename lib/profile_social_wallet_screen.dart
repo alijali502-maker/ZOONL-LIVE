@@ -108,9 +108,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       } catch (_) {
         // Cosmetic loading must never block the main profile.
       }
-      final followerRows = await db.from('user_follows').select('follower_id,following_id').eq('following_id', uid);
-      final followingRows = await db.from('user_follows').select('follower_id,following_id').eq('follower_id', uid);
-      final friendshipRows = await db.from('friendships').select('user_one,user_two').or('user_one.eq.$uid,user_two.eq.$uid');
+      final followerRows = await db.from('user_follows').select('follower_id').eq('following_id', uid);
+      final followingRows = await db.from('user_follows').select('following_id').eq('follower_id', uid);
       final channelRows = await db.from('manual_topup_payment_channels').select().eq('is_active', true);
       final requestRows = await db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending');
       profileFrameUrl = loadedFrameUrl;
@@ -133,8 +132,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       followers = await _profilesFor(followerRows.map((e) => e['follower_id'].toString()).toList());
       followingIds = followingRows.map((e) => e['following_id'].toString()).toSet();
       following = await _profilesFor(followingIds.toList());
-      final friendIds = friendshipRows.map((e) =>
-        e['user_one'] == uid ? e['user_two'].toString() : e['user_one'].toString()).toList();
+      final followerIds = followerRows.map((e) => e['follower_id'].toString()).toSet();
+      final friendIds = followerIds.intersection(followingIds).toList();
       friends = await _profilesFor(friendIds);
     } catch (e) {
       error = e.toString();
