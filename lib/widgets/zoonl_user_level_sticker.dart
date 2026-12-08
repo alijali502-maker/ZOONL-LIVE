@@ -148,11 +148,55 @@ class ZoonlUserLevelCard extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(10, 26, 10, 12),
           decoration: BoxDecoration(
             gradient: LinearGradient(colors: colors, stops: spec.level == 100 ? const [0, .34, .68, 1] : null),
+            // Level 100 alone receives a polished metallic-glass highlight.
+            // Its original Supabase palette and PNG emblem remain untouched.
+            foregroundDecoration: spec.level == 100
+                ? BoxDecoration(
+                    borderRadius: radius,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      stops: [0.0, 0.18, 0.42, 0.72, 1.0],
+                      colors: [
+                        Color(0x66FFFFFF),
+                        Color(0x12FFFFFF),
+                        Color(0x00FFFFFF),
+                        Color(0x18FFD7F0),
+                        Color(0x28FFFFFF),
+                      ],
+                    ),
+                  )
+                : null,
             borderRadius: radius,
-            border: Border.all(color: spec.rimColor, width: 2),
-            boxShadow: const [
-              BoxShadow(color: Color(0x730F141B), offset: Offset(0, 6)),
-              BoxShadow(color: Color(0x730F141B), blurRadius: 16, offset: Offset(0, 10)),
+            border: Border.all(
+              color: spec.level == 100
+                  ? const Color(0xFFFFE7C2)
+                  : spec.rimColor,
+              width: spec.level == 100 ? 2.6 : 2,
+            ),
+            boxShadow: [
+              const BoxShadow(color: Color(0x730F141B), offset: Offset(0, 6)),
+              const BoxShadow(color: Color(0x730F141B), blurRadius: 16, offset: Offset(0, 10)),
+              if (spec.level == 100) ...[
+                BoxShadow(
+                  color: spec.c2.withOpacity(0.72),
+                  blurRadius: 22,
+                  spreadRadius: 2,
+                  offset: const Offset(0, 0),
+                ),
+                BoxShadow(
+                  color: spec.c3.withOpacity(0.58),
+                  blurRadius: 30,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 5),
+                ),
+                const BoxShadow(
+                  color: Color(0x66FFD6A0),
+                  blurRadius: 10,
+                  spreadRadius: 1,
+                  offset: Offset(0, -2),
+                ),
+              ],
             ],
           ),
           child: Column(
