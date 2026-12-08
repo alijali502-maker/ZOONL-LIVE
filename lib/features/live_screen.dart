@@ -1936,11 +1936,12 @@ class _LiveScreenState extends State<LiveScreen> {
             child: Text('LIVE CHAT MODERATION',
               style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900)),
           ),
-          ListTile(
-            leading: const Icon(Icons.timer, color: ZoonlTheme.champagne),
-            title: const Text('Mute for 1 hour'),
-            onTap: () => Navigator.pop(sheetContext, 60),
-          ),
+          if (_roomModeratorRole != 'ADMIN')
+            ListTile(
+              leading: const Icon(Icons.timer, color: ZoonlTheme.champagne),
+              title: const Text('Mute for 1 hour'),
+              onTap: () => Navigator.pop(sheetContext, 60),
+            ),
           ListTile(
             leading: const Icon(Icons.volume_off, color: Color(0xFFFF8292)),
             title: const Text('Mute until Live ends'),

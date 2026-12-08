@@ -4,6 +4,7 @@ import 'core/backend.dart';
 import 'features/live_screen.dart';
 import 'role_portals_screen.dart';
 import 'settings_center_screen.dart';
+import 'user_search_screen.dart';
 
 class FeatureHubScreen extends StatefulWidget {
   const FeatureHubScreen({super.key});
@@ -269,6 +270,22 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                         letterSpacing: 1.1,
                       ),
                     ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const UserSearchScreen()),
+                    ),
+                    icon: const Icon(Icons.search_rounded, size: 19),
+                    label: const Text('Search'),
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFF7650B5), visualDensity: VisualDensity.compact),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen()),
+                    ),
+                    icon: const Icon(Icons.settings_rounded, size: 19),
+                    label: const Text('Settings'),
+                    style: TextButton.styleFrom(foregroundColor: const Color(0xFF7650B5), visualDensity: VisualDensity.compact),
                   ),
                   IconButton(
                     tooltip: 'Refresh live users',

@@ -4,10 +4,10 @@ import 'auth_service.dart';
 import 'core/backend.dart';
 import 'profile_edit_screen.dart';
 
-const Color _cream = Color(0xFF07111E);
-const Color _panel = Color(0xFF172234);
+const Color _cream = Color(0xFFF5F2FA);
+const Color _panel = Color(0xFFFFFFFF);
 const Color _accent = Color(0xFF8B5CF6);
-const Color _muted = Color(0xFFAAB5BE);
+const Color _muted = Color(0xFF687386);
 
 class SettingsCenterScreen extends StatefulWidget {
   const SettingsCenterScreen({super.key});
@@ -125,7 +125,7 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
       builder: (ctx) => SafeArea(child: SizedBox(
         height: MediaQuery.of(ctx).size.height * .55,
         child: Column(children: [
-          const Padding(padding: EdgeInsets.all(16), child: Text('Blocked users', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold))),
+          const Padding(padding: EdgeInsets.all(16), child: Text('Blocked users', style: TextStyle(color: Color(0xFF30264A), fontSize: 18, fontWeight: FontWeight.bold))),
           Expanded(child: blocked.isEmpty
             ? const Center(child: Text('No blocked users.', style: TextStyle(color: _muted)))
             : ListView.builder(itemCount: blocked.length, itemBuilder: (_, i) {
@@ -133,7 +133,7 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
                 final avatar = (person['avatar_url'] ?? '').toString();
                 return ListTile(
                   leading: CircleAvatar(backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null, child: avatar.startsWith('http') ? null : const Icon(Icons.person)),
-                  title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white)),
+                  title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Color(0xFF30264A))),
                   subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: _muted)),
                   trailing: TextButton(onPressed: () { Navigator.pop(ctx); _unblock(person); }, child: const Text('Unblock')),
                 );
@@ -182,7 +182,7 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
 
   Widget _section(String title, List<Widget> children) => Container(
     margin: const EdgeInsets.only(bottom: 14), padding: const EdgeInsets.fromLTRB(14, 13, 14, 6),
-    decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF2B3D53))),
+    decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFE5DDF0))),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(padding: const EdgeInsets.only(left: 4, bottom: 5), child: Text(title.toUpperCase(), style: const TextStyle(color: Color(0xFFBFA8F2), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1))),
       ...children,
@@ -191,7 +191,7 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
 
   Widget _tile(IconData icon, String title, String subtitle, VoidCallback action) => ListTile(
     contentPadding: EdgeInsets.zero, leading: Icon(icon, color: _accent),
-    title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+    title: Text(title, style: const TextStyle(color: Color(0xFF30264A), fontWeight: FontWeight.w600)),
     subtitle: Text(subtitle, style: const TextStyle(color: _muted, fontSize: 12)),
     trailing: const Icon(Icons.chevron_right, color: _muted), onTap: action,
   );
@@ -201,17 +201,17 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
     final user = db.auth.currentUser;
     return Scaffold(
       backgroundColor: _cream,
-      appBar: AppBar(title: const Text('Settings & Security'), backgroundColor: const Color(0xFF101A2C)),
+      appBar: AppBar(title: const Text('Settings & Security'), backgroundColor: const Color(0xFFF0EAF8), foregroundColor: const Color(0xFF30264A), elevation: 0),
       body: loading ? const Center(child: CircularProgressIndicator()) : error != null
-        ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(error!, style: const TextStyle(color: Colors.white))))
+        ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(error!, style: const TextStyle(color: Color(0xFF30264A)))))
         : ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 28), children: [
           Container(
             padding: const EdgeInsets.all(16), margin: const EdgeInsets.only(bottom: 14),
-            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF253D68), Color(0xFF30234F)]), borderRadius: BorderRadius.circular(18)),
+            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFE7DDF8), Color(0xFFDDF3F4)]), borderRadius: BorderRadius.circular(18)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('ZOONL LIVE ACCOUNT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const Text('ZOONL LIVE ACCOUNT', style: TextStyle(color: Color(0xFF30264A), fontWeight: FontWeight.w900, letterSpacing: 1)),
               const SizedBox(height: 5),
-              Text(user?.email ?? user?.phone ?? 'Signed-in account', style: const TextStyle(color: Colors.white70)),
+              Text(user?.email ?? user?.phone ?? 'Signed-in account', style: const TextStyle(color: Color(0xFF687386))),
             ]),
           ),
           _section('Account', [
@@ -221,7 +221,7 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
             for (final identity in identities)
               ListTile(
                 contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: _accent),
-                title: Text((identity.provider ?? 'Sign-in provider').toUpperCase(), style: const TextStyle(color: Colors.white)),
+                title: Text((identity.provider ?? 'Sign-in provider').toUpperCase(), style: const TextStyle(color: Color(0xFF30264A))),
                 subtitle: Text('Connected sign-in identity', style: const TextStyle(color: _muted, fontSize: 12)),
                 trailing: TextButton(onPressed: identities.length < 2 ? null : () => _unlink(identity), child: const Text('Unlink')),
               ),
@@ -239,8 +239,8 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
               const SizedBox(height: 7),
               DropdownButtonFormField<String>(
                 value: messageMode,
-                dropdownColor: _panel,
-                decoration: const InputDecoration(filled: true, fillColor: Color(0xFF202E43), border: OutlineInputBorder()),
+                dropdownColor: Colors.white,
+                decoration: const InputDecoration(filled: true, fillColor: Color(0xFFF5F1FA), border: OutlineInputBorder()),
                 items: const [
                   DropdownMenuItem(value: 'friends_only', child: Text('Friends only')),
                   DropdownMenuItem(value: 'everyone', child: Text('Everyone')),
