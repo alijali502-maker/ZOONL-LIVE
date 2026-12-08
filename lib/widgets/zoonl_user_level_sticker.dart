@@ -24,12 +24,12 @@ class ZoonlUserLevelSticker extends StatelessWidget {
     final c1 = _color('c1_hex', '#0369A1');
     final c2 = _color('c2_hex', '#0F766E');
     final c3 = _color('c3_hex', '#BAE6FD');
-    final rim = _color('rim_hex', '#FBBF24');
+    final rim = _color('rim_hex', '#075985');
     final title = (row['tier_name'] ?? 'User Level').toString();
     final file = (row['badge_file'] ?? '').toString();
     final imageUrl = file.isEmpty
         ? ''
-        : Supabase.instance.client.storage.from('zoonl-live-cosmetics').getPublicUrl(file);
+        : Supabase.instance.client.storage.from('level-badges').getPublicUrl('user/$file');
     final emblemSize = compact ? 19.0 : 25.0;
     return Tooltip(
       message: 'USER LEVEL $level • $title',
