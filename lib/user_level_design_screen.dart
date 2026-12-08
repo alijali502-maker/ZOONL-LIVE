@@ -166,7 +166,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
             Text('LEVEL ' + _level.toString(), style: TextStyle(color: accent, fontSize: 24, fontWeight: FontWeight.w900)),
             Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
-            Text('Total EXP: ' + _fmt(_exp), style: const TextStyle(color: _muted, fontSize: 10)),
+            Text('Total Coins: ' + _fmt(_exp), style: const TextStyle(color: _muted, fontSize: 10)),
           ])),
         ]),
         const SizedBox(height: 10),
@@ -184,7 +184,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
                 boxShadow: [BoxShadow(color: accent.withValues(alpha: .8), blurRadius: 8)]))))),
         const SizedBox(height: 8),
         Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(_level == 100 ? 'Highest level reached' : _fmt(_remaining) + ' EXP remaining',
+          Text(_level == 100 ? 'Highest level reached' : _fmt(_remaining) + ' Coins remaining',
             style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
           Text(_level == 100 ? '100 / 100' : 'Level ' + (_level + 1).toString(),
             style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w900)),
@@ -231,7 +231,6 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     final selected = level == _selectedChatLevel;
     final unlocked = level <= _level;
     final finale = level == 100;
-    final expValue = _fmt(_value(row, 'coins_required'));
     final coinValue = _fmt(_value(row, 'coins_required'));
     return Container(
       padding: const EdgeInsets.all(9),
@@ -265,9 +264,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
             style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
           Row(children: [
-            Expanded(child: _metricPill(icon: Icons.bolt_rounded, label: 'EXP', value: expValue, color: const Color(0xFFFFC36B))),
-            const SizedBox(width: 5),
-            Expanded(child: _metricPill(icon: Icons.monetization_on_rounded, label: 'COINS', value: coinValue, color: const Color(0xFFFFE08A))),
+            Expanded(child: _metricPill(icon: Icons.monetization_on_rounded, label: 'COINS REQUIRED', value: coinValue, color: const Color(0xFFFFE08A))),
           ]),
           const SizedBox(height: 5),
           Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 5),
@@ -397,8 +394,7 @@ Widget _liveRoomShowcase() {
               const Icon(Icons.cloud_off_rounded, color: Colors.orangeAccent, size: 34),
               const SizedBox(height: 10),
               Text(_error!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white)),
-              const SizedBox(height: 12),
-              FilledButton(onPressed: _load, child: const Text('Retry')),
+              const SizedBox(height: 12),              FilledButton(onPressed: _load, child: const Text('Retry')),
             ])))
         : RefreshIndicator(color: _gold, onRefresh: _load,
             child: ListView(
@@ -422,7 +418,7 @@ Widget _liveRoomShowcase() {
                           style: const TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w600)),
                       ],
                     )),
-                    Text(_level == 100 ? 'MAX' : _fmt(_remaining) + ' EXP',
+                    Text(_level == 100 ? 'MAX' : _fmt(_remaining) + ' Coins',
                       style: TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w800)),
                   ]),
                 ),
