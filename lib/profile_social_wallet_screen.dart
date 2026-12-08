@@ -397,10 +397,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 image: NetworkImage(profileBackground),
                 fit: BoxFit.cover,
                 alignment: Alignment.center,
-                colorFilter: ColorFilter.mode(
-                  Colors.black.withOpacity(.46),
-                  BlendMode.darken,
-                ),
               )
             : null,
         borderRadius: BorderRadius.circular(26),
