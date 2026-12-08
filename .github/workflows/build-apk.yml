@@ -12,6 +12,7 @@ on:
       - main
       - fix/email-auth-onboarding-20261206
       - fix/level-badges-design-20261208
+      - fix/profile-level-sticker-integrated-3d-20261208
 
 permissions:
   contents: read
