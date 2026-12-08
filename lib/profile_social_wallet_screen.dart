@@ -54,13 +54,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     setState(() { loading = true; error = null; });
     try {
       final profileRow = await db.from('profiles').select().eq('id', uid).maybeSingle();
-      int? authoritativeWealthLevel;
-      try {
-        final levelValue = await db.rpc('zoonl_my_level');
-        if (levelValue is num) authoritativeWealthLevel = levelValue.toInt();
-      } catch (_) {
-        // Fall back to the synchronized profiles.wealth_level value if RPC is unavailable.
-      }
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
       final talentRow = await db.from('talent_levels').select('level,tier,required_exp,required_coins').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
@@ -119,7 +112,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final requestRows = await db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending');
       profileFrameUrl = loadedFrameUrl;
       profile = Map<String, dynamic>.from(profileRow ?? {});
-      if (authoritativeWealthLevel != null) profile['wealth_level'] = authoritativeWealthLevel;
       final uploadedBackground = (profile['profile_background_url'] ?? '').toString();
       if (uploadedBackground.isEmpty && equippedBackgroundUrl.startsWith('http')) {
         profile['profile_background_url'] = equippedBackgroundUrl;
@@ -457,7 +449,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 },
                 child: _levelSticker(
                 label: 'USER LEVEL',
-                level: profile['user_level'] ?? profile['wealth_level'] ?? 1,
+                level: profile['user_level'] ?? 1,
                 colors: const [Color(0xFF8A72B5), Color(0xFFB9A4D2), Color(0xFFE8DDF3)],
                 rim: const Color(0xFFB9A4D2),
                 marker: Icons.workspace_premium_rounded,
