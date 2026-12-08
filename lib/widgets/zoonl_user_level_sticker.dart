@@ -129,9 +129,30 @@ class ZoonlUserLevelSticker extends StatelessWidget {
       message: 'Level $level • ${spec.tierName}',
       child: spec.level <= 15
           ? badge
-          : ClipPath(
-              clipper: _SmallLevelBadgeClipper(spec.level, spec.shapeVariant),
-              child: badge,
+          : Container(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(8),
+                boxShadow: [
+                  BoxShadow(
+                    color: spec.level == 100
+                        ? spec.c2.withOpacity(0.78)
+                        : spec.rimColor.withOpacity(0.28),
+                    blurRadius: spec.level == 100 ? 18 : 5,
+                    spreadRadius: spec.level == 100 ? 2 : 0,
+                  ),
+                  if (spec.level == 100)
+                    BoxShadow(
+                      color: spec.c3.withOpacity(0.65),
+                      blurRadius: 25,
+                      spreadRadius: 1,
+                      offset: const Offset(0, 3),
+                    ),
+                ],
+              ),
+              child: ClipPath(
+                clipper: _SmallLevelBadgeClipper(spec.level, spec.shapeVariant),
+                child: badge,
+              ),
             ),
     );
   }
