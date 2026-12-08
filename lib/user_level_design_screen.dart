@@ -195,92 +195,34 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
 
 
   Widget _chatPreview(Map<String, dynamic> row) {
-    final accent = _hex(row['rim_hex'], _gold);
-    final colors = _levelColors(row, accent);
-    final theme = (row['chat_label'] ?? 'ZOONL LIVE').toString();
+    final spec = UserLevelSpec.fromRow(row, Backend.client.supabaseUrl);
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: accent.withValues(alpha: .55))),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('LIVE CHAT BADGE PREVIEW', style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
-        const SizedBox(height: 10),
-        Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(gradient: LinearGradient(colors: colors),
-            borderRadius: const BorderRadius.only(topLeft: Radius.circular(13), topRight: Radius.circular(13), bottomRight: Radius.circular(13)),
-            border: Border.all(color: accent), boxShadow: [BoxShadow(color: accent.withValues(alpha: .3), blurRadius: 13)]),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            _emblem(row, _level, size: 34),
-            const SizedBox(width: 6),
-            Text('LV.' + _level.toString(), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
-            const SizedBox(width: 8),
-            Flexible(child: Text(theme, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
-          ])),
-        const SizedBox(height: 8),
-        const Text('Welcome to my live room!', style: TextStyle(color: Colors.white, fontSize: 12)),
-      ]),
+      decoration: BoxDecoration(
+        color: _panel,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: spec.rimColor.withValues(alpha: .55)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('LIVE CHAT BUBBLE PREVIEW',
+              style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const SizedBox(height: 10),
+          LiveRoomChatBubble(
+            spec: spec,
+            username: 'ZOONL LIVE',
+            message: 'Welcome to my live room!',
+          ),
+        ],
+      ),
     );
   }
 
-    Widget _card(Map<String, dynamic> row) {
-    final level = (row['level'] as num?)?.toInt() ?? 1;
-    final accent = _hex(row['rim_hex'], _gold);
-    final colors = _levelColors(row, accent);
-    final current = level == _level;
-    final selected = level == _selectedChatLevel;
-    final unlocked = level <= _level;
-    final finale = level == 100;
-    final coinValue = _fmt(_value(row, 'coins_required'));
-    return Container(
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-          colors: colors.map((c) => c.withValues(alpha: .96)).toList()),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: finale || selected ? _gold : accent.withValues(alpha: .9), width: finale || selected ? 2 : 1.2),
-        boxShadow: [
-          BoxShadow(color: (finale ? _gold : accent).withValues(alpha: selected || finale ? .38 : .22), blurRadius: selected || finale ? 15 : 9, offset: const Offset(0, 5)),
-        ],
-      ),
-      child: Stack(children: [
-        if (finale) Positioned(right: -3, top: -5, child: Icon(Icons.auto_awesome_rounded, color: _gold.withValues(alpha: .35), size: 58)),
-        Column(mainAxisSize: MainAxisSize.min, children: [
-          Row(children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(gradient: LinearGradient(colors: colors), borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: accent.withValues(alpha: .85)),
-                boxShadow: [BoxShadow(color: accent.withValues(alpha: .25), blurRadius: 7, offset: const Offset(0, 2))]),
-              child: Text('LEVEL $level', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .5))),
-            const Spacer(),
-            Icon(current ? Icons.verified_rounded : unlocked ? Icons.lock_open_rounded : Icons.lock_rounded,
-              color: current ? const Color(0xFF14966C) : unlocked ? accent : const Color(0xFF9A9290), size: 17),
-          ]),
-          const SizedBox(height: 3),
-          _emblem(row, level, size: 58),
-          const SizedBox(height: 3),
-          Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
-          Row(children: [
-            Expanded(child: _metricPill(icon: Icons.monetization_on_rounded, label: 'COINS REQUIRED', value: coinValue, color: const Color(0xFFFFE08A))),
-          ]),
-          const SizedBox(height: 5),
-          Container(width: double.infinity, padding: const EdgeInsets.symmetric(vertical: 5),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: current ? const [Color(0xFF15966B), Color(0xFF0E7556)]
-                : unlocked ? [accent.withValues(alpha: .16), accent.withValues(alpha: .08)] : const [Color(0xFFEDE9E8), Color(0xFFE2DDDC)]),
-              borderRadius: BorderRadius.circular(9), border: Border.all(color: current ? const Color(0xFF70E2B7) : accent.withValues(alpha: .24))),
-            child: Text(current ? 'CURRENT LEVEL' : unlocked ? 'UNLOCKED' : 'LOCKED', textAlign: TextAlign.center,
-              style: TextStyle(color: current ? Colors.white : unlocked ? accent : const Color(0xFF817977), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .7))),
-          if (finale) ...[
-            const SizedBox(height: 6),
-            const Text('SUPREME COSMIC FINALE', style: TextStyle(color: Color(0xFF9A5A08), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1)),
-          ],
-        ]),
-      ]),
-    );
+  Widget _card(Map<String, dynamic> row) {
+    final spec = UserLevelSpec.fromRow(row, Backend.client.supabaseUrl);
+    return ZoonlUserLevelCard(spec: spec);
   }
 
   Widget _metricPill({required IconData icon, required String label, required String value, required Color color}) {
