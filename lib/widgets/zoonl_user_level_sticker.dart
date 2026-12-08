@@ -11,6 +11,7 @@ class UserLevelSpec {
   final Color c3;
   final Color rimColor;
   final String badgeUrl;
+  final String shapeVariant;
 
   const UserLevelSpec({
     required this.level,
@@ -21,6 +22,7 @@ class UserLevelSpec {
     required this.c3,
     required this.rimColor,
     required this.badgeUrl,
+    required this.shapeVariant,
   });
 
   static Color _hex(String? hex) {
@@ -47,6 +49,7 @@ class UserLevelSpec {
       c3: _hex(row['c3_hex']?.toString()),
       rimColor: _hex(row['rim_hex']?.toString()),
       badgeUrl: badgeUrl,
+      shapeVariant: (row['shape_variant'] ?? 'blade').toString().toLowerCase(),
     );
   }
 }
@@ -131,7 +134,7 @@ class ZoonlUserLevelCard extends StatelessWidget {
     final radius = _cardRadiusForLevel(spec.level);
     final isHigh = spec.level >= 51;
     final colors = spec.level == 100
-        ? [const Color(0xFF0F141B), const Color(0xFF7C3AED), const Color(0xFF1D4ED8)]
+        ? [spec.c1, spec.c2, spec.c3, const Color(0xFF9D174D)]
         : isHigh
             ? [const Color(0xFF0F141B), spec.c3, spec.c1]
             : [spec.c1, spec.c2, spec.c3];
@@ -139,10 +142,12 @@ class ZoonlUserLevelCard extends StatelessWidget {
     return Stack(
       clipBehavior: Clip.none,
       children: [
-        Container(
+        ClipPath(
+          clipper: _LevelCardClipper(spec.level, spec.shapeVariant),
+          child: Container(
           padding: const EdgeInsets.fromLTRB(10, 26, 10, 12),
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: colors),
+            gradient: LinearGradient(colors: colors, stops: spec.level == 100 ? const [0, .34, .68, 1] : null),
             borderRadius: radius,
             border: Border.all(color: spec.rimColor, width: 2),
             boxShadow: const [
@@ -189,6 +194,7 @@ class ZoonlUserLevelCard extends StatelessWidget {
               ]),
             ],
           ),
+          ),
         ),
         Positioned(
           top: -14,
@@ -221,31 +227,31 @@ class ZoonlUserLevelCard extends StatelessWidget {
   }
 }
 
-BorderRadius _cardRadiusForLevel(int level) {
-  if (level <= 15) return BorderRadius.circular(14);
-  if (level <= 25 || level == 100) {
-    return const BorderRadius.only(
-      topLeft: Radius.circular(20),
-      bottomRight: Radius.circular(20),
-      topRight: Radius.circular(4),
-      bottomLeft: Radius.circular(4),
-    );
+BorderRadius _cardRadiusForLevel(int level) => BorderRadius.circular(level <= 15 ? 14 : 10);
+
+class _LevelCardClipper extends CustomClipper<Path> {
+  final int level;
+  final String variant;
+  const _LevelCardClipper(this.level, this.variant);
+  @override
+  Path getClip(Size size) {
+    final w = size.width, h = size.height;
+    if (level <= 15) return Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, w, h), const Radius.circular(14)));
+    final n = level % 5;
+    final p = Path();
+    switch (variant) {
+      case 'shield': p.moveTo(8,0); p.lineTo(w-8,0); p.lineTo(w,10); p.lineTo(w,h*.76); p.lineTo(w*.5,h); p.lineTo(0,h*.76); p.lineTo(0,10); p.close(); break;
+      case 'halberd': p.moveTo(0,0); p.lineTo(w*.82,0); p.lineTo(w,h*.12); p.lineTo(w*.90,h*.5); p.lineTo(w,h*.88); p.lineTo(w*.82,h); p.lineTo(0,h); p.lineTo(w*.08,h*.5); p.close(); break;
+      case 'wings': p.moveTo(0,0); p.lineTo(w*.22,h*.08); p.lineTo(w*.5,0); p.lineTo(w*.78,h*.08); p.lineTo(w,0); p.lineTo(w*.94,h*.5); p.lineTo(w,h); p.lineTo(w*.5,h*.90); p.lineTo(0,h); p.lineTo(w*.06,h*.5); p.close(); break;
+      case 'scepter': p.moveTo(w*.12,0); p.lineTo(w*.88,0); p.lineTo(w,h*.16); p.lineTo(w*.88,h); p.lineTo(w*.12,h); p.lineTo(0,h*.84); p.close(); break;
+      case 'eagle': p.moveTo(0,h*.12); p.lineTo(w*.5,0); p.lineTo(w,h*.12); p.lineTo(w*.92,h*.82); p.lineTo(w*.5,h); p.lineTo(w*.08,h*.82); p.close(); break;
+      case 'dragon': final cut = n.isEven ? 13.0 : 8.0; p.moveTo(cut,0); p.lineTo(w-cut,0); p.lineTo(w,cut); p.lineTo(w,h-cut); p.lineTo(w-cut,h); p.lineTo(cut,h); p.lineTo(0,h-cut); p.lineTo(0,cut); p.close(); break;
+      case 'phoenix': p.moveTo(0,h*.12); p.lineTo(w*.22,h*.18); p.lineTo(w*.36,0); p.lineTo(w*.5,h*.12); p.lineTo(w*.64,0); p.lineTo(w*.78,h*.18); p.lineTo(w,h*.12); p.lineTo(w*.92,h*.88); p.lineTo(w*.5,h); p.lineTo(w*.08,h*.88); p.close(); break;
+      default: final inset = 6.0 + n*1.5; p.moveTo(0,0); p.lineTo(w-inset,0); p.lineTo(w,h*.16); p.lineTo(w-inset,h*.32); p.lineTo(w,h*.5); p.lineTo(w-inset,h*.68); p.lineTo(w,h*.84); p.lineTo(w-inset,h); p.lineTo(0,h); p.lineTo(inset,h*.5); p.close();
+    }
+    return p;
   }
-  switch (((level - 26) ~/ 2) % 5) {
-    case 0:
-      return const BorderRadius.only(topLeft: Radius.circular(20), bottomRight: Radius.circular(20));
-    case 1:
-      return const BorderRadius.only(topRight: Radius.circular(20), bottomLeft: Radius.circular(20));
-    case 2:
-      return const BorderRadius.vertical(top: Radius.circular(20), bottom: Radius.circular(4));
-    case 3:
-      return const BorderRadius.only(
-        topLeft: Radius.circular(4), topRight: Radius.circular(20),
-        bottomLeft: Radius.circular(20), bottomRight: Radius.circular(4),
-      );
-    default:
-      return const BorderRadius.vertical(top: Radius.circular(4), bottom: Radius.circular(20));
-  }
+  @override bool shouldReclip(covariant _LevelCardClipper old) => old.level != level || old.variant != variant;
 }
 
 /// Exact Live Broadcast Room Chat Bubble from the supplied integration code.
