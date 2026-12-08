@@ -73,13 +73,15 @@ class ZoonlUserLevelSticker extends StatelessWidget {
     final spec = UserLevelSpec.fromRow(row);
     final emblemSize = compact ? 18.0 : 22.0;
     final isFinalLevel = spec.level == 100;
+    // Level 100 uses three clearly separated jewel colors, including true red.
     final badgeColors = isFinalLevel
         ? const [
-            Color(0xFF1D4ED8),
-            Color(0xFF7C3AED),
-            Color(0xFFBE185D),
+            Color(0xFF2563EB),
+            Color(0xFF9333EA),
+            Color(0xFFEF4444),
           ]
         : [spec.c2, spec.c3, spec.c1];
+    final smallShape = _smallBadgeShapeForLevel(spec.level);
     final badge = Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
@@ -94,7 +96,7 @@ class ZoonlUserLevelSticker extends StatelessWidget {
         ),
         borderRadius: BorderRadius.circular(7),
         border: Border.all(
-          color: isFinalLevel ? const Color(0xFFFFD6F5) : spec.rimColor,
+          color: isFinalLevel ? const Color(0xFFFFD0D0) : spec.rimColor,
           width: isFinalLevel ? 2.2 : (compact ? 1.2 : 2),
         ),
         boxShadow: [
@@ -144,7 +146,7 @@ class ZoonlUserLevelSticker extends StatelessWidget {
                   shadows: isFinalLevel
                       ? const [
                           Shadow(color: Color(0xCCFFFFFF), blurRadius: 5),
-                          Shadow(color: Color(0xFF1D4ED8), blurRadius: 8),
+                          Shadow(color: Color(0xFFEF4444), blurRadius: 9),
                         ]
                       : null,
                 ),
@@ -165,7 +167,7 @@ class ZoonlUserLevelSticker extends StatelessWidget {
                         Color(0x66FFFFFF),
                         Color(0x12FFFFFF),
                         Color(0x00FFFFFF),
-                        Color(0x38FFB8E8),
+                        Color(0x66FF7777),
                       ],
                     ),
                   ),
@@ -178,7 +180,7 @@ class ZoonlUserLevelSticker extends StatelessWidget {
     final shapedBadge = spec.level <= 15
         ? badge
         : ClipPath(
-            clipper: _SmallLevelBadgeClipper(spec.level, spec.shapeVariant),
+            clipper: _SmallLevelBadgeClipper(spec.level, smallShape),
             child: badge,
           );
     return Tooltip(
@@ -351,6 +353,27 @@ BorderRadius _cardRadiusForLevel(int level) {
 }
 
 
+/// Compact profile badge progression. Level-history cards do not use this mapping.
+String _smallBadgeShapeForLevel(int level) {
+  if (level <= 15) return 'original';
+  if (level <= 20) return 'royal_blades';
+  if (level <= 25) return 'shield';
+  if (level <= 30) return 'aegis';
+  if (level <= 35) return 'emerald_crest';
+  if (level <= 40) return 'wing_shield';
+  if (level <= 45) return 'halberd';
+  if (level <= 50) return 'ruby_halberd';
+  if (level <= 55) return 'wings';
+  if (level <= 60) return 'seraph';
+  if (level <= 65) return 'scepter';
+  if (level <= 70) return 'royal_scepter';
+  if (level <= 75) return 'eagle';
+  if (level <= 80) return 'imperial_eagle';
+  if (level <= 85) return 'dragon';
+  if (level <= 90) return 'dragon_crest';
+  return 'phoenix';
+}
+
 /// Shape treatment belongs only to the compact/profile level badge.
 /// Level-history cards deliberately retain their original layout.
 class _SmallLevelBadgeClipper extends CustomClipper<Path> {
@@ -364,6 +387,51 @@ class _SmallLevelBadgeClipper extends CustomClipper<Path> {
     final h = size.height;
     final p = Path();
     switch (variant) {
+      case 'royal_blades':
+        p.moveTo(0, h * .18); p.lineTo(w * .18, 0); p.lineTo(w * .42, h * .22);
+        p.lineTo(w * .5, 0); p.lineTo(w * .58, h * .22); p.lineTo(w * .82, 0);
+        p.lineTo(w, h * .18); p.lineTo(w * .88, h); p.lineTo(w * .12, h); p.close();
+        break;
+      case 'aegis':
+        p.moveTo(w * .5, 0); p.lineTo(w, h * .2); p.lineTo(w * .88, h * .76);
+        p.lineTo(w * .5, h); p.lineTo(w * .12, h * .76); p.lineTo(0, h * .2); p.close();
+        break;
+      case 'emerald_crest':
+        p.moveTo(0, h * .12); p.lineTo(w * .28, h * .12); p.lineTo(w * .5, 0);
+        p.lineTo(w * .72, h * .12); p.lineTo(w, h * .12); p.lineTo(w * .9, h * .88);
+        p.lineTo(w * .5, h); p.lineTo(w * .1, h * .88); p.close();
+        break;
+      case 'wing_shield':
+        p.moveTo(0, 0); p.lineTo(w * .28, h * .18); p.lineTo(w * .5, 0);
+        p.lineTo(w * .72, h * .18); p.lineTo(w, 0); p.lineTo(w * .86, h * .72);
+        p.lineTo(w * .5, h); p.lineTo(w * .14, h * .72); p.close();
+        break;
+      case 'ruby_halberd':
+        p.moveTo(0, h * .22); p.lineTo(w * .22, 0); p.lineTo(w * .78, 0);
+        p.lineTo(w, h * .22); p.lineTo(w * .82, h * .5); p.lineTo(w, h * .78);
+        p.lineTo(w * .78, h); p.lineTo(w * .22, h); p.lineTo(0, h * .78);
+        p.lineTo(w * .18, h * .5); p.close();
+        break;
+      case 'seraph':
+        p.moveTo(0, h * .12); p.lineTo(w * .25, h * .28); p.lineTo(w * .5, 0);
+        p.lineTo(w * .75, h * .28); p.lineTo(w, h * .12); p.lineTo(w * .88, h * .82);
+        p.lineTo(w * .5, h); p.lineTo(w * .12, h * .82); p.close();
+        break;
+      case 'royal_scepter':
+        p.moveTo(w * .5, 0); p.lineTo(w, h * .28); p.lineTo(w * .82, h);
+        p.lineTo(w * .18, h); p.lineTo(0, h * .28); p.close();
+        break;
+      case 'imperial_eagle':
+        p.moveTo(0, h * .08); p.lineTo(w * .32, h * .22); p.lineTo(w * .5, 0);
+        p.lineTo(w * .68, h * .22); p.lineTo(w, h * .08); p.lineTo(w * .88, h * .78);
+        p.lineTo(w * .5, h); p.lineTo(w * .12, h * .78); p.close();
+        break;
+      case 'dragon_crest':
+        p.moveTo(0, h * .2); p.lineTo(w * .2, 0); p.lineTo(w * .38, h * .18);
+        p.lineTo(w * .5, 0); p.lineTo(w * .62, h * .18); p.lineTo(w * .8, 0);
+        p.lineTo(w, h * .2); p.lineTo(w * .86, h * .8); p.lineTo(w * .5, h);
+        p.lineTo(w * .14, h * .8); p.close();
+        break;
       case 'shield':
         p.moveTo(5, 0); p.lineTo(w - 5, 0); p.lineTo(w, 5);
         p.lineTo(w, h * .72); p.lineTo(w * .5, h);
