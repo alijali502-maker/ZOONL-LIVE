@@ -89,7 +89,10 @@ class ZoonlUserLevelSticker extends StatelessWidget {
             Color(0xFFEF4444),
           ]
         : [spec.c2, spec.c3, spec.c1];
-    final smallShape = _smallBadgeShapeForLevel(spec.level);
+    // The design page and compact profile badge now share Supabase's
+    // shape_variant as the source of truth. Keep the existing level grouping
+    // as a safe fallback for older or incomplete rows.
+    final smallShape = _smallBadgeShapeForSpec(spec.level, spec.shapeVariant);
     final badge = Container(
       padding: EdgeInsets.symmetric(
         horizontal: compact ? 7 : 10,
@@ -360,6 +363,30 @@ BorderRadius _cardRadiusForLevel(int level) {
   }
 }
 
+
+/// Resolve the compact silhouette from the same Supabase design row used by
+/// UserLevelDesignScreen. The level-based mapping remains a fallback only.
+String _smallBadgeShapeForSpec(int level, String rawVariant) {
+  final variant = rawVariant.trim().toLowerCase().replaceAll('-', '_').replaceAll(' ', '_');
+  if (variant.isEmpty || variant == 'original') return _smallBadgeShapeForLevel(level);
+  if (variant.contains('phoenix')) return 'phoenix';
+  if (variant.contains('dragon_crest') || variant.contains('dragoncrest')) return 'dragon_crest';
+  if (variant.contains('dragon')) return 'dragon';
+  if (variant.contains('imperial_eagle') || variant.contains('imperialeagle')) return 'imperial_eagle';
+  if (variant.contains('eagle')) return 'eagle';
+  if (variant.contains('royal_scepter') || variant.contains('royalscepter')) return 'royal_scepter';
+  if (variant.contains('scepter') || variant.contains('specter')) return 'scepter';
+  if (variant.contains('seraph')) return 'seraph';
+  if (variant.contains('wing_shield') || variant.contains('wingshield')) return 'wing_shield';
+  if (variant.contains('wing')) return 'wings';
+  if (variant.contains('ruby_halberd') || variant.contains('rubyhalberd')) return 'ruby_halberd';
+  if (variant.contains('halberd')) return 'halberd';
+  if (variant.contains('emerald') || variant.contains('crest')) return 'emerald_crest';
+  if (variant.contains('aegis')) return 'aegis';
+  if (variant.contains('shield')) return 'shield';
+  if (variant.contains('blade') || variant.contains('sword')) return 'royal_blades';
+  return _smallBadgeShapeForLevel(level);
+}
 
 /// Compact profile badge progression. Level-history cards do not use this mapping.
 String _smallBadgeShapeForLevel(int level) {
