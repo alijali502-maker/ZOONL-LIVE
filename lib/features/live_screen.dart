@@ -2248,7 +2248,6 @@ class _LiveScreenState extends State<LiveScreen> {
                     item['userLevelSpec'] is Map
                         ? Map<String, dynamic>.from(item['userLevelSpec'] as Map)
                         : <String, dynamic>{'level': level},
-                    _supabase.supabaseUrl,
                   ),
                   username: name,
                   message: (item['message'] ?? '').toString(),
