@@ -1,293 +1,262 @@
 import 'package:flutter/material.dart';
-
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'auth_service.dart';
 import 'core/backend.dart';
 import 'profile_edit_screen.dart';
 
-const Color _cream = Color(0xFFFFFBF7);
-const Color _panel = Color(0xFFFFFFFF);
-const Color _lavender = Color(0xFFECE3F5);
-const Color _pink = Color(0xFFF4DCE7);
-const Color _champagne = Color(0xFFE8D4AE);
-const Color _text = Color(0xFF51465A);
-const Color _muted = Color(0xFF8A8191);
-const Color _border = Color(0xFFE8DDEB);
+const Color _cream = Color(0xFF07111E);
+const Color _panel = Color(0xFF172234);
+const Color _accent = Color(0xFF8B5CF6);
+const Color _muted = Color(0xFFAAB5BE);
 
-class SettingsCenterScreen extends StatelessWidget {
+class SettingsCenterScreen extends StatefulWidget {
   const SettingsCenterScreen({super.key});
+  @override
+  State<SettingsCenterScreen> createState() => _SettingsCenterScreenState();
+}
 
+class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
+  final db = Supabase.instance.client;
+  bool loading = true;
+  String messageMode = 'friends_only';
+  List<UserIdentity> identities = [];
+  List<Map<String, dynamic>> blocked = [];
+  String? error;
+  String get uid => db.auth.currentUser?.id ?? '';
 
-  void _showDetails(BuildContext context, String title, String detail) {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _panel,
-        title: Text(title, style: const TextStyle(color: _champagne)),
-        content: Text(detail, style: const TextStyle(color: _muted, height: 1.5)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('CLOSE'),
-          ),
-        ],
-      ),
-    );
-  }
+  @override
+  void initState() { super.initState(); _load(); }
 
-  Future<void> _openProfile(BuildContext context) async {
-    await Navigator.of(context).push<bool>(
-      MaterialPageRoute<bool>(
-        builder: (_) => const ProfileEditScreen(),
-      ),
-    );
-  }
-
-  Future<void> _logout(BuildContext context) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: _panel,
-        title: const Text('Log out?'),
-        content: const Text('You will need to sign in again to use ZOONL LIVE.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('CANCEL'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('LOG OUT'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed != true) return;
+  Future<void> _load() async {
     try {
-      await Backend.logout();
-    } catch (error) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Logout failed: $error')),
-      );
+      final user = db.auth.currentUser;
+      final prefs = await db.from('messaging_preferences').select('allow_messages_from').eq('user_id', uid).maybeSingle();
+      if (prefs == null) {
+        await db.from('messaging_preferences').upsert({'user_id': uid, 'allow_messages_from': 'friends_only'});
+      }
+      final blockRows = await db.from('user_blocks').select('blocked_id').eq('blocker_id', uid);
+      final ids = List<Map<String, dynamic>>.from(blockRows).map((r) => r['blocked_id'].toString()).toList();
+      List<Map<String, dynamic>> people = [];
+      if (ids.isNotEmpty) {
+        final rows = await db.from('user_public_profiles').select('user_id,zoonl_id,username,display_name,avatar_url').inFilter('user_id', ids);
+        people = List<Map<String, dynamic>>.from(rows);
+      }
+      if (!mounted) return;
+      setState(() {
+        identities = user?.identities ?? <UserIdentity>[];
+        messageMode = (prefs?['allow_messages_from'] ?? 'friends_only').toString();
+        blocked = people;
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); loading = false; });
     }
   }
 
-  Widget _section(
-    BuildContext context,
-    String title,
-    List<_SettingItem> items,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 5),
-      decoration: BoxDecoration(
-        color: _panel,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 3, bottom: 5),
-            child: Text(
-              title.toUpperCase(),
-              style: const TextStyle(
-                color: _text,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.1,
-              ),
-            ),
-          ),
-          for (int i = 0; i < items.length; i++) ...[
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(items[i].icon, color: _champagne),
-              title: Text(
-                items[i].title,
-                style: const TextStyle(
-                  color: Color(0xFFF4F1E9),
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                items[i].subtitle,
-                style: const TextStyle(color: _muted, fontSize: 12),
-              ),
-              trailing: const Icon(Icons.chevron_right, color: _muted),
-              onTap: items[i].onTap,
-            ),
-            if (i != items.length - 1)
-              const Divider(height: 1, color: _border),
-          ],
-        ],
-      ),
+  void _notice(String text) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Future<void> _link(OAuthProvider provider) async {
+    try {
+      await AuthService.linkIdentity(provider, redirectTo: 'zoonllive://login-callback');
+      _notice('Continue with the provider to finish linking your account.');
+    } catch (e) { _notice('Account linking failed: $e'); }
+  }
+
+  Future<void> _unlink(UserIdentity identity) async {
+    if (identities.length < 2) { _notice('Keep at least one sign-in method linked.'); return; }
+    final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Unlink account?'),
+      content: Text('Remove the ' + (identity.provider ?? 'selected') + ' sign-in method from this account?'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Unlink')),
+      ],
+    ));
+    if (yes != true) return;
+    try { await AuthService.unlinkIdentity(identity); await _load(); _notice('Sign-in method unlinked.'); }
+    catch (e) { _notice('Could not unlink account: $e'); }
+  }
+
+  Future<void> _changePassword() async {
+    final controller = TextEditingController();
+    final value = await showDialog<String>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Change password'),
+      content: TextField(controller: controller, obscureText: true, decoration: const InputDecoration(labelText: 'New password (8+ characters)')),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, controller.text), child: const Text('Save')),
+      ],
+    ));
+    if (value == null) { controller.dispose(); return; }
+    try {
+      if (value.length < 8) throw ArgumentError('Use at least 8 characters.');
+      await db.auth.updateUser(UserAttributes(password: value));
+      _notice('Password updated.');
+    } catch (e) { _notice('Password update failed: $e'); }
+    finally { controller.dispose(); }
+  }
+
+  Future<void> _setMessageMode(String value) async {
+    setState(() => messageMode = value);
+    try {
+      await db.from('messaging_preferences').upsert({'user_id': uid, 'allow_messages_from': value});
+      _notice('Message privacy saved.');
+    } catch (e) {
+      _notice('Could not save message privacy: $e');
+      await _load();
+    }
+  }
+
+  Future<void> _unblock(Map<String, dynamic> person) async {
+    try {
+      await db.from('user_blocks').delete().eq('blocker_id', uid).eq('blocked_id', person['user_id']);
+      await _load();
+      _notice('User unblocked.');
+    } catch (e) { _notice('Could not unblock user: $e'); }
+  }
+
+  Future<void> _showBlockedUsers() async {
+    await _load();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context, backgroundColor: _panel, isScrollControlled: true,
+      builder: (ctx) => SafeArea(child: SizedBox(
+        height: MediaQuery.of(ctx).size.height * .55,
+        child: Column(children: [
+          const Padding(padding: EdgeInsets.all(16), child: Text('Blocked users', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold))),
+          Expanded(child: blocked.isEmpty
+            ? const Center(child: Text('No blocked users.', style: TextStyle(color: _muted)))
+            : ListView.builder(itemCount: blocked.length, itemBuilder: (_, i) {
+                final person = blocked[i];
+                final avatar = (person['avatar_url'] ?? '').toString();
+                return ListTile(
+                  leading: CircleAvatar(backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null, child: avatar.startsWith('http') ? null : const Icon(Icons.person)),
+                  title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white)),
+                  subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: _muted)),
+                  trailing: TextButton(onPressed: () { Navigator.pop(ctx); _unblock(person); }, child: const Text('Unblock')),
+                );
+              })),
+        ]),
+      )),
     );
   }
+
+  Future<void> _reportProblem() async {
+    final subject = TextEditingController();
+    final detail = TextEditingController();
+    final result = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Report a problem'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: subject, decoration: const InputDecoration(labelText: 'Subject')),
+        TextField(controller: detail, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'Details')),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit')),
+      ],
+    ));
+    if (result != true) { subject.dispose(); detail.dispose(); return; }
+    try {
+      if (subject.text.trim().isEmpty || detail.text.trim().isEmpty) throw ArgumentError('Enter a subject and details.');
+      await db.from('user_reports').insert({'reporter_id': uid, 'report_type': 'support', 'description': subject.text.trim() + '\n' + detail.text.trim()});
+      _notice('Report submitted.');
+    } catch (e) { _notice('Could not submit report: $e'); }
+    finally { subject.dispose(); detail.dispose(); }
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Log out?'),
+      content: const Text('You will need to sign in again to use ZOONL LIVE.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Log out')),
+      ],
+    ));
+    if (confirmed != true) return;
+    try { await Backend.logout(); }
+    catch (e) { _notice('Logout failed: $e'); }
+  }
+
+  Widget _section(String title, List<Widget> children) => Container(
+    margin: const EdgeInsets.only(bottom: 14), padding: const EdgeInsets.fromLTRB(14, 13, 14, 6),
+    decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFF2B3D53))),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(padding: const EdgeInsets.only(left: 4, bottom: 5), child: Text(title.toUpperCase(), style: const TextStyle(color: Color(0xFFBFA8F2), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.1))),
+      ...children,
+    ]),
+  );
+
+  Widget _tile(IconData icon, String title, String subtitle, VoidCallback action) => ListTile(
+    contentPadding: EdgeInsets.zero, leading: Icon(icon, color: _accent),
+    title: Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600)),
+    subtitle: Text(subtitle, style: const TextStyle(color: _muted, fontSize: 12)),
+    trailing: const Icon(Icons.chevron_right, color: _muted), onTap: action,
+  );
 
   @override
   Widget build(BuildContext context) {
+    final user = db.auth.currentUser;
     return Scaffold(
       backgroundColor: _cream,
-      appBar: AppBar(
-        title: const Text('Settings Center'),
-      ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-        children: [
+      appBar: AppBar(title: const Text('Settings & Security'), backgroundColor: const Color(0xFF101A2C)),
+      body: loading ? const Center(child: CircularProgressIndicator()) : error != null
+        ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(error!, style: const TextStyle(color: Colors.white))))
+        : ListView(padding: const EdgeInsets.fromLTRB(16, 14, 16, 28), children: [
           Container(
-            padding: const EdgeInsets.all(18),
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [_lavender, _pink],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _champagne.withOpacity(.55)),
-            ),
-            child: const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'ZOONL LIVE',
-                  style: TextStyle(
-                    color: _champagne,
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.4,
-                  ),
-                ),
-                SizedBox(height: 6),
-                Text(
-                  'Account, privacy and application preferences',
-                  style: TextStyle(color: _muted, height: 1.4),
-                ),
-              ],
-            ),
+            padding: const EdgeInsets.all(16), margin: const EdgeInsets.only(bottom: 14),
+            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFF253D68), Color(0xFF30234F)]), borderRadius: BorderRadius.circular(18)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('ZOONL LIVE ACCOUNT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 5),
+              Text(user?.email ?? user?.phone ?? 'Signed-in account', style: const TextStyle(color: Colors.white70)),
+            ]),
           ),
-          _section(context, 'Account', [
-            _SettingItem(
-              Icons.person_outline,
-              'Profile information',
-              'Photo, display name, country and bio',
-              () => _openProfile(context),
-            ),
-            _SettingItem(
-              Icons.link,
-              'Linked accounts',
-              'Review sign-in providers connected to this account',
-              () => _showDetails(
-                context,
-                'Linked accounts',
-                'Your current sign-in session is managed securely by Supabase Authentication. Account linking and unlinking require a verified provider flow and are not changed from this screen.',
+          _section('Account', [
+            _tile(Icons.person_outline, 'Profile information', 'Photo, display name, country and bio', () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const ProfileEditScreen()))),
+            _tile(Icons.link, 'Link Google account', 'Connect another supported sign-in method', () => _link(OAuthProvider.google)),
+            _tile(Icons.facebook, 'Link Facebook account', 'Connect Facebook sign-in', () => _link(OAuthProvider.facebook)),
+            for (final identity in identities)
+              ListTile(
+                contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: _accent),
+                title: Text((identity.provider ?? 'Sign-in provider').toUpperCase(), style: const TextStyle(color: Colors.white)),
+                subtitle: Text('Connected sign-in identity', style: const TextStyle(color: _muted, fontSize: 12)),
+                trailing: TextButton(onPressed: identities.length < 2 ? null : () => _unlink(identity), child: const Text('Unlink')),
               ),
-            ),
-            _SettingItem(
-              Icons.lock_outline,
-              'Password and security',
-              'Sign-in protection and account access',
-              () => _showDetails(
-                context,
-                'Password and security',
-                'Use the Forgot Password option on the sign-in screen to request a secure password reset. This screen does not change your password or security credentials.',
-              ),
-            ),
           ]),
-          _section(context, 'Privacy and safety', [
-            _SettingItem(
-              Icons.people_outline,
-              'Friends and followers',
-              'Friend list visibility and social connections',
-              () => _showDetails(
-                context,
-                'Friends and followers',
-                'Friend-list visibility is currently shown in your profile settings. Persistent privacy controls will be connected to the verified account settings service before they are presented as saved.',
-              ),
-            ),
-            _SettingItem(
-              Icons.block_outlined,
-              'Blocked users',
-              'Review accounts you have blocked',
-              () => _showDetails(
-                context,
-                'Blocked users',
-                'The blocked-user management screen requires the account safety records to be connected. No blocked-user data is fabricated here.',
-              ),
-            ),
-            _SettingItem(
-              Icons.report_gmailerrorred_outlined,
-              'Report a problem',
-              'Safety, abuse and technical support',
-              () => _showDetails(
-                context,
-                'Report a problem',
-                'The support submission workflow will be connected to the official ZOONL support service.',
-              ),
-            ),
+          _section('Security', [
+            _tile(Icons.password, 'Change password', 'Update the password for this account', _changePassword),
+            _tile(Icons.refresh, 'Refresh secure session', 'Refresh the current Supabase sign-in session', () async {
+              try { await AuthService.refreshSession(); _notice('Session refreshed.'); }
+              catch (e) { _notice('Session refresh failed: $e'); }
+            }),
           ]),
-          _section(context, 'Application preferences', [
-            _SettingItem(
-              Icons.palette_outlined,
-              'Appearance',
-              'Cream White with Lavender, Pink and Champagne accents',
-              () => _showDetails(
-                context,
-                'Appearance',
-                'The selected ZOONL LIVE design uses a cream-white background with light lavender, pink and champagne accents.',
+          _section('Privacy & safety', [
+            Padding(padding: const EdgeInsets.fromLTRB(4, 8, 4, 12), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Who can message me?', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 7),
+              DropdownButtonFormField<String>(
+                value: messageMode,
+                dropdownColor: _panel,
+                decoration: const InputDecoration(filled: true, fillColor: Color(0xFF202E43), border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'friends_only', child: Text('Friends only')),
+                  DropdownMenuItem(value: 'everyone', child: Text('Everyone')),
+                ],
+                onChanged: (v) { if (v != null) _setMessageMode(v); },
               ),
-            ),
-            _SettingItem(
-              Icons.notifications_none,
-              'Notifications',
-              'Live, messages, gifts and account alerts',
-              () => _showDetails(
-                context,
-                'Notifications',
-                'Notification preferences will be saved when the push-notification settings service is connected.',
-              ),
-            ),
-            _SettingItem(
-              Icons.language,
-              'Language',
-              'Application language preferences',
-              () => _showDetails(
-                context,
-                'Language',
-                'Language selection will be connected to the application localization settings.',
-              ),
-            ),
+            ])),
+            _tile(Icons.block, 'Blocked users', 'Review and unblock accounts', _showBlockedUsers),
+            _tile(Icons.flag_outlined, 'Report a problem', 'Send a report to the ZOONL safety team', _reportProblem),
           ]),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
           OutlinedButton.icon(
-            onPressed: () => _logout(context),
-            icon: const Icon(Icons.logout),
-            label: const Text('LOG OUT'),
-            style: OutlinedButton.styleFrom(
-              foregroundColor: _pink,
-              side: const BorderSide(color: _pink),
-            ),
+            onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('LOG OUT'),
+            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF8A9C), side: const BorderSide(color: Color(0xFFFF8A9C)), padding: const EdgeInsets.symmetric(vertical: 14)),
           ),
-          const SizedBox(height: 12),
-          const Center(
-            child: Text(
-              'ZOONL LIVE • Account Settings',
-              style: TextStyle(color: _muted, fontSize: 11),
-            ),
-          ),
-        ],
-      ),
+        ]),
     );
   }
-}
-
-class _SettingItem {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  const _SettingItem(this.icon, this.title, this.subtitle, this.onTap);
 }
