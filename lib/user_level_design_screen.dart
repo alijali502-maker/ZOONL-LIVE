@@ -143,55 +143,9 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
     return ZoonlUserLevelSticker(level: level, row: row, compact: size < 42);
-  }) {
-    final svg = (row['badge_svg'] ?? '').toString().trim();
-
-    // Render the exact level's Supabase badge artwork without a fabricated
-    // plate or a generic icon layered over the user's badge.
-    if (svg.startsWith('<svg') && svg.contains('</svg>')) {
-      final assetUrl = (row['asset_url'] ?? '').toString().trim();
-      return SizedBox(
-        width: size,
-        height: size,
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            Positioned.fill(
-              child: SvgPicture.string(
-                svg,
-                fit: BoxFit.contain,
-                placeholderBuilder: (_) => Center(
-                  child: Text('LV $level',
-                    style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
-                ),
-              ),
-            ),
-            if (assetUrl.startsWith('https://'))
-              Padding(
-                padding: EdgeInsets.all(size * .13),
-                child: Image.network(
-                  assetUrl,
-                  width: size * .74,
-                  height: size * .74,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Center(
-        child: Text('LV $level',
-          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
-      ),
-    );
   }
 
-Widget _hero(Map<String, dynamic> row) {
+  Widget _hero(Map<String, dynamic> row) {
     final accent = _hex(row['rim_hex'], _gold);
     final colors = _levelColors(row, accent);
     return Container(
@@ -397,8 +351,7 @@ Widget _liveRoomShowcase() {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [                      Text(theme, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
+                    children: [                      Text(theme, maxLines: 1, overflow: TextOverflow.ellipsis,                        style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
                       Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
                     ],
