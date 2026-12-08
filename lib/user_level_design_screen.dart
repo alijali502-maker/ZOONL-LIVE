@@ -240,77 +240,36 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
 Widget _liveRoomShowcase() {
-    final row = _row(_selectedChatLevel) ?? _row(_level) ?? <String, dynamic>{'level': _level};
-    final level = (row['level'] as num?)?.toInt() ?? _level;
-    final accent = _hex(row['chat_ribbon_border'] ?? row['rim_hex'], _gold);
-    final colors = _levelColors(row, accent);
-    final theme = (row['chat_ribbon_theme'] ?? 'ZOONL LIVE').toString();
+    final row = _row(_selectedChatLevel) ?? _row(_level);
+    if (row == null) return const SizedBox.shrink();
+    final spec = UserLevelSpec.fromRow(row, Backend.client.supabaseUrl);
     return Container(
+      width: double.infinity,
       padding: const EdgeInsets.all(11),
       decoration: BoxDecoration(
         color: _appBar,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _gold.withValues(alpha: .75)),
+        border: Border.all(color: spec.rimColor.withValues(alpha: .75)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(Icons.live_tv_rounded, color: _gold, size: 17),
-              const SizedBox(width: 6),
-              const Expanded(
-                child: Text(
-                  'LIVE ROOM CHAT PREVIEW',
-                  style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
-                ),
-              ),
-              Text('SELECTED LV. $level', style: TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900)),
-            ],
-          ),
+          Row(children: [
+            Icon(Icons.live_tv_rounded, color: spec.rimColor, size: 17),
+            const SizedBox(width: 6),
+            const Expanded(child: Text(
+              'LIVE ROOM CHAT PREVIEW',
+              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900),
+            )),
+            Text('SELECTED LV. ${spec.level}',
+                style: TextStyle(color: spec.rimColor, fontSize: 8, fontWeight: FontWeight.w900)),
+          ]),
           const SizedBox(height: 8),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: colors,
-              ),
-              borderRadius: BorderRadius.circular(11),
-              border: Border.all(color: accent, width: level == 100 ? 2 : 1),
-              boxShadow: [
-                BoxShadow(color: accent.withValues(alpha: .24), blurRadius: 10, offset: const Offset(0, 3)),
-              ],
-            ),
-            child: Row(
-              children: [
-                _emblem(row, level, size: 34),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [                      Text(theme, maxLines: 1, overflow: TextOverflow.ellipsis,                        style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
-                      Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: .35),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: accent.withValues(alpha: .9)),
-                  ),
-                  child: Text('LV $level', style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
-                ),
-              ],
-            ),
+          LiveRoomChatBubble(
+            spec: spec,
+            username: 'ZOONL LIVE',
+            message: 'Welcome to my live room!',
           ),
-          const SizedBox(height: 5),
-          const Text('Tap any level card below to preview its live chat badge and ribbon.',
-            style: TextStyle(color: Colors.white60, fontSize: 8)),
         ],
       ),
     );
