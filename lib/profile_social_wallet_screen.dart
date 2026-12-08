@@ -2,6 +2,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'profile_edit_screen.dart';
+import 'settings_center_screen.dart';
+import 'social_screens.dart';
 import 'core/zoonl_theme.dart';
 import 'earnings_screen.dart';
 import 'receiver_round_level_screen.dart';
@@ -368,7 +370,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     if (loading) return const Center(child: CircularProgressIndicator());
     if (error != null) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Text(error!, style: const TextStyle(color: Colors.white)), ElevatedButton(onPressed: _load, child: const Text('Retry'))]));
-    final name = (profile['display_name'] ?? publicProfile['username'] ?? 'ZOONL User').toString();
+    final name = (profile['display_name'] ?? publicProfile['display_name'] ?? publicProfile['username'] ?? 'ZOONL User').toString();
     final avatar = (profile['avatar_url'] ?? publicProfile['avatar_url'] ?? '').toString();
     final profileBackground = (profile['profile_background_url'] ?? '').toString();
     final zoonlId = (publicProfile['zoonl_id'] ?? 'Not assigned').toString();
@@ -377,6 +379,25 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     return Container(
       color: ZoonlTheme.background,
       child: RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          const Text('MY PROFILE', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+          Row(children: [
+            IconButton(
+              tooltip: 'Search users by ZOONL ID or username',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UserSearchScreen())),
+              icon: const Icon(Icons.search_rounded, color: Colors.white, size: 27),
+            ),
+            IconButton(
+              tooltip: 'Settings',
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen())),
+              icon: const Icon(Icons.settings_rounded, color: Colors.white, size: 25),
+            ),
+          ]),
+        ],
+      ),
+      const SizedBox(height: 4),
       Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
         color: profileBackground.startsWith('http') ? const Color(0xFF49395F) : null,
         gradient: profileBackground.startsWith('http') ? null : const LinearGradient(
@@ -551,35 +572,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         title: Text(c['label'].toString(), style: const TextStyle(color: ZoonlTheme.textPrimary)),
         subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
         trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne), onTap: () => _topUp(c)))),
-      const SizedBox(height: 12),
-      _section('FRIENDS & FOLLOWERS'),
-      Wrap(spacing: 8, children: tabs.keys.map((t) => ChoiceChip(label: Text(t), selected: selectedList == t,
-        onSelected: (_) => setState(() => selectedList = t))).toList()),
-      ...people.map((p) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
-        leading: CircleAvatar(backgroundImage: (p['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(p['avatar_url']) : null,
-          child: (p['avatar_url'] ?? '').toString().startsWith('http') ? null : const Icon(Icons.person)),
-        title: Text(p['username']?.toString() ?? 'ZOONL User', style: const TextStyle(color: ZoonlTheme.textPrimary)),
-        subtitle: Text('ID: ${p['zoonl_id']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
-        trailing: PopupMenuButton<String>(onSelected: (v) {
-          if (v == 'message') _openChat(p);
-          if (v == 'friend') _friendRequest(p['user_id'].toString());
-          if (v == 'follow') _follow(p, true);
-          if (v == 'unfollow') _follow(p, false);
-        }, itemBuilder: (_) => [
-          PopupMenuItem(value: followingIds.contains(p['user_id'].toString()) ? 'unfollow' : 'follow', child: Text(followingIds.contains(p['user_id'].toString()) ? 'Unfollow' : 'Follow')),
-          const PopupMenuItem(value: 'friend', child: Text('Add friend')),
-          const PopupMenuItem(value: 'message', child: Text('Message')),
-        ])))),
-      if (requests.isNotEmpty) ...[
-        _section('FRIEND REQUESTS'),
-        ...requests.map((r) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
-          title: Text('Request from ${requestSenders.firstWhere((p) => p['user_id'] == r['sender_id'], orElse: () => {'username': 'ZOONL User'})['username']}', style: const TextStyle(color: ZoonlTheme.textPrimary)),
-          subtitle: Text('ZOONL ID: ${requestSenders.firstWhere((p) => p['user_id'] == r['sender_id'], orElse: () => {'zoonl_id': 'Unavailable'})['zoonl_id']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
-          trailing: Wrap(children: [
-            IconButton(onPressed: () => _respondRequest(r, true), icon: const Icon(Icons.check, color: Colors.greenAccent)),
-            IconButton(onPressed: () => _respondRequest(r, false), icon: const Icon(Icons.close, color: Colors.redAccent)),
-          ]))))
-      ],
       const SizedBox(height: 12),
       _section('VIP'),
       FutureBuilder<List<Map<String, dynamic>>>(
