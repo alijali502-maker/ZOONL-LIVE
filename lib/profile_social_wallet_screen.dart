@@ -478,7 +478,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             Padding(padding: const EdgeInsets.only(top: 10), child: Text((profile['bio'] ?? publicProfile['bio']).toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
           const SizedBox(height: 18),
           Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            _stat('Friends', friends.length), _stat('Followers', followers.length), _stat('Following', following.length),
+            _stat('Friends', friends.length, () => _showConnections('Friends', friends)), _stat('Followers', followers.length, () => _showConnections('Followers', followers)), _stat('Following', following.length, () => _showConnections('Following', following)),
           ]),
           const SizedBox(height: 14),
           Wrap(
@@ -776,10 +776,58 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     child: Text('$label  ${level.toString()}', style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 12)),
   );
 
-  Widget _stat(String label, int value) => Column(children: [
-    Text('$value', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-    Text(label, style: const TextStyle(color: Colors.white70)),
-  ]);
+  Widget _stat(String label, int value, VoidCallback onTap) => GestureDetector(
+    onTap: onTap,
+    behavior: HitTestBehavior.opaque,
+    child: Column(children: [
+      Text('$value', style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+      Text(label, style: const TextStyle(color: Colors.white70)),
+    ]),
+  );
+
+  void _showConnections(String title, List<Map<String, dynamic>> people) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF172234),
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .58,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+            ),
+            Expanded(
+              child: people.isEmpty
+                  ? const Center(child: Text('No users in this list yet.', style: TextStyle(color: Colors.white70)))
+                  : ListView.builder(
+                      itemCount: people.length,
+                      itemBuilder: (_, index) {
+                        final person = people[index];
+                        final avatar = (person['avatar_url'] ?? '').toString();
+                        return ListTile(
+                          leading: CircleAvatar(
+                            backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                            child: avatar.startsWith('http') ? null : const Icon(Icons.person),
+                          ),
+                          title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white)),
+                          subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: Colors.white60)),
+                          onTap: () {
+                            Navigator.pop(sheetContext);
+                            Navigator.of(context).push(MaterialPageRoute<void>(
+                              builder: (_) => PublicUserProfileScreen(initialUser: person),
+                            ));
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
   Widget _balanceCard(String label, dynamic value, Color color) => Container(
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
