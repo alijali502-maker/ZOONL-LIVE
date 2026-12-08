@@ -146,27 +146,25 @@ class ZoonlUserLevelCard extends StatelessWidget {
           clipper: _LevelCardClipper(spec.level, spec.shapeVariant),
           child: Container(
           padding: const EdgeInsets.fromLTRB(10, 26, 10, 12),
+          foregroundDecoration: spec.level == 100
+              ? BoxDecoration(
+                  borderRadius: radius,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    stops: [0.0, 0.18, 0.42, 0.72, 1.0],
+                    colors: [
+                      Color(0x66FFFFFF),
+                      Color(0x12FFFFFF),
+                      Color(0x00FFFFFF),
+                      Color(0x18FFD7F0),
+                      Color(0x28FFFFFF),
+                    ],
+                  ),
+                )
+              : null,
           decoration: BoxDecoration(
             gradient: LinearGradient(colors: colors, stops: spec.level == 100 ? const [0, .34, .68, 1] : null),
-            // Level 100 alone receives a polished metallic-glass highlight.
-            // Its original Supabase palette and PNG emblem remain untouched.
-            foregroundDecoration: spec.level == 100
-                ? BoxDecoration(
-                    borderRadius: radius,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      stops: [0.0, 0.18, 0.42, 0.72, 1.0],
-                      colors: [
-                        Color(0x66FFFFFF),
-                        Color(0x12FFFFFF),
-                        Color(0x00FFFFFF),
-                        Color(0x18FFD7F0),
-                        Color(0x28FFFFFF),
-                      ],
-                    ),
-                  )
-                : null,
             borderRadius: radius,
             border: Border.all(
               color: spec.level == 100
