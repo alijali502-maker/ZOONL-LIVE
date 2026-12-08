@@ -12,7 +12,7 @@ class UserLevelDesignScreen extends StatefulWidget {
 }
 
 class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
-  Color get _gold => _hex(_row(_level)?['badge_border'], const Color(0xFFFBBF24));
+  Color get _gold => _hex(_row(_level)?['rim_hex'], const Color(0xFFFBBF24));
   Color get _bg => Color.lerp(_hex(_row(_level)?['glow_primary'], const Color(0xFF101A3A)), Colors.black, .88)!;
   Color get _panel => Color.lerp(_hex(_row(_level)?['glow_core'], const Color(0xFF14265B)), Colors.black, .76)!;
   Color get _appBar => Color.lerp(_hex(_row(_level)?['glow_primary'], const Color(0xFF0C1530)), Colors.black, .80)!;
@@ -271,8 +271,8 @@ Widget _hero(Map<String, dynamic> row) {
 
     Widget _card(Map<String, dynamic> row) {
     final level = (row['level'] as num?)?.toInt() ?? 1;
-    final accent = _hex(row['badge_border'], _gold);
-    final colors = _colors(row['badge_gradient'], accent);
+    final accent = _hex(row['rim_hex'], _gold);
+    final colors = _levelColors(row, accent);
     final current = level == _level;
     final selected = level == _selectedChatLevel;
     final unlocked = level <= _level;
@@ -349,8 +349,8 @@ Widget _hero(Map<String, dynamic> row) {
 Widget _liveRoomShowcase() {
     final row = _row(_selectedChatLevel) ?? _row(_level) ?? <String, dynamic>{'level': _level};
     final level = (row['level'] as num?)?.toInt() ?? _level;
-    final accent = _hex(row['chat_ribbon_border'] ?? row['badge_border'], _gold);
-    final colors = _colors(row['chat_ribbon_bg'] ?? row['badge_gradient'], accent);
+    final accent = _hex(row['chat_ribbon_border'] ?? row['rim_hex'], _gold);
+    final colors = _levelColors(row, accent);
     final theme = (row['chat_ribbon_theme'] ?? 'ZOONL LIVE').toString();
     return Container(
       padding: const EdgeInsets.all(11),
@@ -397,8 +397,7 @@ Widget _liveRoomShowcase() {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(theme, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    children: [                      Text(theme, maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
                       Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
