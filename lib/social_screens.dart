@@ -296,11 +296,36 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   final message = TextEditingController();
   List<Map<String, dynamic>> messages = [];
   bool loading = true, sending = false;
+  dynamic _channel;
   String get uid => db.auth.currentUser?.id ?? '';
+
   @override
-  void initState() { super.initState(); load(); }
+  void initState() {
+    super.initState();
+    load();
+    _channel = db.channel('private_chat_' + uid + '_' + widget.peerId)
+      .onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'private_messages',
+        callback: (payload) {
+          final row = payload.newRecord;
+          final sender = row['sender_id']?.toString() ?? '';
+          final receiver = row['receiver_id']?.toString() ?? '';
+          if ((sender == uid && receiver == widget.peerId) ||
+              (sender == widget.peerId && receiver == uid)) {
+            load();
+          }
+        },
+      ).subscribe();
+  }
+
   @override
-  void dispose() { message.dispose(); super.dispose(); }
+  void dispose() {
+    _channel?.unsubscribe();
+    message.dispose();
+    super.dispose();
+  }
 
   Future<void> load() async {
     final filter = 'and(sender_id.eq.' + uid + ',receiver_id.eq.' + widget.peerId + '),and(sender_id.eq.' + widget.peerId + ',receiver_id.eq.' + uid + ')';
@@ -337,7 +362,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       Expanded(child: loading ? const Center(child: CircularProgressIndicator()) :
         messages.isEmpty ? const Center(child: Text('No messages yet.')) :
         ListView.builder(padding: const EdgeInsets.all(12), itemCount: messages.length, itemBuilder: (context, i) {
-          final row = messages[i], mine = row['sender_id'] == uid;
+          final row = messages[i];
+          final mine = row['sender_id'] == uid;
           return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
             child: Container(
               constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
