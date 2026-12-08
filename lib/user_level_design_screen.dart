@@ -145,45 +145,20 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
-    final colors = _colors(row['badge_gradient'], _hex(row['badge_border'], _gold));
     final accent = _hex(row['badge_border'], _gold);
     final svg = (row['badge_svg'] ?? '').toString().trim();
 
-    // Each wealth_levels row owns its own badge artwork. Render that artwork
-    // directly instead of cropping every level from the same 100-level sheet.
-    if (svg.startsWith('<svg') && svg.contains('</svg>')) {
-      return SizedBox(
-        width: size,
-        height: size,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: colors,
-            ),
-            border: Border.all(color: accent, width: size * .045),
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: .48),
-                blurRadius: size * .28,
-                spreadRadius: size * .025,
-                offset: Offset(0, size * .07),
-              ),
-              BoxShadow(
-                color: Colors.white.withValues(alpha: .20),
-                blurRadius: size * .08,
-                offset: Offset(0, -size * .025),
-              ),
-            ],
-          ),
-          child: Padding(
-            padding: EdgeInsets.all(size * .035),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                SvgPicture.string(
+    // Use the badge artwork stored on this exact level row. Never crop the
+    // shared 1-100 overview image, which made every level look identical.
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(
+        painter: _UserBadgePlatePainter(accent: accent),
+        child: Padding(
+          padding: EdgeInsets.all(size * .13),
+          child: svg.startsWith('<svg') && svg.contains('</svg>')
+              ? SvgPicture.string(
                   svg,
                   fit: BoxFit.contain,
                   placeholderBuilder: (_) => Icon(
@@ -191,75 +166,14 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
                     color: Colors.white,
                     size: size * .48,
                   ),
+                )
+              : Icon(
+                  _icon(row, level),
+                  color: Colors.white,
+                  size: size * .48,
                 ),
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.center,
-                        colors: [
-                          Colors.white.withValues(alpha: .16),
-                          Colors.transparent,
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
         ),
-      );
-    }
-
-    // Compatibility fallback for rows that do not yet contain individual SVG art.
-    final asset = (row['asset_url'] ?? '').toString().trim();
-    final isRemoteAsset = asset.startsWith('https://') || asset.startsWith('http://');
-    if (isRemoteAsset) {
-      final index = (level - 1).clamp(0, 99);
-      final col = index % 10;
-      final rowIndex = index ~/ 10;
-      return SizedBox(
-        width: size,
-        height: size,
-        child: ClipRect(
-          child: Align(
-            widthFactor: .1,
-            heightFactor: .1,
-            alignment: Alignment(-1 + (2 * col / 9), -1 + (2 * rowIndex / 9)),
-            child: Image.network(
-              asset,
-              width: size * 10,
-              height: size * 10,
-              fit: BoxFit.fill,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (_, __, ___) => Container(
-                width: size,
-                height: size,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: colors),
-                  border: Border.all(color: accent, width: size * .055),
-                ),
-                child: Icon(_icon(row, level), color: Colors.white, size: size * .48),
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
-        border: Border.all(color: accent, width: size * .055),
-        boxShadow: [BoxShadow(color: colors.first.withValues(alpha: .45), blurRadius: size * .22, spreadRadius: 1)],
       ),
-      child: Icon(_icon(row, level), color: Colors.white, size: size * .48),
     );
   }
 
