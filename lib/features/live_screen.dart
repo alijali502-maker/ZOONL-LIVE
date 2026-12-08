@@ -343,6 +343,7 @@ class _LiveScreenState extends State<LiveScreen> {
   final Map<String, String> _chatFrameMedia = {};
   final Map<String, String> _chatLevelBadgeImages = {};
   final Map<String, Map<String, dynamic>> _chatLevelSpecs = {};
+  final Set<String> _chatFollowing = <String>{};
   bool _canModerateChat = false;
 
   String? get _myId => _supabase.auth.currentUser?.id;
@@ -1991,6 +1992,7 @@ class _LiveScreenState extends State<LiveScreen> {
         safe(_supabase.from('user_public_profiles')            .select('username').eq('user_id', senderId).maybeSingle()),
         safe(_supabase.from('profiles')
             .select('display_name,avatar_url,talent_level').eq('id', senderId).maybeSingle()),
+        safe(_supabase.from('user_follows').select('id').eq('follower_id', _myId ?? '').eq('following_id', senderId).maybeSingle()),
       ]);
       final rows = results[0] is List ? results[0] as List : const [];
       final badge = rows.isNotEmpty && rows.first is Map          ? (rows.first['badge_code'] ?? 'NONE').toString()
@@ -2006,6 +2008,7 @@ class _LiveScreenState extends State<LiveScreen> {
       final levelSpec = levelSpecRaw is Map ? Map<String, dynamic>.from(levelSpecRaw) : <String, dynamic>{};
       final publicProfile = results[3] is Map ? results[3] as Map<String, dynamic> : null;
       final privateProfile = results[4] is Map ? results[4] as Map<String, dynamic> : null;
+      final isFollowing = results.length > 5 && results[5] is Map;
       final wealthStyleRaw = await safe(_supabase.from('user_levels')
           .select('c1_hex,c2_hex,c3_hex,rim_hex,tier_name,chat_label,badge_file,chat_ribbon_border,chat_ribbon_shadow,glow_core')
           .eq('level', level)
@@ -2035,6 +2038,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _chatFrameMedia[senderId] = frameMedia;
         _chatLevels[senderId] = level;
         _chatLevelSpecs[senderId] = levelSpec;
+        if (isFollowing) { _chatFollowing.add(senderId); } else { _chatFollowing.remove(senderId); }
         if (username.isNotEmpty) _chatNames[senderId] = username;
         if (avatar.startsWith('http')) _chatAvatars[senderId] = avatar;
         for (final item in _messages) {
@@ -2109,7 +2113,23 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
+  Future<void> _followFromLiveChat(String senderId) async {
+    final myId = _myId;
+    if (myId == null || senderId.isEmpty || senderId == myId || _chatFollowing.contains(senderId)) return;
+    try {
+      await _supabase.from('user_follows').insert({
+        'follower_id': myId,
+        'following_id': senderId,
+      });
+      if (mounted) setState(() => _chatFollowing.add(senderId));
+      _showMessage('Followed. You now appear in this user’s Followers list.');
+    } catch (error) {
+      _showMessage('Follow failed: ${_readable(error)}');
+    }
+  }
+
   Widget _buildChatLine(Map<String, dynamic> item) {
+    final senderId = (item['sender_id'] ?? '').toString();
     final tier = item['tier'] ?? 'NONE';
     final badge = tier == 'VIP' || tier == 'SVIP' || tier == 'VVIP'
         ? tier : (item['badge'] ?? 'NONE');
@@ -2240,6 +2260,19 @@ class _LiveScreenState extends State<LiveScreen> {
                       rim: talentRim,
                       marker: _chatTalentShapeIcon(item['talentShape'] ?? 'heart'),
                     ),
+                    if (senderId.isNotEmpty && senderId != _myId)
+                      IconButton(
+                        tooltip: _chatFollowing.contains(senderId) ? 'Following' : 'Follow user',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 22, height: 22),
+                        onPressed: _chatFollowing.contains(senderId) ? null : () => _followFromLiveChat(senderId),
+                        icon: Icon(
+                          _chatFollowing.contains(senderId) ? Icons.check_circle : Icons.add_circle,
+                          color: _chatFollowing.contains(senderId) ? Colors.white54 : const Color(0xFFFF405D),
+                          size: 18,
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 1),
