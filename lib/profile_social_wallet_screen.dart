@@ -57,6 +57,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     try {
       final profileRow = await db.from('profiles').select().eq('id', uid).maybeSingle();
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
+      final activeLiveRoom = await db.from('live_rooms').select('id').eq('owner_id', uid).eq('is_live', true).limit(1).maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
       final talentRow = await db.from('talent_levels').select('level,tier,required_exp,required_coins').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
       List<Map<String, dynamic>> loadedUserLevelRows = <Map<String, dynamic>>[];
@@ -119,6 +120,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         profile['profile_background_url'] = equippedBackgroundUrl;
       }
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
+      publicProfile['is_live'] = activeLiveRoom != null;
       wallet = Map<String, dynamic>.from(walletRow ?? {});
       talentLevelData = Map<String, dynamic>.from(talentRow ?? {});
       talentTierData = loadedTalentTier;
@@ -450,6 +452,28 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           const SizedBox(height: 12),
           Text(name, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
           Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
+          Builder(builder: (context) {
+            final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
+            final joined = DateTime.tryParse(profile['created_at']?.toString() ?? '');
+            final online = seen != null && DateTime.now().toUtc().difference(seen.toUtc()).inMinutes < 2;
+            final liveNow = publicProfile['is_live'] == true;
+            String ago(DateTime? value) {
+              if (value == null) return 'Not available';
+              final diff = DateTime.now().toUtc().difference(value.toUtc());
+              if (diff.inDays > 0) return diff.inDays.toString() + 'd ago';
+              if (diff.inHours > 0) return diff.inHours.toString() + 'h ago';
+              if (diff.inMinutes > 0) return diff.inMinutes.toString() + 'm ago';
+              return 'just now';
+            }
+            return Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                (liveNow ? '● LIVE NOW' : (online ? '● ONLINE' : '● OFFLINE • ' + ago(seen))) +
+                    '  •  Joined ' + ago(joined),
+                style: TextStyle(color: liveNow ? Colors.redAccent : (online ? Colors.greenAccent : Colors.white70), fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+            );
+          }),
           if ((profile['bio'] ?? publicProfile['bio'] ?? '').toString().isNotEmpty)
             Padding(padding: const EdgeInsets.only(top: 10), child: Text((profile['bio'] ?? publicProfile['bio']).toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
           const SizedBox(height: 18),
