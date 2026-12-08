@@ -2007,7 +2007,7 @@ class _LiveScreenState extends State<LiveScreen> {
       final publicProfile = results[3] is Map ? results[3] as Map<String, dynamic> : null;
       final privateProfile = results[4] is Map ? results[4] as Map<String, dynamic> : null;
       final wealthStyleRaw = await safe(_supabase.from('user_levels')
-          .select('c1_hex,c2_hex,c3_hex,rim_hex,tier_name,chat_label,badge_file')
+          .select('c1_hex,c2_hex,c3_hex,rim_hex,tier_name,chat_label,badge_file,chat_ribbon_border,chat_ribbon_shadow,glow_core')
           .eq('level', level)
           .maybeSingle());
       final wealthStyle = wealthStyleRaw is Map
@@ -2045,8 +2045,8 @@ class _LiveScreenState extends State<LiveScreen> {
             item['frameMedia'] = frameMedia;
             item['userLevelSpec'] = levelSpec;
             item['wealthRibbonPalette'] = ribbonPalette;
-            item['chatRibbonBorder'] = (wealthStyle['rim_hex'] ?? '').toString();
-            item['chatRibbonShadow'] = '';
+            item['chatRibbonBorder'] = (wealthStyle['chat_ribbon_border'] ?? wealthStyle['rim_hex'] ?? '').toString();
+            item['chatRibbonShadow'] = (wealthStyle['glow_core'] ?? '').toString();
             item['wealthBadgeTitle'] = (wealthStyle['tier_name'] ?? '').toString();
             item['talentLevel'] = '$talentLevel';
             item['talentName'] = (talentDesign['name'] ?? 'Talent').toString();
@@ -2146,15 +2146,12 @@ class _LiveScreenState extends State<LiveScreen> {
     final borderHex = borderMatch?.group(0)?.substring(1);
     final borderValue = borderHex == null ? null : int.tryParse(borderHex, radix: 16);
     final ribbonBorder = borderValue == null ? colors[0] : Color(0xFF000000 | borderValue);
-    final shadowMatch = RegExp(r'rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*([0-9.]+))?\s*\)').firstMatch(item['chatRibbonShadow'] ?? '');
-    final shadowColor = shadowMatch == null
-        ? colors[1].withOpacity(.18)
-        : Color.fromRGBO(
-            int.parse(shadowMatch.group(1)!),
-            int.parse(shadowMatch.group(2)!),
-            int.parse(shadowMatch.group(3)!),
-            double.tryParse(shadowMatch.group(4) ?? '0.2') ?? .2,
-          );
+    final shadowRaw = (item['chatRibbonShadow'] ?? '').toString();
+    final shadowHex = RegExp(r'#[0-9a-fA-F]{6}').firstMatch(shadowRaw)?.group(0);
+    final shadowValue = shadowHex == null ? null : int.tryParse(shadowHex.substring(1), radix: 16);
+    final shadowColor = shadowValue == null
+        ? colors[1].withOpacity(.22)
+        : Color(0xFF000000 | shadowValue).withOpacity(.38);
     final name = item['name'] ?? 'User';
     final initial = name.isEmpty ? 'U' : name.substring(0, 1).toUpperCase();
     final avatar = item['avatar'] ?? '';
