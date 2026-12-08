@@ -29,7 +29,7 @@ class ZoonlUserLevelSticker extends StatelessWidget {
     final file = (row['badge_file'] ?? '').toString();
     final imageUrl = file.isEmpty
         ? ''
-        : Supabase.instance.client.storage.from('level-badges').getPublicUrl('user/$file');
+        : Supabase.instance.client.storage.from('zoonl-live-cosmetics').getPublicUrl(file);
     final emblemSize = compact ? 19.0 : 25.0;
     return Tooltip(
       message: 'USER LEVEL $level • $title',
