@@ -149,6 +149,80 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     } catch (e) { notice('Chat could not be opened: $e'); }
   }
 
+  Future<void> openOfflineGiftPanel() async {
+    try {
+      final raw = await db.from('zoonl_live_gifts')
+          .select('zoonl_gift_code,zoonl_gift_name,coin_price')
+          .eq('project_name', 'ZOONL LIVE')
+          .eq('is_active', true)
+          .order('sort_order');
+      final gifts = List<Map<String, dynamic>>.from(raw);
+      if (gifts.isEmpty) { notice('No active gifts are available.'); return; }
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: const Color(0xFF172234),
+        isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .62,
+            child: Column(children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Send an offline gift', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
+              ),
+              Expanded(child: ListView.builder(
+                itemCount: gifts.length,
+                itemBuilder: (_, i) {
+                  final gift = gifts[i];
+                  return ListTile(
+                    leading: const CircleAvatar(backgroundColor: Color(0xFF34234D), child: Icon(Icons.card_giftcard, color: Color(0xFFFFD978))),
+                    title: Text((gift['zoonl_gift_name'] ?? 'Gift').toString(), style: const TextStyle(color: Colors.white)),
+                    trailing: Text((gift['coin_price'] ?? 0).toString() + ' coins', style: const TextStyle(color: Color(0xFFFFD978), fontWeight: FontWeight.w800)),
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      sendOfflineGift(gift);
+                    },
+                  );
+                },
+              )),
+            ]),
+          ),
+        ),
+      );
+    } catch (e) { notice('Could not load gifts: $e'); }
+  }
+
+  Future<void> sendOfflineGift(Map<String, dynamic> gift) async {
+    final giftName = (gift['zoonl_gift_name'] ?? 'Gift').toString();
+    final price = (gift['coin_price'] ?? 0).toString();
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Confirm gift'),
+        content: Text('Send ' + giftName + ' for ' + price + ' coins?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Send gift')),
+        ],
+      ),
+    );
+    if (yes != true) return;
+    try {
+      final response = await db.rpc('zoonl_send_live_gift', params: {
+        'p_sender_id': uid,
+        'p_receiver_id': target,
+        'p_zoonl_gift_code': gift['zoonl_gift_code'],
+      });
+      final result = response is Map ? Map<String, dynamic>.from(response) : <String, dynamic>{};
+      if (result['success'] == true) {
+        notice('Gift sent successfully.');
+      } else {
+        notice((result['message'] ?? 'Gift could not be sent.').toString());
+      }
+    } catch (e) { notice('Gift could not be sent: $e'); }
+  }
+
   Future<void> blockUser() async {
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Block this user?'),
@@ -281,12 +355,20 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       backgroundColor: const Color(0xFF07111E),
       appBar: AppBar(
         backgroundColor: const Color(0xFF101A2C), title: const Text('ZOONL PROFILE'),
-        actions: [if (!own) PopupMenuButton<String>(
-          onSelected: (v) { if (v == 'block') blockUser(); if (v == 'report') reportUser(); },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'block', child: Text('Block user')),
-            PopupMenuItem(value: 'report', child: Text('Report user')),
-          ])],
+        actions: [
+          if (!own && !live)
+            IconButton(
+              tooltip: 'Send offline gift',
+              onPressed: openOfflineGiftPanel,
+              icon: const Icon(Icons.card_giftcard, color: Color(0xFFFFD978)),
+            ),
+          if (!own) PopupMenuButton<String>(
+            onSelected: (v) { if (v == 'block') blockUser(); if (v == 'report') reportUser(); },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'block', child: Text('Block user')),
+              PopupMenuItem(value: 'report', child: Text('Report user')),
+            ]),
+        ],
       ),
       body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
         onRefresh: load,
@@ -320,8 +402,13 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                 if (user['is_verified'] == true) const Icon(Icons.verified, color: Color(0xFF31C5E8), size: 22),
               ]),
               const SizedBox(height: 10),
-              Text(live ? 'Live now' : (online ? 'Online' : 'Offline ' + elapsed(user['last_seen_at']) + ' ago'),
-                style: TextStyle(color: live ? Colors.redAccent : (online ? Colors.greenAccent : Colors.white70), fontWeight: FontWeight.w700)),
+              GestureDetector(
+                onTap: (!live && !online && !own) ? openOfflineGiftPanel : null,
+                child: Text(live ? '● LIVE NOW' : (online ? '● ONLINE' : '● OFFLINE • ' + elapsed(user['last_seen_at']) + ' ago'),
+                  style: TextStyle(color: live ? Colors.redAccent : (online ? Colors.greenAccent : Colors.white70), fontWeight: FontWeight.w700)),
+              ),
+              if (!live && !own)
+                const Text('Tap offline status to send a gift', style: TextStyle(color: Colors.white38, fontSize: 10)),
               Text('Joined ' + elapsed(user['registered_at']) + ' ago', style: const TextStyle(color: Colors.white54, fontSize: 11)),
               const SizedBox(height: 18),
               Row(children: [count('Friends', user['friend_count'], () => showConnections('Friends')), count('Followers', user['follower_count'], () => showConnections('Followers')), count('Following', user['following_count'], () => showConnections('Following'))]),
