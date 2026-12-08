@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import 'core/backend.dart';
 
@@ -46,7 +45,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       final profile = await Backend.client.from('profiles')
           .select('wealth_exp,wealth_level').eq('id', id).maybeSingle();
       final raw = await Backend.client.from('wealth_levels')
-          .select('level,tier_bracket,tier_name,title,required_exp,required_coins,badge_gradient,badge_border,badge_glow,chat_ribbon_theme,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,asset_url,motif,badge_svg,is_milestone')
+          .select('level,tier_bracket,tier_name,title,required_exp,required_coins,badge_gradient,badge_border,badge_glow,chat_ribbon_theme,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,asset_url,motif,is_milestone')
           .order('level');
       final rows = (raw as List).map((e) => _map(e)).toList();
       final historyRaw = await Backend.client.from('user_level_history')
@@ -145,35 +144,61 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
-    final svg = (row['badge_svg'] ?? '').toString().trim();
-
-    // Render the exact level's Supabase badge artwork without a fabricated
-    // plate or a generic icon layered over the user's badge.
-    if (svg.startsWith('<svg') && svg.contains('</svg>')) {
+    final colors = _colors(row['badge_gradient'], _hex(row['badge_border'], _gold));
+    final accent = _hex(row['badge_border'], _gold);
+    final asset = (row['asset_url'] ?? '').toString().trim();
+    final isRemoteAsset = asset.startsWith('https://') || asset.startsWith('http://');
+    if (isRemoteAsset) {
+      final index = (level - 1).clamp(0, 99);
+      final col = index % 10;
+      final rowIndex = index ~/ 10;
       return SizedBox(
         width: size,
         height: size,
-        child: SvgPicture.string(
-          svg,
-          fit: BoxFit.contain,
-          placeholderBuilder: (_) => SizedBox(
-            width: size,
-            height: size,
-            child: Center(
-              child: Text('LV $level',
-                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+        child: ClipRect(
+          child: Align(
+            widthFactor: .1,
+            heightFactor: .1,
+            alignment: Alignment(-1 + (2 * col / 9), -1 + (2 * rowIndex / 9)),
+            child: ColorFiltered(
+              colorFilter: const ColorFilter.matrix(<double>[
+                1, 0, 0, 0, 0,
+                0, 1, 0, 0, 0,
+                0, 0, 1, 0, 0,
+                -1, -1, -1, 0, 765,
+              ]),
+              child: Image.network(
+                asset,
+                width: size * 10,
+                height: size * 10,
+                fit: BoxFit.fill,
+                filterQuality: FilterQuality.high,
+                errorBuilder: (_, __, ___) => Container(
+                  width: size,
+                  height: size,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: LinearGradient(colors: colors),
+                    border: Border.all(color: accent, width: size * .055),
+                  ),
+                  child: Icon(_icon(row, level), color: Colors.white, size: size * .48),
+                ),
+              ),
             ),
           ),
         ),
       );
     }
-    return SizedBox(
+    return Container(
       width: size,
       height: size,
-      child: Center(
-        child: Text('LV $level',
-          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colors),
+        border: Border.all(color: accent, width: size * .055),
+        boxShadow: [BoxShadow(color: colors.first.withValues(alpha: .45), blurRadius: size * .22, spreadRadius: 1)],
       ),
+      child: Icon(_icon(row, level), color: Colors.white, size: size * .48),
     );
   }
 
@@ -511,15 +536,14 @@ Widget _liveRoomShowcase() {
                     else
                       ..._history.map((item) {
                         final oldLevel = item['previous_level'];
-                        final newLevel = (item['new_level'] as num?)?.toInt() ?? 1;
-                        final historyBadge = _row(newLevel);
+                        final newLevel = item['new_level'] ?? 1;
                         final event = (item['event_type'] ?? 'LEVEL_UP').toString();
                         final date = DateTime.tryParse((item['created_at'] ?? '').toString())?.toLocal();
                         final dateLabel = date == null ? '' : '${date.day.toString().padLeft(2,'0')}/${date.month.toString().padLeft(2,'0')}/${date.year}';
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 5),
                           child: Row(children: [
-                            _emblem(historyBadge ?? {'level': newLevel}, newLevel, size: 34),
+                            const Icon(Icons.history_rounded, color: Color(0xFF8B5CF6), size: 17),
                             const SizedBox(width: 8),
                             Expanded(child: Text(event == 'BASELINE'
                               ? 'Current starting record • Level $newLevel'
@@ -555,4 +579,30 @@ Widget _liveRoomShowcase() {
           ),
     );
   }
+}
+
+class _UserBadgePlatePainter extends CustomPainter {
+  const _UserBadgePlatePainter({required this.accent});
+  final Color accent;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final path = Path()..moveTo(w * .50, h * .025)..lineTo(w * .88, h * .18)
+      ..lineTo(w * .96, h * .55)..lineTo(w * .76, h * .87)..lineTo(w * .50, h * .98)
+      ..lineTo(w * .24, h * .87)..lineTo(w * .04, h * .55)..lineTo(w * .12, h * .18)..close();
+    canvas.drawShadow(path, const Color(0x99000000), 5, true);
+    canvas.drawPath(path, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [Color(0xFFFFFFFF), Color(0xFFFFE8A4), Color(0xFF9A5B17), Color(0xFF3A241A)], stops: [0, .24, .72, 1]).createShader(Offset.zero & size));
+    final inner = Path()..moveTo(w * .50, h * .09)..lineTo(w * .82, h * .22)..lineTo(w * .88, h * .54)
+      ..lineTo(w * .70, h * .81)..lineTo(w * .50, h * .90)..lineTo(w * .30, h * .81)
+      ..lineTo(w * .12, h * .54)..lineTo(w * .18, h * .22)..close();
+    canvas.drawPath(inner, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+      colors: [accent.withValues(alpha: .98), accent.withValues(alpha: .68), const Color(0xFF291A24)]).createShader(Offset.zero & size));
+    canvas.drawPath(inner, Paint()..style = PaintingStyle.stroke..strokeWidth = size.width * .025..color = const Color(0xFFFFF1C2));
+    final shine = Path()..moveTo(w * .16, h * .22)..lineTo(w * .50, h * .09)..lineTo(w * .82, h * .22)
+      ..lineTo(w * .74, h * .30)..lineTo(w * .50, h * .20)..lineTo(w * .25, h * .31)..close();
+    canvas.drawPath(shine, Paint()..color = Colors.white.withValues(alpha: .35));
+  }
+  @override
+  bool shouldRepaint(covariant _UserBadgePlatePainter oldDelegate) => accent != oldDelegate.accent;
 }
