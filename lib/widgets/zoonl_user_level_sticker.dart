@@ -47,9 +47,9 @@ class ZoonlUserLevelSticker extends StatelessWidget {
           SizedBox(
             width: emblemSize, height: emblemSize,
             child: imageUrl.isEmpty
-                ? Icon(Icons.workspace_premium_rounded, color: Colors.white, size: emblemSize - 1)
+                ? SizedBox(width: emblemSize, height: emblemSize)
                 : Image.network(imageUrl, fit: BoxFit.contain, filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => Icon(Icons.workspace_premium_rounded, color: Colors.white, size: emblemSize - 1)),
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           ),
           SizedBox(width: compact ? 3 : 5),
           Flexible(child: Column(
