@@ -345,6 +345,7 @@ class _LiveScreenState extends State<LiveScreen> {
   final Map<String, Map<String, dynamic>> _chatLevelSpecs = {};
   final Set<String> _chatFollowing = <String>{};
   bool _canModerateChat = false;
+  String? _roomModeratorRole;
 
   String? get _myId => _supabase.auth.currentUser?.id;
 
@@ -996,6 +997,7 @@ class _LiveScreenState extends State<LiveScreen> {
       final roomId = row['id'] as String;
       _roomId = roomId;
       _roomOwnerId = myId;
+      unawaited(_loadChatModerationAccess());
       unawaited(_loadHostIdentity(myId));
       final liveLevel = await _supabase.rpc('zoonl_my_level');
       _hostLevel = ((liveLevel as num?)?.toInt() ?? 1).clamp(1, 100);
@@ -1087,6 +1089,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _roomId = roomId;
         _isLive = true;
       });
+      unawaited(_loadChatModerationAccess());
       joined = true;
       // Announce this authenticated viewer using their server-owned equipped entry.
       unawaited(_supabase.rpc('zoonl_emit_room_entry', params: <String, dynamic>{'p_room_id': roomId})
@@ -1908,18 +1911,36 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Future<void> _loadChatModerationAccess() async {
     if (_isHost) {
-      if (mounted) setState(() => _canModerateChat = true);
+      if (mounted) setState(() {
+        _canModerateChat = true;
+        _roomModeratorRole = 'HOST';
+      });
       return;
     }
+    final roomId = _roomId;
+    final myId = _myId;
+    if (roomId == null || myId == null) return;
     try {
       final results = await Future.wait<dynamic>([
         _supabase.rpc('is_zoonl_owner'),
         _supabase.rpc('is_zoonl_admin_allowed',
           params: <String, dynamic>{'p_permission_key': 'moderate_live_chat'}),
+        _supabase.from('room_moderators').select('moderator_role')
+          .eq('room_id', roomId).eq('user_id', myId).maybeSingle(),
       ]);
-      if (mounted) setState(() => _canModerateChat = results[0] == true || results[1] == true);
+      final global = results[0] == true || results[1] == true;
+      final role = results[2] is Map
+          ? (results[2] as Map)['moderator_role']?.toString()
+          : null;
+      if (mounted) setState(() {
+        _canModerateChat = global || role != null;
+        _roomModeratorRole = global ? 'GLOBAL' : role;
+      });
     } catch (_) {
-      if (mounted) setState(() => _canModerateChat = false);
+      if (mounted) setState(() {
+        _canModerateChat = false;
+        _roomModeratorRole = null;
+      });
     }
   }
 
