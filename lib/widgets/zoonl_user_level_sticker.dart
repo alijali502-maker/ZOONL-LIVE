@@ -522,6 +522,35 @@ class _SmallLevelBadgeClipper extends CustomClipper<Path> {
       old.level != level || old.variant != variant;
 }
 
+/// Uses the same five-level compact silhouette in chat previews and live chat.
+Widget _liveChatLevelBadge(UserLevelSpec spec) {
+  final badge = Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(colors: [const Color(0xFF0F141B), spec.c1, spec.c2]),
+      borderRadius: BorderRadius.circular(7),
+      border: Border.all(color: spec.rimColor, width: 1.2),
+      boxShadow: [BoxShadow(color: spec.rimColor.withOpacity(0.28), blurRadius: 5)],
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      if (spec.badgeUrl.isNotEmpty)
+        Image.network(spec.badgeUrl, width: 14, height: 14, fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+      const SizedBox(width: 4),
+      Text('Lv ${spec.level}',
+          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+    ]),
+  );
+  if (spec.level <= 15) return badge;
+  return ClipPath(
+    clipper: _SmallLevelBadgeClipper(
+      spec.level,
+      _smallBadgeShapeForSpec(spec.level, spec.shapeVariant),
+    ),
+    child: badge,
+  );
+}
+
 /// Exact Live Broadcast Room Chat Bubble from the supplied integration code.
 class LiveRoomChatBubble extends StatelessWidget {
   final UserLevelSpec spec;
@@ -549,22 +578,7 @@ class LiveRoomChatBubble extends StatelessWidget {
         border: Border.all(color: spec.rimColor),
       ),
       child: Row(children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [const Color(0xFF0F141B), spec.c1, spec.c2]),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: spec.rimColor),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (spec.badgeUrl.isNotEmpty)
-              Image.network(spec.badgeUrl, width: 14, height: 14, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-            const SizedBox(width: 4),
-            Text('Lv ${spec.level}',
-                style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-          ]),
-        ),
+        _liveChatLevelBadge(spec),
         const SizedBox(width: 8),
         Expanded(
           child: Text('$username: $message',
