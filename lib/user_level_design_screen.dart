@@ -145,34 +145,34 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
-    final accent = _hex(row['badge_border'], _gold);
     final svg = (row['badge_svg'] ?? '').toString().trim();
 
-    // Use the badge artwork stored on this exact level row. Never crop the
-    // shared 1-100 overview image, which made every level look identical.
+    // Render the exact level's Supabase badge artwork without a fabricated
+    // plate or a generic icon layered over the user's badge.
+    if (svg.startsWith('<svg') && svg.contains('</svg>')) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: SvgPicture.string(
+          svg,
+          fit: BoxFit.contain,
+          placeholderBuilder: (_) => SizedBox(
+            width: size,
+            height: size,
+            child: Center(
+              child: Text('LV $level',
+                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+            ),
+          ),
+        ),
+      );
+    }
     return SizedBox(
       width: size,
       height: size,
-      child: CustomPaint(
-        painter: _UserBadgePlatePainter(accent: accent),
-        child: Padding(
-          padding: EdgeInsets.all(size * .13),
-          child: svg.startsWith('<svg') && svg.contains('</svg>')
-              ? SvgPicture.string(
-                  svg,
-                  fit: BoxFit.contain,
-                  placeholderBuilder: (_) => Icon(
-                    _icon(row, level),
-                    color: Colors.white,
-                    size: size * .48,
-                  ),
-                )
-              : Icon(
-                  _icon(row, level),
-                  color: Colors.white,
-                  size: size * .48,
-                ),
-        ),
+      child: Center(
+        child: Text('LV $level',
+          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
       ),
     );
   }
@@ -511,14 +511,15 @@ Widget _liveRoomShowcase() {
                     else
                       ..._history.map((item) {
                         final oldLevel = item['previous_level'];
-                        final newLevel = item['new_level'] ?? 1;
+                        final newLevel = (item['new_level'] as num?)?.toInt() ?? 1;
+                        final historyBadge = _row(newLevel);
                         final event = (item['event_type'] ?? 'LEVEL_UP').toString();
                         final date = DateTime.tryParse((item['created_at'] ?? '').toString())?.toLocal();
                         final dateLabel = date == null ? '' : '${date.day.toString().padLeft(2,'0')}/${date.month.toString().padLeft(2,'0')}/${date.year}';
                         return Padding(
                           padding: const EdgeInsets.symmetric(vertical: 5),
                           child: Row(children: [
-                            const Icon(Icons.history_rounded, color: Color(0xFF8B5CF6), size: 17),
+                            _emblem(historyBadge ?? {'level': newLevel}, newLevel, size: 34),
                             const SizedBox(width: 8),
                             Expanded(child: Text(event == 'BASELINE'
                               ? 'Current starting record • Level $newLevel'
@@ -554,30 +555,4 @@ Widget _liveRoomShowcase() {
           ),
     );
   }
-}
-
-class _UserBadgePlatePainter extends CustomPainter {
-  const _UserBadgePlatePainter({required this.accent});
-  final Color accent;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    final path = Path()..moveTo(w * .50, h * .025)..lineTo(w * .88, h * .18)
-      ..lineTo(w * .96, h * .55)..lineTo(w * .76, h * .87)..lineTo(w * .50, h * .98)
-      ..lineTo(w * .24, h * .87)..lineTo(w * .04, h * .55)..lineTo(w * .12, h * .18)..close();
-    canvas.drawShadow(path, const Color(0x99000000), 5, true);
-    canvas.drawPath(path, Paint()..shader = const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [Color(0xFFFFFFFF), Color(0xFFFFE8A4), Color(0xFF9A5B17), Color(0xFF3A241A)], stops: [0, .24, .72, 1]).createShader(Offset.zero & size));
-    final inner = Path()..moveTo(w * .50, h * .09)..lineTo(w * .82, h * .22)..lineTo(w * .88, h * .54)
-      ..lineTo(w * .70, h * .81)..lineTo(w * .50, h * .90)..lineTo(w * .30, h * .81)
-      ..lineTo(w * .12, h * .54)..lineTo(w * .18, h * .22)..close();
-    canvas.drawPath(inner, Paint()..shader = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-      colors: [accent.withValues(alpha: .98), accent.withValues(alpha: .68), const Color(0xFF291A24)]).createShader(Offset.zero & size));
-    canvas.drawPath(inner, Paint()..style = PaintingStyle.stroke..strokeWidth = size.width * .025..color = const Color(0xFFFFF1C2));
-    final shine = Path()..moveTo(w * .16, h * .22)..lineTo(w * .50, h * .09)..lineTo(w * .82, h * .22)
-      ..lineTo(w * .74, h * .30)..lineTo(w * .50, h * .20)..lineTo(w * .25, h * .31)..close();
-    canvas.drawPath(shine, Paint()..color = Colors.white.withValues(alpha: .35));
-  }
-  @override
-  bool shouldRepaint(covariant _UserBadgePlatePainter oldDelegate) => accent != oldDelegate.accent;
 }
