@@ -310,24 +310,13 @@ class ZoonlUserLevelCard extends StatelessWidget {
           left: 0,
           right: 0,
           child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [spec.c2, spec.c3, spec.c1]),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: spec.rimColor, width: 2),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                if (spec.badgeUrl.isNotEmpty)
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: Image.network(spec.badgeUrl, width: 18, height: 18, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                  ),
-                const SizedBox(width: 6),
-                Text('Lv ${spec.level}',
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-              ]),
+            // Reuse the exact compact badge used by Profile and live chat.
+            // The existing 3D emblem remains 18x18 and keeps its original fit.
+            child: _liveChatLevelBadge(
+              spec,
+              iconSize: 18,
+              iconFit: BoxFit.cover,
+              compact: true,
             ),
           ),
         ),
@@ -523,22 +512,71 @@ class _SmallLevelBadgeClipper extends CustomClipper<Path> {
 }
 
 /// Uses the same five-level compact silhouette in chat previews and live chat.
-Widget _liveChatLevelBadge(UserLevelSpec spec) {
+Widget _liveChatLevelBadge(
+  UserLevelSpec spec, {
+  double iconSize = 14,
+  BoxFit iconFit = BoxFit.contain,
+  bool compact = false,
+}) {
+  final isFinalLevel = spec.level == 100;
+  // Keep each five-level family's existing color identity. The level index
+  // only varies edge intensity subtly, so adjacent levels do not look cloned.
+  final edgeStep = spec.level % 5;
+  final glowBlur = isFinalLevel ? 16.0 : 4.5 + edgeStep * 0.65;
+  final glowAlpha = isFinalLevel ? 0.78 : 0.20 + edgeStep * 0.025;
+  final colors = isFinalLevel
+      ? const [Color(0xFF2563EB), Color(0xFF9333EA), Color(0xFFEF4444)]
+      : [spec.c2, spec.c3, spec.c1];
   final badge = Container(
-    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    padding: EdgeInsets.symmetric(
+      horizontal: compact ? 10 : 8,
+      vertical: compact ? 3 : 3,
+    ),
     decoration: BoxDecoration(
-      gradient: LinearGradient(colors: [const Color(0xFF0F141B), spec.c1, spec.c2]),
+      gradient: LinearGradient(colors: colors),
       borderRadius: BorderRadius.circular(7),
-      border: Border.all(color: spec.rimColor, width: 1.2),
-      boxShadow: [BoxShadow(color: spec.rimColor.withOpacity(0.28), blurRadius: 5)],
+      border: Border.all(
+        color: isFinalLevel ? const Color(0xFFFFD0D0) : spec.rimColor,
+        width: isFinalLevel ? 2.0 : 1.2 + (edgeStep == 0 ? 0.0 : 0.15),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: isFinalLevel
+              ? const Color(0xCC7C3AED)
+              : spec.rimColor.withOpacity(glowAlpha),
+          blurRadius: glowBlur,
+          spreadRadius: isFinalLevel ? 1.2 : edgeStep * 0.12,
+        ),
+        if (isFinalLevel)
+          const BoxShadow(
+            color: Color(0xA6EF4444),
+            blurRadius: 20,
+            spreadRadius: 1,
+          ),
+      ],
     ),
     child: Row(mainAxisSize: MainAxisSize.min, children: [
       if (spec.badgeUrl.isNotEmpty)
-        Image.network(spec.badgeUrl, width: 14, height: 14, fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+        Image.network(
+          spec.badgeUrl,
+          width: iconSize,
+          height: iconSize,
+          fit: iconFit,
+          filterQuality: FilterQuality.high,
+          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+        ),
       const SizedBox(width: 4),
-      Text('Lv ${spec.level}',
-          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+      Text(
+        'Lv ${spec.level}',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: compact ? 12 : 11,
+          fontWeight: FontWeight.w700,
+          shadows: isFinalLevel
+              ? const [Shadow(color: Color(0xDDFFFFFF), blurRadius: 6)]
+              : null,
+        ),
+      ),
     ]),
   );
   if (spec.level <= 15) return badge;
