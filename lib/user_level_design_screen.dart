@@ -195,7 +195,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
 
 
   Widget _chatPreview(Map<String, dynamic> row) {
-    final spec = UserLevelSpec.fromRow(row, Backend.client.supabaseUrl);
+    final spec = UserLevelSpec.fromRow(row);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
@@ -221,7 +221,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
   Widget _card(Map<String, dynamic> row) {
-    final spec = UserLevelSpec.fromRow(row, Backend.client.supabaseUrl);
+    final spec = UserLevelSpec.fromRow(row);
     return ZoonlUserLevelCard(spec: spec);
   }
 
@@ -242,7 +242,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
 Widget _liveRoomShowcase() {
     final row = _row(_selectedChatLevel) ?? _row(_level);
     if (row == null) return const SizedBox.shrink();
-    final spec = UserLevelSpec.fromRow(row, Backend.client.supabaseUrl);
+    final spec = UserLevelSpec.fromRow(row);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(11),
