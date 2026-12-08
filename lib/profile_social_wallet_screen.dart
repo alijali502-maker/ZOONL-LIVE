@@ -7,6 +7,7 @@ import 'earnings_screen.dart';
 import 'receiver_round_level_screen.dart';
 import 'user_level_design_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
   const ProfileSocialWalletScreen({super.key});
@@ -729,35 +730,48 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                     BoxShadow(color: borderColor.withOpacity(.65), blurRadius: 9),
                   ],
                 ),
-                child: ColorFiltered(
-                  colorFilter: const ColorFilter.matrix(<double>[
-                    1, 0, 0, 0, 0,
-                    0, 1, 0, 0, 0,
-                    0, 0, 1, 0, 0,
-                    -1, -1, -1, 0, 765,
-                  ]),
-                  // Select the matching tile from the 100-level Supabase badge sheet.
-                  child: ClipRect(
-                    child: Align(
-                      widthFactor: .1,
-                      heightFactor: .1,
-                      alignment: Alignment(
-                        -1 + (2 * ((levelNumber - 1) % 10) / 9),
-                        -1 + (2 * ((levelNumber - 1) ~/ 10) / 9),
-                      ),
-                      child: Image.network(
-                        _userLevelBadgeUrl(levelNumber),
-                        width: (compact ? 23 : 34) * 10,
-                        height: (compact ? 23 : 34) * 10,
-                        fit: BoxFit.fill,
-                        filterQuality: FilterQuality.high,
-                        errorBuilder: (_, __, ___) => Icon(
-                          Icons.workspace_premium_rounded,
-                          color: Colors.white,
-                          size: compact ? 23 : 34,
+                child: ClipOval(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // Keep the exact Supabase level badge artwork as the base.
+                      if ((row['badge_svg'] ?? '').toString().trim().startsWith('<svg'))
+                        Positioned.fill(
+                          child: SvgPicture.string(
+                            row['badge_svg'].toString(),
+                            fit: BoxFit.contain,
+                            placeholderBuilder: (_) => Icon(
+                              Icons.workspace_premium_rounded,
+                              color: Colors.white,
+                              size: compact ? 23 : 34,
+                            ),
+                          ),
+                        )
+                      else
+                        Image.network(
+                          _userLevelBadgeUrl(levelNumber),
+                          width: compact ? 34 : 50,
+                          height: compact ? 34 : 50,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, __, ___) => Icon(
+                            Icons.workspace_premium_rounded,
+                            color: Colors.white,
+                            size: compact ? 23 : 34,
+                          ),
                         ),
-                      ),
-                    ),
+                      // Add the level's existing 3D artwork inside the badge,
+                      // without replacing its original color, shape, or number.
+                      if ((row['asset_url'] ?? '').toString().startsWith('https://'))
+                        Image.network(
+                          row['asset_url'].toString(),
+                          width: compact ? 25 : 36,
+                          height: compact ? 25 : 36,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
+                    ],
                   ),
                 ),
               ),
