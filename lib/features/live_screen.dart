@@ -332,7 +332,7 @@ class _LiveScreenState extends State<LiveScreen> {
   final TextEditingController _messageController =
       TextEditingController();
 
-  final List<Map<String, String>> _messages = [];
+  final List<Map<String, dynamic>> _messages = [];
   final Set<String> _seenMessageIds = {};
   final Map<String, String> _chatBadges = {};
   final Map<String, int> _chatLevels = {};
@@ -397,8 +397,7 @@ class _LiveScreenState extends State<LiveScreen> {
           _audioThemeUnlocked.add(row['theme_code'].toString());
         }
       });
-    } catch (error) {
-      if (mounted) _showMessage('Audio themes could not load: ${_readable(error)}');
+    } catch (error) {      if (mounted) _showMessage('Audio themes could not load: ${_readable(error)}');
     }  }
 
   Future<void> _chooseAudioTheme(String code) async {
@@ -797,8 +796,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final presets = <String, ({double saturation, double contrast, double brightness, double red, double green, double blue})>{
       'Soft Glow': (saturation: .92, contrast: .96, brightness: 9, red: 3, green: 2, blue: 0),
       'Vivid': (saturation: 1.34, contrast: 1.12, brightness: 1, red: 0, green: 0, blue: 0),
-      'Cinema': (saturation: .86, contrast: 1.20, brightness: -5, red: 3, green: 1, blue: 7),
-      'Warm': (saturation: 1.08, contrast: 1.05, brightness: 3, red: 8, green: 2, blue: -8),      'Sunset': (saturation: 1.18, contrast: 1.10, brightness: 2, red: 12, green: 0, blue: -10),
+      'Cinema': (saturation: .86, contrast: 1.20, brightness: -5, red: 3, green: 1, blue: 7),      'Warm': (saturation: 1.08, contrast: 1.05, brightness: 3, red: 8, green: 2, blue: -8),      'Sunset': (saturation: 1.18, contrast: 1.10, brightness: 2, red: 12, green: 0, blue: -10),
       'Cool': (saturation: 1.04, contrast: 1.06, brightness: 2, red: -5, green: 1, blue: 9),
       'Ice': (saturation: .92, contrast: 1.12, brightness: 7, red: -5, green: 2, blue: 12),
       'Rose': (saturation: 1.12, contrast: 1.04, brightness: 3, red: 9, green: -3, blue: 3),
@@ -1197,8 +1195,7 @@ class _LiveScreenState extends State<LiveScreen> {
           debugPrint('ZOONL_BEAUTY: $reason');
           _showMessage('Beauty processing is not active: $reason');
         }
-      }    }
-  }
+      }    }  }
 
   Future<void> _refreshViewerPreview() async {
     final room = _lk;
@@ -1597,8 +1594,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 value: audioEnabled,
                 onChanged: (value) => setDialogState(() => audioEnabled = value ?? false),
               ),            ],
-          ),
-          actions: [
+          ),          actions: [
             TextButton(
               onPressed: () => Navigator.pop(dialogContext),
               child: const Text('Cancel'),
@@ -1997,8 +1993,7 @@ class _LiveScreenState extends State<LiveScreen> {
             .select('display_name,avatar_url,talent_level').eq('id', senderId).maybeSingle()),
       ]);
       final rows = results[0] is List ? results[0] as List : const [];
-      final badge = rows.isNotEmpty && rows.first is Map
-          ? (rows.first['badge_code'] ?? 'NONE').toString()
+      final badge = rows.isNotEmpty && rows.first is Map          ? (rows.first['badge_code'] ?? 'NONE').toString()
           : 'NONE';
       final styleRows = results[1] is List ? results[1] as List : const [];
       final style = styleRows.isNotEmpty && styleRows.first is Map
@@ -2114,7 +2109,7 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
-  Widget _buildChatLine(Map<String, String> item) {
+  Widget _buildChatLine(Map<String, dynamic> item) {
     final tier = item['tier'] ?? 'NONE';
     final badge = tier == 'VIP' || tier == 'SVIP' || tier == 'VVIP'
         ? tier : (item['badge'] ?? 'NONE');
@@ -2397,8 +2392,7 @@ class _LiveScreenState extends State<LiveScreen> {
         await _supabase.rpc(
           'room_leave_guest_seat',
           params: <String, dynamic>{'p_seat_id': seatId},
-        );
-      } catch (_) {}
+        );      } catch (_) {}
     }
     _isGuest = false;
     _guestSeatId = null;
@@ -2797,8 +2791,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   tween: Tween(begin: .72, end: 1),
                   duration: const Duration(milliseconds: 520),
                   curve: Curves.easeOutBack,
-                  builder: (context, scale, child) => Transform.scale(
-                    scale: scale,
+                  builder: (context, scale, child) => Transform.scale(                    scale: scale,
                     child: child,
                   ),
                   child: _LiveGiftMedia(url: media, size: mediaSize),
@@ -3197,7 +3190,6 @@ class _LiveScreenState extends State<LiveScreen> {
     final preview = _previewCamera;
     _previewCamera = null;
     if (preview != null) unawaited(preview.dispose());
-
     _titleController.dispose();
     _messageController.dispose();
     super.dispose();
@@ -3597,8 +3589,7 @@ class _LiveScreenState extends State<LiveScreen> {
                       filled: true,
                       fillColor: const Color(0x44000000),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0x66FFFFFF))),
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0x44FFFFFF))),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0x66FFFFFF))),                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0x44FFFFFF))),
                     ),
                   ),
                   SwitchListTile(
