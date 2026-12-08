@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'widgets/zoonl_user_level_sticker.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import 'core/backend.dart';
@@ -44,9 +45,9 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       final id = Backend.currentUserId;
       if (id == null) throw StateError('Login required.');
       final profile = await Backend.client.from('profiles')
-          .select('wealth_exp,wealth_level').eq('id', id).maybeSingle();
-      final raw = await Backend.client.from('wealth_levels')
-          .select('level,tier_bracket,tier_name,title,required_exp,required_coins,badge_gradient,badge_border,badge_glow,chat_ribbon_theme,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,asset_url,motif,badge_svg,is_milestone')
+          .select('user_coins,user_level').eq('id', id).maybeSingle();
+      final raw = await Backend.client.from('user_levels')
+          .select('level,tier_name,coins_required,c1_hex,c2_hex,c3_hex,rim_hex,shape_variant,badge_file,chat_label')
           .order('level');
       final rows = (raw as List).map((e) => _map(e)).toList();
       final historyRaw = await Backend.client.from('user_level_history')
@@ -59,8 +60,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       if (rows.length != 100) throw StateError('Supabase returned ' + rows.length.toString() + ' of 100 levels.');
       if (!mounted) return;
       setState(() {
-        _exp = (profile?['wealth_exp'] as num?)?.toInt() ?? 0;
-        _level = ((profile?['wealth_level'] as num?)?.toInt() ?? 1)
+        _exp = (profile?['user_coins'] as num?)?.toInt() ?? 0;
+        _level = ((profile?['user_level'] as num?)?.toInt() ?? 1)
             .clamp(1, 100).toInt();
         _selectedChatLevel = _level;
         _levels = rows;
@@ -90,12 +91,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     catch (_) { return fallback; }
   }
 
-  List<Color> _colors(dynamic raw, Color fallback) {
-    final matches = RegExp(r'#[0-9a-fA-F]{6}').allMatches(raw?.toString() ?? '');
-    final found = matches.map((m) => _hex(m.group(0), fallback)).toList();
-    if (found.isEmpty) return [fallback, fallback.withValues(alpha: .7)];
-    if (found.length == 1) return [found.first, found.first.withValues(alpha: .7)];
-    return [found.first, found[found.length ~/ 2], found.last];
+  List<Color> _levelColors(Map<String, dynamic> row, Color fallback) {
+    return ['c1_hex','c2_hex','c3_hex'].map((key) => _hex(row[key], fallback)).toList();
   }
 
   String _prettyTier(dynamic value) {
@@ -109,7 +106,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   String _title(Map<String, dynamic> row) {
     final tier = _prettyTier(row['tier_name']);
     if (tier.isNotEmpty) return tier;
-    final frame = (row['frame_name'] ?? '').toString().trim();
+    final frame = (row['shape_variant'] ?? '').toString().trim();
     if (frame.isNotEmpty) return frame;
     return (row['title'] ?? 'ZOONL Level').toString();
   }
@@ -124,8 +121,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
     return b.toString();
   }
 
-  int get _nextExp => _level >= 100 ? _value(_row(100), 'required_exp') : _value(_row(_level + 1), 'required_exp');
-  int get _startExp => _level <= 1 ? 0 : _value(_row(_level), 'required_exp');
+  int get _nextExp => _level >= 100 ? _value(_row(100), 'coins_required') : _value(_row(_level + 1), 'coins_required');
+  int get _startExp => _level <= 1 ? 0 : _value(_row(_level), 'coins_required');
   int get _remaining => (_nextExp - _exp).clamp(0, 1 << 62).toInt();
   double get _progress {
     if (_level >= 100) return 1;
@@ -135,7 +132,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
   IconData _icon(Map<String, dynamic> row, int level) {
-    final hint = ((row['frame_name'] ?? '') + ' ' + (row['motif'] ?? '')).toString().toLowerCase();
+    final hint = (row['shape_variant'] ?? '').toString().toLowerCase();
     if (hint.contains('dragon')) return Icons.whatshot_rounded;
     if (hint.contains('wing') || hint.contains('angel')) return Icons.air_rounded;
     if (hint.contains('lion') || hint.contains('tiger') || hint.contains('paw')) return Icons.pets_rounded;
@@ -145,6 +142,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
   Widget _emblem(Map<String, dynamic> row, int level, {double size = 44}) {
+    return ZoonlUserLevelSticker(level: level, row: row, compact: size < 42);
+  }) {
     final svg = (row['badge_svg'] ?? '').toString().trim();
 
     // Render the exact level's Supabase badge artwork without a fabricated
@@ -193,8 +192,8 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
   }
 
 Widget _hero(Map<String, dynamic> row) {
-    final accent = _hex(row['badge_border'], _gold);
-    final colors = _colors(row['badge_gradient'], accent);
+    final accent = _hex(row['rim_hex'], _gold);
+    final colors = _levelColors(row, accent);
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -242,9 +241,9 @@ Widget _hero(Map<String, dynamic> row) {
 
 
   Widget _chatPreview(Map<String, dynamic> row) {
-    final accent = _hex(row['chat_ribbon_border'], _gold);
-    final colors = _colors(row['chat_ribbon_bg'], accent);
-    final theme = (row['chat_ribbon_theme'] ?? 'ZOONL LIVE').toString();
+    final accent = _hex(row['rim_hex'], _gold);
+    final colors = _levelColors(row, accent);
+    final theme = (row['chat_label'] ?? 'ZOONL LIVE').toString();
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16),
@@ -278,8 +277,8 @@ Widget _hero(Map<String, dynamic> row) {
     final selected = level == _selectedChatLevel;
     final unlocked = level <= _level;
     final finale = level == 100;
-    final expValue = _fmt(_value(row, 'required_exp'));
-    final coinValue = _fmt(_value(row, 'required_coins'));
+    final expValue = _fmt(_value(row, 'coins_required'));
+    final coinValue = _fmt(_value(row, 'coins_required'));
     return Container(
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
@@ -397,8 +396,7 @@ Widget _liveRoomShowcase() {
                 _emblem(row, level, size: 34),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Column(                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(theme, maxLines: 1, overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
