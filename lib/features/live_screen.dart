@@ -18,6 +18,7 @@ import 'package:video_player/video_player.dart' show VideoPlayer, VideoPlayerCon
 import 'package:just_audio/just_audio.dart' show AudioPlayer;
 
 import 'pk_battle_screen.dart';
+import '../widgets/zoonl_user_level_sticker.dart';
 
 // Tables used: live_rooms (owner_id, room_name, is_live) and
 // chat_messages (room_id, sender_id, message).
@@ -341,6 +342,7 @@ class _LiveScreenState extends State<LiveScreen> {
   final Map<String, String> _chatColorHex = {};
   final Map<String, String> _chatFrameMedia = {};
   final Map<String, String> _chatLevelBadgeImages = {};
+  final Map<String, Map<String, dynamic>> _chatLevelSpecs = {};
   bool _canModerateChat = false;
 
   String? get _myId => _supabase.auth.currentUser?.id;
@@ -397,8 +399,7 @@ class _LiveScreenState extends State<LiveScreen> {
       });
     } catch (error) {
       if (mounted) _showMessage('Audio themes could not load: ${_readable(error)}');
-    }
-  }
+    }  }
 
   Future<void> _chooseAudioTheme(String code) async {
     Map<String, dynamic>? theme;
@@ -797,8 +798,7 @@ class _LiveScreenState extends State<LiveScreen> {
       'Soft Glow': (saturation: .92, contrast: .96, brightness: 9, red: 3, green: 2, blue: 0),
       'Vivid': (saturation: 1.34, contrast: 1.12, brightness: 1, red: 0, green: 0, blue: 0),
       'Cinema': (saturation: .86, contrast: 1.20, brightness: -5, red: 3, green: 1, blue: 7),
-      'Warm': (saturation: 1.08, contrast: 1.05, brightness: 3, red: 8, green: 2, blue: -8),
-      'Sunset': (saturation: 1.18, contrast: 1.10, brightness: 2, red: 12, green: 0, blue: -10),
+      'Warm': (saturation: 1.08, contrast: 1.05, brightness: 3, red: 8, green: 2, blue: -8),      'Sunset': (saturation: 1.18, contrast: 1.10, brightness: 2, red: 12, green: 0, blue: -10),
       'Cool': (saturation: 1.04, contrast: 1.06, brightness: 2, red: -5, green: 1, blue: 9),
       'Ice': (saturation: .92, contrast: 1.12, brightness: 7, red: -5, green: 2, blue: 12),
       'Rose': (saturation: 1.12, contrast: 1.04, brightness: 3, red: 9, green: -3, blue: 3),
@@ -1197,8 +1197,7 @@ class _LiveScreenState extends State<LiveScreen> {
           debugPrint('ZOONL_BEAUTY: $reason');
           _showMessage('Beauty processing is not active: $reason');
         }
-      }
-    }
+      }    }
   }
 
   Future<void> _refreshViewerPreview() async {
@@ -1597,8 +1596,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 title: const Text('Guest Audio', style: TextStyle(color: Colors.white)),
                 value: audioEnabled,
                 onChanged: (value) => setDialogState(() => audioEnabled = value ?? false),
-              ),
-            ],
+              ),            ],
           ),
           actions: [
             TextButton(
@@ -1906,7 +1904,7 @@ class _LiveScreenState extends State<LiveScreen> {
         'frameMedia': _chatFrameMedia[senderId] ?? '',
         'level': '${_chatLevels[senderId] ?? 1}',
         'avatar': _chatAvatars[senderId] ?? '',
-        'wealthBadgeImage': _chatLevelBadgeImages[senderId] ?? '',
+        'userLevelSpec': _chatLevelSpecs[senderId] ?? <String, dynamic>{},
       });
     });
   }
@@ -1993,12 +1991,8 @@ class _LiveScreenState extends State<LiveScreen> {
           'get_public_chat_styles',
           params: <String, dynamic>{'p_user_ids': <String>[senderId]},
         )),
-        safe(_supabase.rpc(
-          'zoonl_level_for_user',
-          params: <String, dynamic>{'p_user_id': senderId},
-        )),
-        safe(_supabase.from('user_public_profiles')
-            .select('username').eq('user_id', senderId).maybeSingle()),
+        safe(_supabase.from('profiles').select('user_level').eq('id', senderId).maybeSingle()),
+        safe(_supabase.from('user_public_profiles')            .select('username').eq('user_id', senderId).maybeSingle()),
         safe(_supabase.from('profiles')
             .select('display_name,avatar_url,talent_level').eq('id', senderId).maybeSingle()),
       ]);
@@ -2012,20 +2006,19 @@ class _LiveScreenState extends State<LiveScreen> {
       final tier = (style['tier_code'] ?? 'NONE').toString();
       final chatColor = (style['chat_color_hex'] ?? '').toString();
       final frameMedia = (style['frame_media_url'] ?? '').toString();
-      final level = ((results[2] as num?)?.toInt() ?? 1).clamp(1, 100).toInt();
-      final levelBadgeImage = _userLevelBadgeUrl(level);
+      final level = (((results[2] is Map ? (results[2] as Map)['user_level'] : null) as num?)?.toInt() ?? 1).clamp(1, 100).toInt();
+      final levelSpecRaw = await safe(_supabase.from('user_levels').select().eq('level', level).maybeSingle());
+      final levelSpec = levelSpecRaw is Map ? Map<String, dynamic>.from(levelSpecRaw) : <String, dynamic>{};
       final publicProfile = results[3] is Map ? results[3] as Map<String, dynamic> : null;
       final privateProfile = results[4] is Map ? results[4] as Map<String, dynamic> : null;
-      final wealthStyleRaw = await safe(_supabase.from('wealth_levels')
-          .select('badge_gradient,badge_border,badge_glow,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,title,tier_name')
+      final wealthStyleRaw = await safe(_supabase.from('user_levels')
+          .select('c1_hex,c2_hex,c3_hex,rim_hex,tier_name,chat_label,badge_file')
           .eq('level', level)
           .maybeSingle());
       final wealthStyle = wealthStyleRaw is Map
           ? Map<String, dynamic>.from(wealthStyleRaw) : <String, dynamic>{};
-      final ribbonPalette = RegExp(r'#[0-9A-Fa-f]{6}')
-          .allMatches((wealthStyle['chat_ribbon_bg'] ?? '').toString())
-          .map((match) => match.group(0)!)
-          .join(',');
+      final ribbonPalette = [wealthStyle['c1_hex'], wealthStyle['c2_hex'], wealthStyle['c3_hex']]
+          .whereType<String>().join(',');
       final publicName = publicProfile?['username']?.toString().trim() ?? '';
       final profileName = privateProfile?['display_name']?.toString().trim() ?? '';
       final username = profileName.isNotEmpty ? profileName : publicName;
@@ -2046,7 +2039,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _chatColorHex[senderId] = chatColor;
         _chatFrameMedia[senderId] = frameMedia;
         _chatLevels[senderId] = level;
-        _chatLevelBadgeImages[senderId] = levelBadgeImage;
+        _chatLevelSpecs[senderId] = levelSpec;
         if (username.isNotEmpty) _chatNames[senderId] = username;
         if (avatar.startsWith('http')) _chatAvatars[senderId] = avatar;
         for (final item in _messages) {
@@ -2055,11 +2048,11 @@ class _LiveScreenState extends State<LiveScreen> {
             item['tier'] = tier;
             item['chatColor'] = chatColor;
             item['frameMedia'] = frameMedia;
-            item['wealthBadgeImage'] = levelBadgeImage;
+            item['userLevelSpec'] = levelSpec;
             item['wealthRibbonPalette'] = ribbonPalette;
-            item['chatRibbonBorder'] = (wealthStyle['chat_ribbon_border'] ?? wealthStyle['badge_border'] ?? '').toString();
-            item['chatRibbonShadow'] = (wealthStyle['chat_ribbon_shadow'] ?? wealthStyle['badge_glow'] ?? '').toString();
-            item['wealthBadgeTitle'] = (wealthStyle['title'] ?? wealthStyle['tier_name'] ?? '').toString();
+            item['chatRibbonBorder'] = (wealthStyle['rim_hex'] ?? '').toString();
+            item['chatRibbonShadow'] = '';
+            item['wealthBadgeTitle'] = (wealthStyle['tier_name'] ?? '').toString();
             item['talentLevel'] = '$talentLevel';
             item['talentName'] = (talentDesign['name'] ?? 'Talent').toString();
             item['talentShape'] = (talentDesign['shape'] ?? 'heart').toString();
@@ -2078,23 +2071,7 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
-  String _userLevelBadgeUrl(int level) {
-    const files = <String>[
-      'badge_lv_1_10_sword_bronze.jpeg.png',
-      'badge_lv_11_20_sword_gold.jpeg.png',
-      'badge_lv_21_30_shield_sky.jpeg.png',
-      'badge_lv_31_40_shield_emerald.jpeg.png',
-      'badge_lv_41_50_halberd_crimson.jpeg.png',
-      'badge_lv_51_60_wings_violet.jpeg.png',
-      'badge_lv_61_70_scepter_amber.jpeg.png',
-      'badge_lv_71_80_eagle_sapphire.jpeg.png',
-      'badge_lv_81_90_dragon_obsidian.jpeg.png',
-      'badge_lv_91_100_phoenix_prism.jpeg.png',
-    ];
-    final band = ((level.clamp(1, 100) - 1) ~/ 10).clamp(0, 9).toInt();
-    return _supabase.storage.from('zoonl-live-cosmetics')
-        .getPublicUrl('User level/${files[band]}');
-  }
+  String _userLevelBadgeUrl(int level) => '';
 
   List<Color> _chatRibbonColors(int level) {
     // DB theme is authoritative; this neutral fallback is used only if a row cannot be read.
@@ -2260,21 +2237,13 @@ class _LiveScreenState extends State<LiveScreen> {
                         ),
                         child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .4)),
                       ),
-                    if ((item['wealthBadgeImage'] ?? '').startsWith('http'))
-                      Tooltip(
-                        message: 'USER LEVEL $level',
-                        child: Image.network(
-                          item['wealthBadgeImage']!,
-                          width: 25,
-                          height: 25,
-                          fit: BoxFit.contain,
-                          filterQuality: FilterQuality.high,
-                          errorBuilder: (_, __, ___) => Text('W$level',
-                            style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
-                        ),
-                      )
-                    else
-                      Text('W$level', style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
+                    ZoonlUserLevelSticker(
+                      level: level,
+                      row: item['userLevelSpec'] is Map
+                          ? Map<String, dynamic>.from(item['userLevelSpec'] as Map)
+                          : const <String, dynamic>{},
+                      compact: true,
+                    ),
                     _chatLevelSticker(
                       prefix: 'T',
                       level: talentLevel,
@@ -2397,8 +2366,7 @@ class _LiveScreenState extends State<LiveScreen> {
           await _supabase.rpc(
             'room_remove_guest',
             params: <String, dynamic>{'p_seat_id': seatId},
-          );
-        } catch (_) {}
+          );        } catch (_) {}
       }
       await _markRoomEnded(roomId);
     }
@@ -2798,7 +2766,6 @@ class _LiveScreenState extends State<LiveScreen> {
       });
     } catch (_) {}
   }
-
   Future<void> _playGiftSound(String url) async {
     if (url.trim().isEmpty) return;
     final previous = _giftAudioPlayer;
@@ -3197,8 +3164,7 @@ class _LiveScreenState extends State<LiveScreen> {
             fixedSize: const Size(54, 54),
             shape: const CircleBorder(),
           ),
-        ),
-        const SizedBox(height: 5),
+        ),        const SizedBox(height: 5),
         Text(
           label,
           style: const TextStyle(color: Colors.white, fontSize: 11),
@@ -3597,8 +3563,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                       ))
                                   : const ColoredBox(
                                       color: Color(0xFF2B1B40),
-                                      child: Icon(Icons.add_photo_alternate_outlined, color: Color(0xFFE6C47A), size: 30),
-                                    ),
+                                      child: Icon(Icons.add_photo_alternate_outlined, color: Color(0xFFE6C47A), size: 30),                                    ),
                         ),
                       ),
                       const SizedBox(width: 11),
