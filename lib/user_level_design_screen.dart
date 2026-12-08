@@ -46,7 +46,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       final profile = await Backend.client.from('profiles')
           .select('wealth_exp,wealth_level').eq('id', id).maybeSingle();
       final raw = await Backend.client.from('wealth_levels')
-          .select('level,tier_bracket,tier_name,title,required_exp,required_coins,badge_gradient,badge_border,badge_glow,chat_ribbon_theme,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,asset_url,motif,is_milestone')
+          .select('level,tier_bracket,tier_name,title,required_exp,required_coins,badge_gradient,badge_border,badge_glow,chat_ribbon_theme,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,asset_url,motif,badge_svg,is_milestone')
           .order('level');
       final rows = (raw as List).map((e) => _map(e)).toList();
       final historyRaw = await Backend.client.from('user_level_history')
