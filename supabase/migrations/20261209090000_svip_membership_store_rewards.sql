@@ -110,7 +110,7 @@ begin
  select exists(select 1 from public.user_prime_memberships m where m.user_id=v_actor and m.prime_tier_id=4 and m.is_active=true and (m.expires_at is null or m.expires_at>now())) into v_has_svip;
  if v_room.owner_id is distinct from v_actor and not v_global and v_room_role is null then raise exception 'MODERATE_LIVE_CHAT_PERMISSION_REQUIRED'; end if;
  if v_room_role is not null and not v_global and not v_has_svip then raise exception 'SVIP_REQUIRED_FOR_ROOM_MODERATION'; end if;
- if v_room_role='ADMIN' and p_duration_minutes is not null then raise exception 'ROOM_ADMIN_CAN_ONLY_MUTE_CHAT'; end if;
+ if v_room_role is not null and not v_global and upper(v_room_role) not in ('SUPER_ADMIN','SUPER ADMIN') and p_duration_minutes is not null then raise exception 'ROOM_ADMIN_CAN_ONLY_MUTE_CHAT'; end if;
  if not exists(select 1 from public.live_room_members where room_id=p_room_id and user_id=p_target_user_id) then raise exception 'TARGET_NOT_IN_ROOM'; end if;
  if p_muted then
   insert into public.live_room_chat_mutes(room_id,muted_user_id,muted_by,reason,expires_at)
