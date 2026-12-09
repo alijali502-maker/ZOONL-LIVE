@@ -297,6 +297,7 @@ class _LiveScreenState extends State<LiveScreen> {
   Room? _lk;
   ZoonlBeautyTrackProcessor? _liveBeautyProcessor;
   Timer? _guestPoller;
+  Timer? _chatSvipRefreshTimer;
   bool _isGuest = false;
   bool _guestAudioAllowed = true;
   bool _guestVideoAllowed = true;
@@ -362,6 +363,7 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   void initState() {
     super.initState();
+    _chatSvipRefreshTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshChatSvipBadges());
     unawaited(_loadChatModerationAccess());
     if (!_isHost) {
       _busy = true;
@@ -1994,6 +1996,17 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+  void _refreshChatSvipBadges() {
+    final ids = _messages
+        .map((message) => (message['sender_id'] ?? '').toString())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    for (final id in ids) {
+      _chatBadges.remove(id);
+      unawaited(_loadChatBadge(id));
+    }
+  }
+
   Future<void> _loadChatBadge(String senderId) async {
     if (senderId.isEmpty || _chatBadges.containsKey(senderId)) return;
     _chatBadges[senderId] = 'LOADING';
@@ -3207,6 +3220,7 @@ class _LiveScreenState extends State<LiveScreen> {
     unawaited(_disconnectLiveKit());
 
     _guestPoller?.cancel();
+    _chatSvipRefreshTimer?.cancel();
     _giftBannerTimer?.cancel();
     final giftAudio = _giftAudioPlayer;
     _giftAudioPlayer = null;

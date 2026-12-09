@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/zoonl_theme.dart';
@@ -103,12 +104,24 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   Map<String, dynamic> user = {};
   Map<String, dynamic> levelRow = {};
   bool isSvip = false;
+  Timer? _svipRefreshTimer;
   bool loading = true, busy = false;
   String get uid => db.auth.currentUser?.id ?? '';
   String get target => (user['user_id'] ?? widget.initialUser['user_id']).toString();
 
   @override
-  void initState() { super.initState(); user = Map<String, dynamic>.from(widget.initialUser); load(); }
+  void initState() { super.initState(); user = Map<String, dynamic>.from(widget.initialUser); load(); _svipRefreshTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshSvipStatus()); }
+
+  Future<void> _refreshSvipStatus() async {
+    try {
+      final rows = await db.rpc('get_public_chat_badges', params: {'p_user_ids': <String>[target]});
+      final active = rows is List && rows.any((row) => row is Map && row['badge_code'] == 'SVIP');
+      if (mounted && active != isSvip) setState(() => isSvip = active);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() { _svipRefreshTimer?.cancel(); super.dispose(); }
 
   Future<void> load() async {
     try {

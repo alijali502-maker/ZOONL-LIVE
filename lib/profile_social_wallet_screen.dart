@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'profile_edit_screen.dart';
@@ -31,6 +32,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   List<Map<String, dynamic>> talentTierRows = <Map<String, dynamic>>[];
   Map<String, dynamic> talentTierData = {};
   Map<String, dynamic> svipMembership = {};
+  Timer? _svipExpiryTimer;
   String profileFrameUrl = '';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
@@ -127,6 +129,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       publicProfile['is_live'] = activeLiveRoom != null;
       wallet = Map<String, dynamic>.from(walletRow ?? {});
       svipMembership = Map<String, dynamic>.from(svipRow ?? {});
+      _scheduleSvipExpiry();
       talentLevelData = Map<String, dynamic>.from(talentRow ?? {});
       talentTierData = loadedTalentTier;
       userLevelRows = loadedUserLevelRows;
@@ -146,6 +149,26 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     } finally {
       if (mounted) setState(() => loading = false);
     }
+  }
+
+  void _scheduleSvipExpiry() {
+    _svipExpiryTimer?.cancel();
+    final expiry = DateTime.tryParse(svipMembership['expires_at']?.toString() ?? '');
+    if (expiry == null) return;
+    final remaining = expiry.toUtc().difference(DateTime.now().toUtc());
+    if (remaining <= Duration.zero) {
+      svipMembership = {};
+      return;
+    }
+    _svipExpiryTimer = Timer(remaining, () {
+      if (mounted) setState(() => svipMembership = {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _svipExpiryTimer?.cancel();
+    super.dispose();
   }
 
   Future<List<Map<String, dynamic>>> _profilesFor(List<String> ids) async {
