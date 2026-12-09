@@ -102,6 +102,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   final db = Supabase.instance.client;
   Map<String, dynamic> user = {};
   Map<String, dynamic> levelRow = {};
+  bool isSvip = false;
   bool loading = true, busy = false;
   String get uid => db.auth.currentUser?.id ?? '';
   String get target => (user['user_id'] ?? widget.initialUser['user_id']).toString();
@@ -116,8 +117,17 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       final found = rows.where((r) => r['user_id'].toString() == target);
       if (found.isNotEmpty) user = found.first;
       final lv = (user['user_level'] as num?)?.toInt() ?? 1;
-      final spec = await db.from('user_levels').select().eq('level', lv).maybeSingle();
-      if (mounted) setState(() { levelRow = Map<String, dynamic>.from(spec ?? {}); loading = false; });
+      final results = await Future.wait<dynamic>([
+        db.from('user_levels').select().eq('level', lv).maybeSingle(),
+        db.rpc('get_public_chat_badges', params: {'p_user_ids': <String>[target]}),
+      ]);
+      final badgeRows = results[1] is List ? results[1] as List : const [];
+      final svip = badgeRows.any((row) => row is Map && row['badge_code'] == 'SVIP');
+      if (mounted) setState(() {
+        levelRow = Map<String, dynamic>.from(results[0] ?? {});
+        isSvip = svip;
+        loading = false;
+      });
     } catch (_) { if (mounted) setState(() => loading = false); }
   }
 
@@ -391,7 +401,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                   child: const Text('LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)))),
               ]),
               const SizedBox(height: 12),
-              Text(name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 25, fontWeight: FontWeight.w700)),
+              Text(name, textAlign: TextAlign.center, style: TextStyle(color: isSvip ? const Color(0xFFFF1744) : Colors.white, fontSize: 25, fontWeight: FontWeight.w900, shadows: isSvip ? const [Shadow(color: Color(0xFFFF1744), blurRadius: 12)] : null)),
               const SizedBox(height: 4),
               Text('ID: ' + (user['zoonl_id'] ?? '—').toString() + '  |  ' + (user['country'] ?? 'Country not set').toString(), style: const TextStyle(color: Colors.white70)),
               if ((user['bio'] ?? '').toString().trim().isNotEmpty)
@@ -399,6 +409,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               const SizedBox(height: 8),
               Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
                 ZoonlUserLevelSticker(level: (user['user_level'] as num?)?.toInt() ?? 1, row: levelRow, compact: true),
+                if (isSvip) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFF365D), Color(0xFFB90E3D), Color(0xFFFFD17B)]), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFFFE0A3)), boxShadow: const [BoxShadow(color: Color(0x99FF1744), blurRadius: 9)]), child: const Text('SVIP', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
                 if (user['is_verified'] == true) const Icon(Icons.verified, color: Color(0xFF31C5E8), size: 22),
               ]),
               const SizedBox(height: 10),
