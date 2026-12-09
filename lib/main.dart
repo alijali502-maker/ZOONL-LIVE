@@ -1165,9 +1165,9 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             children: [
               AnimatedContainer(
                 duration: const Duration(milliseconds: 180),
-                width: 48,
-                height: 43,
-                padding: const EdgeInsets.all(2),
+                width: 44,
+                height: 41,
+                padding: const EdgeInsets.all(1),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
@@ -1176,10 +1176,10 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                         ? const [Color(0xFFFFE5A3), Color(0xFFB98BFF), Color(0xFF65DCE2)]
                         : const [Color(0x88FFFFFF), Color(0x55C9B8E8)],
                   ),
-                  borderRadius: BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(15),
                   border: Border.all(
-                    color: selected ? const Color(0xFFFFD98B) : const Color(0x99FFFFFF),
-                    width: selected ? 1.5 : 1,
+                    color: selected ? const Color(0xFFFFD98B) : const Color(0x66FFFFFF),
+                    width: selected ? 1.2 : .6,
                   ),
                   boxShadow: [
                     BoxShadow(
@@ -1189,13 +1189,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     ),
                   ],
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(11),
-                  child: ColoredBox(
-                    color: const Color(0x22FFFFFF),
-                    child: Center(child: _navArtwork(file, fallback, size: 38)),
-                  ),
-                ),
+                child: Center(child: _navArtwork(file, fallback, size: 36)),
               ),
               const SizedBox(height: 2),
               SizedBox(
@@ -1228,12 +1222,14 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 
   Widget _buildBottomBar() {
     return BottomAppBar(
-      color: Colors.transparent,
+      color: const Color(0xFFF1E9FF),
       elevation: 0,
+      padding: EdgeInsets.zero,
       shape: const CircularNotchedRectangle(),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 88),
-        padding: const EdgeInsets.fromLTRB(3, 7, 3, 8),
+        width: double.infinity,
+        height: 94,
+        padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
