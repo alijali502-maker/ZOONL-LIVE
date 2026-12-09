@@ -58,7 +58,7 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
     final d = DateTime.tryParse(value?.toString() ?? '');
     if (d == null) return 'Not active';
     final x = d.toLocal();
-    return '\${x.day.toString().padLeft(2,'0')}/\${x.month.toString().padLeft(2,'0')}/\${x.year}';
+    return '${x.day.toString().padLeft(2,'0')}/${x.month.toString().padLeft(2,'0')}/${x.year}';
   }
 
   Future<void> _buy(Map<String, dynamic> plan) async {
@@ -74,7 +74,7 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
       if (mounted) {
         final expiry = result is Map ? result['expires_at']?.toString() ?? '' : '';
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text('\${id == 4 || id == 6 ? 'SVIP' : 'VVIP'} activated. Expiry: $expiry'),
+          content: Text('${id == 4 || id == 6 ? 'SVIP' : 'VVIP'} activated. Expiry: $expiry'),
         ));
       }
     } catch (e) {
@@ -112,7 +112,7 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
           Text('$days days membership', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
           Text('$price Coins', style: const TextStyle(color: Color(0xFFFFD779), fontSize: 16, fontWeight: FontWeight.w900)),
           if (activeMembership.isNotEmpty)
-            Text('ACTIVE • Expiry: \${_date(activeMembership['expires_at'])}',
+            Text('ACTIVE • Expiry: ${_date(activeMembership['expires_at'])}',
               style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w800)),
         ])),
         const SizedBox(width: 8),

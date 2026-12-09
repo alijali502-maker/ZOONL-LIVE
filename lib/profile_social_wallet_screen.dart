@@ -1033,11 +1033,16 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
         }
       }
       if (widget.bagOnly) {
-        final owned = await db.from('zoonl_live_user_baggage')
+        final ownedRows = await db.from('zoonl_live_user_baggage')
             .select('zoonl_item_code,item_type,is_equipped,expires_at')
             .eq('user_id', userId)
             .eq('project_name', 'ZOONL LIVE')
             .order('created_at', ascending: false);
+        final nowUtc = DateTime.now().toUtc();
+        final owned = ownedRows.where((row) {
+          final expiry = DateTime.tryParse(row['expires_at']?.toString() ?? '');
+          return expiry == null || expiry.isAfter(nowUtc);
+        }).toList();
         final codes = owned.map((row) => row['zoonl_item_code'].toString()).toSet().toList();
         if (codes.isEmpty) {
           items = <Map<String, dynamic>>[];
