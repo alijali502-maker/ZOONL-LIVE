@@ -404,3 +404,23 @@ using (
     or public.is_zoonl_admin_allowed('review_hosts')
   )
 );
+
+-- Prevent direct table inserts from bypassing approved adult KYC.
+drop policy if exists host_application_submit on public.host_applications;
+create policy host_application_submit
+on public.host_applications
+for insert
+to authenticated
+with check (
+  auth.uid() = user_id
+  and exists (
+    select 1
+    from public.host_verification_submissions h
+    where h.user_id = auth.uid()
+      and h.verification_status = 'approved'
+      and h.date_of_birth <= (current_date - interval '18 years')::date
+      and h.date_of_birth = host_applications.date_of_birth
+      and h.id_front_path = host_applications.id_photo_path
+      and h.selfie_with_id_path = host_applications.face_with_id_photo_path
+  )
+);
