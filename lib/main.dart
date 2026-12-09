@@ -2932,7 +2932,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Image.network(
-                  '${_homeDesignBase}1796822857433.png',
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822857433.png',
                   width: 34,
                   height: 34,
                   fit: BoxFit.contain,
