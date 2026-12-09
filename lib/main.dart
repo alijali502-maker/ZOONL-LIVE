@@ -11,6 +11,7 @@ import 'profile_edit_screen.dart';
 import 'profile_social_wallet_screen.dart';
 import 'feature_hub_screen.dart';
 import 'settings_center_screen.dart';
+import 'user_search_screen.dart';
 import 'svip_store_screen.dart';
 import 'features/live_screen.dart';
 
@@ -769,6 +770,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                   _buildGlobalGiftBanner(
                     store.activeGlobalGiftBanner!,
                   ),
+                if (bottomIndex == 0) _buildTopActionBar(),
                 if (bottomIndex == 0) _buildTopSectionTabs(),
                 Expanded(
                   child: ZoonlCompleteBody(
@@ -851,6 +853,56 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 fontWeight: FontWeight.bold,
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopActionBar() {
+    Widget actionButton({required String tooltip, required IconData icon, required VoidCallback onTap}) {
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Container(
+            width: 38,
+            height: 34,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFDFBFF), Color(0xFFE8DDF8)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFD7C5F0)),
+              boxShadow: const [BoxShadow(color: Color(0x22765BB2), blurRadius: 7, offset: Offset(0, 2))],
+            ),
+            child: Icon(icon, size: 19, color: const Color(0xFF684B91)),
+          ),
+        ),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 3, 12, 2),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          actionButton(
+            tooltip: 'Search users',
+            icon: Icons.search_rounded,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const UserSearchScreen()),
+            ),
+          ),
+          actionButton(
+            tooltip: 'Settings',
+            icon: Icons.settings_rounded,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen()),
+            ),
+          ),
         ],
       ),
     );
@@ -1149,11 +1201,12 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               Text(
                 label,
                 maxLines: 1,
-                overflow: TextOverflow.clip,
+                overflow: TextOverflow.ellipsis,
+                softWrap: false,
                 style: TextStyle(
                   color: selected ? const Color(0xFF55377B) : const Color(0xFF625778),
-                  fontSize: 9,
-                  height: 1.05,
+                  fontSize: 8.5,
+                  height: 1.1,
                   fontWeight: FontWeight.w900,
                   letterSpacing: .15,
                   shadows: const [Shadow(color: Color(0x66FFFFFF), blurRadius: 3, offset: Offset(0, 1))],
@@ -1172,7 +1225,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
       elevation: 0,
       shape: const CircularNotchedRectangle(),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3),
+        constraints: const BoxConstraints(minHeight: 88),
+        padding: const EdgeInsets.fromLTRB(3, 7, 3, 8),
         decoration: BoxDecoration(
           gradient: const LinearGradient(
             begin: Alignment.topCenter,
