@@ -388,3 +388,19 @@ grant execute on function public.submit_host_application(text, text) to authenti
 grant execute on function public.owner_review_host_application(uuid, text, text) to authenticated;
 grant execute on function public.lookup_official_agency(text) to authenticated;
 grant execute on function public.get_owner_agency_directory() to authenticated;
+
+-- Let only authorized Owner/Host Review roles view private KYC files through signed URLs.
+drop policy if exists host_kyc_read_owner_or_reviewer on storage.objects;
+create policy host_kyc_read_owner_or_reviewer
+on storage.objects
+for select
+to authenticated
+using (
+  bucket_id = 'host-kyc-private'
+  and (
+    (storage.foldername(name))[1] = auth.uid()::text
+    or public.is_zoonl_owner()
+    or public.is_zoonl_admin_allowed('manage_hosts')
+    or public.is_zoonl_admin_allowed('review_hosts')
+  )
+);
