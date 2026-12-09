@@ -9,6 +9,7 @@ on:
   push:
     branches:
       - main
+      - ui/3d-bottom-navigation-holder
 
 permissions:
   contents: read
