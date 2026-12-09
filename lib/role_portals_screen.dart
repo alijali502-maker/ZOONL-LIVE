@@ -143,6 +143,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Host Verification', Icons.verified_user_outlined),
     _PortalSection('Store & Cosmetics', Icons.storefront_outlined),
     _PortalSection('SVIP Membership', Icons.diamond_outlined),
+    _PortalSection('Host Applications', Icons.how_to_reg_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -302,6 +303,59 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       zoonlId.dispose();
       maxCoins.dispose();
       dailyLimit.dispose();
+    }
+  }
+
+  Future<void> _reviewHostApplication(
+    Map<String, dynamic> application,
+    String decision,
+  ) async {
+    final id = (application['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    final note = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('${decision == 'approved' ? 'Approve' : 'Reject'} host registration'),
+        content: TextField(
+          controller: note,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: 'Review note (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(decision.toUpperCase())),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      final result = await Backend.client.rpc(
+        'owner_review_host_application',
+        params: {
+          'p_application_id': id,
+          'p_decision': decision,
+          'p_review_note': note.text.trim(),
+        },
+      );
+      if (!mounted) return;
+      final agencyCode = result is Map ? (result['agency_code'] ?? '').toString() : '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(decision == 'approved'
+            ? (agencyCode.isEmpty ? 'Host approved.' : 'Host approved and added to Agency $agencyCode.')
+            : 'Host application rejected.')),
+      );
+      await _loadRecords();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Host application review failed: $error')),
+        );
+      }
+    } finally {
+      note.dispose();
     }
   }
 
@@ -476,7 +530,15 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
     setState(() { loading = true; error = null; });
     try {
-      final rows = await Backend.fetchPortalRows(_table);
+      final rows = selected == 16
+          ? (await Backend.client
+              .from('host_applications')
+              .select('id,user_id,application_status,registration_source,agency_id,agency_code,created_at,review_note')
+              .order('created_at', ascending: false)
+              .limit(100))
+              .map((row) => Map<String, dynamic>.from(row))
+              .toList()
+          : await Backend.fetchPortalRows(_table);
       if (!mounted) return;
       setState(() { records = rows; loading = false; });
     } catch (e) {
@@ -566,6 +628,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         label: const Text('OPEN AGENCY REGISTRY'),
       ),
       OutlinedButton.icon(
+        onPressed: () => _select(16),
+        icon: const Icon(Icons.how_to_reg),
+        label: const Text('OPEN HOST APPLICATIONS'),
+      ),
+      OutlinedButton.icon(
         onPressed: () => _select(5),
         icon: const Icon(Icons.account_balance_wallet),
         label: const Text('OPEN WALLET & TOP-UP RECORDS'),
@@ -643,13 +710,16 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               onPressed: () => _editGiftPrice(row),
                             )
                           : (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
-                                  (selected == 13 && (row['verification_status'] ?? '') == 'pending')
+                                  (selected == 13 && (row['verification_status'] ?? '') == 'pending') ||
+                                  (selected == 16 && (row['application_status'] ?? '') == 'pending')
                               ? PopupMenuButton<String>(
                                   onSelected: (decision) {
                                     if (selected == 10) {
                                       _reviewManualTopup(row, decision);
-                                    } else {
+                                    } else if (selected == 13) {
                                       _reviewHostVerification(row, decision);
+                                    } else {
+                                      _reviewHostApplication(row, decision);
                                     }
                                   },
                                   itemBuilder: (_) => const [
@@ -660,7 +730,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               : const Icon(Icons.chevron_right, color: _gold),
                       onTap: selected == 6 ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
-                              (selected == 13 && (row['verification_status'] ?? '') == 'pending')
+                              (selected == 13 && (row['verification_status'] ?? '') == 'pending') ||
+                              (selected == 16 && (row['application_status'] ?? '') == 'pending')
                           ? null
                           : () => showDialog<void>(
                         context: context,
