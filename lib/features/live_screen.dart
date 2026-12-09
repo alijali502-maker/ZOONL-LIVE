@@ -2177,9 +2177,11 @@ class _LiveScreenState extends State<LiveScreen> {
     final customColors = parsePalette(item['chatColor'] ?? '');
     final wealthRibbonColors = parsePalette(item['wealthRibbonPalette'] ?? '');
     final isVip = badge == 'VIP' || badge == 'SVIP' || badge == 'VVIP';
-    final colors = isVip
-        ? const [Color(0xFFFF6478), Color(0xFFD52D4C), Color(0xFF5B1426)]
-        : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
+    final colors = badge == 'SVIP'
+        ? _chatRibbonColors(level)
+        : isVip
+            ? const [Color(0xFFFF6478), Color(0xFFD52D4C), Color(0xFF5B1426)]
+            : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
     // The chat message ribbon is always unlocked by Wealth Level, never by a store purchase.
     final ribbonColors = wealthRibbonColors.length >= 2
         ? wealthRibbonColors

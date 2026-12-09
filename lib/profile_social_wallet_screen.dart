@@ -2,7 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'profile_edit_screen.dart';
-import 'settings_center_screen.dart';
+import 'svip_store_screen.dart';
 import 'social_screens.dart';
 import 'core/zoonl_theme.dart';
 import 'earnings_screen.dart';
@@ -30,6 +30,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   List<Map<String, dynamic>> talentLevelRows = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> talentTierRows = <Map<String, dynamic>>[];
   Map<String, dynamic> talentTierData = {};
+  Map<String, dynamic> svipMembership = {};
   String profileFrameUrl = '';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
@@ -59,6 +60,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
       final activeLiveRoom = await db.from('live_rooms').select('id').eq('owner_id', uid).eq('is_live', true).limit(1).maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
+      final svipRow = await db.from('user_prime_memberships').select('id,prime_tier_id,started_at,expires_at,is_active')
+          .eq('user_id', uid).eq('prime_tier_id', 4).eq('is_active', true)
+          .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+          .order('expires_at', ascending: false).limit(1).maybeSingle();
       final talentRow = await db.from('talent_levels').select('level,tier,required_exp,required_coins').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
       List<Map<String, dynamic>> loadedUserLevelRows = <Map<String, dynamic>>[];
       List<Map<String, dynamic>> loadedTalentLevelRows = <Map<String, dynamic>>[];
@@ -121,6 +126,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       publicProfile['is_live'] = activeLiveRoom != null;
       wallet = Map<String, dynamic>.from(walletRow ?? {});
+      svipMembership = Map<String, dynamic>.from(svipRow ?? {});
       talentLevelData = Map<String, dynamic>.from(talentRow ?? {});
       talentTierData = loadedTalentTier;
       userLevelRows = loadedUserLevelRows;
@@ -380,23 +386,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     return Container(
       color: ZoonlTheme.background,
       child: RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
-      Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          const Text('MY PROFILE', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-          Row(children: [
-            IconButton(
-              tooltip: 'Search users by ZOONL ID or username',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UserSearchScreen())),
-              icon: const Icon(Icons.search_rounded, color: Colors.white, size: 27),
-            ),
-            IconButton(
-              tooltip: 'Settings',
-              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen())),
-              icon: const Icon(Icons.settings_rounded, color: Colors.white, size: 25),
-            ),
-          ]),
-        ],
+      const Align(
+        alignment: Alignment.centerLeft,
+        child: Text('MY PROFILE', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
       ),
       const SizedBox(height: 4),
       Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
@@ -449,7 +441,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               icon: const Icon(Icons.edit, color: Colors.white))),
           ]),
           const SizedBox(height: 12),
-          Text(name, style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+          Text(name, style: TextStyle(color: svipMembership.isNotEmpty ? const Color(0xFFFF294F) : Colors.white, fontSize: 24, fontWeight: FontWeight.bold, shadows: svipMembership.isNotEmpty ? const [Shadow(color: Color(0xFFFF1744), blurRadius: 12)] : null)),
           Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
           Builder(builder: (context) {
             final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
@@ -519,6 +511,17 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               ),
               if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
+              if (svipMembership.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFFF365D), Color(0xFFB90E3D), Color(0xFFFFD17B)]),
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(color: const Color(0xFFFFE0A3), width: 1),
+                    boxShadow: const [BoxShadow(color: Color(0x99FF1744), blurRadius: 10)],
+                  ),
+                  child: const Text('SVIP', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                ),
             ],
           ),
           if ((talentLevelData['tier'] ?? '').toString().isNotEmpty)
@@ -596,17 +599,20 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
         trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne), onTap: () => _topUp(c)))),
       const SizedBox(height: 12),
-      _section('VIP'),
-      FutureBuilder<List<Map<String, dynamic>>>(
-        future: db.from('user_prime_memberships').select().eq('user_id', uid).eq('is_active', true),
-        builder: (context, snap) {
-          final memberships = snap.data ?? [];
-          return Card(color: Colors.white.withOpacity(.88), child: ListTile(
-            leading: const Icon(Icons.workspace_premium, color: Color(0xFFC9A7FF)),
-            title: Text(memberships.isEmpty ? 'No active VIP membership' : 'VIP active', style: const TextStyle(color: ZoonlTheme.textPrimary)),
-            subtitle: Text(memberships.isEmpty ? 'Membership details will appear here.' : 'Tier ${memberships.first['prime_tier_id']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
-          ));
-        },
+      _section('SVIP MEMBERSHIP'),
+      Card(
+        color: const Color(0xFF321C46),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF9D5CBF))),
+        child: ListTile(
+          leading: const Icon(Icons.diamond_rounded, color: Color(0xFFFF5574), size: 34),
+          title: Text(svipMembership.isEmpty ? 'Explore SVIP Store' : 'SVIP ACTIVE',
+            style: const TextStyle(color: Color(0xFFFFD7E2), fontWeight: FontWeight.w900)),
+          subtitle: Text(svipMembership.isEmpty ? 'Premium badge, red name and timed membership.' : 'Expiry: ${svipMembership['expires_at']}',
+            style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          trailing: const Icon(Icons.chevron_right, color: Color(0xFFFFD17B)),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SvipStoreScreen()))
+            .then((_) => _load()),
+        ),
       ),
     ])));
   }

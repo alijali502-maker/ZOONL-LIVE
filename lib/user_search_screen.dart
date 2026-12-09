@@ -14,6 +14,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   bool _loading = false;
   String? _error;
   final Set<String> _busy = {};
+  final Set<String> _svipUsers = <String>{};
 
   @override
   void dispose() {
@@ -36,9 +37,22 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
         'search_zoonl_users',
         params: <String, dynamic>{'p_query': value},
       );
+      final rows = raw is List ? raw.map(_map).toList() : <Map<String, dynamic>>[];
+      final ids = rows.map((p) => (p['user_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+      final badgeRows = ids.isEmpty ? const [] : await Backend.client.rpc(
+        'get_public_chat_badges', params: <String, dynamic>{'p_user_ids': ids});
+      final svipIds = <String>{};
+      if (badgeRows is List) {
+        for (final row in badgeRows) {
+          if (row is Map && row['badge_code'] == 'SVIP') svipIds.add(row['user_id'].toString());
+        }
+      }
       if (!mounted) return;
       setState(() {
-        _results = raw is List ? raw.map(_map).toList() : <Map<String, dynamic>>[];
+        _results = rows;
+        _svipUsers
+          ..clear()
+          ..addAll(svipIds);
         _loading = false;
       });
     } catch (e) {
@@ -176,7 +190,8 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Color(0xFF35264D), fontWeight: FontWeight.w800)),
+                                  style: TextStyle(color: _svipUsers.contains(uid) ? const Color(0xFFFF1744) : const Color(0xFF35264D), fontWeight: FontWeight.w900, shadows: _svipUsers.contains(uid) ? const [Shadow(color: Color(0x66FF1744), blurRadius: 8)] : null)),
+                                if (_svipUsers.contains(uid)) const Padding(padding: EdgeInsets.only(top: 3), child: Text('SVIP', style: TextStyle(color: Color(0xFFFF1744), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
                                 Text('@${p['username'] ?? ''}  •  ID ${p['zoonl_id'] ?? 'N/A'}',
                                   style: const TextStyle(color: Color(0xFF788194), fontSize: 11)),
                                 Text('${p['country'] ?? 'Country unavailable'}  •  Level ${p['user_level'] ?? 1}  •  ${live ? 'LIVE' : online ? 'ONLINE' : 'OFFLINE'}',

@@ -610,16 +610,19 @@ class LiveRoomChatBubble extends StatelessWidget {
   final UserLevelSpec spec;
   final String username;
   final String message;
+  final bool isSvip;
 
   const LiveRoomChatBubble({
     super.key,
     required this.spec,
     required this.username,
     required this.message,
+    this.isSvip = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final nameColor = isSvip ? const Color(0xFFFF1744) : Colors.white;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
@@ -635,10 +638,17 @@ class LiveRoomChatBubble extends StatelessWidget {
         _liveChatLevelBadge(spec),
         const SizedBox(width: 8),
         Expanded(
-          child: Text('$username: $message',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 13)),
+          child: RichText(
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            text: TextSpan(children: [
+              TextSpan(text: '$username: ', style: TextStyle(
+                color: nameColor, fontSize: 13, fontWeight: isSvip ? FontWeight.w900 : FontWeight.w600,
+                shadows: isSvip ? const [Shadow(color: Color(0xFFFF1744), blurRadius: 10)] : null,
+              )),
+              TextSpan(text: message, style: const TextStyle(color: Colors.white, fontSize: 13)),
+            ]),
+          ),
         ),
       ]),
     );

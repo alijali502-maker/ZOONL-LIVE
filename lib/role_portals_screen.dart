@@ -5,6 +5,7 @@ import 'core/backend.dart';
 import 'owner_agency_review_screen.dart';
 import 'admin_actions_panel.dart';
 import 'profile_social_wallet_screen.dart';
+import 'svip_store_screen.dart';
 
 
 
@@ -141,6 +142,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Withdrawal Requests', Icons.request_quote_outlined),
     _PortalSection('Host Verification', Icons.verified_user_outlined),
     _PortalSection('Store & Cosmetics', Icons.storefront_outlined),
+    _PortalSection('SVIP Membership', Icons.diamond_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -158,6 +160,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     'manual_topup_payment_channels',
     'withdrawal_requests',
     'host_verification_submissions',
+    '',
     '',
   ];
 
@@ -467,7 +470,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   }
 
   Future<void> _loadRecords() async {
-    if (selected == 0 || selected == 14) {
+    if (selected == 0 || selected == 14 || selected == 15) {
       setState(() { loading = false; error = null; records = []; });
       return;
     }
@@ -521,7 +524,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                         bagOnly: false,
                         ownerManagement: true,
                       )
-                    : _records(),
+                    : selected == 15
+                        ? const SvipOwnerControlScreen()
+                        : _records(),
       ),
     ]);
   }
@@ -544,6 +549,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         ('Manual Top-up Requests', 'Approve or reject receipts', Icons.payments),
         ('Payment Channels', 'Payment destinations', Icons.account_balance),
         ('Withdrawal Requests', 'Payout records', Icons.request_quote),
+        ('SVIP Membership', 'Price, duration and top-up rewards', Icons.diamond),
         ('Host Verification', 'Review adult ID submissions', Icons.verified_user),
       ]),
       const SizedBox(height: 14),
