@@ -14,152 +14,182 @@ class SvipStoreScreen extends StatefulWidget {
 
 class _SvipStoreScreenState extends State<SvipStoreScreen> {
   final db = Supabase.instance.client;
-  Map<String, dynamic> plan = {};
-  Map<String, dynamic> membership = {};
+  List<Map<String, dynamic>> plans = [];
+  Map<String, dynamic> svipMembership = {};
+  Map<String, dynamic> vvipMembership = {};
   int coins = 0;
   bool loading = true;
-  bool buying = false;
-  String? error;
+  int? buyingId;
+  static const _svipImage = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png';
+  static const _vvipImage = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png';
 
   @override
   void initState() { super.initState(); _load(); }
 
   Future<void> _load() async {
-    setState(() { loading = true; error = null; });
+    if (mounted) setState(() => loading = true);
     try {
       final uid = db.auth.currentUser?.id;
       if (uid == null) throw StateError('Please sign in again.');
       final results = await Future.wait<dynamic>([
-        db.from('prime_tiers').select('id,tier_name,coin_price,duration_days,is_active,benefits').eq('id', 4).maybeSingle(),
+        db.from('prime_tiers').select('id,tier_name,coin_price,duration_days,is_active,benefits')
+          .inFilter('id', [4, 6, 7, 8, 9]).eq('is_active', true).order('id'),
         db.from('wallets').select('coins').eq('user_id', uid).maybeSingle(),
-        db.from('user_prime_memberships').select('id,started_at,expires_at,is_active')
-          .eq('user_id', uid).eq('prime_tier_id', 4).eq('is_active', true)
-          .order('expires_at', ascending: false).limit(1),
+        db.from('user_prime_memberships').select('id,prime_tier_id,started_at,expires_at,is_active')
+          .eq('user_id', uid).inFilter('prime_tier_id', [4, 6, 7, 8, 9])
+          .eq('is_active', true).gt('expires_at', DateTime.now().toUtc().toIso8601String()),
       ]);
-      plan = results[0] is Map ? Map<String, dynamic>.from(results[0]) : {};
+      plans = List<Map<String, dynamic>>.from(results[0] as List);
       coins = ((results[1] is Map ? results[1]['coins'] : 0) as num?)?.toInt() ?? 0;
-      final rows = results[2] is List ? results[2] as List : const [];
-      final candidate = rows.isNotEmpty && rows.first is Map ? Map<String, dynamic>.from(rows.first as Map) : <String, dynamic>{};
-      final expiry = DateTime.tryParse(candidate['expires_at']?.toString() ?? '');
-      membership = expiry == null || expiry.isAfter(DateTime.now().toUtc()) ? candidate : {};
-      if (plan.isEmpty) throw StateError('SVIP plan is not configured yet.');
-    } catch (e) { error = e.toString(); }
-    if (mounted) setState(() => loading = false);
-  }
-
-  Future<void> _purchase() async {
-    if (buying || plan['is_active'] != true) return;
-    setState(() => buying = true);
-    try {
-      final result = await db.rpc('buy_zoonl_svip');
-      await _load();
-      if (mounted) {
-        final expiry = (result is Map ? result['expires_at'] : null)?.toString() ?? '';
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('SVIP activated. Expiry: $expiry')));
+      svipMembership = {};
+      vvipMembership = {};
+      for (final row in List<Map<String, dynamic>>.from(results[2] as List)) {
+        final tierId = (row['prime_tier_id'] as num?)?.toInt();
+        if (tierId == 4 || tierId == 6) svipMembership = row;
+        if (tierId == 7 || tierId == 8 || tierId == 9) vvipMembership = row;
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('SVIP purchase failed: $e')));
-    } finally { if (mounted) setState(() => buying = false); }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Membership store could not load: $e')));
+    }
+    if (mounted) setState(() => loading = false);
   }
 
   String _date(dynamic value) {
     final d = DateTime.tryParse(value?.toString() ?? '');
     if (d == null) return 'Not active';
     final x = d.toLocal();
-    return '${x.day.toString().padLeft(2, '0')}/${x.month.toString().padLeft(2, '0')}/${x.year}';
+    return '\${x.day.toString().padLeft(2,'0')}/\${x.month.toString().padLeft(2,'0')}/\${x.year}';
   }
 
-  Widget _privilege(IconData icon, String label, {bool locked = false}) => Column(
-    children: [
-      Container(width: 58, height: 58, decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(colors: [Color(0xFF9B64C5), Color(0xFF43245E)]),
-        border: Border.all(color: const Color(0xFFCE9AFF), width: 1.2),
-        boxShadow: const [BoxShadow(color: Color(0x665E2C91), blurRadius: 12)],
-      ), child: Icon(icon, color: locked ? Colors.white38 : Colors.white, size: 27)),
-      const SizedBox(height: 7),
-      Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFE9DDF5), fontSize: 11, fontWeight: FontWeight.w600)),
-    ],
+  Future<void> _buy(Map<String, dynamic> plan) async {
+    final id = (plan['id'] as num).toInt();
+    if (buyingId != null || plan['is_active'] != true) return;
+    setState(() => buyingId = id);
+    try {
+      final result = await db.rpc(
+        id == 4 || id == 6 ? 'buy_zoonl_svip' : 'buy_zoonl_vvip',
+        params: {'p_tier_id': id},
+      );
+      await _load();
+      if (mounted) {
+        final expiry = result is Map ? result['expires_at']?.toString() ?? '' : '';
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text('\${id == 4 || id == 6 ? 'SVIP' : 'VVIP'} activated. Expiry: $expiry'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Purchase failed: $e')));
+    } finally {
+      if (mounted) setState(() => buyingId = null);
+    }
+  }
+
+  Widget _planCard(Map<String, dynamic> plan) {
+    final id = (plan['id'] as num).toInt();
+    final isSvip = id == 4 || id == 6;
+    final activeMembership = isSvip ? svipMembership : vvipMembership;
+    final image = isSvip ? _svipImage : _vvipImage;
+    final accent = isSvip ? const Color(0xFFC9A0FF) : const Color(0xFFFF8B76);
+    final price = (plan['coin_price'] as num?)?.toInt() ?? 0;
+    final days = (plan['duration_days'] as num?)?.toInt() ?? 0;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: isSvip
+          ? const [Color(0xFF292044), Color(0xFF49316B)]
+          : const [Color(0xFF351D2A), Color(0xFF6A2937)]),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: accent.withOpacity(.85), width: 1.2),
+        boxShadow: [BoxShadow(color: accent.withOpacity(.18), blurRadius: 14)],
+      ),
+      child: Row(children: [
+        Image.network(image, width: 76, height: 76, fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Icon(Icons.workspace_premium, size: 58, color: accent)),
+        const SizedBox(width: 12),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(isSvip ? 'SVIP' : 'VVIP', style: TextStyle(color: accent, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1)),
+          Text('$days days membership', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          Text('$price Coins', style: const TextStyle(color: Color(0xFFFFD779), fontSize: 16, fontWeight: FontWeight.w900)),
+          if (activeMembership.isNotEmpty)
+            Text('ACTIVE • Expiry: \${_date(activeMembership['expires_at'])}',
+              style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w800)),
+        ])),
+        const SizedBox(width: 8),
+        SizedBox(width: 78, child: FilledButton(
+          onPressed: buyingId != null || coins < price ? null : () => _buy(plan),
+          style: FilledButton.styleFrom(backgroundColor: accent, foregroundColor: const Color(0xFF201522)),
+          child: buyingId == id ? const SizedBox(width: 17, height: 17, child: CircularProgressIndicator(strokeWidth: 2))
+            : Text(activeMembership.isNotEmpty ? 'RENEW' : 'BUY', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11)),
+        )),
+      ]),
+    );
+  }
+
+  Widget _benefit(IconData icon, String title, String detail, Color accent) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: accent, size: 21),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(title, style: TextStyle(color: accent, fontWeight: FontWeight.w900, fontSize: 12)),
+        Text(detail, style: const TextStyle(color: Colors.white70, fontSize: 11, height: 1.35)),
+      ])),
+    ]),
   );
 
   @override
-  Widget build(BuildContext context) {
-    final active = membership.isNotEmpty;
-    final price = (plan['coin_price'] as num?)?.toInt() ?? 0;
-    final days = (plan['duration_days'] as num?)?.toInt() ?? 30;
-    return Scaffold(
-      backgroundColor: _svipInk,
-      appBar: AppBar(
-        title: const Text('SVIP STORE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
-        backgroundColor: const Color(0xFF39204F), foregroundColor: Colors.white,
-      ),
-      body: loading ? const Center(child: CircularProgressIndicator(color: _svipGold))
-        : error != null ? Center(child: Padding(padding: const EdgeInsets.all(22), child: Text(error!, style: const TextStyle(color: Colors.white))))
-        : ListView(padding: const EdgeInsets.fromLTRB(16, 18, 16, 28), children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-                colors: [Color(0xFFFFE6F0), Color(0xFFD6B4FF), Color(0xFF8D55C9)]),
-              borderRadius: BorderRadius.circular(26),
-              border: Border.all(color: const Color(0xFFFFE7FA), width: 1.5),
-              boxShadow: const [BoxShadow(color: Color(0x995F258A), blurRadius: 24, offset: Offset(0, 10))],
-            ),
-            child: Row(children: [
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('SVIP', style: TextStyle(color: Color(0xFF4A0D9D), fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 1.5)),
-                const SizedBox(height: 8),
-                Text(active ? 'Expiry: ${_date(membership['expires_at'])}' : 'Unlock the SVIP privileges',
-                  style: const TextStyle(color: Color(0xFF512A70), fontSize: 13, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 5),
-                Text('ZOONL PREMIUM MEMBERSHIP', style: TextStyle(color: Color(0xFF593A75), fontSize: 9, letterSpacing: 1.1)),
-              ])),
-              const SizedBox(width: 10),
-              const Icon(Icons.diamond_rounded, size: 92, color: Color(0xFFFBF3FF)),
-            ]),
-          ),
-          const SizedBox(height: 22),
-          const Center(child: Text('EXCLUSIVE PRIVILEGES', style: TextStyle(color: Color(0xFFE8D8F8), fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: .7))),
-          const SizedBox(height: 20),
-          GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 3,
-            mainAxisSpacing: 22, crossAxisSpacing: 10, childAspectRatio: 1.08, children: [
-              _privilege(Icons.emoji_emotions_rounded, 'Premium Stickers'),
-              _privilege(Icons.text_fields_rounded, 'Special Name'),
-              _privilege(Icons.shield_rounded, 'Room Authority*'),
-              _privilege(Icons.forum_rounded, 'Chat Access'),
-              _privilege(Icons.volume_off_rounded, 'Mute Ability*'),
-              _privilege(Icons.workspace_premium_rounded, 'Member Tag'),
-              _privilege(Icons.leaderboard_rounded, 'Top List'),
-              _privilege(Icons.edit_rounded, 'Profile Edit'),
-              _privilege(Icons.card_giftcard_rounded, 'SVIP Gift Perks'),
-            ]),
-          const Padding(padding: EdgeInsets.only(top: 10), child: Text('* Room moderation is available only after the Host appoints you in that room. SVIP alone does not grant room admin rights.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.4))),
-          const SizedBox(height: 22),
-          Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(
-            color: const Color(0xFF3B2451), borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFF8F63B3))),
-            child: Column(children: [
-              Text(active ? 'SVIP ACTIVE' : 'SVIP MEMBERSHIP', style: const TextStyle(color: _svipGold, fontWeight: FontWeight.w900, letterSpacing: 1)),
-              const SizedBox(height: 7),
-              Text('$days days  •  $price Coins', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
-              Text('Your wallet: $coins Coins', style: const TextStyle(color: Colors.white70, fontSize: 12)),
-              const SizedBox(height: 13),
-              SizedBox(width: double.infinity, height: 52, child: FilledButton(
-                onPressed: buying || plan['is_active'] != true || coins < price ? null : _purchase,
-                style: FilledButton.styleFrom(
-                  backgroundColor: _svipRed, foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.white24,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-                ),
-                child: buying ? const CircularProgressIndicator(color: Colors.white)
-                  : Text(active ? 'RENEW SVIP' : 'ACTIVATE SVIP', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
-              )),
-              if (coins < price) const Padding(padding: EdgeInsets.only(top: 8), child: Text('Not enough coins. Top up your wallet first.', style: TextStyle(color: Color(0xFFFFB7C2), fontSize: 11))),
-            ]),
-          ),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFF191322),
+    appBar: AppBar(title: const Text('SVIP & VVIP STORE'), backgroundColor: const Color(0xFF2B1C3B)),
+    body: loading ? const Center(child: CircularProgressIndicator())
+      : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
+        Row(children: [
+          const Icon(Icons.account_balance_wallet, color: Color(0xFFFFD779)),
+          const SizedBox(width: 8),
+          Text('Wallet: $coins Coins', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
         ]),
-    );
-  }
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: const Color(0xFF292044), borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFC9A0FF))),
+          child: Column(children: [
+            Image.network(_svipImage, height: 112, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(Icons.diamond, color: Color(0xFFC9A0FF), size: 90)),
+            const Text('SVIP • CRYSTAL PURPLE', style: TextStyle(color: Color(0xFFC9A0FF), fontSize: 17, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            _benefit(Icons.workspace_premium, 'Crystal V profile badge', 'Shown beside your name and User Level in your Profile and Live Chat while membership is active.', const Color(0xFFC9A0FF)),
+            _benefit(Icons.text_fields, 'Crystal name colour', 'Glossy purple and blue name treatment while SVIP is active.', const Color(0xFFC9A0FF)),
+            _benefit(Icons.chat_bubble, 'Live chat styling', 'SVIP member tag and matching crystal chat name styling.', const Color(0xFFC9A0FF)),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        for (final plan in plans.where((p) => [4, 6].contains((p['id'] as num).toInt()))) _planCard(plan),
+        const SizedBox(height: 18),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(color: const Color(0xFF351D2A), borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFFF8B76))),
+          child: Column(children: [
+            Image.network(_vvipImage, height: 112, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium, color: Color(0xFFFF8B76), size: 90)),
+            const Text('VVIP • DIAMOND RED', style: TextStyle(color: Color(0xFFFF8B76), fontSize: 17, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            _benefit(Icons.workspace_premium, 'Diamond V profile badge', 'Separate VVIP artwork shown beside your name and User Level in Profile and Live Chat.', const Color(0xFFFF8B76)),
+            _benefit(Icons.text_fields, 'Diamond name colour', 'Glossy red and gold name treatment while VVIP is active.', const Color(0xFFFF8B76)),
+            _benefit(Icons.chat_bubble, 'Live chat styling', 'VVIP member tag and matching red and gold chat name styling.', const Color(0xFFFF8B76)),
+          ]),
+        ),
+        const SizedBox(height: 14),
+        for (final plan in plans.where((p) => [7, 8, 9].contains((p['id'] as num).toInt()))) _planCard(plan),
+        const SizedBox(height: 12),
+        Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(
+          color: const Color(0xFF24202D), borderRadius: BorderRadius.circular(12)),
+          child: const Text('Membership badges and special name colours disappear automatically when their own membership expires. SVIP and VVIP are separate. Room moderation (Mute, Boot, Blacklist or removing a guest) is not included in membership and requires a separate Host appointment.',
+            style: TextStyle(color: Colors.white60, fontSize: 11, height: 1.45))),
+      ])),
+  );
 }
 
 class SvipOwnerControlScreen extends StatefulWidget {

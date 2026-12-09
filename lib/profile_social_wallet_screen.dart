@@ -32,7 +32,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   List<Map<String, dynamic>> talentTierRows = <Map<String, dynamic>>[];
   Map<String, dynamic> talentTierData = {};
   Map<String, dynamic> svipMembership = {};
+  Map<String, dynamic> vvipMembership = {};
   Timer? _svipExpiryTimer;
+  Timer? _vvipExpiryTimer;
   String profileFrameUrl = '';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
@@ -62,10 +64,22 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
       final activeLiveRoom = await db.from('live_rooms').select('id').eq('owner_id', uid).eq('is_live', true).limit(1).maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
-      final svipRow = await db.from('user_prime_memberships').select('id,prime_tier_id,started_at,expires_at,is_active')
-          .eq('user_id', uid).eq('prime_tier_id', 4).eq('is_active', true)
+      final premiumRows = await db.from('user_prime_memberships')
+          .select('id,prime_tier_id,started_at,expires_at,is_active')
+          .eq('user_id', uid).inFilter('prime_tier_id', [4, 6, 7, 8, 9])
+          .eq('is_active', true)
           .gt('expires_at', DateTime.now().toUtc().toIso8601String())
-          .order('expires_at', ascending: false).limit(1).maybeSingle();
+          .order('expires_at', ascending: false);
+      Map<String, dynamic>? svipRow;
+      Map<String, dynamic>? vvipRow;
+      for (final row in List<Map<String, dynamic>>.from(premiumRows)) {
+        final tierId = (row['prime_tier_id'] as num?)?.toInt();
+        if (tierId == 4 || tierId == 6) {
+          svipRow ??= row;
+        } else if (tierId == 7 || tierId == 8 || tierId == 9) {
+          vvipRow ??= row;
+        }
+      }
       final talentRow = await db.from('talent_levels').select('level,tier,required_exp,required_coins').eq('level', profileRow?['talent_level'] ?? 1).maybeSingle();
       List<Map<String, dynamic>> loadedUserLevelRows = <Map<String, dynamic>>[];
       List<Map<String, dynamic>> loadedTalentLevelRows = <Map<String, dynamic>>[];
@@ -129,7 +143,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       publicProfile['is_live'] = activeLiveRoom != null;
       wallet = Map<String, dynamic>.from(walletRow ?? {});
       svipMembership = Map<String, dynamic>.from(svipRow ?? {});
+      vvipMembership = Map<String, dynamic>.from(vvipRow ?? {});
       _scheduleSvipExpiry();
+      _scheduleVvipExpiry();
       talentLevelData = Map<String, dynamic>.from(talentRow ?? {});
       talentTierData = loadedTalentTier;
       userLevelRows = loadedUserLevelRows;
@@ -165,9 +181,24 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     });
   }
 
+  void _scheduleVvipExpiry() {
+    _vvipExpiryTimer?.cancel();
+    final expiry = DateTime.tryParse(vvipMembership['expires_at']?.toString() ?? '');
+    if (expiry == null) return;
+    final remaining = expiry.toUtc().difference(DateTime.now().toUtc());
+    if (remaining <= Duration.zero) {
+      vvipMembership = {};
+      return;
+    }
+    _vvipExpiryTimer = Timer(remaining, () {
+      if (mounted) setState(() => vvipMembership = {});
+    });
+  }
+
   @override
   void dispose() {
     _svipExpiryTimer?.cancel();
+    _vvipExpiryTimer?.cancel();
     super.dispose();
   }
 
@@ -464,7 +495,14 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               icon: const Icon(Icons.edit, color: Colors.white))),
           ]),
           const SizedBox(height: 12),
-          Text(name, style: TextStyle(color: svipMembership.isNotEmpty ? const Color(0xFFFF294F) : Colors.white, fontSize: 24, fontWeight: FontWeight.bold, shadows: svipMembership.isNotEmpty ? const [Shadow(color: Color(0xFFFF1744), blurRadius: 12)] : null)),
+          Text(name, style: TextStyle(
+            color: vvipMembership.isNotEmpty ? const Color(0xFFFF8B76)
+                : svipMembership.isNotEmpty ? const Color(0xFFC9A0FF) : Colors.white,
+            fontSize: 24, fontWeight: FontWeight.bold,
+            shadows: vvipMembership.isNotEmpty
+                ? const [Shadow(color: Color(0xFFFF3048), blurRadius: 12)]
+                : svipMembership.isNotEmpty
+                    ? const [Shadow(color: Color(0xFF8D4DFF), blurRadius: 12)] : null)),
           Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
           Builder(builder: (context) {
             final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
@@ -535,16 +573,17 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
               if (svipMembership.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFFF365D), Color(0xFFB90E3D), Color(0xFFFFD17B)]),
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: const Color(0xFFFFE0A3), width: 1),
-                    boxShadow: const [BoxShadow(color: Color(0x99FF1744), blurRadius: 10)],
-                  ),
-                  child: const Text('SVIP', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
-                ),
+                Tooltip(message: 'SVIP membership active', child: Image.network(
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png',
+                  width: 34, height: 34, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Text('SVIP', style: TextStyle(color: Color(0xFFC9A0FF), fontWeight: FontWeight.w900, fontSize: 10)),
+                )),
+              if (vvipMembership.isNotEmpty)
+                Tooltip(message: 'VVIP membership active', child: Image.network(
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png',
+                  width: 38, height: 38, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Text('VVIP', style: TextStyle(color: Color(0xFFFF806F), fontWeight: FontWeight.w900, fontSize: 10)),
+                )),
             ],
           ),
           if ((talentLevelData['tier'] ?? '').toString().isNotEmpty)
@@ -622,15 +661,15 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
         trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne), onTap: () => _topUp(c)))),
       const SizedBox(height: 12),
-      _section('SVIP MEMBERSHIP'),
+      _section('SVIP / VVIP MEMBERSHIPS'),
       Card(
         color: const Color(0xFF321C46),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF9D5CBF))),
         child: ListTile(
-          leading: const Icon(Icons.diamond_rounded, color: Color(0xFFFF5574), size: 34),
-          title: Text(svipMembership.isEmpty ? 'Explore SVIP Store' : 'SVIP ACTIVE',
-            style: const TextStyle(color: Color(0xFFFFD7E2), fontWeight: FontWeight.w900)),
-          subtitle: Text(svipMembership.isEmpty ? 'Premium badge, red name and timed membership.' : 'Expiry: ${svipMembership['expires_at']}',
+          leading: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFC9A0FF), size: 34),
+          title: const Text('SVIP & VVIP Store',
+            style: TextStyle(color: Color(0xFFFFD7E2), fontWeight: FontWeight.w900)),
+          subtitle: Text('SVIP: ${svipMembership.isEmpty ? 'Not active' : 'Active'} • VVIP: ${vvipMembership.isEmpty ? 'Not active' : 'Active'}',
             style: const TextStyle(color: Colors.white70, fontSize: 11)),
           trailing: const Icon(Icons.chevron_right, color: Color(0xFFFFD17B)),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SvipStoreScreen()))

@@ -2191,10 +2191,12 @@ class _LiveScreenState extends State<LiveScreen> {
     final wealthRibbonColors = parsePalette(item['wealthRibbonPalette'] ?? '');
     final isVip = badge == 'VIP' || badge == 'VVIP';
     final colors = badge == 'SVIP'
-        ? _chatRibbonColors(level)
-        : isVip
-            ? const [Color(0xFFFF6478), Color(0xFFD52D4C), Color(0xFF5B1426)]
-            : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
+        ? (customColors.length >= 3 ? customColors : const [Color(0xFFEAD8FF), Color(0xFFB66CFF), Color(0xFF54208F)])
+        : badge == 'VVIP'
+            ? (customColors.length >= 3 ? customColors : const [Color(0xFFFFE2B2), Color(0xFFE34B55), Color(0xFF7B1428)])
+            : badge == 'VIP'
+                ? const [Color(0xFFFFE7A6), Color(0xFFB77A22), Color(0xFF57320D)]
+                : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
     // The chat message ribbon is always unlocked by Wealth Level, never by a store purchase.
     final ribbonColors = wealthRibbonColors.length >= 2
         ? wealthRibbonColors
@@ -2274,14 +2276,22 @@ class _LiveScreenState extends State<LiveScreen> {
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(colors: badge == 'SVIP'
-                              ? const [Color(0xFFFF8292), Color(0xFF9D1E42)]
+                              ? const [Color(0xFFB98AFF), Color(0xFF4D2C91)]
                               : badge == 'VVIP'
-                                  ? const [Color(0xFFD9B6FF), Color(0xFF6C35B4)]
+                                  ? const [Color(0xFFFFB36B), Color(0xFF9E1F37)]
                                   : const [Color(0xFFFFE8A8), Color(0xFF9D6A1E)]),
                           borderRadius: BorderRadius.circular(4),
                           border: Border.all(color: Colors.white.withOpacity(.65), width: .5),
                         ),
-                        child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .4)),
+                        child: Image.network(
+                          badge == 'SVIP'
+                            ? 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png'
+                            : badge == 'VVIP'
+                              ? 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png'
+                              : '',
+                          width: 22, height: 22, fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => Text(badge, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)),
+                        ),
                       ),
                     ZoonlUserLevelSticker(
                       level: level,
