@@ -1932,7 +1932,7 @@ class _LiveScreenState extends State<LiveScreen> {
       ]);
       final global = results[0] == true || results[1] == true;
       final role = results[2] is Map
-          ? (results[2] as Map)['moderator_role']?.toString()
+          ? (results[2] as Map)['moderator_role']?.toString().toUpperCase()
           : null;
       if (mounted) setState(() {
         _canModerateChat = global || role != null;
