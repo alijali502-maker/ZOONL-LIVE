@@ -1305,12 +1305,14 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     required String label,
     required int destination,
     required IconData fallbackIcon,
+    VoidCallback? onTap,
+    bool? selectedOverride,
   }) {
-    final bool selected = bottomIndex == destination;
+    final bool selected = selectedOverride ?? bottomIndex == destination;
     return Expanded(
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () => setState(() => bottomIndex = destination),
+        onTap: onTap ?? () => setState(() => bottomIndex = destination),
         child: Container(
           height: 61,
           margin: const EdgeInsets.symmetric(horizontal: 0.5, vertical: 3),
@@ -1342,8 +1344,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             children: <Widget>[
               Image.network(
                 '$_cosmetics3dBase$imageName',
-                width: 25,
-                height: 25,
+                width: 30,
+                height: 30,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => Icon(
                   fallbackIcon,
@@ -1359,7 +1361,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 7.5,
+                  fontSize: 9.0,
                   height: 1.05,
                   color: selected
                       ? const Color(0xFFFFE6A6)
@@ -1425,6 +1427,22 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     label: 'Home',
                     destination: 0,
                     fallbackIcon: Icons.home_filled,
+                    selectedOverride: bottomIndex == 0 && topTabIndex == 0,
+                    onTap: () => setState(() {
+                      bottomIndex = 0;
+                      topTabIndex = 0;
+                    }),
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796822898850.png',
+                    label: 'Short Video',
+                    destination: 0,
+                    fallbackIcon: Icons.video_library_rounded,
+                    selectedOverride: bottomIndex == 0 && topTabIndex == 1,
+                    onTap: () => setState(() {
+                      bottomIndex = 0;
+                      topTabIndex = 1;
+                    }),
                   ),
                   _bottomDesignItem(
                     imageName: '1796823194239.png',
@@ -1432,30 +1450,18 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     destination: 1,
                     fallbackIcon: Icons.mail_outline,
                   ),
-                  _bottomDesignItem(
-                    imageName: '1796823134222.png',
-                    label: 'Wallet',
-                    destination: 2,
-                    fallbackIcon: Icons.account_balance_wallet_outlined,
-                  ),
                   const SizedBox(width: 58),
-                  _bottomDesignItem(
-                    imageName: '1796823181835.png',
-                    label: 'Earning',
-                    destination: 2,
-                    fallbackIcon: Icons.trending_up_rounded,
-                  ),
-                  _bottomDesignItem(
-                    imageName: '1796822784488.png',
-                    label: 'Coins',
-                    destination: 2,
-                    fallbackIcon: Icons.monetization_on_rounded,
-                  ),
                   _bottomDesignItem(
                     imageName: '1796823275709.png',
                     label: 'Support',
                     destination: 3,
                     fallbackIcon: Icons.support_agent,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823134222.png',
+                    label: 'Wallet',
+                    destination: 2,
+                    fallbackIcon: Icons.account_balance_wallet_outlined,
                   ),
                   _bottomDesignItem(
                     imageName: '1796823307867.png',
@@ -1471,9 +1477,9 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               child: GestureDetector(
                 onTap: _openCenterLiveStartSheet,
                 child: Container(
-                  width: 64,
-                  height: 64,
-                  padding: const EdgeInsets.all(4),
+                  width: 58,
+                  height: 58,
+                  padding: const EdgeInsets.all(3),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: const LinearGradient(
@@ -1521,19 +1527,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                         size: 29,
                       ),
                     ),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: 61,
-              child: IgnorePointer(
-                child: Container(
-                  width: 30,
-                  height: 3,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE6D39A),
-                    borderRadius: BorderRadius.circular(8),
                   ),
                 ),
               ),
