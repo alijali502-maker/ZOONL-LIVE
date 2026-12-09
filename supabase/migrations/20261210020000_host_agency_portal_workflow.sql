@@ -211,3 +211,77 @@ using (
 
 grant execute on function public.submit_host_application(text, text) to authenticated;
 grant execute on function public.owner_review_host_application(uuid, text, text) to authenticated;
+
+
+-- Expose only real ledger totals in the authenticated agency owner's dashboard.
+create or replace function public.get_my_agency_dashboard()
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'AUTH_REQUIRED'; end if;
+
+  return jsonb_build_object(
+    'agencies', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', a.id,
+        'agency_name', a.agency_name,
+        'agency_code', a.agency_code,
+        'agency_status', a.agency_status,
+        'agency_type', a.agency_type,
+        'created_at', a.created_at,
+        'agency_zoonl_id', owner_public.zoonl_id,
+        'contact_details', a.contact_details,
+        'country', a.country,
+        'official_topup_number', a.official_topup_number,
+        'official_whatsapp_number', a.official_whatsapp_number,
+        'member_count', (
+          select count(*) from public.agency_members am
+          where am.agency_id = a.id and am.member_status = 'active'
+        ),
+        'gross_earnings', coalesce(earning_totals.gross_earnings, 0),
+        'agency_commission', coalesce(earning_totals.agency_commission, 0),
+        'host_earnings', coalesce(earning_totals.host_earnings, 0),
+        'earning_currency', coalesce(earning_totals.currency, 'USD')
+      ) order by a.created_at desc)
+      from public.agencies a
+      left join public.user_public_profiles owner_public
+        on owner_public.user_id = a.owner_id
+      left join lateral (
+        select
+          sum(se.gross_amount) as gross_earnings,
+          sum(se.agency_commission) as agency_commission,
+          sum(se.streamer_amount) as host_earnings,
+          min(se.currency) as currency
+        from public.streamer_earnings se
+        where se.agency_id = a.id
+      ) earning_totals on true
+      where a.owner_id = v_uid and a.agency_status = 'approved'
+    ), '[]'::jsonb),
+    'members', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'agency_id', a.id,
+        'agency_name', a.agency_name,
+        'user_id', am.user_id,
+        'display_name', p.display_name,
+        'zoonl_id', upp.zoonl_id,
+        'member_role', am.member_role,
+        'member_status', am.member_status,
+        'joined_at', am.joined_at
+      ) order by am.joined_at desc)
+      from public.agency_members am
+      join public.agencies a
+        on a.id = am.agency_id
+       and a.owner_id = v_uid
+       and a.agency_status = 'approved'
+      left join public.profiles p on p.id = am.user_id
+      left join public.user_public_profiles upp on upp.user_id = am.user_id
+      where am.member_status in ('active', 'pending')
+    ), '[]'::jsonb)
+  );
+end;
+$$;
