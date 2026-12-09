@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
+import 'features/live_screen.dart';
+import 'public_user_profile_screen.dart';
 
 class UserSearchScreen extends StatefulWidget {
   const UserSearchScreen({super.key});
@@ -64,6 +66,14 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
       if (!mounted) return;
       setState(() { _loading = false; _error = 'Search could not load: $e'; });
     }
+  }
+
+  Future<void> _openUserProfile(Map<String, dynamic> person, String membership) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => PublicUserProfileScreen(person: person, membership: membership),
+      ),
+    );
   }
 
   Future<void> _toggleFollow(Map<String, dynamic> person) async {
@@ -207,12 +217,16 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                         width: 25, height: 25, fit: BoxFit.contain),
                                     if (membership == 'VVIP')
                                       Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png',
-                                        width: 29, height: 29, fit: BoxFit.contain, color: Colors.white, colorBlendMode: BlendMode.screen),
+                                        width: 29, height: 29, fit: BoxFit.contain),
                                     Text(' $membership MEMBER', style: TextStyle(color: membershipColor, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
                                   ]),
                                 ),
-                                Text('@${p['username'] ?? ''}  •  ID ${p['zoonl_id'] ?? 'N/A'}',
-                                  style: const TextStyle(color: Color(0xFF788194), fontSize: 11)),
+                                TextButton(
+                                  onPressed: () => _openUserProfile(p, membership),
+                                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap, alignment: Alignment.centerLeft),
+                                  child: Text('@${p['username'] ?? ''}  •  ID ${p['zoonl_id'] ?? 'N/A'}  ›',
+                                    style: const TextStyle(color: Color(0xFF65449A), fontSize: 12, fontWeight: FontWeight.w900)),
+                                ),
                                 Text('${p['country'] ?? 'Country unavailable'}  •  User Level ${p['user_level'] ?? 1}  •  Wealth ${p['wealth_level'] ?? 1}  •  Talent ${p['talent_level'] ?? 1}  •  ${live ? 'LIVE' : online ? 'ONLINE' : 'OFFLINE'}',
                                   style: TextStyle(color: live ? const Color(0xFFE84462) : const Color(0xFF788194), fontSize: 11, fontWeight: FontWeight.w700)),
                               ],
@@ -236,11 +250,9 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                             )),
                             const SizedBox(width: 8),
                             Expanded(child: FilledButton.icon(
-                              onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Open this user from the Inbox to start a chat.')),
-                              ),
-                              icon: const Icon(Icons.chat_bubble_outline),
-                              label: const Text('Chat'),
+                              onPressed: () => _openUserProfile(p, membership),
+                              icon: const Icon(Icons.person_search_rounded),
+                              label: const Text('View Profile'),
                               style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8057B8)),
                             )),
                           ]),
