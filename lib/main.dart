@@ -1045,70 +1045,232 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
     );
   }
 
+  static const String _homeDesignBase =
+      'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/';
+
+  Widget _bottomDesignItem({
+    required String imageName,
+    required String label,
+    required int destination,
+    required IconData fallbackIcon,
+  }) {
+    final bool selected = bottomIndex == destination;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => setState(() => bottomIndex = destination),
+        child: Container(
+          height: 66,
+          margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: selected
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: <Color>[Color(0xFF354D5C), Color(0xFF17232E)],
+                  )
+                : null,
+            border: selected
+                ? Border.all(color: const Color(0xFFD6B46A), width: 1)
+                : null,
+            boxShadow: selected
+                ? const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x553BC7B1),
+                      blurRadius: 10,
+                      offset: Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Image.network(
+                '$_homeDesignBase$imageName',
+                width: 33,
+                height: 33,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Icon(
+                  fallbackIcon,
+                  size: 29,
+                  color: selected
+                      ? const Color(0xFFFFD98A)
+                      : const Color(0xFFE8EEF2),
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9,
+                  height: 1.1,
+                  color: selected
+                      ? const Color(0xFFFFD98A)
+                      : Colors.white70,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBottomBar() {
     return BottomAppBar(
-      color: const Color(0xFF101923),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: <Widget>[
-          IconButton(
-            icon: const Icon(Icons.home_filled),
-            onPressed: () => setState(() => bottomIndex = 0),
-          ),
-          IconButton(
-            icon: const Icon(Icons.mail_outline),
-            onPressed: () => setState(() => bottomIndex = 1),
-          ),
-          GestureDetector(
-            onTap: _openCenterLiveStartSheet,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 18,
-                vertical: 8,
-              ),
+      color: Colors.transparent,
+      elevation: 14,
+      padding: EdgeInsets.zero,
+      child: SizedBox(
+        height: 82,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: <Widget>[
+            Container(
+              height: 72,
+              margin: const EdgeInsets.only(top: 10),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
                   colors: <Color>[
-                    Color(0xFFD6B46A),
-                    Color(0xFF4BC2B0),
+                    Color(0xFF263C4B),
+                    Color(0xFF101923),
+                    Color(0xFF0B121A),
                   ],
                 ),
-                borderRadius: BorderRadius.circular(24),
-              ),
-              child: const Row(
-                children: <Widget>[
-                  Icon(
-                    Icons.videocam,
-                    color: Colors.black,
-                    size: 20,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(27),
+                ),
+                border: const Border(
+                  top: BorderSide(color: Color(0xFF6C8A91), width: 1.1),
+                ),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    blurRadius: 14,
+                    offset: Offset(0, -3),
                   ),
-                  SizedBox(width: 4),
-                  Text(
-                    'LIVE',
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontWeight: FontWeight.w900,
-                    ),
+                ],
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  _bottomDesignItem(
+                    imageName: '1796823230748.png',
+                    label: 'Home',
+                    destination: 0,
+                    fallbackIcon: Icons.home_filled,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823194239.png',
+                    label: 'Message',
+                    destination: 1,
+                    fallbackIcon: Icons.mail_outline,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823134222.png',
+                    label: 'Wallet',
+                    destination: 2,
+                    fallbackIcon: Icons.account_balance_wallet_outlined,
+                  ),
+                  const Expanded(child: SizedBox()),
+                  _bottomDesignItem(
+                    imageName: '1796823275709.png',
+                    label: 'Support',
+                    destination: 3,
+                    fallbackIcon: Icons.support_agent,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823307867.png',
+                    label: 'Profile',
+                    destination: 4,
+                    fallbackIcon: Icons.person_outline,
                   ),
                 ],
               ),
             ),
-          ),
-          IconButton(
-            icon: const Icon(
-              Icons.account_balance_wallet_outlined,
+            Positioned(
+              top: -5,
+              child: GestureDetector(
+                onTap: _openCenterLiveStartSheet,
+                child: Container(
+                  width: 78,
+                  height: 78,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: <Color>[
+                        Color(0xFFFFE5A1),
+                        Color(0xFFD6B46A),
+                        Color(0xFF3BC7B1),
+                      ],
+                    ),
+                    border: Border.all(
+                      color: const Color(0xFFFFF0C8),
+                      width: 2,
+                    ),
+                    boxShadow: const <BoxShadow>[
+                      BoxShadow(
+                        color: Color(0xAA000000),
+                        blurRadius: 13,
+                        offset: Offset(0, 5),
+                      ),
+                      BoxShadow(
+                        color: Color(0x664BC2B0),
+                        blurRadius: 16,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF14232D),
+                      border: Border.all(
+                        color: const Color(0xFFD6B46A),
+                        width: 1,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.network(
+                      '$_homeDesignBase' '1796823242642.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.videocam_rounded,
+                        color: Color(0xFFFFD98A),
+                        size: 35,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-            onPressed: () => setState(() => bottomIndex = 2),
-          ),
-          IconButton(
-            icon: const Icon(Icons.support_agent),
-            onPressed: () => setState(() => bottomIndex = 3),
-          ),
-          IconButton(
-            icon: const Icon(Icons.person_outline),
-            onPressed: () => setState(() => bottomIndex = 4),
-          ),
-        ],
+            Positioned(
+              top: 61,
+              child: IgnorePointer(
+                child: Container(
+                  width: 34,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD6B46A),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
