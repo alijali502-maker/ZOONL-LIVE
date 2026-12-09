@@ -17,6 +17,7 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _rows = [];
+  List<Map<String, dynamic>> _agencies = [];
 
   @override
   void initState() {
@@ -30,10 +31,18 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
       _error = null;
     });
     try {
-      final rows = await Backend.fetchPortalRows('agency_applications');
+      final results = await Future.wait<dynamic>([
+        Backend.fetchPortalRows('agency_applications'),
+        Backend.client.rpc('get_owner_agency_directory'),
+      ]);
+      final rawDirectory = results[1];
+      final directory = rawDirectory is List
+          ? rawDirectory.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+          : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() {
-        _rows = rows;
+        _rows = results[0] as List<Map<String, dynamic>>;
+        _agencies = directory;
         _loading = false;
       });
     } catch (error) {
@@ -280,6 +289,48 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
     );
   }
 
+  Widget _agencyCard(Map<String, dynamic> row) {
+    final earnings = row['earnings_by_currency'] is Map
+        ? Map<String, dynamic>.from(row['earnings_by_currency'] as Map)
+        : <String, dynamic>{};
+    return Card(
+      color: _panel,
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.verified_user_rounded, color: _gold, size: 30),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text((row['agency_name'] ?? 'Agency').toString(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+              Text('OFFICIAL AGENCY ID: ${row['agency_code'] ?? '—'}',
+                  style: const TextStyle(color: _gold, fontWeight: FontWeight.w800, fontSize: 11)),
+            ])),
+            Text((row['agency_status'] ?? '').toString().toUpperCase(),
+                style: const TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.w900)),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(children: [
+            _status('Type', row['agency_type']),
+            _status('Commission', '${row['commission_percent']}%'),
+            _status('Active hosts', row['active_hosts']),
+            _status('Country', row['country']),
+          ]),
+          for (final entry in earnings.entries)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                '${entry.key}: Gross ${entry.value['gross_earnings'] ?? 0} • Agency ${entry.value['agency_commission'] ?? 0} • Hosts ${entry.value['host_earnings'] ?? 0}',
+                style: const TextStyle(color: _muted, fontSize: 11),
+              ),
+            ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Column(
@@ -310,23 +361,29 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Could not load agency applications: ' + _error!,
+              'Could not load agency records: ' + _error!,
               style: const TextStyle(color: Color(0xFFE47777)),
             ),
           ),
         Expanded(
-          child: _rows.isEmpty && !_loading
-              ? const Center(
-                  child: Text(
-                    'No agency applications found.',
-                    style: TextStyle(color: _muted),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
-                  itemCount: _rows.length,
-                  itemBuilder: (_, index) => _applicationCard(_rows[index]),
-                ),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
+            children: [
+              const Text('OFFICIAL AGENCY DIRECTORY',
+                  style: TextStyle(color: _gold, fontWeight: FontWeight.w900, letterSpacing: .8)),
+              const SizedBox(height: 8),
+              if (_agencies.isEmpty && !_loading)
+                const Text('No approved agencies are registered yet.', style: TextStyle(color: _muted)),
+              for (final agency in _agencies) _agencyCard(agency),
+              const SizedBox(height: 14),
+              const Text('AGENCY APPLICATION REVIEWS',
+                  style: TextStyle(color: _gold, fontWeight: FontWeight.w900, letterSpacing: .8)),
+              const SizedBox(height: 8),
+              if (_rows.isEmpty && !_loading)
+                const Text('No pending or previous agency applications.', style: TextStyle(color: _muted)),
+              for (final row in _rows) _applicationCard(row),
+            ],
+          ),
         ),
       ],
     );
