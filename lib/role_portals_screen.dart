@@ -163,6 +163,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     'host_verification_submissions',
     '',
     '',
+    'host_applications',
   ];
 
   String get _table => _portalTables[selected];
