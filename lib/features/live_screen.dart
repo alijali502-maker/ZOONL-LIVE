@@ -2176,7 +2176,7 @@ class _LiveScreenState extends State<LiveScreen> {
     }
     final customColors = parsePalette(item['chatColor'] ?? '');
     final wealthRibbonColors = parsePalette(item['wealthRibbonPalette'] ?? '');
-    final isVip = badge == 'VIP' || badge == 'SVIP' || badge == 'VVIP';
+    final isVip = badge == 'VIP' || badge == 'VVIP';
     final colors = badge == 'SVIP'
         ? _chatRibbonColors(level)
         : isVip
@@ -2308,6 +2308,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                   username: name,
                   message: (item['message'] ?? '').toString(),
+                  isSvip: item['isSvip'] == true || badge == 'SVIP',
                 ),
               ],
             ),
