@@ -285,3 +285,40 @@ begin
   );
 end;
 $$;
+
+
+-- Authenticated users can resolve an active official agency code to its public identity.
+create or replace function public.lookup_official_agency(p_agency_code text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_code text := upper(trim(coalesce(p_agency_code, '')));
+  v_result jsonb;
+begin
+  if auth.uid() is null then raise exception 'AUTH_REQUIRED'; end if;
+  if v_code = '' then raise exception 'AGENCY_CODE_REQUIRED'; end if;
+
+  select jsonb_build_object(
+    'agency_id', a.id,
+    'agency_name', a.agency_name,
+    'agency_code', a.agency_code,
+    'agency_type', a.agency_type,
+    'agency_status', a.agency_status
+  )
+  into v_result
+  from public.agency_registration_codes c
+  join public.agencies a on a.id = c.agency_id
+  where upper(c.code) = v_code
+    and c.is_active = true
+    and a.agency_status = 'approved'
+  limit 1;
+
+  if v_result is null then raise exception 'INVALID_OR_INACTIVE_AGENCY_CODE'; end if;
+  return v_result;
+end;
+$$;
+
+grant execute on function public.lookup_official_agency(text) to authenticated;
