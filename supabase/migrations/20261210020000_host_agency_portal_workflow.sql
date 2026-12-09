@@ -322,3 +322,11 @@ end;
 $$;
 
 grant execute on function public.lookup_official_agency(text) to authenticated;
+
+-- Restrict security-definer RPC entry points to signed-in users.
+revoke all on function public.submit_host_application(text, text) from public, anon;
+revoke all on function public.owner_review_host_application(uuid, text, text) from public, anon;
+revoke all on function public.lookup_official_agency(text) from public, anon;
+grant execute on function public.submit_host_application(text, text) to authenticated;
+grant execute on function public.owner_review_host_application(uuid, text, text) to authenticated;
+grant execute on function public.lookup_official_agency(text) to authenticated;
