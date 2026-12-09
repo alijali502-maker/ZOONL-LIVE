@@ -326,9 +326,55 @@ $$;
 grant execute on function public.lookup_official_agency(text) to authenticated;
 
 -- Restrict security-definer RPC entry points to signed-in users.
-revoke all on function public.submit_host_application(text, text) from public, anon;
-revoke all on function public.owner_review_host_application(uuid, text, text) from public, anon;
-revoke all on function public.lookup_official_agency(text) from public, anon;
-grant execute on function public.submit_host_application(text, text) to authenticated;
-grant execute on function public.owner_review_host_application(uuid, text, text) to authenticated;
-grant execute on function public.lookup_official_agency(text) to authenticated;
+create or replace function public.get_owner_agency_directory()
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then raise exception 'AUTH_REQUIRED'; end if;
+  if not (public.is_zoonl_owner() or public.is_zoonl_admin_allowed('manage_agencies')) then
+    raise exception 'PERMISSION_DENIED';
+  end if;
+
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+      'agency_id', a.id,
+      'agency_name', a.agency_name,
+      'agency_code', a.agency_code,
+      'agency_status', a.agency_status,
+      'agency_type', a.agency_type,
+      'commission_percent', a.commission_percent,
+      'owner_id', a.owner_id,
+      'country', a.country,
+      'created_at', a.created_at,
+      'active_hosts', (
+        select count(*) from public.agency_members am
+        where am.agency_id = a.id and am.member_status = 'active'
+      ),
+      'earnings_by_currency', coalesce((
+        select jsonb_object_agg(currency, jsonb_build_object(
+          'gross_earnings', gross_earnings,
+          'agency_commission', agency_commission,
+          'host_earnings', host_earnings
+        ))
+        from (
+          select se.currency,
+            sum(se.gross_amount) as gross_earnings,
+            sum(se.agency_commission) as agency_commission,
+            sum(se.streamer_amount) as host_earnings
+          from public.streamer_earnings se
+          where se.agency_id = a.id
+          group by se.currency
+        ) currency_totals
+      ), '{}'::jsonb)
+    ) order by a.created_at desc)
+    from public.agencies a
+  ), '[]'::jsonb);
+end;
+$$;
+revoke all on function public.get_owner_agency_directory() from public, anon;
+grant execute on function public.get_owner_agency_directory() to authenticated;
