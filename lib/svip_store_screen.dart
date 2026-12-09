@@ -273,7 +273,7 @@ class _SvipOwnerControlScreenState extends State<SvipOwnerControlScreen> {
         leading: const Icon(Icons.workspace_premium, color: _svipRed),
         title: Text('${rule['min_coins']} coins top-up'),
         subtitle: Text('${rule['duration_days']} SVIP days • ${rule['is_active'] == true ? 'Enabled' : 'Disabled'}'),
-        trailing: Wrap(mainAxisSize: MainAxisSize.min, children: [
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(onPressed: () => _editRule(rule), icon: const Icon(Icons.edit_outlined)),
           IconButton(onPressed: () => _deleteRule(rule['id'].toString()), icon: const Icon(Icons.delete_outline, color: Colors.red)),
         ]),
