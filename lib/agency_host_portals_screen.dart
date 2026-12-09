@@ -1,0 +1,653 @@
+import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'core/backend.dart';
+
+const _agencyInk = Color(0xFF2E2140);
+const _agencyPurple = Color(0xFF8061A8);
+const _agencyGold = Color(0xFFD8B56D);
+const _agencyLilac = Color(0xFFF2ECF8);
+const _agencyMuted = Color(0xFF766B80);
+
+class OfficialAgencyPortalScreen extends StatefulWidget {
+  const OfficialAgencyPortalScreen({super.key});
+
+  @override
+  State<OfficialAgencyPortalScreen> createState() =>
+      _OfficialAgencyPortalScreenState();
+}
+
+class _OfficialAgencyPortalScreenState
+    extends State<OfficialAgencyPortalScreen> {
+  bool _loading = true;
+  bool _submitting = false;
+  String? _error;
+  Map<String, dynamic> _dashboard = {};
+  List<Map<String, dynamic>> _applications = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final dynamic result =
+          await Backend.client.rpc('get_my_agency_dashboard');
+      final dashboard = result is Map
+          ? Map<String, dynamic>.from(result)
+          : <String, dynamic>{};
+      final dynamic agenciesRaw = dashboard['agencies'];
+      final dynamic membersRaw = dashboard['members'];
+      dashboard['agencies'] = agenciesRaw is List
+          ? agenciesRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      dashboard['members'] = membersRaw is List
+          ? membersRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      final appsRaw = await Backend.client
+          .from('agency_applications')
+          .select('id,proposed_name,application_status,deposit_status,deposit_amount,review_note,created_at')
+          .eq('applicant_id', Backend.currentUserId!)
+          .order('created_at', ascending: false)
+          .limit(10);
+      if (!mounted) return;
+      setState(() {
+        _dashboard = dashboard;
+        _applications = appsRaw.map((e) => Map<String, dynamic>.from(e)).toList();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = 'Agency portal could not load. $e';
+        _loading = false;
+      });
+    }
+  }
+
+  Future<void> _startApplication() async {
+    final name = TextEditingController();
+    final country = TextEditingController();
+    final phone = TextEditingController();
+    final whatsapp = TextEditingController();
+    final reference = TextEditingController();
+    XFile? receipt;
+    String type = 'streamer';
+
+    final form = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          title: const Text('Apply for an Official Agency'),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const _AgencySeal(size: 66),
+                  const SizedBox(height: 8),
+                  TextField(controller: name, decoration: const InputDecoration(labelText: 'Proposed official agency name')),
+                  TextField(controller: country, decoration: const InputDecoration(labelText: 'Country')),
+                  DropdownButtonFormField<String>(
+                    value: type,
+                    decoration: const InputDecoration(labelText: 'Agency category'),
+                    items: const [
+                      DropdownMenuItem(value: 'streamer', child: Text('Streamer Agency')),
+                      DropdownMenuItem(value: 'topup', child: Text('Top-up Agency')),
+                      DropdownMenuItem(value: 'both', child: Text('Streamer + Top-up Agency')),
+                    ],
+                    onChanged: (v) => setDialogState(() => type = v ?? 'streamer'),
+                  ),
+                  TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact phone')),
+                  TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp')),
+                  TextField(controller: reference, decoration: const InputDecoration(labelText: 'USD 300 deposit reference')),
+                  const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+                      if (picked != null) setDialogState(() => receipt = picked);
+                    },
+                    icon: const Icon(Icons.receipt_long),
+                    label: Text(receipt == null ? 'Attach deposit receipt' : 'Receipt selected'),
+                  ),
+                  const Text('The existing Owner policy requires a USD 300 deposit receipt. The agency is not official until the receipt is verified and the Owner approves the application.',
+                      style: TextStyle(fontSize: 11, color: _agencyMuted)),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: () {
+                if (name.text.trim().isEmpty || country.text.trim().isEmpty ||
+                    phone.text.trim().isEmpty || whatsapp.text.trim().isEmpty ||
+                    reference.text.trim().isEmpty || receipt == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Complete all agency details and attach the receipt.')),
+                  );
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              },
+              child: const Text('Submit application'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      if (form != true || receipt == null) return;
+      final uid = Backend.currentUserId;
+      if (uid == null) throw StateError('Sign in is required.');
+      setState(() => _submitting = true);
+      final ext = receipt!.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+      final path = '$uid/agency_deposit_${DateTime.now().microsecondsSinceEpoch}.$ext';
+      await Backend.client.storage.from('agency-documents-private').uploadBinary(
+        path,
+        await receipt!.readAsBytes(),
+        fileOptions: FileOptions(
+          contentType: ext == 'png' ? 'image/png' : 'image/jpeg',
+          upsert: false,
+        ),
+      );
+      await Backend.client.rpc('submit_agency_application', params: {
+        'p_proposed_name': name.text.trim(),
+        'p_agency_type': type,
+        'p_contact_details': {
+          'country': country.text.trim(),
+          'phone': phone.text.trim(),
+          'whatsapp': whatsapp.text.trim(),
+        },
+        'p_deposit_reference': reference.text.trim(),
+        'p_deposit_receipt_path': path,
+      });
+      _message('Agency application submitted. Owner review is required.');
+      await _load();
+    } on PostgrestException catch (e) {
+      _message(e.message.contains('ADULT_VERIFICATION_REQUIRED')
+          ? 'Approved adult ID verification is required before agency registration.'
+          : 'Application failed: ${e.message}');
+    } catch (e) {
+      _message('Application failed: $e');
+    } finally {
+      name.dispose();
+      country.dispose();
+      phone.dispose();
+      whatsapp.dispose();
+      reference.dispose();
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  void _message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final agencies = (_dashboard['agencies'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    final members = (_dashboard['members'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Official Agency Portal'),
+        actions: [IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh))],
+      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  const _AgencyPortalBanner(),
+                  const SizedBox(height: 14),
+                  if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
+                  if (agencies.isEmpty) ...[
+                    const _AgencyInfoCard(
+                      title: 'Your agency portal is not activated yet',
+                      detail: 'Submit the agency application. After the Owner verifies the deposit and approves it, the system issues your official ZAG Agency ID and activates this portal.',
+                      icon: Icons.lock_clock,
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: _submitting ? null : _startApplication,
+                      icon: const Icon(Icons.add_business),
+                      label: Text(_submitting ? 'Submitting…' : 'Apply for Official Agency'),
+                    ),
+                  ],
+                  for (final agency in agencies) ...[
+                    _OfficialAgencyIdCard(agency: agency),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(child: _MetricCard(label: 'ACTIVE HOSTS', value: '${agency['member_count'] ?? 0}', icon: Icons.groups_2)),
+                        const SizedBox(width: 8),
+                        Expanded(child: _MetricCard(label: 'PORTAL STATUS', value: 'APPROVED', icon: Icons.verified)),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: () => _openAgencyPopup(agency, members),
+                      icon: const Icon(Icons.open_in_new),
+                      label: const Text('Open Agency Control Popup'),
+                    ),
+                  ],
+                  if (_applications.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    const Text('APPLICATION HISTORY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                    for (final app in _applications)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.business_outlined),
+                          title: Text((app['proposed_name'] ?? 'Agency application').toString()),
+                          subtitle: Text('Application: ${app['application_status']} • Deposit: ${app['deposit_status']} • Amount: ${app['deposit_amount']} USD'),
+                        ),
+                      ),
+                  ],
+                  if (agencies.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    const Text('HOST DIRECTORY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                    for (final member in members)
+                      Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.account_circle_outlined, color: _agencyPurple),
+                          title: Text((member['display_name'] ?? 'ZOONL Host').toString()),
+                          subtitle: Text('ZOONL ID: ${member['zoonl_id'] ?? '—'} • Role: ${member['member_role']} • Status: ${member['member_status']}'),
+                          trailing: Text((member['joined_at'] ?? '').toString().split('T').first, style: const TextStyle(fontSize: 10)),
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+    );
+  }
+
+  Future<void> _openAgencyPopup(Map<String, dynamic> agency, List<Map<String, dynamic>> members) async {
+    await showDialog<void>(
+      context: context,
+      builder: (context) => Dialog(
+        insetPadding: const EdgeInsets.all(16),
+        child: SizedBox(
+          width: 560,
+          height: MediaQuery.of(context).size.height * .78,
+          child: _AgencyControlPopup(agency: agency, members: members),
+        ),
+      ),
+    );
+  }
+}
+
+class OfficialHostPortalScreen extends StatefulWidget {
+  const OfficialHostPortalScreen({super.key});
+
+  @override
+  State<OfficialHostPortalScreen> createState() => _OfficialHostPortalScreenState();
+}
+
+class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
+  bool _loading = true;
+  bool _submitting = false;
+  String _source = 'direct';
+  final TextEditingController _agencyCode = TextEditingController();
+  Map<String, dynamic>? _kyc;
+  Map<String, dynamic>? _application;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _agencyCode.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() => _loading = true);
+    try {
+      final uid = Backend.currentUserId;
+      if (uid == null) throw StateError('Sign in is required.');
+      final kyc = await Backend.client
+          .from('host_verification_submissions')
+          .select('verification_status,date_of_birth,country,review_note,reviewed_at')
+          .eq('user_id', uid)
+          .order('created_at', ascending: false)
+          .limit(1);
+      final apps = await Backend.client
+          .from('host_applications')
+          .select('id,application_status,registration_source,agency_id,agency_code,review_note,created_at')
+          .eq('user_id', uid)
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (!mounted) return;
+      setState(() {
+        _kyc = kyc.isEmpty ? null : Map<String, dynamic>.from(kyc.first);
+        _application = apps.isEmpty ? null : Map<String, dynamic>.from(apps.first);
+        if (_application?['registration_source'] == 'agency') _source = 'agency';
+        _agencyCode.text = (_application?['agency_code'] ?? '').toString();
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _loading = false);
+      _message('Host portal could not load: $e');
+    }
+  }
+
+  Future<void> _submit() async {
+    if (_submitting) return;
+    if (_source == 'agency' && _agencyCode.text.trim().isEmpty) {
+      _message('Enter the official Agency ID / registration code.');
+      return;
+    }
+    setState(() => _submitting = true);
+    try {
+      await Backend.client.rpc('submit_host_application', params: {
+        'p_registration_source': _source,
+        'p_agency_code': _source == 'agency' ? _agencyCode.text.trim() : null,
+      });
+      _message('Host application submitted. The Owner will review it.');
+      await _load();
+    } on PostgrestException catch (e) {
+      final message = e.message;
+      _message(message.contains('APPROVED_ADULT_KYC_REQUIRED')
+          ? 'Approved adult ID verification is required before host registration.'
+          : message.contains('INVALID_OR_INACTIVE_AGENCY_CODE')
+              ? 'That Agency ID is invalid or inactive. Check the code with the agency.'
+              : message.contains('HOST_APPLICATION_ALREADY_EXISTS')
+                  ? 'A pending or approved host application already exists.'
+                  : 'Host registration failed: $message');
+    } catch (e) {
+      _message('Host registration failed: $e');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  void _message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final kycApproved = _kyc?['verification_status'] == 'approved';
+    final appStatus = (_application?['application_status'] ?? '').toString();
+    final locked = appStatus == 'pending' || appStatus == 'approved';
+    return Scaffold(
+      appBar: AppBar(title: const Text('Official Host Portal')),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const _HostPortalBanner(),
+                const SizedBox(height: 14),
+                _AgencyInfoCard(
+                  title: 'ID Verification',
+                  detail: kycApproved
+                      ? 'Your adult identity verification is approved.'
+                      : 'Host registration unlocks after your 18+ ID verification is approved.',
+                  icon: kycApproved ? Icons.verified_user : Icons.lock_outline,
+                ),
+                if (_application != null) ...[
+                  const SizedBox(height: 10),
+                  Card(
+                    child: ListTile(
+                      leading: Icon(appStatus == 'approved' ? Icons.verified : Icons.hourglass_top,
+                          color: appStatus == 'approved' ? Colors.green : _agencyGold),
+                      title: Text('Host application: ${appStatus.toUpperCase()}'),
+                      subtitle: Text((_application?['review_note'] ?? 'Awaiting Owner review.').toString()),
+                    ),
+                  ),
+                ],
+                if (appStatus == 'approved' && _source == 'agency')
+                  _AgencyIdMiniCard(code: _agencyCode.text),
+                const SizedBox(height: 14),
+                const Text('CHOOSE HOST REGISTRATION TYPE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
+                const SizedBox(height: 8),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(value: 'direct', label: Text('Self / Direct'), icon: Icon(Icons.person_outline)),
+                    ButtonSegment(value: 'agency', label: Text('Agency'), icon: Icon(Icons.business_outlined)),
+                  ],
+                  selected: {_source},
+                  onSelectionChanged: locked || !kycApproved ? null : (values) => setState(() => _source = values.first),
+                ),
+                if (_source == 'direct')
+                  const _AgencyInfoCard(
+                    title: 'Main Branch / Direct Host',
+                    detail: 'Your application will be recorded as Self / Direct. The configured direct-host share is 70%. Final earning records are calculated by the server ledger.',
+                    icon: Icons.account_balance,
+                  )
+                else ...[
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _agencyCode,
+                    enabled: !locked && kycApproved,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'Official Agency ID',
+                      hintText: 'ZAG-XXXXXXXX',
+                      prefixIcon: Icon(Icons.verified),
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text('The Agency ID is issued by ZOONL LIVE after agency approval. The system resolves the official agency name and membership from this code.',
+                      style: TextStyle(fontSize: 11, color: _agencyMuted)),
+                ],
+                const SizedBox(height: 14),
+                FilledButton.icon(
+                  onPressed: locked || !kycApproved || _submitting ? null : _submit,
+                  icon: const Icon(Icons.send),
+                  label: Text(_submitting ? 'Submitting…' : 'Submit Host Registration'),
+                ),
+                const SizedBox(height: 8),
+                const Text('Applications require approved adult ID verification and Owner review. No agency ID or verified badge is issued by typing an arbitrary number.',
+                    style: TextStyle(fontSize: 11, color: _agencyMuted)),
+              ],
+            ),
+    );
+  }
+}
+
+class _AgencyControlPopup extends StatelessWidget {
+  final Map<String, dynamic> agency;
+  final List<Map<String, dynamic>> members;
+  const _AgencyControlPopup({required this.agency, required this.members});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Agency Control Center'), automaticallyImplyLeading: false,
+      actions: [IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      _OfficialAgencyIdCard(agency: agency),
+      const SizedBox(height: 12),
+      _AgencyInfoCard(title: 'Agency identity', detail: 'This official agency identity is assigned by ZOONL LIVE. The Agency ID is also the code hosts use during registration.', icon: Icons.shield),
+      const SizedBox(height: 12),
+      const Text('REGISTERED HOSTS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+      for (final member in members.where((m) => m['agency_id'] == agency['id']))
+        Card(child: ListTile(
+          leading: const Icon(Icons.person, color: _agencyPurple),
+          title: Text((member['display_name'] ?? 'ZOONL Host').toString()),
+          subtitle: Text('ZOONL ID: ${member['zoonl_id'] ?? '—'} • ${member['member_status']}'),
+        )),
+      const SizedBox(height: 12),
+      const _AgencyInfoCard(title: 'Agency rules', detail: 'Host earnings and agency commission are attributed from approved server-side earning records. Agency-specific rates are controlled by Owner settings. The portal does not invent or locally calculate commission.', icon: Icons.rule_folder),
+    ]),
+  );
+}
+
+class _AgencyPortalBanner extends StatelessWidget {
+  const _AgencyPortalBanner();
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [Color(0xFF30203F), Color(0xFF76548E)]),
+      borderRadius: BorderRadius.circular(20),
+      boxShadow: [BoxShadow(color: _agencyPurple.withOpacity(.2), blurRadius: 18, offset: const Offset(0, 7))],
+    ),
+    child: Row(children: [
+      const _AgencySeal(size: 76),
+      const SizedBox(width: 14),
+      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('ZOONL LIVE', style: TextStyle(color: Colors.white70, fontSize: 11, letterSpacing: 2)),
+        SizedBox(height: 4),
+        Text('OFFICIAL AGENCY PORTAL', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+        SizedBox(height: 4),
+        Text('Agency identity • Host directory • Owner approval', style: TextStyle(color: Colors.white70, fontSize: 10)),
+      ])),
+    ]),
+  );
+}
+
+class _HostPortalBanner extends StatelessWidget {
+  const _HostPortalBanner();
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [Color(0xFF3B2A50), Color(0xFF9277B4)]),
+      borderRadius: BorderRadius.circular(20),
+    ),
+    child: const Row(children: [
+      _AgencySeal(size: 66),
+      SizedBox(width: 14),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('ZOONL LIVE', style: TextStyle(color: Colors.white70, fontSize: 11, letterSpacing: 2)),
+        SizedBox(height: 4),
+        Text('OFFICIAL HOST PORTAL', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
+        SizedBox(height: 4),
+        Text('Registration • Verification • Agency identity', style: TextStyle(color: Colors.white70, fontSize: 10)),
+      ])),
+    ]),
+  );
+}
+
+class _OfficialAgencyIdCard extends StatelessWidget {
+  final Map<String, dynamic> agency;
+  const _OfficialAgencyIdCard({required this.agency});
+  @override
+  Widget build(BuildContext context) {
+    final code = (agency['agency_code'] ?? '').toString();
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF332443), Color(0xFF76558E)]),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _agencyGold, width: 1.4),
+      ),
+      child: Row(children: [
+        const _AgencySeal(size: 74),
+        const SizedBox(width: 14),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('ZOONL LIVE • OFFICIAL AGENCY', style: TextStyle(color: Colors.white70, fontSize: 9, letterSpacing: 1.2)),
+          const SizedBox(height: 5),
+          Text((agency['agency_name'] ?? 'Official Agency').toString(), style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 7),
+          Text('AGENCY ID  $code', style: const TextStyle(color: Color(0xFFFFE6A8), fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const SizedBox(height: 5),
+          const Row(children: [
+            Icon(Icons.verified, color: Color(0xFF9FE1C0), size: 15),
+            SizedBox(width: 5),
+            Text('OWNER APPROVED • OFFICIAL', style: TextStyle(color: Color(0xFFBDEAD1), fontSize: 9, fontWeight: FontWeight.w800)),
+          ]),
+        ])),
+      ]),
+    );
+  }
+}
+
+class _AgencyIdMiniCard extends StatelessWidget {
+  final String code;
+  const _AgencyIdMiniCard({required this.code});
+  @override
+  Widget build(BuildContext context) => Card(
+    child: ListTile(
+      leading: const _AgencySeal(size: 42),
+      title: const Text('Official Agency ID'),
+      subtitle: Text(code.isEmpty ? 'Agency registration approved' : code),
+      trailing: const Icon(Icons.verified, color: Colors.green),
+    ),
+  );
+}
+
+class _AgencySeal extends StatelessWidget {
+  final double size;
+  const _AgencySeal({required this.size});
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: const LinearGradient(colors: [Color(0xFFFFE8AE), Color(0xFFC49A4D), Color(0xFFFFF0C8)]),
+      border: Border.all(color: const Color(0xFFFFF4D6), width: 2),
+      boxShadow: [BoxShadow(color: Colors.black.withOpacity(.18), blurRadius: 8)],
+    ),
+    padding: EdgeInsets.all(size * .09),
+    child: Container(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: const Color(0xFF39274A),
+        border: Border.all(color: const Color(0xFFFFE8AE), width: 1),
+      ),
+      child: Icon(Icons.verified_user_rounded, color: const Color(0xFFFFE8AE), size: size * .48),
+    ),
+  );
+}
+
+class _AgencyInfoCard extends StatelessWidget {
+  final String title;
+  final String detail;
+  final IconData icon;
+  const _AgencyInfoCard({required this.title, required this.detail, required this.icon});
+  @override
+  Widget build(BuildContext context) => Card(
+    color: _agencyLilac,
+    child: ListTile(
+      leading: Icon(icon, color: _agencyPurple, size: 28),
+      title: Text(title, style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900)),
+      subtitle: Text(detail, style: const TextStyle(color: _agencyMuted, fontSize: 11, height: 1.4)),
+    ),
+  );
+}
+
+class _MetricCard extends StatelessWidget {
+  final String label;
+  final String value;
+  final IconData icon;
+  const _MetricCard({required this.label, required this.value, required this.icon});
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(13),
+      child: Row(children: [
+        Icon(icon, color: _agencyPurple),
+        const SizedBox(width: 8),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(fontSize: 9, color: _agencyMuted, fontWeight: FontWeight.w800)),
+          Text(value, style: const TextStyle(fontSize: 16, color: _agencyInk, fontWeight: FontWeight.w900)),
+        ])),
+      ]),
+    ),
+  );
+}
