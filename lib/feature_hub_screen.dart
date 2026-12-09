@@ -258,51 +258,7 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
             children: [
-              Row(
-                children: [
-                  const Spacer(),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFF9C42F5), Color(0xFF5B2CCB)]),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: const Color(0xFFE8D4FF), width: 1.2),
-                      boxShadow: const [BoxShadow(color: Color(0x668B42E8), blurRadius: 13, offset: Offset(0, 4))],
-                    ),
-                    child: TextButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const UserSearchScreen()),
-                      ),
-                      icon: const Icon(Icons.search_rounded, size: 21, color: Colors.white),
-                      label: const Text('Search', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
-                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11)),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Container(
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFFFF4F86), Color(0xFFCE236F)]),
-                      borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: const Color(0xFFFFD7E8), width: 1.2),
-                      boxShadow: const [BoxShadow(color: Color(0x66E52D7A), blurRadius: 13, offset: Offset(0, 4))],
-                    ),
-                    child: TextButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen()),
-                      ),
-                      icon: const Icon(Icons.settings_rounded, size: 21, color: Colors.white),
-                      label: const Text('Settings', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
-                      style: TextButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11)),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  IconButton(
-                    tooltip: 'Refresh live users',
-                    onPressed: _loading ? null : _loadDashboard,
-                    icon: const Icon(Icons.refresh_rounded, color: Color(0xFF7650B5)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
               const Align(
                 alignment: Alignment.centerLeft,
                 child: Text('LIVE NOW', style: TextStyle(
