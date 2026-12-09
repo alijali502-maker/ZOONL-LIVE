@@ -237,6 +237,22 @@ class _OfficialAgencyPortalScreenState
                         Expanded(child: _MetricCard(label: 'PORTAL STATUS', value: 'APPROVED', icon: Icons.verified)),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(child: _MetricCard(
+                          label: 'GROSS EARNINGS',
+                          value: '${agency['gross_earnings'] ?? 0} ${agency['earning_currency'] ?? 'USD'}',
+                          icon: Icons.account_balance_wallet_outlined,
+                        )),
+                        const SizedBox(width: 8),
+                        Expanded(child: _MetricCard(
+                          label: 'AGENCY COMMISSION',
+                          value: '${agency['agency_commission'] ?? 0} ${agency['earning_currency'] ?? 'USD'}',
+                          icon: Icons.payments_outlined,
+                        )),
+                      ],
+                    ),
                     const SizedBox(height: 10),
                     FilledButton.icon(
                       onPressed: () => _openAgencyPopup(agency, members),
@@ -473,7 +489,7 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
                 if (_source == 'direct')
                   const _AgencyInfoCard(
                     title: 'Main Branch / Direct Host',
-                    detail: 'Your application will be recorded as Self / Direct. The configured direct-host share is 70%. Final earning records are calculated by the server ledger.',
+                    detail: 'Your application is recorded as Main Branch / Self-Direct. The Owner policy defines a 70% direct-host share; the actual amount must be posted by the verified server-side earning ledger.',
                     icon: Icons.account_balance,
                   )
                 else ...[
