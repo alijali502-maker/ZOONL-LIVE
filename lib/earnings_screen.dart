@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/zoonl_theme.dart';
 import 'host_verification_screen.dart';
+import 'agency_host_portals_screen.dart';
 
 class EarningsScreen extends StatefulWidget {
   const EarningsScreen({super.key});
@@ -146,10 +147,40 @@ class _EarningsScreenState extends State<EarningsScreen> {
             Card(
               color: Colors.white.withOpacity(.94),
               child: ListTile(
-                leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF8B5CF6), size: 30),
-                title: const Text('Host Registration & ID Verification',
+                leading: const Icon(Icons.person_pin_circle_rounded, color: Color(0xFF8B5CF6), size: 30),
+                title: const Text('Official Host Portal',
                     style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800)),
-                subtitle: const Text('Adult host application and secure verification review',
+                subtitle: const Text('Direct or Agency registration, application status and official Agency ID',
+                    style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF8B5CF6)),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const OfficialHostPortalScreen(),
+                )),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              color: Colors.white.withOpacity(.94),
+              child: ListTile(
+                leading: const Icon(Icons.business_center_rounded, color: Color(0xFF8B5CF6), size: 30),
+                title: const Text('Official Agency Portal',
+                    style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800)),
+                subtitle: const Text('Agency application, official Agency ID card, host directory and separate control popup',
+                    style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF8B5CF6)),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const OfficialAgencyPortalScreen(),
+                )),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Card(
+              color: Colors.white.withOpacity(.94),
+              child: ListTile(
+                leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF8B5CF6), size: 30),
+                title: const Text('Verify Your ID',
+                    style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800)),
+                subtitle: const Text('Submit front ID, back ID and selfie with ID for adult verification',
                     style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
                 trailing: const Icon(Icons.chevron_right, color: Color(0xFF8B5CF6)),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
