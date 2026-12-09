@@ -1126,7 +1126,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 border: Border.all(color: Color(0xAAFFFFFF), width: 1.4),
                 boxShadow: const [BoxShadow(color: Color(0x448B5CF6), blurRadius: 18, offset: Offset(0, 5))],
               ),
-              child: const Row(
+              child: Row(
                 children: <Widget>[
                   _navArtwork('3d_nav_live.jpeg.png', Icons.videocam, size: 27),
                   SizedBox(width: 4),
