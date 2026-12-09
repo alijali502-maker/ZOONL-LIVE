@@ -304,6 +304,9 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
   final TextEditingController _agencyCode = TextEditingController();
   Map<String, dynamic>? _kyc;
   Map<String, dynamic>? _application;
+  String? _agencyName;
+  String? _officialAgencyCode;
+  String? _agencyLookupError;
 
   @override
   void initState() {
@@ -335,10 +338,21 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
           .eq('user_id', uid)
           .order('created_at', ascending: false)
           .limit(1);
+      Map<String, dynamic>? agency;
+      final agencyId = apps.isEmpty ? null : apps.first['agency_id']?.toString();
+      if (agencyId != null && agencyId.isNotEmpty) {
+        agency = await Backend.client
+            .from('agencies')
+            .select('agency_name,agency_code,agency_status')
+            .eq('id', agencyId)
+            .maybeSingle();
+      }
       if (!mounted) return;
       setState(() {
         _kyc = kyc.isEmpty ? null : Map<String, dynamic>.from(kyc.first);
         _application = apps.isEmpty ? null : Map<String, dynamic>.from(apps.first);
+        _agencyName = agency?['agency_name']?.toString();
+        _officialAgencyCode = agency?['agency_code']?.toString();
         if (_application?['registration_source'] == 'agency') _source = 'agency';
         _agencyCode.text = (_application?['agency_code'] ?? '').toString();
         _loading = false;
@@ -347,6 +361,32 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
       if (!mounted) return;
       setState(() => _loading = false);
       _message('Host portal could not load: $e');
+    }
+  }
+
+  Future<void> _lookupAgency() async {
+    setState(() => _agencyLookupError = null);
+    try {
+      final result = await Backend.client.rpc('lookup_official_agency', params: {
+        'p_agency_code': _agencyCode.text.trim(),
+      });
+      if (result is! Map) throw StateError('Agency lookup returned an invalid response.');
+      setState(() {
+        _agencyName = result['agency_name']?.toString();
+        _officialAgencyCode = result['agency_code']?.toString();
+      });
+      _message('Official agency found: ${_agencyName ?? 'Agency'}');
+    } on PostgrestException catch (e) {
+      setState(() {
+        _agencyName = null;
+        _officialAgencyCode = null;
+        _agencyLookupError = 'Agency ID could not be verified.';
+      });
+      _message(e.message.contains('INVALID_OR_INACTIVE_AGENCY_CODE')
+          ? 'Invalid or inactive Agency ID.'
+          : 'Agency lookup failed: ${e.message}');
+    } catch (e) {
+      _message('Agency lookup failed: $e');
     }
   }
 
@@ -418,7 +458,7 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
                   ),
                 ],
                 if (appStatus == 'approved' && _source == 'agency')
-                  _AgencyIdMiniCard(code: _agencyCode.text),
+                  _AgencyIdMiniCard(code: _officialAgencyCode ?? _agencyCode.text, agencyName: _agencyName ?? 'Registered Agency'),
                 const SizedBox(height: 14),
                 const Text('CHOOSE HOST REGISTRATION TYPE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
                 const SizedBox(height: 8),
@@ -442,6 +482,10 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
                     controller: _agencyCode,
                     enabled: !locked && kycApproved,
                     textCapitalization: TextCapitalization.characters,
+                    onChanged: (_) => setState(() {
+                      _agencyName = null;
+                      _officialAgencyCode = null;
+                    }),
                     decoration: const InputDecoration(
                       labelText: 'Official Agency ID',
                       hintText: 'ZAG-XXXXXXXX',
@@ -449,8 +493,18 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
                       border: OutlineInputBorder(),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    onPressed: locked || !kycApproved ? null : _lookupAgency,
+                    icon: const Icon(Icons.search),
+                    label: const Text('Verify Agency ID'),
+                  ),
+                  if (_agencyName != null)
+                    _AgencyIdMiniCard(code: _officialAgencyCode ?? _agencyCode.text, agencyName: _agencyName!),
+                  if (_agencyLookupError != null)
+                    Text(_agencyLookupError!, style: const TextStyle(color: Colors.red, fontSize: 11)),
                   const SizedBox(height: 6),
-                  const Text('The Agency ID is issued by ZOONL LIVE after agency approval. The system resolves the official agency name and membership from this code.',
+                  const Text('The system checks the official Owner-issued code and displays the registered agency name before host registration.',
                       style: TextStyle(fontSize: 11, color: _agencyMuted)),
                 ],
                 const SizedBox(height: 14),
@@ -578,13 +632,14 @@ class _OfficialAgencyIdCard extends StatelessWidget {
 
 class _AgencyIdMiniCard extends StatelessWidget {
   final String code;
-  const _AgencyIdMiniCard({required this.code});
+  final String agencyName;
+  const _AgencyIdMiniCard({required this.code, required this.agencyName});
   @override
   Widget build(BuildContext context) => Card(
     child: ListTile(
       leading: const _AgencySeal(size: 42),
-      title: const Text('Official Agency ID'),
-      subtitle: Text(code.isEmpty ? 'Agency registration approved' : code),
+      title: Text(agencyName),
+      subtitle: Text(code.isEmpty ? 'Agency registration approved' : 'Official Agency ID: $code'),
       trailing: const Icon(Icons.verified, color: Colors.green),
     ),
   );
