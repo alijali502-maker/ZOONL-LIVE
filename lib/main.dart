@@ -1079,6 +1079,18 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     );
   }
 
+  static const String _cosmetics3dBase = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/';
+
+  Widget _navArtwork(String file, IconData fallback, {double size = 28}) {
+    return Image.network(
+      '$_cosmetics3dBase$file',
+      width: size,
+      height: size,
+      fit: BoxFit.contain,
+      errorBuilder: (_, __, ___) => Icon(fallback, size: size),
+    );
+  }
+
   Widget _buildBottomBar() {
     return BottomAppBar(
       color: Colors.white.withValues(alpha: .88),
@@ -1094,14 +1106,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
         child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: <Widget>[
-          IconButton(
-            icon: const Icon(Icons.home_filled),
-            onPressed: () => setState(() => bottomIndex = 0),
-          ),
-          IconButton(
-            icon: const Icon(Icons.mail_outline),
-            onPressed: () => setState(() => bottomIndex = 1),
-          ),
+          IconButton(tooltip: 'Home', icon: _navArtwork('3d_nav_home.jpeg.png', Icons.home_filled), onPressed: () => setState(() => bottomIndex = 0)),
+          IconButton(tooltip: 'Messages', icon: _navArtwork('3d_nav_messages.jpeg.png', Icons.mail_outline), onPressed: () => setState(() => bottomIndex = 1)),
           GestureDetector(
             onTap: _openCenterLiveStartSheet,
             child: Container(
@@ -1122,11 +1128,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               ),
               child: const Row(
                 children: <Widget>[
-                  Icon(
-                    Icons.videocam,
-                    color: Color(0xFF3F3260),
-                    size: 20,
-                  ),
+                  _navArtwork('3d_nav_live.jpeg.png', Icons.videocam, size: 27),
                   SizedBox(width: 4),
                   Text(
                     'LIVE',
@@ -1139,20 +1141,9 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               ),
             ),
           ),
-          IconButton(
-            icon: const Icon(
-              Icons.account_balance_wallet_outlined,
-            ),
-            onPressed: () => setState(() => bottomIndex = 2),
-          ),
-          IconButton(
-            icon: const Icon(Icons.support_agent),
-            onPressed: () => setState(() => bottomIndex = 3),
-          ),
-          IconButton(
-            icon: const Icon(Icons.person_outline),
-            onPressed: () => setState(() => bottomIndex = 4),
-          ),
+          IconButton(tooltip: 'Wallet', icon: _navArtwork('3d_nav_wallet.jpeg.png', Icons.account_balance_wallet_outlined), onPressed: () => setState(() => bottomIndex = 2)),
+          IconButton(tooltip: 'Support', icon: _navArtwork('3d_nav_support.jpeg.png', Icons.support_agent), onPressed: () => setState(() => bottomIndex = 3)),
+          IconButton(tooltip: 'Profile', icon: _navArtwork('3d_nav_profile.jpeg.png', Icons.person_outline), onPressed: () => setState(() => bottomIndex = 4)),
         ],
       ),
       ),
