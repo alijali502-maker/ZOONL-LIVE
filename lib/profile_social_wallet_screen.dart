@@ -66,7 +66,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
       final premiumRows = await db.from('user_prime_memberships')
           .select('id,prime_tier_id,started_at,expires_at,is_active')
-          .eq('user_id', uid).inFilter('prime_tier_id', [4, 6, 7, 8, 9])
+          .eq('user_id', uid).inFilter('prime_tier_id', [4, 5, 6, 7, 8, 9])
           .eq('is_active', true)
           .gt('expires_at', DateTime.now().toUtc().toIso8601String())
           .order('expires_at', ascending: false);
@@ -76,7 +76,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         final tierId = (row['prime_tier_id'] as num?)?.toInt();
         if (tierId == 4 || tierId == 6) {
           svipRow ??= row;
-        } else if (tierId == 7 || tierId == 8 || tierId == 9) {
+        } else if (tierId == 5 || tierId == 7 || tierId == 8 || tierId == 9) {
           vvipRow ??= row;
         }
       }
@@ -440,10 +440,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     return Container(
       color: ZoonlTheme.background,
       child: RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
-      const Align(
-        alignment: Alignment.centerLeft,
-        child: Text('MY PROFILE', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-      ),
       const SizedBox(height: 4),
       Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
         color: profileBackground.startsWith('http') ? const Color(0xFF49395F) : null,
@@ -494,7 +490,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               },
               icon: const Icon(Icons.edit, color: Colors.white))),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          const Text('MY PROFILE', style: TextStyle(color: Color(0xFFFFE4A8), fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1.6, shadows: [Shadow(color: Color(0xAA000000), blurRadius: 5)])),
+          const SizedBox(height: 5),
           Text(name, style: TextStyle(
             color: vvipMembership.isNotEmpty ? const Color(0xFFFF8B76)
                 : svipMembership.isNotEmpty ? const Color(0xFFC9A0FF) : Colors.white,
@@ -581,7 +579,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               if (vvipMembership.isNotEmpty)
                 Tooltip(message: 'VVIP membership active', child: Image.network(
                   'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png',
-                  width: 38, height: 38, fit: BoxFit.contain,
+                  width: 48, height: 48, fit: BoxFit.contain,
+                  color: Colors.white, colorBlendMode: BlendMode.screen,
                   errorBuilder: (_, __, ___) => const Text('VVIP', style: TextStyle(color: Color(0xFFFF806F), fontWeight: FontWeight.w900, fontSize: 10)),
                 )),
             ],
@@ -675,18 +674,37 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne), onTap: () => _topUp(c)))),
       const SizedBox(height: 12),
       _section('SVIP / VVIP MEMBERSHIPS'),
-      Card(
-        color: const Color(0xFF321C46),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF9D5CBF))),
-        child: ListTile(
-          leading: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFC9A0FF), size: 34),
-          title: const Text('SVIP & VVIP Store',
-            style: TextStyle(color: Color(0xFFFFD7E2), fontWeight: FontWeight.w900)),
-          subtitle: Text('SVIP: ${svipMembership.isEmpty ? 'Not active' : 'Active'} • VVIP: ${vvipMembership.isEmpty ? 'Not active' : 'Active'}',
-            style: const TextStyle(color: Colors.white70, fontSize: 11)),
-          trailing: const Icon(Icons.chevron_right, color: Color(0xFFFFD17B)),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SvipStoreScreen()))
-            .then((_) => _load()),
+      InkWell(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SvipStoreScreen()))
+          .then((_) => _load()),
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          margin: const EdgeInsets.only(top: 2),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFF35244D), Color(0xFF563B78), Color(0xFF29213D)]),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFC9A0FF), width: 1.3),
+            boxShadow: const [BoxShadow(color: Color(0x338B5CF6), blurRadius: 13, offset: Offset(0, 4))],
+          ),
+          child: Row(children: [
+            Image.network(
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png',
+              width: 76, height: 76, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(Icons.diamond, color: Color(0xFFC9A0FF), size: 54),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('SVIP MEMBER STORE', style: TextStyle(color: Color(0xFFE4CCFF), fontWeight: FontWeight.w900, fontSize: 14, letterSpacing: .7)),
+              const SizedBox(height: 4),
+              Text('SVIP: ${svipMembership.isEmpty ? 'Not active' : 'Active'}  •  VVIP: ${vvipMembership.isEmpty ? 'Not active' : 'Active'}',
+                style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 4),
+              const Text('Tap to view 3D badges and membership plans', style: TextStyle(color: Color(0xFFFFE1A3), fontSize: 10, fontWeight: FontWeight.w700)),
+            ])),
+            const Icon(Icons.chevron_right, color: Color(0xFFFFD17B), size: 25),
+          ]),
         ),
       ),
     ])));
@@ -718,17 +736,20 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           ],
         ),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          SizedBox(
+          Container(
             width: 48,
             height: 48,
-            child: imageUrl != null
-                ? Image.network(
-                    imageUrl,
-                    fit: BoxFit.contain,
-                    cacheWidth: 192,
-                    errorBuilder: (_, __, ___) => Icon(icon, color: color, size: 28),
-                  )
-                : Icon(icon, color: color, size: 25),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [color.withOpacity(.20), color.withOpacity(.07)],
+              ),
+              border: Border.all(color: color.withOpacity(.42), width: 1),
+              boxShadow: [BoxShadow(color: color.withOpacity(.12), blurRadius: 8, offset: const Offset(0, 2))],
+            ),
+            child: Icon(icon, color: color, size: 27),
           ),
           const SizedBox(height: 6),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
