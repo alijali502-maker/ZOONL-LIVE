@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
-import 'features/live_screen.dart';
 import 'public_user_profile_screen.dart';
 
 class UserSearchScreen extends StatefulWidget {
