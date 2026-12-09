@@ -611,7 +611,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           _profileFolder(Icons.storefront_rounded, 'Store', const Color(0xFF8B5CF6),
             () => _openCosmeticCatalog(bagOnly: false)),
           _profileFolder(Icons.inventory_2_rounded, 'My Bag', const Color(0xFF35AFA8),
-            () => _openCosmeticCatalog(bagOnly: true)),
+            () => _openCosmeticCatalog(bagOnly: true),
+            imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_my_bag.jpeg.png'),
           _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
             () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
               builder: (_) => const UserLevelDesignScreen(),
@@ -679,7 +680,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     ])));
   }
 
-  Widget _profileFolder(IconData icon, String label, Color color, VoidCallback onTap) {
+  Widget _profileFolder(
+    IconData icon,
+    String label,
+    Color color,
+    VoidCallback onTap, {
+    String? imageUrl,
+  }) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(17),
@@ -688,11 +695,29 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(.92),
           borderRadius: BorderRadius.circular(17),
-          border: Border.all(color: color.withOpacity(.45)),
-          boxShadow: [BoxShadow(color: color.withOpacity(.12), blurRadius: 12, offset: const Offset(0, 4))],
+          border: Border.all(color: color.withOpacity(.52), width: 1.1),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(.18),
+              blurRadius: 14,
+              spreadRadius: .4,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Icon(icon, color: color, size: 25),
+          SizedBox(
+            width: 48,
+            height: 48,
+            child: imageUrl != null
+                ? Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    cacheWidth: 192,
+                    errorBuilder: (_, __, ___) => Icon(icon, color: color, size: 28),
+                  )
+                : Icon(icon, color: color, size: 25),
+          ),
           const SizedBox(height: 6),
           Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 11)),
