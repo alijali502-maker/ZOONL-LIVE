@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/zoonl_theme.dart';
+import 'host_verification_screen.dart';
 
 class EarningsScreen extends StatefulWidget {
   const EarningsScreen({super.key});
@@ -140,6 +141,21 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   const Text('Available Diamonds', style: TextStyle(color: Colors.white70, fontSize: 11)),
                 ])),
               ]),
+            ),
+            const SizedBox(height: 12),
+            Card(
+              color: Colors.white.withOpacity(.94),
+              child: ListTile(
+                leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF8B5CF6), size: 30),
+                title: const Text('Host Registration & ID Verification',
+                    style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800)),
+                subtitle: const Text('Adult host application and secure verification review',
+                    style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF8B5CF6)),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const HostVerificationScreen(),
+                )),
+              ),
             ),
             const SizedBox(height: 14),
             Container(
