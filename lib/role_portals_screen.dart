@@ -360,6 +360,85 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _previewHostVerification(Map<String, dynamic> submission) async {
+    final paths = <String>[
+      (submission['id_front_path'] ?? '').toString(),
+      (submission['id_back_path'] ?? '').toString(),
+      (submission['selfie_with_id_path'] ?? '').toString(),
+    ];
+    if (paths.any((path) => path.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('One or more private ID files are missing.')),
+      );
+      return;
+    }
+    try {
+      final urls = await Future.wait(paths.map((path) =>
+          Backend.client.storage.from('host-kyc-private').createSignedUrl(path, 300)));
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          backgroundColor: _panel,
+          child: SizedBox(
+            width: 560,
+            height: MediaQuery.of(context).size.height * .82,
+            child: Column(children: [
+              const Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('PRIVATE HOST ID REVIEW',
+                    style: TextStyle(color: _gold, fontWeight: FontWeight.w900)),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    for (int i = 0; i < urls.length; i++) ...[
+                      Text(
+                        ['ID FRONT', 'ID BACK', 'SELFIE WITH ID'][i],
+                        style: const TextStyle(color: _muted, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        height: 190,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F1921),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            urls[i],
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Center(
+                              child: Text('Private image preview unavailable',
+                                  style: TextStyle(color: _muted)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('CLOSE'),
+              ),
+            ]),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Private ID preview failed: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _reviewHostVerification(
     Map<String, dynamic> submission,
     String decision,
@@ -710,28 +789,32 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               icon: const Icon(Icons.edit, color: _gold),
                               onPressed: () => _editGiftPrice(row),
                             )
-                          : (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
-                                  (selected == 13 && (row['verification_status'] ?? '') == 'pending') ||
+                          : selected == 13 || (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
                                   (selected == 16 && (row['application_status'] ?? '') == 'pending')
                               ? PopupMenuButton<String>(
                                   onSelected: (decision) {
                                     if (selected == 10) {
                                       _reviewManualTopup(row, decision);
+                                    } else if (selected == 13 && decision == 'preview') {
+                                      _previewHostVerification(row);
                                     } else if (selected == 13) {
                                       _reviewHostVerification(row, decision);
                                     } else {
                                       _reviewHostApplication(row, decision);
                                     }
                                   },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(value: 'approved', child: Text('Approve')),
-                                    PopupMenuItem(value: 'rejected', child: Text('Reject')),
+                                  itemBuilder: (_) => [
+                                    if (selected == 13)
+                                      const PopupMenuItem(value: 'preview', child: Text('Preview private ID files')),
+                                    if (selected != 13 || (row['verification_status'] ?? '') == 'pending')
+                                      const PopupMenuItem(value: 'approved', child: Text('Approve')),
+                                    if (selected != 13 || (row['verification_status'] ?? '') == 'pending')
+                                      const PopupMenuItem(value: 'rejected', child: Text('Reject')),
                                   ],
                                 )
                               : const Icon(Icons.chevron_right, color: _gold),
-                      onTap: selected == 6 ||
+                      onTap: selected == 6 || selected == 13 ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
-                              (selected == 13 && (row['verification_status'] ?? '') == 'pending') ||
                               (selected == 16 && (row['application_status'] ?? '') == 'pending')
                           ? null
                           : () => showDialog<void>(
