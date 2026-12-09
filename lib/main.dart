@@ -743,7 +743,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
                     onSwitchToLive: () {
                       setState(() {
                         bottomIndex = 0;
-                        topTabIndex = 1;
+                        topTabIndex = 2;
                       });
                     },
                   ),
@@ -823,37 +823,115 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> {
   }
 
   Widget _buildTopSectionTabs() {
-    const List<String> labels = <String>[
-      'Short Video',
-      'Live',
-      'PK',
-      'Audio',
-      'VIP Hub',
+    const List<Map<String, String>> sections = <Map<String, String>>[
+      <String, String>{'label': 'Home', 'image': '1796823230748.png'},
+      <String, String>{'label': 'Short Video', 'image': '1796822898850.png'},
+      <String, String>{'label': 'Live', 'image': '3d_tab_live.jpeg.png'},
+      <String, String>{'label': 'PK', 'image': '1796822922687.png'},
+      <String, String>{'label': 'Audio', 'image': '1796822822924.png'},
     ];
 
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+    return SizedBox(
+      height: 92,
       child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         scrollDirection: Axis.horizontal,
-        itemCount: labels.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemCount: 6,
+        separatorBuilder: (_, __) => const SizedBox(width: 5),
         itemBuilder: (BuildContext context, int index) {
           final bool active = topTabIndex == index;
-          return ChoiceChip(
-            label: Text(labels[index]),
-            selected: active,
-            selectedColor: const Color(0xFF4BC2B0),
-            backgroundColor: const Color(0xFF17232E),
-            labelStyle: TextStyle(
-              color: active
-                  ? Colors.white
-                  : const Color(0xFFD6B46A),
-              fontWeight: FontWeight.bold,
+          if (index == 5) {
+            return InkWell(
+              onTap: () => setState(() => topTabIndex = 5),
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                width: 68,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    const SizedBox(
+                      width: 54,
+                      height: 54,
+                      child: Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 43,
+                        color: Color(0xFFFFD36E),
+                      ),
+                    ),
+                    Text(
+                      'VIP Hub',
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: active
+                            ? const Color(0xFFFFD36E)
+                            : const Color(0xFFE8D8B4),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (active)
+                      Container(
+                        margin: const EdgeInsets.only(top: 2),
+                        width: 25,
+                        height: 2,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFD36E),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final section = sections[index];
+          return InkWell(
+            onTap: () => setState(() => topTabIndex = index),
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 68,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  SizedBox(
+                    width: 58,
+                    height: 58,
+                    child: Image.network(
+                      '$_homeDesignBase${section['image']}',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.image_not_supported_outlined,
+                        color: Colors.white54,
+                        size: 30,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    section['label']!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active
+                          ? const Color(0xFFFFD36E)
+                          : const Color(0xFFE8EEF2),
+                      fontSize: 10,
+                      fontWeight: active ? FontWeight.w900 : FontWeight.w600,
+                    ),
+                  ),
+                  if (active)
+                    Container(
+                      margin: const EdgeInsets.only(top: 2),
+                      width: 25,
+                      height: 2,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4BC2B0),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            onSelected: (_) {
-              setState(() => topTabIndex = index);
-            },
           );
         },
       ),
@@ -1513,10 +1591,12 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       case 0:
         return const FeatureHubScreen();
       case 1:
-        return _buildLiveSection();
+        return _buildShortVideoSection();
       case 2:
-        return _buildPkSection();
+        return _buildLiveSection();
       case 3:
+        return _buildPkSection();
+      case 4:
         return _buildAudioSection();
       default:
         return _buildVipHubSection();
@@ -2851,7 +2931,16 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
               const Divider(height: 1),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.security, color: Color(0xFFD6B46A)),
+                leading: Image.network(
+                  '${_homeDesignBase}1796822857433.png',
+                  width: 34,
+                  height: 34,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(
+                    Icons.security,
+                    color: Color(0xFFD6B46A),
+                  ),
+                ),
                 title: const Text('Settings Center'),
                 subtitle: const Text('Account, privacy, notifications and appearance'),
                 trailing: const Icon(Icons.chevron_right),
