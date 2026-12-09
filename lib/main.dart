@@ -1309,29 +1309,29 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     final bool selected = bottomIndex == destination;
     return Expanded(
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(14),
         onTap: () => setState(() => bottomIndex = destination),
         child: Container(
-          height: 66,
-          margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
-          padding: const EdgeInsets.symmetric(vertical: 5),
+          height: 61,
+          margin: const EdgeInsets.symmetric(horizontal: 0.5, vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 1),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(14),
             gradient: selected
                 ? const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: <Color>[Color(0xFF354D5C), Color(0xFF17232E)],
+                    colors: <Color>[Color(0xFF7899A9), Color(0xFF4A687A)],
                   )
                 : null,
             border: selected
-                ? Border.all(color: const Color(0xFFD6B46A), width: 1)
+                ? Border.all(color: const Color(0xFFE8D49A), width: 0.8)
                 : null,
             boxShadow: selected
                 ? const <BoxShadow>[
                     BoxShadow(
-                      color: Color(0x553BC7B1),
-                      blurRadius: 10,
+                      color: Color(0x4476D9CA),
+                      blurRadius: 7,
                       offset: Offset(0, 2),
                     ),
                   ]
@@ -1342,15 +1342,15 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             children: <Widget>[
               Image.network(
                 '$_cosmetics3dBase$imageName',
-                width: 33,
-                height: 33,
+                width: 25,
+                height: 25,
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => Icon(
                   fallbackIcon,
-                  size: 29,
+                  size: 22,
                   color: selected
-                      ? const Color(0xFFFFD98A)
-                      : const Color(0xFFE8EEF2),
+                      ? const Color(0xFFFFE6A6)
+                      : const Color(0xFFF0F6F8),
                 ),
               ),
               const SizedBox(height: 1),
@@ -1359,11 +1359,11 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 9,
-                  height: 1.1,
+                  fontSize: 7.5,
+                  height: 1.05,
                   color: selected
-                      ? const Color(0xFFFFD98A)
-                      : Colors.white70,
+                      ? const Color(0xFFFFE6A6)
+                      : const Color(0xFFF2F7F9),
                   fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
@@ -1377,38 +1377,43 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
   Widget _buildBottomBar() {
     return BottomAppBar(
       color: Colors.transparent,
-      elevation: 14,
+      elevation: 12,
       padding: EdgeInsets.zero,
       child: SizedBox(
-        height: 82,
+        height: 78,
         child: Stack(
           clipBehavior: Clip.none,
           alignment: Alignment.topCenter,
           children: <Widget>[
             Container(
-              height: 72,
+              height: 68,
               margin: const EdgeInsets.only(top: 10),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: <Color>[
-                    Color(0xFF263C4B),
-                    Color(0xFF101923),
-                    Color(0xFF0B121A),
+                    Color(0xFF607D8B),
+                    Color(0xFF405B6D),
+                    Color(0xFF2B4051),
                   ],
                 ),
                 borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(27),
+                  top: Radius.circular(25),
                 ),
                 border: const Border(
-                  top: BorderSide(color: Color(0xFF6C8A91), width: 1.1),
+                  top: BorderSide(color: Color(0xFFB7D1D9), width: 1.2),
                 ),
                 boxShadow: const <BoxShadow>[
                   BoxShadow(
-                    color: Color(0x66000000),
-                    blurRadius: 14,
+                    color: Color(0x44000000),
+                    blurRadius: 13,
                     offset: Offset(0, -3),
+                  ),
+                  BoxShadow(
+                    color: Color(0x337CE2D4),
+                    blurRadius: 12,
+                    spreadRadius: -2,
                   ),
                 ],
               ),
@@ -1433,7 +1438,19 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     destination: 2,
                     fallbackIcon: Icons.account_balance_wallet_outlined,
                   ),
-                  const Expanded(child: SizedBox()),
+                  const SizedBox(width: 58),
+                  _bottomDesignItem(
+                    imageName: '1796823181835.png',
+                    label: 'Earning',
+                    destination: 2,
+                    fallbackIcon: Icons.trending_up_rounded,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796822784488.png',
+                    label: 'Coins',
+                    destination: 2,
+                    fallbackIcon: Icons.monetization_on_rounded,
+                  ),
                   _bottomDesignItem(
                     imageName: '1796823275709.png',
                     label: 'Support',
@@ -1450,37 +1467,37 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               ),
             ),
             Positioned(
-              top: -5,
+              top: 0,
               child: GestureDetector(
                 onTap: _openCenterLiveStartSheet,
                 child: Container(
-                  width: 78,
-                  height: 78,
-                  padding: const EdgeInsets.all(5),
+                  width: 64,
+                  height: 64,
+                  padding: const EdgeInsets.all(4),
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: <Color>[
-                        Color(0xFFFFE5A1),
-                        Color(0xFFD6B46A),
-                        Color(0xFF3BC7B1),
+                        Color(0xFFFFF0C2),
+                        Color(0xFFE4C77E),
+                        Color(0xFF76D9CA),
                       ],
                     ),
                     border: Border.all(
-                      color: const Color(0xFFFFF0C8),
-                      width: 2,
+                      color: const Color(0xFFFFF8E5),
+                      width: 1.7,
                     ),
                     boxShadow: const <BoxShadow>[
                       BoxShadow(
-                        color: Color(0xAA000000),
-                        blurRadius: 13,
-                        offset: Offset(0, 5),
+                        color: Color(0x55000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 4),
                       ),
                       BoxShadow(
-                        color: Color(0x664BC2B0),
-                        blurRadius: 16,
+                        color: Color(0x5576D9CA),
+                        blurRadius: 13,
                         spreadRadius: 1,
                       ),
                     ],
@@ -1488,9 +1505,9 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                   child: Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: const Color(0xFF14232D),
+                      color: const Color(0xFF496777),
                       border: Border.all(
-                        color: const Color(0xFFD6B46A),
+                        color: const Color(0xFFE8D49A),
                         width: 1,
                       ),
                     ),
@@ -1500,8 +1517,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                       fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) => const Icon(
                         Icons.videocam_rounded,
-                        color: Color(0xFFFFD98A),
-                        size: 35,
+                        color: Color(0xFFFFE6A6),
+                        size: 29,
                       ),
                     ),
                   ),
@@ -1512,10 +1529,10 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               top: 61,
               child: IgnorePointer(
                 child: Container(
-                  width: 34,
-                  height: 4,
+                  width: 30,
+                  height: 3,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFD6B46A),
+                    color: const Color(0xFFE6D39A),
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
