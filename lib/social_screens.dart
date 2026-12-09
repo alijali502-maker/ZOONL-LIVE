@@ -473,6 +473,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   final message = TextEditingController();
   List<Map<String, dynamic>> messages = [];
   bool loading = true, sending = false;
+  bool peerSvip = false, mySvip = false;
+  Timer? _svipStatusTimer;
   dynamic _channel;
   String get uid => db.auth.currentUser?.id ?? '';
 
@@ -480,6 +482,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   void initState() {
     super.initState();
     load();
+    _loadSvipStatuses();
+    _svipStatusTimer = Timer.periodic(const Duration(minutes: 1), (_) => _loadSvipStatuses());
     _channel = db.channel('private_chat_' + uid + '_' + widget.peerId)
       .onPostgresChanges(
         event: PostgresChangeEvent.insert,
@@ -497,8 +501,24 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       ).subscribe();
   }
 
+  Future<void> _loadSvipStatuses() async {
+    try {
+      final raw = await db.rpc('get_public_chat_badges', params: {'p_user_ids': <String>[uid, widget.peerId]});
+      final rows = raw is List ? raw : const [];
+      final active = <String>{};
+      for (final row in rows) {
+        if (row is Map && row['badge_code'] == 'SVIP') active.add(row['user_id'].toString());
+      }
+      if (mounted) setState(() {
+        peerSvip = active.contains(widget.peerId);
+        mySvip = active.contains(uid);
+      });
+    } catch (_) {}
+  }
+
   @override
   void dispose() {
+    _svipStatusTimer?.cancel();
     _channel?.unsubscribe();
     message.dispose();
     super.dispose();
@@ -533,7 +553,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     appBar: AppBar(title: Row(children: [
       CircleAvatar(radius: 16, backgroundImage: widget.peerAvatar.startsWith('http') ? NetworkImage(widget.peerAvatar) : null,
         child: widget.peerAvatar.startsWith('http') ? null : const Icon(Icons.person, size: 17)),
-      const SizedBox(width: 9), Expanded(child: Text(widget.peerName, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      const SizedBox(width: 9), Expanded(child: Text(widget.peerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: peerSvip ? const Color(0xFFFF1744) : null, fontWeight: peerSvip ? FontWeight.w900 : null, shadows: peerSvip ? const [Shadow(color: Color(0x66FF1744), blurRadius: 8)] : null))),
+      if (peerSvip) Container(margin: const EdgeInsets.only(left: 5), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFF365D), Color(0xFFB90E3D), Color(0xFFFFD17B)]), borderRadius: BorderRadius.circular(5), border: Border.all(color: const Color(0xFFFFE0A3))), child: const Text('SVIP', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900))),
     ]), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
     body: Column(children: [
       Expanded(child: loading ? const Center(child: CircularProgressIndicator()) :
@@ -546,7 +567,15 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
               constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
               margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
               decoration: BoxDecoration(color: mine ? const Color(0xFFDCCBFA) : Colors.white, borderRadius: BorderRadius.circular(15)),
-              child: Text(row['message']?.toString() ?? '', style: const TextStyle(color: Color(0xFF21182B))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(mine ? 'You' : widget.peerName, style: TextStyle(
+                  color: (mine ? mySvip : peerSvip) ? const Color(0xFFFF1744) : const Color(0xFF65566F),
+                  fontSize: 10, fontWeight: FontWeight.w900,
+                  shadows: (mine ? mySvip : peerSvip) ? const [Shadow(color: Color(0x66FF1744), blurRadius: 7)] : null,
+                )),
+                const SizedBox(height: 3),
+                Text(row['message']?.toString() ?? '', style: const TextStyle(color: Color(0xFF21182B))),
+              ]),
             ));
         })),
       SafeArea(top: false, child: Padding(padding: const EdgeInsets.fromLTRB(12, 8, 12, 12), child: Row(children: [
