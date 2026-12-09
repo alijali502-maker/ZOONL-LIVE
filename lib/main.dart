@@ -2301,8 +2301,17 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.monetization_on_rounded,
-                        color: Color(0xFF8A570B), size: 27),
+                    Image.network(
+                      'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_wallet.jpeg.png',
+                      width: 34,
+                      height: 34,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.monetization_on_rounded,
+                        color: Color(0xFF8A570B),
+                        size: 27,
+                      ),
+                    ),
                     const SizedBox(width: 9),
                     Text('$coins',
                         style: const TextStyle(
