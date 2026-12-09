@@ -238,21 +238,32 @@ class _OfficialAgencyPortalScreenState
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(child: _MetricCard(
-                          label: 'GROSS EARNINGS',
-                          value: '${agency['gross_earnings'] ?? 0} ${agency['earning_currency'] ?? 'USD'}',
-                          icon: Icons.account_balance_wallet_outlined,
-                        )),
-                        const SizedBox(width: 8),
-                        Expanded(child: _MetricCard(
-                          label: 'AGENCY COMMISSION',
-                          value: '${agency['agency_commission'] ?? 0} ${agency['earning_currency'] ?? 'USD'}',
-                          icon: Icons.payments_outlined,
-                        )),
-                      ],
-                    ),
+                    for (final entry in ((agency['earnings_by_currency'] is Map)
+                        ? Map<String, dynamic>.from(agency['earnings_by_currency'] as Map).entries
+                        : <MapEntry<String, dynamic>>[])) ...[
+                      Row(
+                        children: [
+                          Expanded(child: _MetricCard(
+                            label: 'GROSS ${entry.key}',
+                            value: (entry.value['gross_earnings'] ?? 0).toString(),
+                            icon: Icons.account_balance_wallet_outlined,
+                          )),
+                          const SizedBox(width: 8),
+                          Expanded(child: _MetricCard(
+                            label: 'AGENCY COMMISSION',
+                            value: (entry.value['agency_commission'] ?? 0).toString(),
+                            icon: Icons.payments_outlined,
+                          )),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      _MetricCard(
+                        label: 'HOST EARNINGS • ${entry.key}',
+                        value: (entry.value['host_earnings'] ?? 0).toString(),
+                        icon: Icons.groups_2,
+                      ),
+                      const SizedBox(height: 8),
+                    ],
                     const SizedBox(height: 10),
                     FilledButton.icon(
                       onPressed: () => _openAgencyPopup(agency, members),
