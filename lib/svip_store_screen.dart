@@ -104,8 +104,8 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
         boxShadow: [BoxShadow(color: accent.withOpacity(.18), blurRadius: 14)],
       ),
       child: Row(children: [
-        Image.network(image, width: 76, height: 76, fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => Icon(Icons.workspace_premium, size: 58, color: accent)),
+        Image.network(image, width: 100, height: 100, fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => Icon(Icons.workspace_premium, size: 76, color: accent)),
         const SizedBox(width: 12),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(isSvip ? 'SVIP' : 'VVIP', style: TextStyle(color: accent, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1)),
@@ -155,7 +155,7 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
           decoration: BoxDecoration(color: const Color(0xFF292044), borderRadius: BorderRadius.circular(18),
             border: Border.all(color: const Color(0xFFC9A0FF))),
           child: Column(children: [
-            Image.network(_svipImage, height: 112, fit: BoxFit.contain,
+            Image.network(_svipImage, height: 148, fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => const Icon(Icons.diamond, color: Color(0xFFC9A0FF), size: 90)),
             const Text('SVIP • CRYSTAL PURPLE', style: TextStyle(color: Color(0xFFC9A0FF), fontSize: 17, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
@@ -172,7 +172,7 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
           decoration: BoxDecoration(color: const Color(0xFF351D2A), borderRadius: BorderRadius.circular(18),
             border: Border.all(color: const Color(0xFFFF8B76))),
           child: Column(children: [
-            Image.network(_vvipImage, height: 112, fit: BoxFit.contain,
+            Image.network(_vvipImage, height: 148, fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium, color: Color(0xFFFF8B76), size: 90)),
             const Text('VVIP • DIAMOND RED', style: TextStyle(color: Color(0xFFFF8B76), fontSize: 17, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
