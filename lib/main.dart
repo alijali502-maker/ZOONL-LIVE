@@ -859,7 +859,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
   }
 
   Widget _buildTopActionBar() {
-    Widget actionButton({required String tooltip, required IconData icon, required VoidCallback onTap}) {
+    Widget actionButton({required String tooltip, required IconData icon, required VoidCallback onTap, String? imageFile}) {
       return Material(
         color: Colors.transparent,
         child: InkWell(
@@ -878,7 +878,9 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               border: Border.all(color: const Color(0xFFD7C5F0)),
               boxShadow: const [BoxShadow(color: Color(0x22765BB2), blurRadius: 7, offset: Offset(0, 2))],
             ),
-            child: Icon(icon, size: 19, color: const Color(0xFF684B91)),
+            child: imageFile == null
+                ? Icon(icon, size: 19, color: const Color(0xFF684B91))
+                : _navArtwork(imageFile, icon, size: 25),
           ),
         ),
       );
@@ -899,6 +901,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
           actionButton(
             tooltip: 'Settings',
             icon: Icons.settings_rounded,
+            imageFile: '1796822857433.png',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen()),
             ),
@@ -909,38 +912,115 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
   }
 
   Widget _buildTopSectionTabs() {
-    const List<String> labels = <String>[
-      'Home',
-      'Short Video',
-      'Live',
-      'PK',
-      'Audio',
-      'VIP Hub',
+    const List<Map<String, String>> sections = <Map<String, String>>[
+      <String, String>{'label': 'Home', 'image': '1796823230748.png'},
+      <String, String>{'label': 'Short Video', 'image': '1796822898850.png'},
+      <String, String>{'label': 'Live', 'image': '3d_tab_live.jpeg.png'},
+      <String, String>{'label': 'PK', 'image': '1796822922687.png'},
+      <String, String>{'label': 'Audio', 'image': '1796822822924.png'},
     ];
 
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+    return SizedBox(
+      height: 92,
       child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         scrollDirection: Axis.horizontal,
-        itemCount: labels.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemCount: 6,
+        separatorBuilder: (_, __) => const SizedBox(width: 5),
         itemBuilder: (BuildContext context, int index) {
           final bool active = topTabIndex == index;
-          return ChoiceChip(
-            label: Text(labels[index]),
-            selected: active,
-            selectedColor: const Color(0xFF35C6D0),
-            backgroundColor: const Color(0xFFFFFFFF),
-            labelStyle: TextStyle(
-              color: active
-                  ? Colors.white
-                  : const Color(0xFF8B5CF6),
-              fontWeight: FontWeight.bold,
+          if (index == 5) {
+            return InkWell(
+              onTap: () => setState(() => topTabIndex = 5),
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                width: 68,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    const SizedBox(
+                      width: 54,
+                      height: 54,
+                      child: Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 43,
+                        color: Color(0xFFFFD36E),
+                      ),
+                    ),
+                    Text(
+                      'VIP Hub',
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: active
+                            ? const Color(0xFFFFD36E)
+                            : const Color(0xFFE8D8B4),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (active)
+                      Container(
+                        margin: const EdgeInsets.only(top: 2),
+                        width: 25,
+                        height: 2,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFD36E),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final section = sections[index];
+          return InkWell(
+            onTap: () => setState(() => topTabIndex = index),
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 68,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  SizedBox(
+                    width: 58,
+                    height: 58,
+                    child: Image.network(
+                      '$_cosmetics3dBase${section['image']}',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.image_not_supported_outlined,
+                        color: Colors.white54,
+                        size: 30,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    section['label']!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active
+                          ? const Color(0xFFFFD36E)
+                          : const Color(0xFFE8EEF2),
+                      fontSize: 10,
+                      fontWeight: active ? FontWeight.w900 : FontWeight.w600,
+                    ),
+                  ),
+                  if (active)
+                    Container(
+                      margin: const EdgeInsets.only(top: 2),
+                      width: 25,
+                      height: 2,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4BC2B0),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            onSelected: (_) {
-              setState(() => topTabIndex = index);
-            },
           );
         },
       ),
@@ -1220,103 +1300,226 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     );
   }
 
+  Widget _bottomDesignItem({
+    required String imageName,
+    required String label,
+    required int destination,
+    required IconData fallbackIcon,
+  }) {
+    final bool selected = bottomIndex == destination;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => setState(() => bottomIndex = destination),
+        child: Container(
+          height: 66,
+          margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: 5),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: selected
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: <Color>[Color(0xFF354D5C), Color(0xFF17232E)],
+                  )
+                : null,
+            border: selected
+                ? Border.all(color: const Color(0xFFD6B46A), width: 1)
+                : null,
+            boxShadow: selected
+                ? const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x553BC7B1),
+                      blurRadius: 10,
+                      offset: Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Image.network(
+                '$_cosmetics3dBase$imageName',
+                width: 33,
+                height: 33,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Icon(
+                  fallbackIcon,
+                  size: 29,
+                  color: selected
+                      ? const Color(0xFFFFD98A)
+                      : const Color(0xFFE8EEF2),
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9,
+                  height: 1.1,
+                  color: selected
+                      ? const Color(0xFFFFD98A)
+                      : Colors.white70,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBottomBar() {
     return BottomAppBar(
-      color: const Color(0xFFF1E9FF),
-      elevation: 0,
+      color: Colors.transparent,
+      elevation: 14,
       padding: EdgeInsets.zero,
-      shape: const CircularNotchedRectangle(),
-      child: Container(
-        width: double.infinity,
-        height: 94,
-        padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xF7FFFFFF), Color(0xEEF1E9FF), Color(0xF7E7E0F5)],
-          ),
-          border: const Border(top: BorderSide(color: Color(0xFFDCCFF4), width: 1.2)),
-          boxShadow: const [
-            BoxShadow(color: Color(0x28765BB2), blurRadius: 18, offset: Offset(0, -5)),
-          ],
-        ),
-        child: Row(
-          children: [
-            _buildNavItem(
-              label: 'HOME',
-              file: '3d_nav_home.jpeg.png',
-              fallback: Icons.home_filled,
-              index: 0,
-              selected: bottomIndex == 0 && topTabIndex == 0,
+      child: SizedBox(
+        height: 82,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: <Widget>[
+            Container(
+              height: 72,
+              margin: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    Color(0xFF263C4B),
+                    Color(0xFF101923),
+                    Color(0xFF0B121A),
+                  ],
+                ),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(27),
+                ),
+                border: const Border(
+                  top: BorderSide(color: Color(0xFF6C8A91), width: 1.1),
+                ),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(
+                    color: Color(0x66000000),
+                    blurRadius: 14,
+                    offset: Offset(0, -3),
+                  ),
+                ],
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  _bottomDesignItem(
+                    imageName: '1796823230748.png',
+                    label: 'Home',
+                    destination: 0,
+                    fallbackIcon: Icons.home_filled,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823194239.png',
+                    label: 'Message',
+                    destination: 1,
+                    fallbackIcon: Icons.mail_outline,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823134222.png',
+                    label: 'Wallet',
+                    destination: 2,
+                    fallbackIcon: Icons.account_balance_wallet_outlined,
+                  ),
+                  const Expanded(child: SizedBox()),
+                  _bottomDesignItem(
+                    imageName: '1796823275709.png',
+                    label: 'Support',
+                    destination: 3,
+                    fallbackIcon: Icons.support_agent,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823307867.png',
+                    label: 'Profile',
+                    destination: 4,
+                    fallbackIcon: Icons.person_outline,
+                  ),
+                ],
+              ),
             ),
-            _buildNavItem(
-              label: 'MESSAGE',
-              file: '3d_nav_messages.jpeg.png',
-              fallback: Icons.mail_outline,
-              index: 1,
-              selected: bottomIndex == 1,
-            ),
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
+            Positioned(
+              top: -5,
+              child: GestureDetector(
                 onTap: _openCenterLiveStartSheet,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-                  child: Container(
-                    height: 56,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFFFE4A0), Color(0xFFC89AFF), Color(0xFF65DCE2)],
-                      ),
-                      borderRadius: BorderRadius.circular(17),
-                      border: Border.all(color: const Color(0xFFFFFFFF), width: 1.5),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x558B5CF6), blurRadius: 13, offset: Offset(0, 4)),
+                child: Container(
+                  width: 78,
+                  height: 78,
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: <Color>[
+                        Color(0xFFFFE5A1),
+                        Color(0xFFD6B46A),
+                        Color(0xFF3BC7B1),
                       ],
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _navArtwork('3d_nav_live.jpeg.png', Icons.videocam, size: 31),
-                        const Text(
-                          'LIVE',
-                          style: TextStyle(
-                            color: Color(0xFF49345F),
-                            fontSize: 10,
-                            height: 1,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: .7,
-                          ),
-                        ),
-                      ],
+                    border: Border.all(
+                      color: const Color(0xFFFFF0C8),
+                      width: 2,
+                    ),
+                    boxShadow: const <BoxShadow>[
+                      BoxShadow(
+                        color: Color(0xAA000000),
+                        blurRadius: 13,
+                        offset: Offset(0, 5),
+                      ),
+                      BoxShadow(
+                        color: Color(0x664BC2B0),
+                        blurRadius: 16,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF14232D),
+                      border: Border.all(
+                        color: const Color(0xFFD6B46A),
+                        width: 1,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.network(
+                      '$_cosmetics3dBase${'1796823242642.png'}',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.videocam_rounded,
+                        color: Color(0xFFFFD98A),
+                        size: 35,
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-            _buildNavItem(
-              label: 'WALLET',
-              file: '3d_nav_wallet.jpeg.png',
-              fallback: Icons.account_balance_wallet_outlined,
-              index: 2,
-              selected: bottomIndex == 2,
-            ),
-            _buildNavItem(
-              label: 'SUPPORT',
-              file: '3d_nav_support.jpeg.png',
-              fallback: Icons.support_agent,
-              index: 3,
-              selected: bottomIndex == 3,
-            ),
-            _buildNavItem(
-              label: 'PROFILE',
-              file: '3d_nav_profile.jpeg.png',
-              fallback: Icons.person_outline,
-              index: 4,
-              selected: bottomIndex == 4,
+            Positioned(
+              top: 61,
+              child: IgnorePointer(
+                child: Container(
+                  width: 34,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD6B46A),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+              ),
             ),
           ],
         ),
