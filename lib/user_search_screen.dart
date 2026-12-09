@@ -14,7 +14,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   bool _loading = false;
   String? _error;
   final Set<String> _busy = {};
-  final Set<String> _svipUsers = <String>{};
+  final Map<String, String> _membershipByUser = <String, String>{};
 
   @override
   void dispose() {
@@ -41,18 +41,23 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
       final ids = rows.map((p) => (p['user_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
       final badgeRows = ids.isEmpty ? const [] : await Backend.client.rpc(
         'get_public_chat_badges', params: <String, dynamic>{'p_user_ids': ids});
-      final svipIds = <String>{};
+      final membershipByUser = <String, String>{};
       if (badgeRows is List) {
         for (final row in badgeRows) {
-          if (row is Map && row['badge_code'] == 'SVIP') svipIds.add(row['user_id'].toString());
+          if (row is Map) {
+            final code = (row['badge_code'] ?? '').toString().toUpperCase();
+            if (code == 'VIP' || code == 'SVIP' || code == 'VVIP') {
+              membershipByUser[row['user_id'].toString()] = code;
+            }
+          }
         }
       }
       if (!mounted) return;
       setState(() {
         _results = rows;
-        _svipUsers
+        _membershipByUser
           ..clear()
-          ..addAll(svipIds);
+          ..addAll(membershipByUser);
         _loading = false;
       });
     } catch (e) {
@@ -157,6 +162,8 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                     final live = p['is_live'] == true;
                     final following = p['is_following'] == true;
                     final mutual = p['is_friend'] == true;
+                    final membership = _membershipByUser[uid] ?? 'NONE';
+                    final membershipColor = membership == 'VVIP' ? const Color(0xFFFF8B76) : membership == 'SVIP' ? const Color(0xFFC9A0FF) : const Color(0xFFE9B9E5);
                     return Card(
                       color: Colors.white,
                       elevation: 1,
@@ -190,11 +197,23 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: _svipUsers.contains(uid) ? const Color(0xFFFF1744) : const Color(0xFF35264D), fontWeight: FontWeight.w900, shadows: _svipUsers.contains(uid) ? const [Shadow(color: Color(0x66FF1744), blurRadius: 8)] : null)),
-                                if (_svipUsers.contains(uid)) const Padding(padding: EdgeInsets.only(top: 3), child: Text('SVIP', style: TextStyle(color: Color(0xFFFF1744), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 1))),
+                                  style: TextStyle(color: membership == 'NONE' ? const Color(0xFF35264D) : membershipColor, fontWeight: FontWeight.w900,
+                                    shadows: membership == 'NONE' ? null : [Shadow(color: membershipColor.withOpacity(.35), blurRadius: 7)])),
+                                if (membership != 'NONE') Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                    if (membership == 'SVIP')
+                                      Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png',
+                                        width: 25, height: 25, fit: BoxFit.contain),
+                                    if (membership == 'VVIP')
+                                      Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png',
+                                        width: 29, height: 29, fit: BoxFit.contain, color: Colors.white, colorBlendMode: BlendMode.screen),
+                                    Text(' $membership MEMBER', style: TextStyle(color: membershipColor, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                                  ]),
+                                ),
                                 Text('@${p['username'] ?? ''}  •  ID ${p['zoonl_id'] ?? 'N/A'}',
                                   style: const TextStyle(color: Color(0xFF788194), fontSize: 11)),
-                                Text('${p['country'] ?? 'Country unavailable'}  •  Level ${p['user_level'] ?? 1}  •  ${live ? 'LIVE' : online ? 'ONLINE' : 'OFFLINE'}',
+                                Text('${p['country'] ?? 'Country unavailable'}  •  User Level ${p['user_level'] ?? 1}  •  Wealth ${p['wealth_level'] ?? 1}  •  Talent ${p['talent_level'] ?? 1}  •  ${live ? 'LIVE' : online ? 'ONLINE' : 'OFFLINE'}',
                                   style: TextStyle(color: live ? const Color(0xFFE84462) : const Color(0xFF788194), fontSize: 11, fontWeight: FontWeight.w700)),
                               ],
                             )),
