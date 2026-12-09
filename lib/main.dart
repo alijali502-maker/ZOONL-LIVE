@@ -1198,18 +1198,25 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 ),
               ),
               const SizedBox(height: 2),
-              Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                softWrap: false,
-                style: TextStyle(
-                  color: selected ? const Color(0xFF55377B) : const Color(0xFF625778),
-                  fontSize: 8.5,
-                  height: 1.1,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: .15,
-                  shadows: const [Shadow(color: Color(0x66FFFFFF), blurRadius: 3, offset: Offset(0, 1))],
+              SizedBox(
+                height: 11,
+                child: Center(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                        color: selected ? const Color(0xFF55377B) : const Color(0xFF625778),
+                        fontSize: 8.5,
+                        height: 1.1,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .15,
+                        shadows: const [Shadow(color: Color(0x66FFFFFF), blurRadius: 3, offset: Offset(0, 1))],
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ],
