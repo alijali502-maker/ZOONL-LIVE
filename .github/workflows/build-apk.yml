@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - repair/restore-app-background-20261205
+      - ci/validate-nav-1252-base
   push:
     branches:
       - main
