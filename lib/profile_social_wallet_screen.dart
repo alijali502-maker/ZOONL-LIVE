@@ -568,7 +568,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 marker: _talentShapeIcon(talentTierData['shape']?.toString() ?? 'heart'),
                 ),
               ),
-              if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
+              if ((profile['vip_tier'] ?? '').toString().isNotEmpty &&
+                  (profile['vip_tier'] ?? '').toString().toUpperCase() != 'NONE')
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
               if (svipMembership.isNotEmpty)
                 Tooltip(message: 'SVIP membership active', child: Image.network(
