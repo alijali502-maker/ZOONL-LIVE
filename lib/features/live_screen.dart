@@ -1959,7 +1959,7 @@ class _LiveScreenState extends State<LiveScreen> {
             child: Text('LIVE CHAT MODERATION',
               style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900)),
           ),
-          if (_roomModeratorRole != 'ADMIN')
+          if (_roomModeratorRole == 'SUPER_ADMIN' || _roomModeratorRole == 'GLOBAL' || _roomModeratorRole == 'HOST')
             ListTile(
               leading: const Icon(Icons.timer, color: ZoonlTheme.champagne),
               title: const Text('Mute for 1 hour'),
