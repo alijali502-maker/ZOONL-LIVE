@@ -243,23 +243,26 @@ begin
           select count(*) from public.agency_members am
           where am.agency_id = a.id and am.member_status = 'active'
         ),
-        'gross_earnings', coalesce(earning_totals.gross_earnings, 0),
-        'agency_commission', coalesce(earning_totals.agency_commission, 0),
-        'host_earnings', coalesce(earning_totals.host_earnings, 0),
-        'earning_currency', coalesce(earning_totals.currency, 'USD')
+        'earnings_by_currency', coalesce((
+          select jsonb_object_agg(currency, jsonb_build_object(
+            'gross_earnings', gross_earnings,
+            'agency_commission', agency_commission,
+            'host_earnings', host_earnings
+          ))
+          from (
+            select se.currency,
+              sum(se.gross_amount) as gross_earnings,
+              sum(se.agency_commission) as agency_commission,
+              sum(se.streamer_amount) as host_earnings
+            from public.streamer_earnings se
+            where se.agency_id = a.id
+            group by se.currency
+          ) currency_totals
+        ), '{}'::jsonb)
       ) order by a.created_at desc)
       from public.agencies a
       left join public.user_public_profiles owner_public
         on owner_public.user_id = a.owner_id
-      left join lateral (
-        select
-          sum(se.gross_amount) as gross_earnings,
-          sum(se.agency_commission) as agency_commission,
-          sum(se.streamer_amount) as host_earnings,
-          min(se.currency) as currency
-        from public.streamer_earnings se
-        where se.agency_id = a.id
-      ) earning_totals on true
       where a.owner_id = v_uid and a.agency_status = 'approved'
     ), '[]'::jsonb),
     'members', coalesce((
@@ -285,7 +288,6 @@ begin
   );
 end;
 $$;
-
 
 -- Authenticated users can resolve an active official agency code to its public identity.
 create or replace function public.lookup_official_agency(p_agency_code text)
