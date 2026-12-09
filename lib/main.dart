@@ -1496,7 +1496,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     ),
                     clipBehavior: Clip.antiAlias,
                     child: Image.network(
-                      '$_cosmetics3dBase${'1796823242642.png'}',
+                      '$_cosmetics3dBase1796823242642.png',
                       fit: BoxFit.contain,
                       errorBuilder: (_, __, ___) => const Icon(
                         Icons.videocam_rounded,
