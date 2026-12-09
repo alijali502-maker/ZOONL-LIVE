@@ -15,6 +15,8 @@ class _EarningsScreenState extends State<EarningsScreen> {
   bool loading = true;
   String? error;
   int diamonds = 0;
+  DateTime selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  List<Map<String, dynamic>> earnings = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> transactions = <Map<String, dynamic>>[];
 
   @override
@@ -22,6 +24,8 @@ class _EarningsScreenState extends State<EarningsScreen> {
     super.initState();
     _load();
   }
+
+  DateTime get _nextMonth => DateTime(selectedMonth.year, selectedMonth.month + 1);
 
   Future<void> _load() async {
     final uid = db.auth.currentUser?.id;
@@ -31,18 +35,31 @@ class _EarningsScreenState extends State<EarningsScreen> {
     }
     if (mounted) setState(() { loading = true; error = null; });
     try {
+      final start = selectedMonth.toUtc().toIso8601String();
+      final end = _nextMonth.toUtc().toIso8601String();
       final results = await Future.wait([
         db.from('wallets').select('diamonds').eq('user_id', uid).maybeSingle(),
+        db.from('streamer_earnings')
+            .select('id,source_type,gross_amount,agency_commission,streamer_amount,currency,created_at')
+            .eq('streamer_id', uid)
+            .gte('created_at', start)
+            .lt('created_at', end)
+            .order('created_at', ascending: false)
+            .limit(500),
         db.from('wallet_transactions')
             .select('id,transaction_type,currency,amount,description,created_at')
             .eq('user_id', uid)
+            .gte('created_at', start)
+            .lt('created_at', end)
             .order('created_at', ascending: false)
-            .limit(50),
+            .limit(100),
       ]);
       final wallet = results[0] as Map<String, dynamic>?;
-      final rows = results[1] as List<dynamic>;
       diamonds = (wallet?['diamonds'] as num?)?.toInt() ?? 0;
-      transactions = rows.map((row) => Map<String, dynamic>.from(row as Map)).toList();
+      earnings = (results[1] as List<dynamic>)
+          .map((row) => Map<String, dynamic>.from(row as Map)).toList();
+      transactions = (results[2] as List<dynamic>)
+          .map((row) => Map<String, dynamic>.from(row as Map)).toList();
     } catch (e) {
       error = e.toString();
     } finally {
@@ -50,13 +67,15 @@ class _EarningsScreenState extends State<EarningsScreen> {
     }
   }
 
-  String _label(Map<String, dynamic> row) {
-    final description = (row['description'] ?? '').toString().trim();
-    if (description.isNotEmpty) return description;
-    return (row['transaction_type'] ?? 'Wallet transaction')
-        .toString().replaceAll('_', ' ').split(' ')
-        .map((part) => part.isEmpty ? part : part[0].toUpperCase() + part.substring(1))
-        .join(' ');
+  num _amount(Map<String, dynamic> row, String key) => (row[key] as num?) ?? 0;
+
+  String _money(num value) => value == value.roundToDouble()
+      ? value.toInt().toString()
+      : value.toStringAsFixed(2);
+
+  String _monthLabel() {
+    const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+    return '${months[selectedMonth.month - 1]} ${selectedMonth.year}';
   }
 
   String _date(dynamic value) {
@@ -66,106 +85,161 @@ class _EarningsScreenState extends State<EarningsScreen> {
     return '${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year}  ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
   }
 
+  String _title(String value) => value.replaceAll('_', ' ').split(' ')
+      .map((part) => part.isEmpty ? part : part[0].toUpperCase() + part.substring(1)).join(' ');
+
+  Map<String, List<Map<String, dynamic>>> get _byCategory {
+    final grouped = <String, List<Map<String, dynamic>>>{};
+    for (final row in earnings) {
+      final key = (row['source_type'] ?? 'earning').toString();
+      grouped.putIfAbsent(key, () => <Map<String, dynamic>>[]).add(row);
+    }
+    return grouped;
+  }
+
+  Map<String, num> get _currencyTotals {
+    final totals = <String, num>{};
+    for (final row in earnings) {
+      final currency = (row['currency'] ?? 'UNKNOWN').toString().toUpperCase();
+      totals[currency] = (totals[currency] ?? 0) + _amount(row, 'streamer_amount');
+    }
+    return totals;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final categories = _byCategory;
+    final totals = _currencyTotals;
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Earnings')),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(16),
           children: [
             Container(
-              padding: const EdgeInsets.all(22),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFB794F6), Color(0xFF35C6D0)],
-                ),
+                borderRadius: BorderRadius.circular(22),
+                gradient: const LinearGradient(colors: [Color(0xFF7651A8), Color(0xFF35AFA7)]),
                 border: Border.all(color: ZoonlTheme.border),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('DIAMONDS BALANCE',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 12),
-                  if (loading)
-                    const CircularProgressIndicator(color: Colors.white)
-                  else if (error != null)
-                    Text(error!, style: const TextStyle(color: Colors.white))
-                  else
-                    Text(diamonds.toString(),
-                        style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w900)),
-                  const SizedBox(height: 8),
-                  const Text('Diamonds are shown separately from Coins.',
-                      style: TextStyle(color: Colors.white)),
-                ],
-              ),
+              child: Row(children: [
+                Image.network(
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822950882.png',
+                  width: 58, height: 58, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.diamond, color: Colors.white, size: 42),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('DIAMOND BALANCE', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                  const SizedBox(height: 4),
+                  if (loading) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  else Text(diamonds.toString(), style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900)),
+                  const Text('Available Diamonds', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                ])),
+              ]),
             ),
-            const SizedBox(height: 22),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text('TRANSACTION HISTORY',
-                    style: TextStyle(color: Color(0xFFBFA8F2), fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(color: Colors.white.withOpacity(.92), borderRadius: BorderRadius.circular(15)),
+              child: Row(children: [
                 IconButton(
-                  tooltip: 'Refresh',
-                  onPressed: loading ? null : _load,
-                  icon: const Icon(Icons.refresh, color: Colors.white70),
+                  onPressed: loading ? null : () {
+                    setState(() => selectedMonth = DateTime(selectedMonth.year, selectedMonth.month - 1));
+                    _load();
+                  },
+                  icon: const Icon(Icons.chevron_left, color: ZoonlTheme.textPrimary),
                 ),
-              ],
+                Expanded(child: Text(_monthLabel(), textAlign: TextAlign.center,
+                  style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900))),
+                IconButton(
+                  onPressed: loading || !_nextMonth.isAfter(DateTime.now()) ? null : () {
+                    setState(() => selectedMonth = DateTime(selectedMonth.year, selectedMonth.month + 1));
+                    _load();
+                  },
+                  icon: const Icon(Icons.chevron_right, color: ZoonlTheme.textPrimary),
+                ),
+              ]),
             ),
+            const SizedBox(height: 14),
+            if (error != null)
+              Card(child: ListTile(
+                title: const Text('Earnings could not be loaded'),
+                subtitle: Text(error!),
+                trailing: IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+              )),
+            _sectionTitle('MONTHLY SUMMARY'),
+            _summaryCard(
+              'Actual Earning',
+              loading ? 'Loading…' : totals.isEmpty ? '0' : totals.entries.map((e) => '${_money(e.value)} ${e.key}').join('  •  '),
+              Icons.trending_up_rounded,
+            ),
+            const SizedBox(height: 9),
+            Row(children: [
+              Expanded(child: _metricCard('Live Duration', 'Not recorded', Icons.timer_outlined)),
+              const SizedBox(width: 9),
+              Expanded(child: _metricCard('Valid Days', 'Not recorded', Icons.calendar_month_outlined)),
+            ]),
+            const SizedBox(height: 9),
+            _summaryCard('Estimated Basic Salary', 'Not calculated yet', Icons.workspace_premium_outlined),
+            const SizedBox(height: 18),
+            _sectionTitle('EARNING BREAKDOWN'),
             if (loading)
-              const Padding(
-                padding: EdgeInsets.all(24),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (error != null)
-              Card(
+              const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()))
+            else if (categories.isEmpty)
+              _emptyCard('No earning records for this month yet.')
+            else
+              ...categories.entries.map((entry) {
+                final currencyTotals = <String, num>{};
+                for (final row in entry.value) {
+                  final currency = (row['currency'] ?? 'UNKNOWN').toString().toUpperCase();
+                  currencyTotals[currency] = (currencyTotals[currency] ?? 0) + _amount(row, 'streamer_amount');
+                }
+                return _summaryCard(
+                  _title(entry.key),
+                  currencyTotals.entries.map((e) => '${_money(e.value)} ${e.key}').join('  •  '),
+                  Icons.receipt_long_rounded,
+                );
+              }),
+            const SizedBox(height: 18),
+            _sectionTitle('DAILY EARNING RECORDS'),
+            if (!loading && earnings.isEmpty)
+              _emptyCard('Daily earning records will appear here when the earning ledger records them.')
+            else
+              ...earnings.map((row) => Card(
+                color: Colors.white.withOpacity(.93),
+                margin: const EdgeInsets.only(bottom: 8),
                 child: ListTile(
-                  title: const Text('Could not load wallet history'),
-                  subtitle: Text(error!),
-                  trailing: IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+                  leading: const Icon(Icons.diamond_outlined, color: Color(0xFF8B5CF6)),
+                  title: Text(_title((row['source_type'] ?? 'earning').toString()),
+                    style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800)),
+                  subtitle: Text(_date(row['created_at']), style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
+                  trailing: Text('${_money(_amount(row, 'streamer_amount'))} ${(row['currency'] ?? '').toString().toUpperCase()}',
+                    style: const TextStyle(color: Color(0xFF168653), fontWeight: FontWeight.w900)),
                 ),
-              )
-            else if (transactions.isEmpty)
-              const Card(
-                child: Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Text('No wallet transactions have been recorded yet.',
-                      style: TextStyle(color: ZoonlTheme.textSecondary)),
-                ),
-              )
+              )),
+            const SizedBox(height: 18),
+            _sectionTitle('WALLET ACTIVITY'),
+            if (!loading && transactions.isEmpty)
+              _emptyCard('No wallet activity recorded for this month.')
             else
               ...transactions.map((row) {
-                final currency = (row['currency'] ?? '').toString().toUpperCase();
-                final amount = (row['amount'] as num?)?.toInt() ?? 0;
+                final amount = _amount(row, 'amount');
                 final positive = amount >= 0;
+                final description = (row['description'] ?? _title((row['transaction_type'] ?? 'Wallet transaction').toString())).toString();
                 return Card(
-                  color: Colors.white.withOpacity(.92),
-                  margin: const EdgeInsets.only(bottom: 9),
+                  color: Colors.white.withOpacity(.93),
+                  margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: positive ? const Color(0x1F22A06B) : const Color(0x1FE05A67),
-                      child: Icon(
-                        positive ? Icons.south_west : Icons.north_east,
-                        color: positive ? const Color(0xFF168653) : const Color(0xFFD34B58),
-                      ),
-                    ),
-                    title: Text(_label(row),
-                        style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w700)),
-                    subtitle: Text(_date(row['created_at']),
-                        style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 12)),
-                    trailing: Text(
-                      '${positive ? '+' : ''}$amount $currency',
-                      textAlign: TextAlign.end,
-                      style: TextStyle(
-                        color: positive ? const Color(0xFF168653) : const Color(0xFFD34B58),
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
+                    leading: Icon(positive ? Icons.south_west : Icons.north_east,
+                      color: positive ? const Color(0xFF168653) : const Color(0xFFD34B58)),
+                    title: Text(description, style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w700)),
+                    subtitle: Text(_date(row['created_at']), style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
+                    trailing: Text('${positive ? '+' : ''}${_money(amount)} ${(row['currency'] ?? '').toString().toUpperCase()}',
+                      style: TextStyle(color: positive ? const Color(0xFF168653) : const Color(0xFFD34B58), fontWeight: FontWeight.w900)),
                   ),
                 );
               }),
@@ -174,4 +248,39 @@ class _EarningsScreenState extends State<EarningsScreen> {
       ),
     );
   }
+
+  Widget _sectionTitle(String value) => Padding(
+    padding: const EdgeInsets.only(bottom: 9),
+    child: Text(value, style: const TextStyle(color: Color(0xFFBFA8F2), fontWeight: FontWeight.w900, letterSpacing: .6)),
+  );
+
+  Widget _summaryCard(String title, String value, IconData icon) => Card(
+    color: Colors.white.withOpacity(.94),
+    margin: const EdgeInsets.only(bottom: 8),
+    child: ListTile(
+      leading: Icon(icon, color: const Color(0xFF8B5CF6)),
+      title: Text(title, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700)),
+      subtitle: Text(value, style: const TextStyle(color: ZoonlTheme.textPrimary, fontSize: 16, fontWeight: FontWeight.w900)),
+    ),
+  );
+
+  Widget _metricCard(String title, String value, IconData icon) => Container(
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(color: Colors.white.withOpacity(.94), borderRadius: BorderRadius.circular(15)),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(icon, color: const Color(0xFF8B5CF6)),
+      const SizedBox(height: 8),
+      Text(title, style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 3),
+      Text(value, style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
+    ]),
+  );
+
+  Widget _emptyCard(String value) => Card(
+    color: Colors.white.withOpacity(.90),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Text(value, style: const TextStyle(color: ZoonlTheme.textSecondary)),
+    ),
+  );
 }
