@@ -648,6 +648,20 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 compact: true,
                 ),
               ),
+              if (profile['is_verified'] == true)
+                Tooltip(
+                  message: 'Host ID verification approved',
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E9B72).withOpacity(.16),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF66D7AE), width: 1.2),
+                    ),
+                    child: const Icon(Icons.verified_rounded, color: Color(0xFF66D7AE), size: 22),
+                  ),
+                ),
               GestureDetector(
                 onTap: () {
                   Navigator.of(context).push(MaterialPageRoute<void>(
