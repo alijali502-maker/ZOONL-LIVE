@@ -83,9 +83,54 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
   Future<void> _saveRate() async {
     final code = _currencyCode.text.trim().toUpperCase();
     final rate = double.tryParse(_usdPerUnit.text.trim());
-    if (!RegExp(r'^[A-Z]{3}
-  double _double(String key) => double.parse(_fields[key]!.text.trim());
+    final validCode = code.length == 3 && code.codeUnits.every((value) => value >= 65 && value <= 90);
+    if (!validCode || rate == null || rate <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter a valid 3-letter currency code and USD-per-unit rate.')),
+      );
+      return;
+    }
+    try {
+      await Backend.client.rpc('owner_upsert_zoonl_payout_currency_rate', params: {
+        'p_currency_code': code,
+        'p_usd_per_unit': rate,
+        'p_enabled': _rateEnabled,
+      });
+      _currencyCode.clear();
+      _usdPerUnit.clear();
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(code + ' payout rate saved.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Rate was not saved: ' + e.toString())));
+    }
+  }
 
+  Future<void> _clearPassword(Map<String, dynamic> request) async {
+    final userId = request['user_id']?.toString();
+    if (userId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear Cash Out Password?'),
+        content: const Text('Only continue after verifying this account holder. The user will then create a new Cash Out password.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Clear Password')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      await Backend.client.rpc('owner_clear_zoonl_cashout_password', params: {'p_user_id': userId});
+      await _load();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Old Cash Out password cleared.')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Password reset failed: ' + e.toString())));
+    }
+  }
+
+  int _int(String key) => int.parse(_fields[key]!.text.trim());
+  double _double(String key) => double.parse(_fields[key]!.text.trim());
   Future<void> _save() async {
     if (_saving) return;
     try {
