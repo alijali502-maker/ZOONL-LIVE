@@ -252,9 +252,27 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
             _tile(Icons.flag_outlined, 'Report a problem', 'Send a report to the ZOONL safety team', _reportProblem),
           ]),
           const SizedBox(height: 6),
-          OutlinedButton.icon(
-            onPressed: _logout, icon: const Icon(Icons.logout), label: const Text('LOG OUT'),
-            style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFF8A9C), side: const BorderSide(color: Color(0xFFFF8A9C)), padding: const EdgeInsets.symmetric(vertical: 14)),
+          OutlinedButton(
+            onPressed: _logout,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFFFF8A9C),
+              side: const BorderSide(color: Color(0xFFFF8A9C)),
+              padding: const EdgeInsets.symmetric(vertical: 8),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.network(
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
+                  width: 48,
+                  height: 38,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.logout),
+                ),
+                const SizedBox(width: 8),
+                const Text('LOG OUT', style: TextStyle(fontWeight: FontWeight.w900)),
+              ],
+            ),
           ),
         ]),
     );
