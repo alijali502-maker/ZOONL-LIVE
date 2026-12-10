@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'core/zoonl_theme.dart';
-
 class CashOutScreen extends StatefulWidget {
   const CashOutScreen({super.key});
 
