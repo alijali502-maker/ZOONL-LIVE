@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/zoonl_theme.dart';
 import 'host_verification_screen.dart';
 import 'agency_host_portals_screen.dart';
+import 'cashout_screen.dart';
 
 class EarningsScreen extends StatefulWidget {
   const EarningsScreen({super.key});
@@ -277,6 +278,18 @@ class _EarningsScreenState extends State<EarningsScreen> {
               'Basic Salary Progress',
               '${actualDiamonds} / ${salaryTarget} Diamonds earned',
               Icons.show_chart_rounded,
+            ),
+            Card(
+              color: Colors.white.withOpacity(.95),
+              child: ListTile(
+                leading: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF8B5CF6), size: 30),
+                title: const Text('Cash Out & Withdrawal', style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
+                subtitle: const Text('Convert Diamonds to your currency wallet, then submit a private withdrawal request.', style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF8B5CF6)),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const CashOutScreen(),
+                )),
+              ),
             ),
             if (graceActive)
               _summaryCard(
