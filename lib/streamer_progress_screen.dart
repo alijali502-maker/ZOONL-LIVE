@@ -151,7 +151,7 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
       Color(0xFFFF777F),
       Color(0xFFFFD36A),
     ];
-    return colors[stars.clamp(0, 5)];
+    return colors[stars.clamp(0, 5).toInt()];
   }
 
   Widget _starBadge(int stars) {
