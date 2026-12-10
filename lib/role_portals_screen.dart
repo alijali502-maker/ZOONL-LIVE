@@ -3,16 +3,19 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/backend.dart';
 import 'owner_agency_review_screen.dart';
+import 'agency_host_portals_screen.dart';
+import 'host_verification_screen.dart';
 import 'admin_actions_panel.dart';
 import 'profile_social_wallet_screen.dart';
 import 'svip_store_screen.dart';
+import 'owner_earning_settings_screen.dart';
 
 
 
 const Color _bg = Color(0xFFFFFBF7);
 const Color _panel = Color(0xFFFFFFFF);
 const Color _raised = Color(0xFFECE3F5);
-const Color _gold = Color(0xFFE8D4AE);
+const Color _gold = Color(0xFF67D7D0);
 const Color _teal = Color(0xFFF0C9DA);
 const Color _muted = Color(0xFF8A8191);
 const Color _portalText = Color(0xFF51465A);
@@ -143,6 +146,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Host Verification', Icons.verified_user_outlined),
     _PortalSection('Store & Cosmetics', Icons.storefront_outlined),
     _PortalSection('SVIP Membership', Icons.diamond_outlined),
+    _PortalSection('Host Applications', Icons.how_to_reg_outlined),
+    _PortalSection('Earning Rules & Salary', Icons.monetization_on_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -161,6 +166,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     'withdrawal_requests',
     'host_verification_submissions',
     '',
+    '',
+    'host_applications',
     '',
   ];
 
@@ -302,6 +309,138 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       zoonlId.dispose();
       maxCoins.dispose();
       dailyLimit.dispose();
+    }
+  }
+
+  Future<void> _reviewHostApplication(
+    Map<String, dynamic> application,
+    String decision,
+  ) async {
+    final id = (application['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    final note = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('${decision == 'approved' ? 'Approve' : 'Reject'} host registration'),
+        content: TextField(
+          controller: note,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: 'Review note (optional)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(decision.toUpperCase())),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      final result = await Backend.client.rpc(
+        'owner_review_host_application',
+        params: {
+          'p_application_id': id,
+          'p_decision': decision,
+          'p_review_note': note.text.trim(),
+        },
+      );
+      if (!mounted) return;
+      final agencyCode = result is Map ? (result['agency_code'] ?? '').toString() : '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(decision == 'approved'
+            ? (agencyCode.isEmpty ? 'Host approved.' : 'Host approved and added to Agency $agencyCode.')
+            : 'Host application rejected.')),
+      );
+      await _loadRecords();
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Host application review failed: $error')),
+        );
+      }
+    } finally {
+      note.dispose();
+    }
+  }
+
+  Future<void> _previewHostVerification(Map<String, dynamic> submission) async {
+    final paths = <String>[
+      (submission['id_front_path'] ?? '').toString(),
+      (submission['id_back_path'] ?? '').toString(),
+      (submission['selfie_with_id_path'] ?? '').toString(),
+    ];
+    if (paths.any((path) => path.isEmpty)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('One or more private ID files are missing.')),
+      );
+      return;
+    }
+    try {
+      final urls = await Future.wait(paths.map((path) =>
+          Backend.client.storage.from('host-kyc-private').createSignedUrl(path, 300)));
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          backgroundColor: _panel,
+          child: SizedBox(
+            width: 560,
+            height: MediaQuery.of(context).size.height * .82,
+            child: Column(children: [
+              const Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('PRIVATE HOST ID REVIEW',
+                    style: TextStyle(color: _gold, fontWeight: FontWeight.w900)),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(12),
+                  children: [
+                    for (int i = 0; i < urls.length; i++) ...[
+                      Text(
+                        ['ID FRONT', 'ID BACK', 'SELFIE WITH ID'][i],
+                        style: const TextStyle(color: _muted, fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 6),
+                      Container(
+                        height: 190,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F1921),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.network(
+                            urls[i],
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Center(
+                              child: Text('Private image preview unavailable',
+                                  style: TextStyle(color: _muted)),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('CLOSE'),
+              ),
+            ]),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Private ID preview failed: $error')),
+        );
+      }
     }
   }
 
@@ -469,14 +608,113 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _reviewWithdrawal(
+    Map<String, dynamic> request,
+    String decision,
+  ) async {
+    final id = request['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    final note = TextEditingController();
+    final reference = TextEditingController();
+    final needsReference = decision == 'paid';
+    final payoutDetails = request['payout_details'] is Map
+        ? Map<String, dynamic>.from(request['payout_details'] as Map)
+        : <String, dynamic>{};
+    final payoutSummary = payoutDetails.entries
+        .map((entry) => '${entry.key}: ${entry.value}')
+        .join('\n');
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('Mark withdrawal ${decision.toUpperCase()}'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Requested: ${request['amount'] ?? 0} ${request['currency'] ?? ''} • Method: ${request['payout_method'] ?? ''}',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              if (payoutSummary.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 10, bottom: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: _raised, borderRadius: BorderRadius.circular(10)),
+                  child: SelectableText(payoutSummary, style: const TextStyle(fontSize: 11, color: _portalText)),
+                ),
+              if (needsReference)
+                TextField(
+                  controller: reference,
+                  decoration: const InputDecoration(labelText: 'Actual payout provider reference (required)'),
+                ),
+              TextField(
+                controller: note,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Owner review note'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(
+            onPressed: () {
+              if (needsReference && reference.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Enter the real payout reference before marking paid.')),
+                );
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            },
+            child: Text(decision.toUpperCase()),
+          ),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      await Backend.client.rpc('owner_review_zoonl_withdrawal', params: {
+        'p_request_id': id,
+        'p_decision': decision,
+        'p_note': note.text.trim(),
+        'p_provider_reference': reference.text.trim(),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Withdrawal request updated: ${decision.toUpperCase()}')),
+      );
+      await _loadRecords();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Withdrawal review failed: $error')),
+      );
+    } finally {
+      note.dispose();
+      reference.dispose();
+    }
+  }
+
   Future<void> _loadRecords() async {
-    if (selected == 0 || selected == 14 || selected == 15) {
+    if (selected == 0 || selected == 14 || selected == 15 || selected == 17) {
       setState(() { loading = false; error = null; records = []; });
       return;
     }
     setState(() { loading = true; error = null; });
     try {
-      final rows = await Backend.fetchPortalRows(_table);
+      final rows = selected == 16
+          ? (await Backend.client
+              .from('host_applications')
+              .select('id,user_id,application_status,registration_source,agency_id,agency_code,created_at,review_note')
+              .order('created_at', ascending: false)
+              .limit(100))
+              .map((row) => Map<String, dynamic>.from(row))
+              .toList()
+          : await Backend.fetchPortalRows(_table);
       if (!mounted) return;
       setState(() { records = rows; loading = false; });
     } catch (e) {
@@ -526,7 +764,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       )
                     : selected == 15
                         ? const SvipOwnerControlScreen()
-                        : _records(),
+                        : selected == 17
+                            ? const OwnerEarningSettingsScreen()
+                            : _records(),
       ),
     ]);
   }
@@ -566,9 +806,19 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         label: const Text('OPEN AGENCY REGISTRY'),
       ),
       OutlinedButton.icon(
+        onPressed: () => _select(16),
+        icon: const Icon(Icons.how_to_reg),
+        label: const Text('OPEN HOST APPLICATIONS'),
+      ),
+      OutlinedButton.icon(
         onPressed: () => _select(5),
         icon: const Icon(Icons.account_balance_wallet),
         label: const Text('OPEN WALLET & TOP-UP RECORDS'),
+      ),
+      OutlinedButton.icon(
+        onPressed: () => _select(17),
+        icon: const Icon(Icons.monetization_on_outlined),
+        label: const Text('OPEN EARNING RULES & SALARY SETTINGS'),
       ),
     ],
   );
@@ -642,25 +892,48 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               icon: const Icon(Icons.edit, color: _gold),
                               onPressed: () => _editGiftPrice(row),
                             )
-                          : (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
-                                  (selected == 13 && (row['verification_status'] ?? '') == 'pending')
+                          : selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())
+                              ? PopupMenuButton<String>(
+                                  onSelected: (decision) => _reviewWithdrawal(row, decision),
+                                  itemBuilder: (_) => [
+                                    if (row['request_status'] == 'pending')
+                                      const PopupMenuItem(value: 'under_review', child: Text('Move to Under Review')),
+                                    if (row['request_status'] == 'pending' || row['request_status'] == 'under_review')
+                                      const PopupMenuItem(value: 'approved', child: Text('Approve')),
+                                    if (row['request_status'] == 'pending' || row['request_status'] == 'under_review' || row['request_status'] == 'approved')
+                                      const PopupMenuItem(value: 'rejected', child: Text('Reject and Refund')),
+                                    if (row['request_status'] == 'approved')
+                                      const PopupMenuItem(value: 'paid', child: Text('Mark Paid with Reference')),
+                                  ],
+                                )
+                          : selected == 13 || (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
+                                  (selected == 16 && (row['application_status'] ?? '') == 'pending')
                               ? PopupMenuButton<String>(
                                   onSelected: (decision) {
                                     if (selected == 10) {
                                       _reviewManualTopup(row, decision);
-                                    } else {
+                                    } else if (selected == 13 && decision == 'preview') {
+                                      _previewHostVerification(row);
+                                    } else if (selected == 13) {
                                       _reviewHostVerification(row, decision);
+                                    } else {
+                                      _reviewHostApplication(row, decision);
                                     }
                                   },
-                                  itemBuilder: (_) => const [
-                                    PopupMenuItem(value: 'approved', child: Text('Approve')),
-                                    PopupMenuItem(value: 'rejected', child: Text('Reject')),
+                                  itemBuilder: (_) => [
+                                    if (selected == 13)
+                                      const PopupMenuItem(value: 'preview', child: Text('Preview private ID files')),
+                                    if (selected != 13 || (row['verification_status'] ?? '') == 'pending')
+                                      const PopupMenuItem(value: 'approved', child: Text('Approve')),
+                                    if (selected != 13 || (row['verification_status'] ?? '') == 'pending')
+                                      const PopupMenuItem(value: 'rejected', child: Text('Reject')),
                                   ],
                                 )
                               : const Icon(Icons.chevron_right, color: _gold),
-                      onTap: selected == 6 ||
+                      onTap: selected == 6 || selected == 13 ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
-                              (selected == 13 && (row['verification_status'] ?? '') == 'pending')
+                              (selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())) ||
+                              (selected == 16 && (row['application_status'] ?? '') == 'pending')
                           ? null
                           : () => showDialog<void>(
                         context: context,
@@ -752,9 +1025,9 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
       const SizedBox(height: 14),
       _portalCard('AGENCY APPLICATIONS', 'Application records below are loaded from the connected agency_applications table. Approval and official agency ID issuance remain Owner-authorized server operations.', Icons.assignment),
       const SizedBox(height: 10),
-      FilledButton.icon(onPressed: _submitHostVerification, icon: const Icon(Icons.verified_user), label: const Text('HOST ID VERIFICATION (18+)')),
+      FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HostVerificationScreen())), icon: const Icon(Icons.verified_user), label: const Text('HOST ID VERIFICATION (18+)')),
       const SizedBox(height: 8),
-      FilledButton.icon(onPressed: () => _agencyApplicationInfo(context), icon: const Icon(Icons.add_business), label: const Text('START AGENCY APPLICATION')),
+      FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OfficialAgencyPortalScreen())), icon: const Icon(Icons.add_business), label: const Text('START OFFICIAL AGENCY REQUEST')),
       const SizedBox(height: 14),
       if (loading) const Center(child: CircularProgressIndicator(color: _gold)),
       if (error != null) Text('Agency records could not be loaded: $error', style: const TextStyle(color: Color(0xFFE47777))),

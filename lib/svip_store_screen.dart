@@ -20,8 +20,8 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
   int coins = 0;
   bool loading = true;
   int? buyingId;
-  static const _svipImage = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png';
-  static const _vvipImage = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png';
+  static const _svipImage = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png';
+  static const _vvipImage = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png';
 
   @override
   void initState() { super.initState(); _load(); }
