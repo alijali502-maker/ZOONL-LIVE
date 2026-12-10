@@ -2650,12 +2650,31 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<void> _markRoomEnded(String roomId) async {
     _liveSessionHeartbeatTimer?.cancel();
     _liveSessionHeartbeatTimer = null;
-    try {
-      await _supabase
-          .from('live_rooms')
-          .update({'is_live': false})
-          .eq('id', roomId);
-    } catch (_) {}
+    final now = DateTime.now().toUtc().toIso8601String();
+
+    // Mark the public room offline and close its active session record.
+    // Do not swallow database errors: a false "ended" UI while the room
+    // remains joinable is exactly the stale-LIVE failure this guards against.
+    final room = await _supabase
+        .from('live_rooms')
+        .update({'is_live': false, 'viewer_count': 0})
+        .eq('id', roomId)
+        .eq('owner_id', _myId!)
+        .select('id')
+        .maybeSingle();
+    if (room == null) {
+      throw StateError('Live room could not be marked offline. Please retry ending the live.');
+    }
+
+    await _supabase
+        .from('room_live_sessions')
+        .update({
+          'session_status': 'ended',
+          'ended_at': now,
+          'last_heartbeat_at': now,
+        })
+        .eq('room_id', roomId)
+        .eq('session_status', 'live');
   }
 
   Future<void> _endLive() async {
@@ -2835,20 +2854,26 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<List<Map<String, dynamic>>> _loadLiveGifts() async {
     // Use the existing ZOONL LIVE catalogue consumed by zoonl_send_live_gift.
     final rows = await _supabase.from('zoonl_live_gifts')
-      .select('id,zoonl_gift_code,zoonl_gift_name,category,animation_url,sound_url,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
+      .select('id,zoonl_gift_code,zoonl_gift_name,category,image_url,preview_url,animation_url,animation_3d_url,asset_path,sound_url,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
       .eq('is_active', true).order('sort_order', ascending: true);
     return (rows as List).map((row) {
       final source = Map<String, dynamic>.from(row as Map);
+      final image = _resolveGiftAssetUrl(source['image_url']);
+      final preview = _resolveGiftAssetUrl(source['preview_url']);
       final animation = _resolveGiftAssetUrl(source['animation_url']);
+      final animation3d = _resolveGiftAssetUrl(source['animation_3d_url']);
+      final displayImage = image.isNotEmpty ? image : preview;
       return <String, dynamic>{
         'id': source['id'],
         'zoonl_gift_code': source['zoonl_gift_code'],
         'gift_name': source['zoonl_gift_name'],
         'category': source['category'] ?? 'General',
-        'image_url': animation,
-        'preview_url': animation,
+        // Keep thumbnail, preview, room animation and 3D model distinct.
+        'image_url': displayImage,
+        'preview_url': preview.isNotEmpty ? preview : displayImage,
         'animation_url': animation,
-        'animation_3d_url': '',
+        'animation_3d_url': animation3d,
+        'asset_path': source['asset_path'],
         'sound_url': _resolveGiftAssetUrl(source['sound_url']),
         'coin_price': source['coin_price'],
         'diamond_value': source['creator_remuneration_coins'],
