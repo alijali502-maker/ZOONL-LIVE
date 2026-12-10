@@ -25,6 +25,7 @@ class _OfficialAgencyPortalScreenState
   String? _error;
   Map<String, dynamic> _dashboard = {};
   List<Map<String, dynamic>> _applications = [];
+  Map<String, Map<String, dynamic>> _agencyReports = {};
 
   @override
   void initState() {
@@ -58,10 +59,25 @@ class _OfficialAgencyPortalScreenState
           .eq('applicant_id', Backend.currentUserId!)
           .order('created_at', ascending: false)
           .limit(10);
+      final reports = <String, Map<String, dynamic>>{};
+      final monthStart = DateTime(DateTime.now().year, DateTime.now().month)
+          .toIso8601String().split('T').first;
+      for (final agency in (dashboard['agencies'] as List<Map<String, dynamic>>)) {
+        final agencyId = agency['id']?.toString();
+        if (agencyId == null || agencyId.isEmpty) continue;
+        final reportRaw = await Backend.client.rpc('get_my_agency_earning_report', params: {
+          'p_agency_id': agencyId,
+          'p_month_start': monthStart,
+        });
+        if (reportRaw is Map) {
+          reports[agencyId] = Map<String, dynamic>.from(reportRaw);
+        }
+      }
       if (!mounted) return;
       setState(() {
         _dashboard = dashboard;
         _applications = appsRaw.map((e) => Map<String, dynamic>.from(e)).toList();
+        _agencyReports = reports;
         _loading = false;
       });
     } catch (e) {
@@ -266,7 +282,11 @@ class _OfficialAgencyPortalScreenState
                     ],
                     const SizedBox(height: 10),
                     FilledButton.icon(
-                      onPressed: () => _openAgencyPopup(agency, members),
+                      onPressed: () => _openAgencyPopup(
+                        agency,
+                        members,
+                        _agencyReports[agency['id']?.toString()] ?? <String, dynamic>{},
+                      ),
                       icon: const Icon(Icons.open_in_new),
                       label: const Text('Open Agency Control Popup'),
                     ),
@@ -302,7 +322,11 @@ class _OfficialAgencyPortalScreenState
     );
   }
 
-  Future<void> _openAgencyPopup(Map<String, dynamic> agency, List<Map<String, dynamic>> members) async {
+  Future<void> _openAgencyPopup(
+    Map<String, dynamic> agency,
+    List<Map<String, dynamic>> members,
+    Map<String, dynamic> report,
+  ) async {
     await showDialog<void>(
       context: context,
       builder: (context) => Dialog(
@@ -310,7 +334,7 @@ class _OfficialAgencyPortalScreenState
         child: SizedBox(
           width: 560,
           height: MediaQuery.of(context).size.height * .78,
-          child: _AgencyControlPopup(agency: agency, members: members),
+          child: _AgencyControlPopup(agency: agency, members: members, report: report),
         ),
       ),
     );
@@ -552,7 +576,8 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
 class _AgencyControlPopup extends StatelessWidget {
   final Map<String, dynamic> agency;
   final List<Map<String, dynamic>> members;
-  const _AgencyControlPopup({required this.agency, required this.members});
+  final Map<String, dynamic> report;
+  const _AgencyControlPopup({required this.agency, required this.members, required this.report});
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -563,12 +588,28 @@ class _AgencyControlPopup extends StatelessWidget {
       const SizedBox(height: 12),
       _AgencyInfoCard(title: 'Agency identity', detail: 'This official agency identity is assigned by ZOONL LIVE. The Agency ID is also the code hosts use during registration.', icon: Icons.shield),
       const SizedBox(height: 12),
-      const Text('REGISTERED HOSTS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-      for (final member in members.where((m) => m['agency_id'] == agency['id']))
+      const Text('MONTHLY AGENCY ACCOUNT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+      if (report['totals'] is Map) ...[
+        _MetricCard(label: 'GROSS DIAMONDS', value: '${(report['totals'] as Map)['gross_diamonds'] ?? 0}', icon: Icons.diamond_outlined),
+        _MetricCard(label: 'AGENCY COMMISSION • DIAMONDS', value: '${(report['totals'] as Map)['agency_commission_diamonds'] ?? 0}', icon: Icons.account_balance_wallet_outlined),
+        _MetricCard(label: 'HOST EARNINGS • DIAMONDS', value: '${(report['totals'] as Map)['host_earning_diamonds'] ?? 0}', icon: Icons.groups_2),
+      ] else
+        const _AgencyInfoCard(title: 'Monthly ledger', detail: 'No monthly earning records are available yet.', icon: Icons.receipt_long),
+      const SizedBox(height: 12),
+      const Text('HOST-BY-HOST DAILY AND MONTHLY HISTORY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+      for (final host in ((report['hosts'] as List?) ?? const <dynamic>[]).whereType<Map>())
         Card(child: ListTile(
           leading: const Icon(Icons.person, color: _agencyPurple),
-          title: Text((member['display_name'] ?? 'ZOONL Host').toString()),
-          subtitle: Text('ZOONL ID: ${member['zoonl_id'] ?? '—'} • ${member['member_status']}'),
+          title: Text((host['display_name'] ?? 'ZOONL Host').toString()),
+          subtitle: Text(
+            'ZOONL ID: ${host['zoonl_id'] ?? '—'} • ${host['member_status']}\n'
+            'Today: ${host['daily_diamonds'] ?? 0} Diamonds • Month gross: ${host['monthly_gross_diamonds'] ?? 0} • Agency share: ${host['monthly_agency_commission_diamonds'] ?? 0}',
+          ),
+          trailing: Text(
+            '${host['monthly_host_earning_diamonds'] ?? 0}\nDiamonds',
+            textAlign: TextAlign.end,
+            style: const TextStyle(color: _agencyPurple, fontWeight: FontWeight.w900),
+          ),
         )),
       const SizedBox(height: 12),
       const _AgencyInfoCard(title: 'Agency rules', detail: 'Host earnings and agency commission are attributed from approved server-side earning records. Agency-specific rates are controlled by Owner settings. The portal does not invent or locally calculate commission.', icon: Icons.rule_folder),
