@@ -584,6 +584,18 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Call missed. The other user is unreachable.')),
         );
+      } else if (status == 'busy_hosting') {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your friend is already hosting.')),
+        );
+      } else if (status == 'busy') {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Your friend or you are already on another call.')),
+        );
+      } else if (status == 'unreachable') {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('User unreachable.')),
+        );
       }
     } on PostgrestException catch (e) {
       _stopRingtone();
