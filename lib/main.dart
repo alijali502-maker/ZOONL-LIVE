@@ -2059,7 +2059,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
               title: 'LIVE PK BATTLE • $type',
               child: Row(
                 children: [
-                  const Icon(Icons.swords_rounded, color: Color(0xFFE6C47A), size: 30),
+                  const Icon(Icons.sports_martial_arts_rounded, color: Color(0xFFE6C47A), size: 30),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
