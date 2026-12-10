@@ -20,6 +20,7 @@ on:
       # Keep the Star Engine feature branch on the standard analyze-test-APK pipeline.
       # Validate Home/Profile midnight refresh and the complete Star UI integration.
       # Validate Realtime Star updates on Home, Profile, and Live Room.
+      # Verify the full unpaginated Gift and Patti history screens.
 
 permissions:
   contents: read
