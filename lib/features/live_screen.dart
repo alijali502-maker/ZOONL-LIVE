@@ -316,7 +316,7 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Map<String, dynamic>> _viewerPreviewProfiles = <Map<String, dynamic>>[];
   bool _loadingViewerPreview = false;
   static const List<int> _starThresholds = <int>[5000, 10000, 15000, 20000, 25000];
-  static const List<Color> _starColors = <Color>[Color(0xFF42C7FF), Color(0xFF56E39B), Color(0xFFB68AFF), Color(0xFFFF6F75), Color(0xFFFFD66E)];
+  static const List<Color> _starColors = <Color>[Color(0xFF75849B), Color(0xFF42C7FF), Color(0xFF56E39B), Color(0xFFB68AFF), Color(0xFFFF6F75), Color(0xFFFFD66E)];
   String _hostDisplayName = '';
   String _hostZoonlId = '';
   String? _hostAvatarUrl;
@@ -600,7 +600,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Widget _hostStarStrip() {
     final stars = _hostStarCount.clamp(0, 5).toInt();
-    final color = _starColors[stars == 0 ? 0 : stars - 1];
+    final color = _starColors[stars];
     return Padding(
       padding: const EdgeInsets.only(top: 5, left: 3),
       child: InkWell(
