@@ -91,7 +91,7 @@ class _OfficialAgencyPortalScreenState
 
   Future<void> _startApplication() async {
     final name = TextEditingController();
-    final country = TextEditingController();
+    String country = 'United Arab Emirates';
     final phone = TextEditingController();
     final whatsapp = TextEditingController();
     final reference = TextEditingController();
@@ -112,7 +112,15 @@ class _OfficialAgencyPortalScreenState
                   const _AgencySeal(size: 66),
                   const SizedBox(height: 8),
                   TextField(controller: name, decoration: const InputDecoration(labelText: 'Proposed official agency name')),
-                  TextField(controller: country, decoration: const InputDecoration(labelText: 'Country')),
+                  DropdownButtonFormField<String>(
+                    value: country,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Agency country'),
+                    items: const [
+                      'Afghanistan','Australia','Bahrain','Bangladesh','Canada','China','Egypt','France','Germany','India','Indonesia','Iraq','Italy','Japan','Jordan','Kenya','Kuwait','Malaysia','Nepal','Netherlands','New Zealand','Nigeria','Oman','Pakistan','Philippines','Qatar','Saudi Arabia','Singapore','South Africa','Sri Lanka','Switzerland','Thailand','Turkey','United Arab Emirates','United Kingdom','United States'
+                    ].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                    onChanged: (value) => setDialogState(() => country = value ?? 'United Arab Emirates'),
+                  ),
                   DropdownButtonFormField<String>(
                     value: type,
                     decoration: const InputDecoration(labelText: 'Agency category'),
@@ -145,7 +153,7 @@ class _OfficialAgencyPortalScreenState
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
             FilledButton(
               onPressed: () {
-                if (name.text.trim().isEmpty || country.text.trim().isEmpty ||
+                if (name.text.trim().isEmpty || country.isEmpty ||
                     phone.text.trim().isEmpty || whatsapp.text.trim().isEmpty ||
                     reference.text.trim().isEmpty || receipt == null) {
                   ScaffoldMessenger.of(context).showSnackBar(
@@ -181,7 +189,7 @@ class _OfficialAgencyPortalScreenState
         'p_proposed_name': name.text.trim(),
         'p_agency_type': type,
         'p_contact_details': {
-          'country': country.text.trim(),
+          'country': country,
           'phone': phone.text.trim(),
           'whatsapp': whatsapp.text.trim(),
         },
@@ -198,7 +206,6 @@ class _OfficialAgencyPortalScreenState
       _message('Application failed: $e');
     } finally {
       name.dispose();
-      country.dispose();
       phone.dispose();
       whatsapp.dispose();
       reference.dispose();
