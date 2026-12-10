@@ -34,6 +34,7 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
   List<Map<String, dynamic>> _currencyRates = [];
   List<Map<String, dynamic>> _resetRequests = [];
   Map<String, dynamic> _ownerReport = <String, dynamic>{};
+  Map<String, dynamic> _cashoutAudit = <String, dynamic>{};
   DateTime _reportMonth = DateTime.now();
   String? _error;
 
@@ -77,6 +78,10 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
       });
       _ownerReport = reportRaw is Map
           ? Map<String, dynamic>.from(reportRaw)
+          : <String, dynamic>{};
+      final auditRaw = await Backend.client.rpc('get_owner_cashout_audit_report', params: {'p_limit': 50});
+      _cashoutAudit = auditRaw is Map
+          ? Map<String, dynamic>.from(auditRaw)
           : <String, dynamic>{};
       for (final entry in _fields.entries) {
         final value = data[entry.key];
@@ -385,6 +390,31 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                     onTap: () => _showHostDailyReport(Map<String, dynamic>.from(host)),
                   )),
                 const SizedBox(height: 16),
+                const SizedBox(height: 18),
+                const Text('OWNER CASH OUT & SALARY AUDIT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                const Text('Owner-only ledger view. Payout destination details remain in the protected Withdrawal Review screen.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                const Text('DIAMOND CONVERSIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                for (final row in ((_cashoutAudit['conversions'] as List?) ?? const <dynamic>[]).whereType<Map>())
+                  Card(child: ListTile(
+                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['currency_code'] ?? '').toString()),
+                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['diamonds_spent'] ?? 0).toString() + ' Diamonds • Rate: ' + (row['usd_per_unit'] ?? 0).toString() + ' USD/unit • ' + (row['created_at'] ?? '').toString().split('T').first),
+                    trailing: Text((row['currency_amount'] ?? 0).toString()),
+                  )),
+                const Text('CURRENCY WALLET TRANSACTIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                for (final row in ((_cashoutAudit['currency_transactions'] as List?) ?? const <dynamic>[]).whereType<Map>())
+                  Card(child: ListTile(
+                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['transaction_type'] ?? '').toString().replaceAll('_', ' ')),
+                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • Balance after: ' + (row['balance_after'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                    trailing: Text((row['amount'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                  )),
+                const Text('BASIC SALARY SETTLEMENTS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                for (final row in ((_cashoutAudit['salary_settlements'] as List?) ?? const <dynamic>[]).whereType<Map>())
+                  Card(child: ListTile(
+                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['salary_currency'] ?? '').toString()),
+                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['month_start'] ?? '').toString() + ' • Target actual: ' + (row['actual_earning_diamonds'] ?? 0).toString() + ' • Valid days: ' + (row['valid_days'] ?? 0).toString() + ' • Live min: ' + (row['live_minutes'] ?? 0).toString()),
+                    trailing: Text((row['salary_amount'] ?? 0).toString()),
+                  )),
+                const SizedBox(height: 18),
                 const Text('PAYOUT CURRENCY RATES', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                 const SizedBox(height: 6),
                 const Text('Only currencies with an Owner-entered verified rate can be selected for Cash Out. 1 currency unit = the USD value entered here.', style: TextStyle(fontSize: 11, color: Colors.black54)),
