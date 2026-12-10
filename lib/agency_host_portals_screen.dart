@@ -23,8 +23,6 @@ class _OfficialAgencyPortalScreenState
     extends State<OfficialAgencyPortalScreen> {
   bool _loading = true;
   bool _submitting = false;
-  bool _kycApproved = false;
-  String _kycStatus = 'not submitted';
   String? _error;
   Map<String, dynamic> _dashboard = {};
   List<Map<String, dynamic>> _applications = [];
@@ -45,15 +43,6 @@ class _OfficialAgencyPortalScreenState
     try {
       final uid = Backend.currentUserId;
       if (uid == null) throw StateError('Sign in is required.');
-      final kycRows = await Backend.client
-          .from('host_verification_submissions')
-          .select('verification_status')
-          .eq('user_id', uid)
-          .order('created_at', ascending: false)
-          .limit(1);
-      final kycStatus = kycRows.isEmpty
-          ? 'not submitted'
-          : (kycRows.first['verification_status'] ?? 'not submitted').toString();
       final dynamic result =
           await Backend.client.rpc('get_my_agency_dashboard');
       final dashboard = result is Map
@@ -90,8 +79,6 @@ class _OfficialAgencyPortalScreenState
       if (!mounted) return;
       setState(() {
         _dashboard = dashboard;
-        _kycStatus = kycStatus;
-        _kycApproved = kycStatus == 'approved';
         _applications = appsRaw.map((e) => Map<String, dynamic>.from(e)).toList();
         _agencyReports = reports;
         _loading = false;
