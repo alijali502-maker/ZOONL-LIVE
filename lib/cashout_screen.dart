@@ -31,6 +31,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
   List<Map<String, dynamic>> _rates = [];
   List<Map<String, dynamic>> _wallets = [];
   List<Map<String, dynamic>> _history = [];
+  List<Map<String, dynamic>> _currencyTransactions = [];
 
   @override
   void initState() {
@@ -62,6 +63,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
       final ratesRaw = data['currency_rates'];
       final walletsRaw = data['currency_wallets'];
       final historyRaw = data['withdrawal_history'];
+      final currencyTxRaw = data['currency_transactions'];
       final rates = ratesRaw is List
           ? ratesRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : <Map<String, dynamic>>[];
@@ -71,12 +73,16 @@ class _CashOutScreenState extends State<CashOutScreen> {
       final history = historyRaw is List
           ? historyRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : <Map<String, dynamic>>[];
+      final currencyTx = currencyTxRaw is List
+          ? currencyTxRaw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() {
         _dashboard = data;
         _rates = rates;
         _wallets = wallets;
         _history = history;
+        _currencyTransactions = currencyTx;
         if (_rates.isNotEmpty && !_rates.any((r) => r['currency_code'] == _convertCurrency)) {
           _convertCurrency = (_rates.first['currency_code'] ?? 'USD').toString();
         }
@@ -378,6 +384,17 @@ class _CashOutScreenState extends State<CashOutScreen> {
                           leading: const Icon(Icons.account_balance_wallet_outlined, color: Color(0xFF8B5CF6)),
                           title: Text((wallet['currency_code'] ?? '').toString()),
                           trailing: Text((wallet['balance'] ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
+                        )),
+                    _section('CURRENCY WALLET TRANSACTION HISTORY'),
+                    if (_currencyTransactions.isEmpty)
+                      const Card(child: ListTile(title: Text('No currency wallet transactions yet.')))
+                    else
+                      for (final tx in _currencyTransactions)
+                        Card(child: ListTile(
+                          leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF8B5CF6)),
+                          title: Text((tx['transaction_type'] ?? '').toString().replaceAll('_', ' ').toUpperCase()),
+                          subtitle: Text((tx['currency_code'] ?? '').toString() + ' • Balance after: ' + (tx['balance_after'] ?? 0).toString() + ' • ' + (tx['created_at'] ?? '').toString().split('T').first),
+                          trailing: Text((tx['amount'] ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
                         )),
                     _section('REQUEST FINAL WITHDRAWAL'),
                     const Text('Enter the payout destination. These details are stored privately and are visible only to you and the authorized Owner reviewer.', style: TextStyle(fontSize: 12, color: Colors.black54)),
