@@ -116,12 +116,13 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     return <String, dynamic>{};
   }
 
-  String _dailyStarPattiFile(int star) => switch (star.clamp(1, 5).toInt()) {
-    1 => 'patti_1_star.jpg',
-    2 => 'patti_2_star.jpg',
-    3 => 'patti_3_star_rising.jpg',
-    4 => 'patti_4_star_big.jpg',
-    _ => 'patti_5_star_super.jpg',
+  // Supplied small Star badges shared with the live-room Star system.
+  String _dailyStarBadgeFile(int star) => switch (star.clamp(1, 5).toInt()) {
+    1 => 'Room star/1796936987508.png',
+    2 => 'Room star/1796936991702.png',
+    3 => 'Room star/1796936999923.png',
+    4 => 'Room star/1796937232074.png',
+    _ => 'Room star/1796937003763.png',
   };
 
   List<Map<String, dynamic>> _rows(dynamic raw) {
@@ -539,11 +540,11 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           Image.network(
-                                            Backend.client.storage.from('room-star').getPublicUrl(_dailyStarPattiFile(dailyStar)),
-                                            width: 68,
-                                            height: 22,
+                                            Backend.client.storage.from('zoonl-live-cosmetics').getPublicUrl(_dailyStarBadgeFile(dailyStar)),
+                                            width: 86,
+                                            height: 34,
                                             fit: BoxFit.contain,
-                                            errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFB88728), size: 18),
+                                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                                           ),
                                           const SizedBox(width: 5),
                                           Flexible(
@@ -557,13 +558,28 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                                     ],
                                     const SizedBox(height: 5),
                                     Text(
-                                      '${audio ? 'AUDIO LIVE' : 'VIDEO LIVE'}  •  ${room['viewer_count'] ?? 0} watching',
+                                      'LIVE  •  ${room['viewer_count'] ?? 0} watching',
                                       style: const TextStyle(color: Color(0xFF9A5BC4), fontSize: 10, fontWeight: FontWeight.w800),
                                     ),
                                   ],
                                 ),
                               ),
-                              const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF55BFAF), size: 34),
+                              Container(
+                                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                                 decoration: BoxDecoration(
+                                   color: const Color(0xFFFFE9EF),
+                                   borderRadius: BorderRadius.circular(20),
+                                   border: Border.all(color: const Color(0xFFF3A1B6)),
+                                 ),
+                                 child: const Row(
+                                   mainAxisSize: MainAxisSize.min,
+                                   children: [
+                                     Icon(Icons.circle, color: Color(0xFFEF476F), size: 9),
+                                     SizedBox(width: 5),
+                                     Text('LIVE', style: TextStyle(color: Color(0xFFD52E58), fontSize: 11, fontWeight: FontWeight.w900)),
+                                   ],
+                                 ),
+                               ),
                             ],
                           ),
                         ),
