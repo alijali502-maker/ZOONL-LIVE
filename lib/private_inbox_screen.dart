@@ -7,6 +7,8 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:video_player/video_player.dart';
+import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer;
+import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'agency_host_portals_screen.dart';
 import 'host_verification_screen.dart';
@@ -336,6 +338,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   final AudioRecorder _recorder = AudioRecorder();
   final ImagePicker _picker = ImagePicker();
   final Map<String, String> _mediaUrls = {};
+  final Set<String> _handledCallIds = {};
   RealtimeChannel? _channel;
 
   @override
@@ -343,11 +346,18 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     super.initState();
     _load();
     _loadPresence();
-    _channel = _db.channel('chat-${_db.auth.currentUser?.id}-${widget.peerId}')
+    final myId = _db.auth.currentUser?.id;
+    _channel = _db.channel('chat-$myId-${widget.peerId}')
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_messages',
         callback: (_) => _load(silent: true))
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'user_presence',
         callback: (_) => _loadPresence())
+      ..onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'private_call_requests',
+        filter: myId == null ? null : PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'callee_id', value: myId),
+        callback: (payload) {
+          final row = payload.newRecord;
+          if (row['caller_id'] == widget.peerId && row['call_status'] == 'ringing') _incomingCall(Map<String,dynamic>.from(row));
+        })
       ..subscribe();
   }
 
@@ -414,6 +424,81 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     }
   }
 
+  Future<void> _incomingCall(Map<String, dynamic> call) async {
+    final id = call['id']?.toString() ?? '';
+    if (id.isEmpty || !_handledCallIds.add(id) || !mounted) return;
+    final video = call['call_type'] == 'video';
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(video ? 'Incoming video call' : 'Incoming audio call'),
+        content: Text('${widget.peerName} is calling you.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Decline')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Answer')),
+        ],
+      ),
+    );
+    if (!mounted) return;
+    try {
+      await _db.from('private_call_requests').update({
+        'call_status': accepted == true ? 'accepted' : 'rejected',
+        if (accepted == true) 'answered_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', id).eq('callee_id', _db.auth.currentUser!.id);
+      if (accepted == true && mounted) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
+          callId: id, peerName: widget.peerName, callType: video ? 'video' : 'audio')));
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not answer this call.')));
+    }
+  }
+
+  Future<void> _startCall(String type) async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final call = await _db.from('private_call_requests').insert({
+        'caller_id': uid,
+        'callee_id': widget.peerId,
+        'call_status': 'ringing',
+        'call_type': type,
+        'livekit_room': 'zoonl-private-${DateTime.now().microsecondsSinceEpoch}',
+      }).select('id').single();
+      final callId = call['id'].toString();
+      final completer = Completer<String>();
+      final channel = _db.channel('private-call-wait-$callId')
+        ..onPostgresChanges(event: PostgresChangeEvent.update, schema: 'public', table: 'private_call_requests',
+          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: callId),
+          callback: (payload) {
+            final status = payload.newRecord['call_status']?.toString() ?? '';
+            if (!completer.isCompleted && status != 'ringing') completer.complete(status);
+          })
+        ..subscribe();
+      String status;
+      try {
+        status = await completer.future.timeout(const Duration(seconds: 45), onTimeout: () => 'missed');
+      } finally {
+        await _db.removeChannel(channel);
+      }
+      if (status == 'accepted' && mounted) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
+          callId: callId, peerName: widget.peerName, callType: type)));
+      } else {
+        await _db.from('private_call_requests').update({
+          'call_status': status == 'rejected' ? 'cancelled' : 'missed',
+          'ended_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', callId);
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : 'No answer.')));
+      }
+    } on PostgrestException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message.contains('friends') ? 'Audio and video calls are available to friends only.' : 'Call could not start.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Call could not start.')));
+    }
+  }
+
   Future<void> _sendPickedMedia(bool video) async {
     final file = video ? await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3))
         : await _picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 2000);
@@ -440,8 +525,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
           ])),
         ]),
         actions: [
-          IconButton(tooltip:'Audio call',onPressed:null,icon:const Icon(Icons.call)),
-          IconButton(tooltip:'Video call',onPressed:null,icon:const Icon(Icons.videocam)),
+          IconButton(tooltip:'Audio call (friends only)',onPressed:()=>_startCall('audio'),icon:const Icon(Icons.call)),
+          IconButton(tooltip:'Video call (friends only)',onPressed:()=>_startCall('video'),icon:const Icon(Icons.videocam)),
         ],
       ),
       body: Column(children:[
@@ -620,5 +705,136 @@ class _ChatVideoState extends State<_ChatVideo> {
       IconButton(onPressed: () { setState(() { _controller.value.isPlaying ? _controller.pause() : _controller.play(); }); },
         icon: Icon(_controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle, size: 44, color: Colors.white)),
     ]));
+  }
+}
+
+
+class _PrivateCallScreen extends StatefulWidget {
+  final String callId;
+  final String peerName;
+  final String callType;
+  const _PrivateCallScreen({required this.callId, required this.peerName, required this.callType});
+  @override
+  State<_PrivateCallScreen> createState() => _PrivateCallScreenState();
+}
+
+class _PrivateCallScreenState extends State<_PrivateCallScreen> {
+  final SupabaseClient _db = Supabase.instance.client;
+  Room? _room;
+  bool _connecting = true;
+  String? _error;
+  bool _muted = false;
+  bool _cameraOn = true;
+
+  @override
+  void initState() { super.initState(); _connect(); }
+
+  Future<void> _connect() async {
+    try {
+      final response = await _db.functions.invoke('private-call-token', body: {'call_id': widget.callId});
+      if (response.status < 200 || response.status >= 300) throw Exception('Call authorization failed');
+      final data = Map<String,dynamic>.from(response.data as Map);
+      final room = Room();
+      _room = room;
+      room.addListener(_changed);
+      await room.connect(data['url'] as String, data['token'] as String,
+        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true));
+      await room.localParticipant?.setMicrophoneEnabled(true);
+      if (widget.callType == 'video') {
+        final permission = await Permission.camera.request();
+        if (!permission.isGranted) throw Exception('Camera permission is required for video calls');
+        await room.localParticipant?.setCameraEnabled(true);
+      }
+      if (mounted) setState(() { _connecting = false; _error = null; });
+    } catch (_) {
+      if (mounted) setState(() { _connecting = false; _error = 'Could not connect to the private call. Check network and call permissions.'; });
+    }
+  }
+
+  void _changed() { if (mounted) setState(() {}); }
+
+  VideoTrack? _remoteVideo() {
+    for (final participant in _room?.remoteParticipants.values ?? const []) {
+      for (final publication in participant.videoTrackPublications) {
+        final track = publication.track;
+        if (track is VideoTrack && publication.subscribed) return track;
+      }
+    }
+    return null;
+  }
+
+  VideoTrack? _localVideo() {
+    for (final publication in _room?.localParticipant?.videoTrackPublications ?? const []) {
+      final track = publication.track;
+      if (track is VideoTrack) return track;
+    }
+    return null;
+  }
+
+  Future<void> _toggleMute() async {
+    _muted = !_muted;
+    await _room?.localParticipant?.setMicrophoneEnabled(!_muted);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleCamera() async {
+    _cameraOn = !_cameraOn;
+    await _room?.localParticipant?.setCameraEnabled(_cameraOn);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _end() async {
+    try {
+      await _db.from('private_call_requests').update({
+        'call_status': 'ended',
+        'ended_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', widget.callId);
+    } catch (_) {}
+    await _room?.disconnect();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  void dispose() {
+    _room?.removeListener(_changed);
+    _room?.disconnect();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final remote = _remoteVideo();
+    final local = _localVideo();
+    return Scaffold(
+      backgroundColor: const Color(0xFF101820),
+      appBar: AppBar(title: Text(widget.callType == 'video' ? 'Video call' : 'Audio call')),
+      body: Stack(children: [
+        Positioned.fill(child: Container(
+          color: const Color(0xFF182A38),
+          child: widget.callType == 'video' && remote != null
+            ? VideoTrackRenderer(remote)
+            : Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52)),
+                const SizedBox(height: 12),
+                Text(widget.peerName, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
+                Text(_connecting ? 'Connecting…' : _error ?? 'Connected', style: const TextStyle(color: Colors.white70)),
+              ])),
+        )),
+        if (widget.callType == 'video' && local != null)
+          Positioned(right: 14, top: 14, width: 104, height: 150,
+            child: ClipRRect(borderRadius: BorderRadius.circular(12), child: VideoTrackRenderer(local))),
+        if (_error != null)
+          Positioned(left: 18,right: 18,bottom: 110,child: Text(_error!,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white))),
+        Positioned(left:0,right:0,bottom:24,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          IconButton.filled(onPressed:_toggleMute,icon:Icon(_muted?Icons.mic_off:Icons.mic)),
+          if(widget.callType=='video') ...[
+            const SizedBox(width:18),
+            IconButton.filled(onPressed:_toggleCamera,icon:Icon(_cameraOn?Icons.videocam:Icons.videocam_off)),
+          ],
+          const SizedBox(width:18),
+          IconButton.filled(onPressed:_end,style:IconButton.styleFrom(backgroundColor:Colors.red),icon:const Icon(Icons.call_end)),
+        ])),
+      ]),
+    );
   }
 }
