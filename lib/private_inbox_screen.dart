@@ -363,12 +363,6 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
         callback: (_) => _load(silent: true))
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'user_presence',
         callback: (_) => _loadPresence())
-      ..onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'private_call_requests',
-        filter: myId == null ? null : PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'callee_id', value: myId),
-        callback: (payload) {
-          final row = payload.newRecord;
-          if (row['caller_id'] == widget.peerId && row['call_status'] == 'ringing') _incomingCall(Map<String,dynamic>.from(row));
-        })
       ..subscribe();
   }
 
@@ -904,10 +898,10 @@ class PrivateCallScreen extends StatefulWidget {
   final String? peerAvatar;
   const PrivateCallScreen({required this.callId, required this.peerName, required this.callType, this.peerAvatar});
   @override
-  State<_PrivateCallScreen> createState() => _PrivateCallScreenState();
+  State<PrivateCallScreen> createState() => _PrivateCallScreenState();
 }
 
-class _PrivateCallScreenState extends State<_PrivateCallScreen> {
+class _PrivateCallScreenState extends State<PrivateCallScreen> {
   final SupabaseClient _db = Supabase.instance.client;
   Room? _room;
   bool _connecting = true;
