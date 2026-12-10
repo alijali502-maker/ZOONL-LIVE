@@ -176,8 +176,15 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
       ],
     ));
     if (confirmed != true) return;
-    try { await Backend.logout(); }
-    catch (e) { _notice('Logout failed: $e'); }
+    try {
+      await Backend.logout();
+      if (mounted) {
+        Navigator.of(context, rootNavigator: true)
+            .popUntil((route) => route.isFirst);
+      }
+    } catch (e) {
+      _notice('Logout failed: $e');
+    }
   }
 
   Widget _section(String title, List<Widget> children) => Container(
@@ -256,7 +263,7 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
             button: true,
             label: 'Log out',
             child: Container(
-              height: 62,
+              height: 74,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(19),
                 gradient: const LinearGradient(
@@ -271,16 +278,25 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
               ),
               padding: const EdgeInsets.all(2),
               child: Material(
-                color: const Color(0xFF241C3C),
+                color: Colors.transparent,
                 borderRadius: BorderRadius.circular(17),
                 child: InkWell(
                   onTap: _logout,
                   borderRadius: BorderRadius.circular(17),
-                  child: Center(
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(17),
+                      gradient: const LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [Color(0xFFFF8E9F), Color(0xFF9B65E8), Color(0xFF31C8C7)],
+                      ),
+                    ),
+                    child: Center(
                     child: Image.network(
                       'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
-                      width: 138,
-                      height: 48,
+                      width: 164,
+                      height: 58,
                       fit: BoxFit.contain,
                       filterQuality: FilterQuality.high,
                       errorBuilder: (_, __, ___) => const Icon(Icons.logout, color: Colors.white),
