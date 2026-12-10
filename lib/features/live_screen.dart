@@ -341,6 +341,7 @@ class _LiveScreenState extends State<LiveScreen> {
   final Map<String, String> _chatNames = {};
   final Map<String, String> _chatAvatars = {};
   final Map<String, String> _chatTiers = {};
+  final Map<String, List<String>> _chatMemberships = {};
   final Map<String, String> _chatColorHex = {};
   final Map<String, String> _chatFrameMedia = {};
   final Map<String, String> _chatLevelBadgeImages = {};
@@ -2030,6 +2031,7 @@ class _LiveScreenState extends State<LiveScreen> {
         safe(_supabase.from('profiles')
             .select('display_name,avatar_url,talent_level').eq('id', senderId).maybeSingle()),
         safe(_supabase.from('user_follows').select('id').eq('follower_id', _myId ?? '').eq('following_id', senderId).maybeSingle()),
+        safe(_supabase.rpc('get_public_membership_badges', params: <String, dynamic>{'p_user_ids': <String>[senderId]})),
       ]);
       final rows = results[0] is List ? results[0] as List : const [];
       final badge = rows.isNotEmpty && rows.first is Map          ? (rows.first['badge_code'] ?? 'NONE').toString()
@@ -2046,6 +2048,11 @@ class _LiveScreenState extends State<LiveScreen> {
       final publicProfile = results[3] is Map ? results[3] as Map<String, dynamic> : null;
       final privateProfile = results[4] is Map ? results[4] as Map<String, dynamic> : null;
       final isFollowing = results.length > 5 && results[5] is Map;
+      final membershipRows = results.length > 6 && results[6] is List ? results[6] as List : const [];
+      final membershipCodes = membershipRows.whereType<Map>().map((row) => (row['badge_code'] ?? '').toString().toUpperCase()).where((code) => code == 'VIP' || code == 'SVIP' || code == 'VVIP').toSet().toList();
+      const membershipPriority = <String, int>{'VVIP': 3, 'SVIP': 2, 'VIP': 1};
+      membershipCodes.sort((a, b) => membershipPriority[b]!.compareTo(membershipPriority[a]!));
+      if (membershipCodes.isEmpty && badge != 'NONE') membershipCodes.add(badge);
       final wealthStyleRaw = await safe(_supabase.from('user_levels')
           .select('c1_hex,c2_hex,c3_hex,rim_hex,tier_name,chat_label,badge_file,chat_ribbon_border,chat_ribbon_shadow,glow_core')
           .eq('level', level)
@@ -2071,6 +2078,7 @@ class _LiveScreenState extends State<LiveScreen> {
       setState(() {
         _chatBadges[senderId] = badge;
         _chatTiers[senderId] = tier;
+        _chatMemberships[senderId] = membershipCodes;
         _chatColorHex[senderId] = chatColor;
         _chatFrameMedia[senderId] = frameMedia;
         _chatLevels[senderId] = level;
@@ -2082,6 +2090,7 @@ class _LiveScreenState extends State<LiveScreen> {
           if (item['sender_id'] == senderId) {
             item['badge'] = badge;
             item['tier'] = tier;
+            item['membershipCodes'] = membershipCodes;
             item['chatColor'] = chatColor;
             item['frameMedia'] = frameMedia;
             item['userLevelSpec'] = levelSpec;
@@ -2191,13 +2200,18 @@ class _LiveScreenState extends State<LiveScreen> {
     }
     final customColors = parsePalette(item['chatColor'] ?? '');
     final wealthRibbonColors = parsePalette(item['wealthRibbonPalette'] ?? '');
-    final isVip = badge == 'VIP' || badge == 'VVIP';
+    final membershipCodes = item['membershipCodes'] is List
+        ? (item['membershipCodes'] as List).map((value) => value.toString()).toList()
+        : (_chatMemberships[senderId] ?? <String>[badge]);
+    final displayBadges = membershipCodes.toSet().toList()
+      ..sort((a, b) => const {'VVIP': 3, 'SVIP': 2, 'VIP': 1}[b]!.compareTo(const {'VVIP': 3, 'SVIP': 2, 'VIP': 1}[a]!));
+    final isVip = badge == 'VIP' || badge == 'SVIP' || badge == 'VVIP';
     final colors = badge == 'SVIP'
-        ? (customColors.length >= 3 ? customColors : const [Color(0xFFEAD8FF), Color(0xFFB66CFF), Color(0xFF54208F)])
+        ? (customColors.length >= 3 ? customColors : const [Color(0xFFFFF0F2), Color(0xFFFF3154), Color(0xFFB50027)])
         : badge == 'VVIP'
-            ? (customColors.length >= 3 ? customColors : const [Color(0xFFFFE2B2), Color(0xFFE34B55), Color(0xFF7B1428)])
+            ? (customColors.length >= 3 ? customColors : const [Color(0xFFF4F2FF), Color(0xFFA8D9FF), Color(0xFF5941C9)])
             : badge == 'VIP'
-                ? const [Color(0xFFFFE7A6), Color(0xFFB77A22), Color(0xFF57320D)]
+                ? const [Color(0xFFFFF1C9), Color(0xFFE5A83D), Color(0xFF805019)]
                 : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
     // The chat message ribbon is always unlocked by Wealth Level, never by a store purchase.
     final ribbonColors = wealthRibbonColors.length >= 2
@@ -2273,28 +2287,28 @@ class _LiveScreenState extends State<LiveScreen> {
                 Wrap(
                   spacing: 4, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (badge == 'VIP' || badge == 'SVIP' || badge == 'VVIP')
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(colors: badge == 'SVIP'
-                              ? const [Color(0xFFB98AFF), Color(0xFF4D2C91)]
-                              : badge == 'VVIP'
-                                  ? const [Color(0xFFFFB36B), Color(0xFF9E1F37)]
-                                  : const [Color(0xFFFFE8A8), Color(0xFF9D6A1E)]),
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(color: Colors.white.withOpacity(.65), width: .5),
-                        ),
-                        child: Image.network(
-                          badge == 'SVIP'
-                            ? 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png'
-                            : badge == 'VVIP'
-                              ? 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png'
-                              : '',
-                          width: 22, height: 22, fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => Text(badge, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)),
-                        ),
+                    ...displayBadges.map((code) => Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(colors: code == 'SVIP'
+                            ? const [Color(0xFFFFB7C2), Color(0xFFB50027)]
+                            : code == 'VVIP'
+                                ? const [Color(0xFFD9F3FF), Color(0xFF5941C9)]
+                                : const [Color(0xFFFFE8A8), Color(0xFF9D6A1E)]),
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(color: Colors.white.withOpacity(.72), width: .6),
+                        boxShadow: [BoxShadow(color: (code == 'SVIP' ? const Color(0xFFFF3154) : code == 'VVIP' ? const Color(0xFF8ABFFF) : const Color(0xFFE5A83D)).withOpacity(.45), blurRadius: 7)],
                       ),
+                      child: code == 'SVIP' || code == 'VVIP'
+                        ? Image.network(
+                            code == 'SVIP'
+                              ? 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png'
+                              : 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
+                            width: 22, height: 22, fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => Text(code, style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)),
+                          )
+                        : const Text('VIP', style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)),
+                    )),
                     ZoonlUserLevelSticker(
                       level: level,
                       row: item['userLevelSpec'] is Map
