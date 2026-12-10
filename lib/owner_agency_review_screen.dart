@@ -506,6 +506,10 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
             _status('Deposit',row['deposit_status']),
           ]),
           if ((row['request_message'] ?? '').toString().isNotEmpty) _status('Initial request',row['request_message']),
+          if (row['contact_details'] is Map) ...[
+            _status('Mobile', (row['contact_details']['phone'] ?? 'not provided').toString()),
+            _status('WhatsApp', (row['contact_details']['whatsapp'] ?? 'not provided').toString()),
+          ],
           if ((row['bank_account_holder'] ?? '').toString().isNotEmpty) ...[
             const Divider(color:Color(0xFF354653)),
             _status('Bank account holder',row['bank_account_holder']),
