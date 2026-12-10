@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -22,7 +23,7 @@ class CallTonePlayer {
       await (_prepareFuture ??= _prepare(firstHz, secondHz));
       await _player.setLoopMode(LoopMode.one);
       await _player.seek(Duration.zero);
-      await _player.play();
+      unawaited(_player.play());
     } catch (_) {
       // Call signaling must continue even if the device audio route is unavailable.
     }
