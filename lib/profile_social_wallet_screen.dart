@@ -675,6 +675,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   }
 
   Future<void> _showDailyStarProfileHistory() async {
+    final todayCoins = (dailyStar['total_coins'] as num?)?.toInt() ?? 0;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -684,7 +685,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       ),
       builder: (sheetContext) => SafeArea(
         child: SizedBox(
-          height: MediaQuery.of(sheetContext).size.height * .78,
+          height: MediaQuery.of(sheetContext).size.height * .82,
           child: Column(
             children: [
               const Padding(
@@ -693,26 +694,81 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 14)),
               ),
               Expanded(
-                child: dailyStarRecords.isEmpty
-                    ? const Center(child: Text('No gift history yet.', style: TextStyle(color: Colors.white70)))
-                    : ListView.builder(
-                        itemCount: dailyStarRecords.length,
-                        itemBuilder: (_, index) {
-                          final row = dailyStarRecords[index];
-                          final time = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
-                          final bonus = (row['bonus_diamonds'] as num?)?.toInt() ?? 0;
-                          return ListTile(
-                            leading: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD66E)),
-                            title: Text('${row['gift_name']} • ${row['coins_spent']} Coins',
-                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
-                            subtitle: Text(
-                              '${row['sender_name']} • ${row['day_utc']} • ${time == null ? '' : time.toString().substring(11, 16)} • Total ${row['total_coins_after']} • ${row['star_after']} Star',
-                              style: const TextStyle(color: Colors.white60, fontSize: 10)),
-                            trailing: Text(bonus > 0 ? '+${bonus} Diamonds' : 'Logged',
-                              style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
-                          );
-                        },
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    const Text('PATTI PROGRESS • TODAY (UTC)',
+                      style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11)),
+                    const SizedBox(height: 7),
+                    for (var index = 0; index < _dailyStarThresholds.length; index++)
+                      Builder(builder: (context) {
+                        final milestone = _dailyStarThresholds[index];
+                        final completed = todayCoins >= milestone;
+                        final left = (milestone - todayCoins).clamp(0, milestone);
+                        final tier = index + 1;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF292137),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: completed ? const Color(0xFFFFD66E) : Colors.white12),
+                          ),
+                          child: Row(
+                            children: [
+                              Image.network(
+                                _dailyStarAssetUrl(_dailyStarBadgeFile(tier)),
+                                width: 30, height: 30, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.stars_rounded, color: Color(0xFFFFD66E)),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('$tier Star • ${milestone.toString()} Coins',
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                                    Text(completed ? 'Completed today' : '${left.toString()} coins remaining',
+                                      style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                                  ],
+                                ),
+                              ),
+                              if (completed)
+                                Image.network(
+                                  _dailyStarAssetUrl(_dailyStarPattiFile(tier)),
+                                  width: 62, height: 24, fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD66E)),
+                                ),
+                            ],
+                          ),
+                        );
+                      }),
+                    const SizedBox(height: 12),
+                    const Text('GIFT RECORDS • ALL DAYS',
+                      style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11)),
+                    if (dailyStarRecords.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Center(child: Text('No gift history yet.', style: TextStyle(color: Colors.white70))),
                       ),
+                    for (final row in dailyStarRecords)
+                      Builder(builder: (context) {
+                        final time = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
+                        final bonus = (row['bonus_diamonds'] as num?)?.toInt() ?? 0;
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD66E)),
+                          title: Text('${row['gift_name']} • ${row['coins_spent']} Coins',
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                          subtitle: Text(
+                            '${row['sender_name']} • ${row['day_utc']} • ${time == null ? '' : time.toString().substring(11, 16)} • Total ${row['total_coins_after']} • ${row['star_after']} Star',
+                            style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                          trailing: Text(bonus > 0 ? '+${bonus} Diamonds' : 'Logged',
+                            style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
+                        );
+                      }),
+                  ],
+                ),
               ),
             ],
           ),
