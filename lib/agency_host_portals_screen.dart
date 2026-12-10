@@ -40,6 +40,31 @@ String _agencyNationalNumber(String rawNumber, String dialCode) {
   return digits.startsWith(codeDigits) ? digits.substring(codeDigits.length) : digits;
 }
 
+String _agencyCurrencyForCountry(String country) => switch (country) {
+  'United Arab Emirates' => 'AED',
+  'Pakistan' => 'PKR',
+  'Saudi Arabia' => 'SAR',
+  'United States' => 'USD',
+  'United Kingdom' => 'GBP',
+  'India' => 'INR',
+  'Qatar' => 'QAR',
+  'Kuwait' => 'KWD',
+  'Bahrain' => 'BHD',
+  'Oman' => 'OMR',
+  'Canada' => 'CAD',
+  'Australia' => 'AUD',
+  'China' => 'CNY',
+  'Japan' => 'JPY',
+  'Turkey' => 'TRY',
+  'Malaysia' => 'MYR',
+  'Singapore' => 'SGD',
+  'Thailand' => 'THB',
+  'South Africa' => 'ZAR',
+  'Switzerland' => 'CHF',
+  'France' || 'Germany' || 'Italy' || 'Netherlands' => 'EUR',
+  _ => 'USD',
+};
+
 
 class OfficialAgencyPortalScreen extends StatefulWidget {
   const OfficialAgencyPortalScreen({super.key});
@@ -240,7 +265,7 @@ class _OfficialAgencyPortalScreenState
     final bank = TextEditingController(text: (app['bank_name'] ?? '').toString());
     final iban = TextEditingController(text: (app['bank_iban'] ?? '').toString());
     final currency = TextEditingController(text: (app['bank_currency'] ?? 'USD').toString());
-    final country = (app['bank_country'] ?? contact['country'] ?? '').toString();
+    String bankCountry = (app['bank_country'] ?? contact['country'] ?? '').toString();
     final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Update Agency Contact and Bank Details'),
       content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -250,7 +275,14 @@ class _OfficialAgencyPortalScreenState
         TextField(controller: bank, decoration: const InputDecoration(labelText: 'Bank name')),
         TextField(controller: iban, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'IBAN / account number')),
         TextField(controller: currency, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Currency code')),
-        Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(top: 8), child: Text('Bank country: ${country}', style: const TextStyle(fontSize: 12)))),
+        DropdownButtonFormField<String>(
+          value: bankCountry,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'Bank account country'),
+          items: const ['Afghanistan','Australia','Bahrain','Bangladesh','Canada','China','Egypt','France','Germany','India','Indonesia','Iraq','Italy','Japan','Jordan','Kenya','Kuwait','Malaysia','Nepal','Netherlands','New Zealand','Nigeria','Oman','Pakistan','Philippines','Qatar','Saudi Arabia','Singapore','South Africa','Sri Lanka','Switzerland','Thailand','Turkey','United Arab Emirates','United Kingdom','United States']
+            .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+          onChanged: (v) { if (v != null) bankCountry = v; },
+        ),
         const SizedBox(height: 8),
         const Text('Changes are saved to your agency application and sent to the Owner for review. Adult verification remains required.', style: TextStyle(fontSize: 11)),
       ]))),
@@ -272,7 +304,7 @@ class _OfficialAgencyPortalScreenState
           'p_phone': _agencyE164(dialCode, phone.text),
           'p_whatsapp': _agencyE164(dialCode, whatsapp.text),
           'p_account_holder': holder.text.trim(), 'p_bank_name': bank.text.trim(), 'p_iban': iban.text.trim(),
-          'p_bank_country': country, 'p_bank_currency': currency.text.trim().toUpperCase(),
+          'p_bank_country': bankCountry, 'p_bank_currency': currency.text.trim().toUpperCase(),
         });
         _message('Agency contact and bank details updated.');
         await _load();
@@ -354,17 +386,26 @@ class _OfficialAgencyPortalScreenState
     final reference = TextEditingController();
     final country = (application['contact_details'] is Map
       ? (application['contact_details']['country'] ?? '').toString() : '').toString();
+    String bankCountry = country;
     XFile? front; XFile? back; XFile? bankProof; XFile? receipt;
     final form = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
         title: const Text('Step 2 • Secure Agency Documents'),
         content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Owner has requested documents. Upload both sides of your ID, bank proof and the agreed USD ${application['negotiated_deposit_amount'] ?? 300} deposit receipt. Bank country must match $country. Use an account you own.'),
+          Text('Owner has requested documents. Upload both sides of your ID, bank proof and the agreed USD ${application['negotiated_deposit_amount'] ?? 300} deposit receipt. Select the country where your own bank account is held.'),
           TextField(controller: holder, decoration: const InputDecoration(labelText: 'Bank account holder name')),
           TextField(controller: bank, decoration: const InputDecoration(labelText: 'Bank name')),
           TextField(controller: iban, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'IBAN / account number')),
-          Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('Bank country: $country • Currency: selected from country', style: const TextStyle(fontWeight: FontWeight.w700)))),
+          DropdownButtonFormField<String>(
+            value: bankCountry.isEmpty ? 'United Arab Emirates' : bankCountry,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Bank account country'),
+            items: const ['Afghanistan','Australia','Bahrain','Bangladesh','Canada','China','Egypt','France','Germany','India','Indonesia','Iraq','Italy','Japan','Jordan','Kenya','Kuwait','Malaysia','Nepal','Netherlands','New Zealand','Nigeria','Oman','Pakistan','Philippines','Qatar','Saudi Arabia','Singapore','South Africa','Sri Lanka','Switzerland','Thailand','Turkey','United Arab Emirates','United Kingdom','United States']
+              .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: (v) => setDialogState(() => bankCountry = v ?? bankCountry),
+          ),
+          Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.symmetric(vertical: 6), child: Text('Currency: ${_agencyCurrencyForCountry(bankCountry)}', style: const TextStyle(fontWeight: FontWeight.w700)))),
           TextField(controller: reference, decoration: const InputDecoration(labelText: 'Deposit transaction reference (optional)')),
           _pickAgencyFile('ID card front', front, (v) => setDialogState(() => front = v)),
           _pickAgencyFile('ID card back', back, (v) => setDialogState(() => back = v)),
@@ -403,12 +444,12 @@ class _OfficialAgencyPortalScreenState
       final backPath = await upload(back!, 'id_back');
       final bankPath = await upload(bankProof!, 'bank_proof');
       final receiptPath = await upload(receipt!, 'deposit_receipt');
-      final currency = country == 'United Arab Emirates' ? 'AED' : country == 'Pakistan' ? 'PKR' : country == 'Saudi Arabia' ? 'SAR' : country == 'United States' ? 'USD' : country == 'United Kingdom' ? 'GBP' : country == 'India' ? 'INR' : country == 'Qatar' ? 'QAR' : country == 'Kuwait' ? 'KWD' : country == 'Bahrain' ? 'BHD' : country == 'Oman' ? 'OMR' : country == 'Canada' ? 'CAD' : country == 'Australia' ? 'AUD' : 'USD';
+      final currency = _agencyCurrencyForCountry(bankCountry);
       await Backend.client.rpc('submit_agency_documents', params: {
         'p_application_id': application['id'],
         'p_id_front_path': frontPath, 'p_id_back_path': backPath,
         'p_bank_account_holder': holder.text.trim(), 'p_bank_name': bank.text.trim(),
-        'p_bank_iban': iban.text.trim(), 'p_bank_country': country, 'p_bank_currency': currency,
+        'p_bank_iban': iban.text.trim(), 'p_bank_country': bankCountry, 'p_bank_currency': currency,
         'p_bank_proof_path': bankPath, 'p_deposit_reference': reference.text.trim().isEmpty ? 'Receipt uploaded' : reference.text.trim(),
         'p_deposit_receipt_path': receiptPath,
       });
