@@ -639,8 +639,13 @@ class _LiveScreenState extends State<LiveScreen> {
     try {
       final profile = await _supabase.from('profiles')
           .select('display_name,avatar_url').eq('id', userId).maybeSingle();
-      final publicProfile = await _supabase.from('user_public_profiles')
-          .select('zoonl_id').eq('user_id', userId).maybeSingle();
+      Map<String, dynamic>? publicProfile;
+      try {
+        publicProfile = await _supabase.from('user_public_profiles')
+            .select('zoonl_id').eq('user_id', userId).maybeSingle();
+      } catch (_) {
+        publicProfile = null;
+      }
       if (!mounted) return;
       setState(() {
         _hostDisplayName = (profile?['display_name'] ?? widget.userName).toString();
@@ -1426,13 +1431,17 @@ class _LiveScreenState extends State<LiveScreen> {
           final item = Map<String, dynamic>.from(row as Map);
           profilesById[item['id'].toString()] = item;
         }
-        final publicProfiles = await _supabase
-            .from('user_public_profiles')
-            .select('user_id,zoonl_id')
-            .inFilter('user_id', memberIds);
-        for (final row in publicProfiles as List) {
-          final item = Map<String, dynamic>.from(row as Map);
-          publicById[item['user_id'].toString()] = item;
+        try {
+          final publicProfiles = await _supabase
+              .from('user_public_profiles')
+              .select('user_id,zoonl_id')
+              .inFilter('user_id', memberIds);
+          for (final row in publicProfiles as List) {
+            final item = Map<String, dynamic>.from(row as Map);
+            publicById[item['user_id'].toString()] = item;
+          }
+        } catch (_) {
+          // Public IDs are optional; a policy failure must not hide occupied seats.
         }
       }
       for (final seat in seats) {
