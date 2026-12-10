@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
@@ -345,7 +344,6 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
   DateTime? _recordStarted;
   late final AnimationController _waveController;
   String? _myAvatarUrl;
-  Timer? _ringTimer;
   bool _callInProgress = false;
   String? _activeCallId;
   String _callLabel = 'Calling…';
@@ -379,7 +377,14 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
     _scroll.dispose();
     _recorder.dispose();
     _waveController.dispose();
-    _ringTimer?.cancel();
+    final activeCallId = _activeCallId;
+    if (activeCallId != null) {
+      unawaited(_db.rpc('zoonl_finish_private_call', params: {
+        'p_call_id': activeCallId,
+        'p_final_status': 'cancelled',
+      }));
+    }
+    unawaited(CallTonePlayer.instance.stop());
     if (_channel != null) _db.removeChannel(_channel!);
     super.dispose();
   }
@@ -394,13 +399,10 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
   }
 
   void _startRingtone() {
-    _ringTimer?.cancel();
     unawaited(CallTonePlayer.instance.playRingback());
   }
 
   void _stopRingtone() {
-    _ringTimer?.cancel();
-    _ringTimer = null;
     unawaited(CallTonePlayer.instance.stop());
   }
 
