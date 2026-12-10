@@ -306,6 +306,11 @@ class _EarningsScreenState extends State<EarningsScreen> {
             const SizedBox(height: 9),
             _summaryCard('Estimated Basic Salary', salaryLabel, Icons.workspace_premium_outlined),
             _summaryCard(
+              'Expected Earnings Target',
+              '${salaryTarget} Diamonds',
+              Icons.flag_outlined,
+            ),
+            _summaryCard(
               'Basic Salary Progress',
               '${actualDiamonds} / ${salaryTarget} Diamonds earned',
               Icons.show_chart_rounded,
