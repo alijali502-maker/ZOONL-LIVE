@@ -478,7 +478,8 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final kycApproved = _kyc?['verification_status'] == 'approved';
+    final kycStatus = (_kyc?['verification_status'] ?? '').toString();
+    final kycApproved = kycStatus == 'approved';
     final appStatus = (_application?['application_status'] ?? '').toString();
     final locked = appStatus == 'pending' || appStatus == 'approved';
     return Scaffold(
@@ -494,8 +495,12 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
                   title: 'ID Verification',
                   detail: kycApproved
                       ? 'Your adult identity verification is approved.'
-                      : 'Host registration unlocks after your 18+ ID verification is approved.',
-                  icon: kycApproved ? Icons.verified_user : Icons.lock_outline,
+                      : kycStatus == 'pending'
+                          ? 'Your ID verification is under process. Please wait for Owner review. You will be notified after approval or if more information is needed.'
+                          : kycStatus == 'rejected'
+                              ? 'Your ID verification was not approved. Review the Owner note below and submit the corrected information.'
+                              : 'No ID verification has been submitted yet. Host registration unlocks after your 18+ ID verification is approved.',
+                  icon: kycApproved ? Icons.verified_user : kycStatus == 'pending' ? Icons.hourglass_top : Icons.lock_outline,
                 ),
                 if (_application != null) ...[
                   const SizedBox(height: 10),
