@@ -422,6 +422,101 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     } catch (e) { _message('Top-up request failed: $e'); }
   }
 
+  Future<void> _openTopUpOptions() async {
+    if (channels.isEmpty) {
+      _message('No active top-up channels are configured.');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: ZoonlTheme.background,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text('Choose a Top Up channel',
+              style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            ...channels.map((channel) => Card(
+              color: Colors.white.withOpacity(.94),
+              child: ListTile(
+                title: Text((channel['label'] ?? 'Payment').toString(),
+                  style: const TextStyle(color: ZoonlTheme.textPrimary)),
+                subtitle: Text('${channel['payment_method'] ?? ''} • ${channel['country'] ?? ''}',
+                  style: const TextStyle(color: ZoonlTheme.textSecondary)),
+                trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  _topUp(channel);
+                },
+              ),
+            )),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _profileMoneyCard({
+    required String title,
+    required String subtitle,
+    required String value,
+    required String imageUrl,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: onTap,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF9F5FF),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFD8C6EB), width: 1.2),
+            boxShadow: const [
+              BoxShadow(color: Color(0x227D68B0), blurRadius: 12, offset: Offset(0, 4)),
+            ],
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 58,
+                height: 58,
+                child: Image.network(
+                  imageUrl,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.account_balance_wallet_rounded,
+                    size: 38, color: Color(0xFF8B5CF6)),
+                ),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: const TextStyle(
+                      color: Color(0xFF57347E), fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                    const SizedBox(height: 3),
+                    Text(subtitle, style: const TextStyle(color: Color(0xFF766A83), fontSize: 11)),
+                    const SizedBox(height: 4),
+                    Text(value, style: const TextStyle(
+                      color: Color(0xFF49395F), fontSize: 21, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_right, color: Color(0xFF8B5CF6)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _message(String value) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
@@ -496,13 +591,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           ]),
           const SizedBox(height: 12),
           Text(name, style: TextStyle(
-            color: vvipMembership.isNotEmpty ? const Color(0xFFFF8B76)
-                : svipMembership.isNotEmpty ? const Color(0xFFC9A0FF) : Colors.white,
+            color: vvipMembership.isNotEmpty ? const Color(0xFF9BCBFF)
+                : svipMembership.isNotEmpty ? const Color(0xFFFF3154) : Colors.white,
             fontSize: 24, fontWeight: FontWeight.bold,
             shadows: vvipMembership.isNotEmpty
-                ? const [Shadow(color: Color(0xFFFF3048), blurRadius: 12)]
+                ? const [Shadow(color: Color(0xFF4D8DFF), blurRadius: 14), Shadow(color: Color(0xFFBCEBFF), blurRadius: 5)]
                 : svipMembership.isNotEmpty
-                    ? const [Shadow(color: Color(0xFF8D4DFF), blurRadius: 12)] : null)),
+                    ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)] : null)),
           Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
           Builder(builder: (context) {
             final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
@@ -553,6 +648,20 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 compact: true,
                 ),
               ),
+              if (profile['is_verified'] == true)
+                Tooltip(
+                  message: 'Host ID verification approved',
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1E9B72).withOpacity(.16),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFF66D7AE), width: 1.2),
+                    ),
+                    child: const Icon(Icons.verified_rounded, color: Color(0xFF66D7AE), size: 22),
+                  ),
+                ),
               GestureDetector(
                 onTap: () {
                   Navigator.of(context).push(MaterialPageRoute<void>(
@@ -574,13 +683,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
               if (svipMembership.isNotEmpty)
                 Tooltip(message: 'SVIP membership active', child: Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png',
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png',
                   width: 34, height: 34, fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Text('SVIP', style: TextStyle(color: Color(0xFFC9A0FF), fontWeight: FontWeight.w900, fontSize: 10)),
                 )),
               if (vvipMembership.isNotEmpty)
                 Tooltip(message: 'VVIP membership active', child: Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png',
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
                   width: 38, height: 38, fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Text('VVIP', style: TextStyle(color: Color(0xFFFF806F), fontWeight: FontWeight.w900, fontSize: 10)),
                 )),
@@ -598,7 +707,23 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         ]),
       ),
       const SizedBox(height: 14),
-      _balanceCard('Coins', wallet['coins'] ?? profile['coins'] ?? 0, const Color(0xFF38BFC1)),
+      _profileMoneyCard(
+        title: 'TOP UP',
+        subtitle: 'Add ZOONL Coins',
+        value: (wallet['coins'] ?? profile['coins'] ?? 0).toString(),
+        imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822784488.png',
+        onTap: _openTopUpOptions,
+      ),
+      const SizedBox(height: 10),
+      _profileMoneyCard(
+        title: 'BALANCE',
+        subtitle: 'Your earned Diamonds',
+        value: (wallet['diamonds'] ?? 0).toString(),
+        imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822950882.png',
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const EarningsScreen(),
+        )),
+      ),
       const SizedBox(height: 12),
       GridView.count(
         crossAxisCount: 3,
@@ -634,21 +759,18 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           _profileFolder(Icons.chat_bubble_rounded, 'Chat Bubbles', const Color(0xFF7F8EDB),
             () => _openCosmeticCatalog(bagOnly: false, category: 'CHAT_BUBBLE'),
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_chat_bubbles.jpeg.png'),
+          _profileFolder(Icons.folder_rounded, 'Earning', const Color(0xFF42AFA7),
+            () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const EarningsScreen(),
+            )),
+            imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796823181835.png'),
         ],
       ),
-      const SizedBox(height: 10),
-      Card(color: Colors.white.withOpacity(.88), child: ListTile(
-        leading: const Icon(Icons.trending_up, color: ZoonlTheme.champagne),
-        title: const Text('Earnings', style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w700)),
-        subtitle: const Text('Streamer Diamonds, separate from Coins and Top Up', style: TextStyle(color: ZoonlTheme.textSecondary)),
-        trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EarningsScreen())),
-      )),
       const SizedBox(height: 12),
       Row(
         children: [
           Image.network(
-            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_top_up.jpeg.png',
+            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822784488.png',
             width: 30,
             height: 30,
             fit: BoxFit.contain,
@@ -932,67 +1054,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       ),
     );
   }
-  Widget _balanceCard(String label, dynamic value, Color color) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(18),
-      gradient: const LinearGradient(
-        colors: [Color(0xFFFFF3C4), Color(0xFFFFD978), Color(0xFFFFE9A6)],
-      ),
-      border: Border.all(color: const Color(0xFFD69A28), width: 1.2),
-      boxShadow: const [
-        BoxShadow(color: Color(0x337B5812), blurRadius: 12, offset: Offset(0, 4)),
-      ],
-    ),
-    child: Row(
-      children: [
-        Container(
-          width: 46,
-          height: 46,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              colors: [Color(0xFFFFF9D8), Color(0xFFE6A82E)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: const Color(0xFFB87913), width: 1.4),
-          ),
-          child: const Icon(Icons.monetization_on_rounded,
-              color: Color(0xFF8A570B), size: 31),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('$label BALANCE',
-                  style: const TextStyle(
-                    color: Color(0xFF80520D),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1,
-                  )),
-              const SizedBox(height: 2),
-              Text(value.toString(),
-                  style: const TextStyle(
-                    color: Color(0xFF49300C),
-                    fontSize: 25,
-                    fontWeight: FontWeight.w900,
-                  )),
-            ],
-          ),
-        ),
-        const Text('COINS',
-            style: TextStyle(
-              color: Color(0xFF80520D),
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-            )),
-      ],
-    ),
-  );
   Widget _section(String title) => Padding(padding: const EdgeInsets.symmetric(vertical: 10),
     child: Text(title, style: const TextStyle(color: Color(0xFFBFA8F2), fontSize: 15, fontWeight: FontWeight.bold)));
 }

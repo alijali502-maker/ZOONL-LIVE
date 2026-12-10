@@ -173,6 +173,7 @@ class Backend {
       'manual_topup_payment_channels',
       'withdrawal_requests',
       'host_verification_submissions',
+      'host_applications',
     };
     if (!allowedTables.contains(tableName)) {
       throw ArgumentError('Portal table is not allow-listed.');

@@ -651,33 +651,58 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   }
 
   Widget _primaryButton(String label, VoidCallback action) {
-    return SizedBox(
-      height: 54,
-      child: ElevatedButton(
-        onPressed: _loading ? null : action,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF35C6D0),
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
+    return Semantics(
+      button: true,
+      label: label,
+      child: Container(
+        height: 74,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(19),
+          gradient: const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [Color(0xFF25C7C9), Color(0xFF9B65E8), Color(0xFFFF79A9)],
           ),
+          boxShadow: const [
+            BoxShadow(color: Color(0x6634C8D0), blurRadius: 15, offset: Offset(-3, 5)),
+            BoxShadow(color: Color(0x669B65E8), blurRadius: 15, offset: Offset(3, 5)),
+          ],
         ),
-        child: _loading
-            ? const SizedBox(
-                height: 22,
-                width: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
-                  color: Colors.white,
-                ),
-              )
-            : Text(
-                label,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1,
+        padding: const EdgeInsets.all(2),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(17),
+          child: InkWell(
+            onTap: _loading ? null : action,
+            borderRadius: BorderRadius.circular(17),
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(17),
+                gradient: const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Color(0xFF25C7C9), Color(0xFF9B65E8), Color(0xFFFF79A9)],
                 ),
               ),
+              child: Center(
+              child: _loading
+                  ? const SizedBox(
+                      height: 22,
+                      width: 22,
+                      child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
+                    )
+                  : Image.network(
+                      'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
+                      width: 190,
+                      height: 64,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, __, ___) => Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                    ),
+            ),
+          ),
+        ),
+      ),
       ),
     );
   }
