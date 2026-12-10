@@ -45,6 +45,14 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     return <String, dynamic>{};
   }
 
+  String _dailyStarPattiFile(int star) => switch (star.clamp(1, 5).toInt()) {
+    1 => 'patti_1_star.jpg',
+    2 => 'patti_2_star.jpg',
+    3 => 'patti_3_star_rising.jpg',
+    4 => 'patti_4_star_big.jpg',
+    _ => 'patti_5_star_super.jpg',
+  };
+
   List<Map<String, dynamic>> _rows(dynamic raw) {
     if (raw is! List) return <Map<String, dynamic>>[];
     return raw.map((row) => _map(row)).toList();
@@ -134,6 +142,22 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
       final hostProfiles = <String, Map<String, dynamic>>{};
       final publicIds = <String, String>{};
+      final dailyStarsByHost = <String, Map<String, dynamic>>{};
+      if (ownerIds.isNotEmpty) {
+        try {
+          final todayUtc = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+          final starRows = await Backend.client
+              .from('broadcaster_daily_stars')
+              .select('broadcaster_id,total_coins,current_star')
+              .eq('day_utc', todayUtc)
+              .inFilter('broadcaster_id', ownerIds);
+          for (final row in _rows(starRows)) {
+            dailyStarsByHost[row['broadcaster_id'].toString()] = row;
+          }
+        } catch (_) {
+          // Home live discovery stays available if daily star data is unavailable.
+        }
+      }
       if (ownerIds.isNotEmpty) {
         try {
           final rows = await Backend.client
@@ -160,6 +184,9 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         room['host_name'] = (host['display_name'] ?? host['username'] ?? room['room_name'] ?? 'ZOONL Host').toString();
         room['host_avatar'] = (host['avatar_url'] ?? '').toString();
         room['host_zoonl_id'] = publicIds[ownerKey] ?? (host['username'] ?? '').toString();
+        final star = dailyStarsByHost[ownerKey] ?? <String, dynamic>{};
+        room['daily_star'] = (star['current_star'] as num?)?.toInt() ?? 0;
+        room['daily_star_coins'] = (star['total_coins'] as num?)?.toInt() ?? 0;
       }
 
       List<Map<String, dynamic>> gifts = <Map<String, dynamic>>[];
@@ -334,6 +361,8 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                   final avatar = (room['host_avatar'] ?? '').toString();
                   final hostName = (room['host_name'] ?? 'ZOONL Host').toString();
                   final zoonlId = (room['host_zoonl_id'] ?? '').toString();
+                  final dailyStar = ((room['daily_star'] as num?)?.toInt() ?? 0).clamp(0, 5).toInt();
+                  final dailyStarCoins = (room['daily_star_coins'] as num?)?.toInt() ?? 0;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Material(
@@ -385,6 +414,28 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                                       zoonlId.isEmpty ? 'ZOONL ID unavailable' : 'ZOONL ID: $zoonlId',
                                       style: const TextStyle(color: Color(0xFF81758B), fontSize: 11, fontWeight: FontWeight.w600),
                                     ),
+                                    if (dailyStar > 0) ...[
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Image.network(
+                                            Backend.client.storage.from('room-star').getPublicUrl(_dailyStarPattiFile(dailyStar)),
+                                            width: 68,
+                                            height: 22,
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFB88728), size: 18),
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Flexible(
+                                            child: Text('$dailyStar Star • $dailyStarCoins coins today',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(color: Color(0xFF8B6B2E), fontSize: 9, fontWeight: FontWeight.w800)),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                     const SizedBox(height: 5),
                                     Text(
                                       '${audio ? 'AUDIO LIVE' : 'VIDEO LIVE'}  •  ${room['viewer_count'] ?? 0} watching',
