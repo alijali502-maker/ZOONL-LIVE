@@ -301,6 +301,11 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
     final wallet = TextEditingController(text: (account?['wallet_number'] ?? '').toString());
     final instructions = TextEditingController(text: (account?['instructions'] ?? '').toString());
     final branch = TextEditingController(text: (account?['branch_details'] ?? '').toString());
+    const currencyByCountry = {
+      'Pakistan': 'PKR', 'United Arab Emirates': 'AED', 'Saudi Arabia': 'SAR',
+      'United States': 'USD', 'United Kingdom': 'GBP', 'India': 'INR',
+      'Qatar': 'QAR', 'Kuwait': 'KWD', 'Bahrain': 'BHD', 'Oman': 'OMR',
+    };
     var method = (account?['method_type'] ?? 'bank').toString();
     var active = account?['is_active'] != false;
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
@@ -308,8 +313,21 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
       title: Text(account == null ? 'Add Owner Payment Account' : 'Edit Owner Payment Account', style: const TextStyle(color: _gold)),
       content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
         TextField(controller: label, decoration: const InputDecoration(labelText: 'Card label (e.g. Pakistan Bank)')),
-        TextField(controller: country, decoration: const InputDecoration(labelText: 'Country')),
-        TextField(controller: currency, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Currency code (PKR / AED / SAR / USD)')),
+        DropdownButtonFormField<String>(
+          value: currencyByCountry.containsKey(country.text) ? country.text : 'Pakistan',
+          decoration: const InputDecoration(labelText: 'Account country'),
+          items: currencyByCountry.keys.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+          onChanged: (value) {
+            if (value == null) return;
+            setDialogState(() { country.text = value; currency.text = currencyByCountry[value]!; });
+          },
+        ),
+        DropdownButtonFormField<String>(
+          value: currencyByCountry.values.contains(currency.text.toUpperCase()) ? currency.text.toUpperCase() : 'PKR',
+          decoration: const InputDecoration(labelText: 'Currency'),
+          items: currencyByCountry.values.toSet().map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+          onChanged: (value) { if (value != null) setDialogState(() => currency.text = value); },
+        ),
         DropdownButtonFormField<String>(value: method, decoration: const InputDecoration(labelText: 'Payment method'),
           items: const [DropdownMenuItem(value:'bank',child:Text('Bank account')),DropdownMenuItem(value:'wallet',child:Text('Mobile wallet')),DropdownMenuItem(value:'other',child:Text('Other'))],
           onChanged: (v) => setDialogState(() => method = v ?? 'bank')),
