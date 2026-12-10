@@ -3501,3 +3501,139 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     );
   }
 }
+
+class _ShortVideoFeedCard extends StatefulWidget {
+  final Map<String, dynamic> video;
+  final Future<void> Function() onLike;
+
+  const _ShortVideoFeedCard({
+    required this.video,
+    required this.onLike,
+  });
+
+  @override
+  State<_ShortVideoFeedCard> createState() => _ShortVideoFeedCardState();
+}
+
+class _ShortVideoFeedCardState extends State<_ShortVideoFeedCard> {
+  VideoPlayerController? _controller;
+  Future<void>? _initializing;
+
+  @override
+  void initState() {
+    super.initState();
+    final url = (widget.video['video_url'] ?? '').toString();
+    if (url.startsWith('http')) {
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      _controller = controller;
+      _initializing = controller.initialize().then((_) async {
+        await controller.setLooping(true);
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final video = widget.video;
+    final controller = _controller;
+    final avatar = (video['avatar_url'] ?? '').toString();
+    final name = (video['display_name'] ?? 'ZOONL User').toString();
+    final caption = (video['caption'] ?? '').toString();
+    final zoonlId = (video['zoonl_id'] ?? '').toString();
+    final likes = (video['likes_count'] as num?)?.toInt() ?? 0;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            leading: CircleAvatar(
+              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+              child: avatar.startsWith('http') ? null : const Icon(Icons.person),
+            ),
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(zoonlId.isEmpty ? 'ZOONL LIVE' : 'ZOONL ID $zoonlId'),
+          ),
+          if (controller != null)
+            FutureBuilder<void>(
+              future: _initializing,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done ||
+                    !controller.value.isInitialized) {
+                  return const AspectRatio(
+                    aspectRatio: 9 / 16,
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                return GestureDetector(
+                  onTap: () async {
+                    if (controller.value.isPlaying) {
+                      await controller.pause();
+                    } else {
+                      await controller.play();
+                    }
+                    if (mounted) setState(() {});
+                  },
+                  child: AspectRatio(
+                    aspectRatio: controller.value.aspectRatio,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        VideoPlayer(controller),
+                        if (!controller.value.isPlaying)
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: const BoxDecoration(
+                              color: Color(0x88000000),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 38),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            )
+          else
+            const AspectRatio(
+              aspectRatio: 9 / 16,
+              child: Center(child: Icon(Icons.video_library_outlined, size: 42)),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 9, 14, 2),
+            child: Text(caption, style: const TextStyle(fontSize: 13)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 10, 5),
+            child: Row(
+              children: [
+                Text(
+                  '${video['filter_name'] ?? 'Natural'} • ${video['duration_seconds'] ?? 0}s',
+                  style: const TextStyle(fontSize: 10, color: Colors.black54),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: widget.onLike,
+                  icon: Icon(
+                    video['liked_by_me'] == true ? Icons.favorite : Icons.favorite_border,
+                    color: Colors.pinkAccent,
+                  ),
+                  label: Text('$likes'),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
