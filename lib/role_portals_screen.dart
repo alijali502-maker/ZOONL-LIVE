@@ -606,6 +606,79 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _reviewWithdrawal(
+    Map<String, dynamic> request,
+    String decision,
+  ) async {
+    final id = request['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    final note = TextEditingController();
+    final reference = TextEditingController();
+    final needsReference = decision == 'paid';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('Mark withdrawal ${decision.toUpperCase()}'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (needsReference)
+                TextField(
+                  controller: reference,
+                  decoration: const InputDecoration(labelText: 'Actual payout provider reference (required)'),
+                ),
+              TextField(
+                controller: note,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Owner review note'),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(
+            onPressed: () {
+              if (needsReference && reference.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Enter the real payout reference before marking paid.')),
+                );
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            },
+            child: Text(decision.toUpperCase()),
+          ),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      await Backend.client.rpc('owner_review_zoonl_withdrawal', params: {
+        'p_request_id': id,
+        'p_decision': decision,
+        'p_note': note.text.trim(),
+        'p_provider_reference': reference.text.trim(),
+      });
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Withdrawal request updated: ${decision.toUpperCase()}')),
+      );
+      await _loadRecords();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Withdrawal review failed: $error')),
+      );
+    } finally {
+      note.dispose();
+      reference.dispose();
+    }
+  }
+
   Future<void> _loadRecords() async {
     if (selected == 0 || selected == 14 || selected == 15 || selected == 17) {
       setState(() { loading = false; error = null; records = []; });
