@@ -509,7 +509,11 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
                       leading: Icon(appStatus == 'approved' ? Icons.verified : Icons.hourglass_top,
                           color: appStatus == 'approved' ? Colors.green : _agencyGold),
                       title: Text('Host application: ${appStatus.toUpperCase()}'),
-                      subtitle: Text((_application?['review_note'] ?? 'Awaiting Owner review.').toString()),
+                      subtitle: Text(appStatus == 'pending'
+                          ? 'Your Host application is under process. Please wait for Owner approval.'
+                          : appStatus == 'approved'
+                              ? 'Your Host registration is approved. Your earning and agency attribution are active.'
+                              : (_application?['review_note'] ?? 'Review the Owner note and update your application.').toString()),
                     ),
                   ),
                 ],
