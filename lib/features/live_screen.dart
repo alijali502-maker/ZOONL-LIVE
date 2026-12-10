@@ -311,6 +311,7 @@ class _LiveScreenState extends State<LiveScreen> {
   Map<String, dynamic>? _giftBanner;
   Timer? _giftBannerTimer;
   Timer? _entryBannerTimer;
+  Timer? _liveSessionHeartbeatTimer;
   String? _entryBannerName;
   String? _entryBannerEffect;
   String? _entryBannerMedia;
@@ -1006,6 +1007,7 @@ class _LiveScreenState extends State<LiveScreen> {
       unawaited(_loadHostStarProgress(myId));
 
       await _connectLiveKit(roomId);
+      _startLiveSessionHeartbeat(roomId);
       _subscribeRealtime(roomId);
       // The host's own equipped Entry effect must fire when their broadcast starts.
       unawaited(
@@ -2374,7 +2376,22 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   // ---------- End / leave ----------
+  void _startLiveSessionHeartbeat(String roomId) {
+    _liveSessionHeartbeatTimer?.cancel();
+    _liveSessionHeartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (!mounted || _roomId != roomId || !_isLive) return;
+      unawaited(
+        _supabase.rpc(
+          'zoonl_live_session_heartbeat',
+          params: <String, dynamic>{'p_room_id': roomId},
+        ).then((_) {}).catchError((_) {}),
+      );
+    });
+  }
+
   Future<void> _markRoomEnded(String roomId) async {
+    _liveSessionHeartbeatTimer?.cancel();
+    _liveSessionHeartbeatTimer = null;
     try {
       await _supabase
           .from('live_rooms')
@@ -3221,6 +3238,8 @@ class _LiveScreenState extends State<LiveScreen> {
 
   @override
   void dispose() {
+    _liveSessionHeartbeatTimer?.cancel();
+    _liveSessionHeartbeatTimer = null;
     final roomId = _roomId;
     if (_isHost && roomId != null) {
       unawaited(_markRoomEnded(roomId));
