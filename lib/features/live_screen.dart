@@ -598,7 +598,7 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Widget _hostStarStrip() {
-    final stars = _hostStarCount.clamp(0, 5);
+    final stars = _hostStarCount.clamp(0, 5).toInt();
     final color = _starColors[stars == 0 ? 0 : stars - 1];
     return Padding(
       padding: const EdgeInsets.only(top: 5, left: 3),
