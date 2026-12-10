@@ -137,9 +137,13 @@ class _EarningsScreenState extends State<EarningsScreen> {
     final salaryTarget = (dashboard['basic_salary_target_diamonds'] as num?)?.toInt() ?? 500000;
     final salaryAmount = (dashboard['basic_salary_amount'] as num?) ?? 0;
     final salaryCurrency = (dashboard['basic_salary_currency'] ?? 'USD').toString();
-    final salaryLabel = salaryAmount > 0
-        ? '${_money(salaryAmount)} $salaryCurrency • Target: $salaryTarget Diamonds'
-        : 'Target: $salaryTarget Diamonds • Salary amount awaits Owner setup';
+    final salaryPaid = (dashboard['basic_salary_paid'] as num?) ?? 0;
+    final salaryPaidCurrency = (dashboard['basic_salary_paid_currency'] ?? salaryCurrency).toString();
+    final salaryLabel = salaryPaid > 0
+        ? 'Paid: ${_money(salaryPaid)} $salaryPaidCurrency • Target: $salaryTarget Diamonds'
+        : salaryAmount > 0
+            ? 'Configured: ${_money(salaryAmount)} $salaryCurrency • Target: $salaryTarget Diamonds'
+            : 'Target: $salaryTarget Diamonds • Salary amount awaits Owner setup';
     final dailyLive = (dashboard['daily_live'] as List?)
         ?.whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
