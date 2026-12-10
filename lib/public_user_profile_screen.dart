@@ -59,7 +59,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final avatar = (p['avatar_url'] ?? '').toString();
     final live = p['is_live'] == true;
     final membership = widget.membership;
-    final memberColor = membership == 'VVIP' ? const Color(0xFFE6A2A9) : membership == 'SVIP' ? const Color(0xFFC9A0FF) : const Color(0xFFE8B8D7);
+    final membershipCodes = (p['membership_codes'] is List ? (p['membership_codes'] as List).map((e) => e.toString()).toList() : <String>[membership]);
+    final memberColor = membershipCodes.contains('VVIP') ? const Color(0xFF9BCBFF) : membershipCodes.contains('SVIP') ? const Color(0xFFFF3154) : const Color(0xFFE5A83D);
     return Scaffold(
       backgroundColor: const Color(0xFFF6F2FA),
       appBar: AppBar(title: const Text('User Profile'), backgroundColor: const Color(0xFFF0EAF8), foregroundColor: const Color(0xFF30264A), elevation: 0),
@@ -77,12 +78,13 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             Text(name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
             Text('ZOONL ID  ${p['zoonl_id'] ?? 'N/A'}', style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
-            if (membership != 'NONE') Padding(
+            if (membershipCodes.any((code) => code != 'NONE')) Padding(
               padding: const EdgeInsets.only(top: 9),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (membership == 'SVIP') Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png', width: 42, height: 42, fit: BoxFit.contain),
-                if (membership == 'VVIP') Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png', width: 46, height: 46, fit: BoxFit.contain),
-                Text('$membership MEMBER', style: TextStyle(color: memberColor, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                if (membershipCodes.contains('VVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 48, height: 48, fit: BoxFit.contain),
+                if (membershipCodes.contains('SVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 44, height: 44, fit: BoxFit.contain),
+                if (membershipCodes.contains('VIP')) const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5A83D), size: 38),
+                Text('${membershipCodes.where((code) => code != 'NONE').join(' + ')} MEMBER', style: TextStyle(color: memberColor, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1)),
               ]),
             ),
             if (p['is_verified'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('VERIFIED', style: TextStyle(color: Color(0xFF8CE7D3), fontWeight: FontWeight.w900, letterSpacing: 1))),
