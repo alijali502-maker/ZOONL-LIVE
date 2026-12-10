@@ -662,7 +662,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   style: TextStyle(color: star == 0 ? Colors.white70 : tierColor,
                     fontSize: 9, fontWeight: FontWeight.w900),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 Text(_hostStarDailyCoins.toString(),
                   style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
               ],
@@ -2993,6 +2993,13 @@ class _LiveScreenState extends State<LiveScreen> {
                             'quantity': sentCount,
                             'total_coins': spentCoins,
                           });
+                          _addGiftAnnouncement(
+                            senderId: senderId,
+                            senderName: widget.userName,
+                            receiverName: _hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host',
+                            giftName: (gift['gift_name'] ?? 'Gift').toString(),
+                            quantity: sentCount,
+                          );
                           if (mounted) _showMessage('Gift sent: ${gift['gift_name']} ×$sentCount');
                           if (sheetContext.mounted) Navigator.pop(sheetContext);
                         } catch (error) {
@@ -3084,8 +3091,40 @@ class _LiveScreenState extends State<LiveScreen> {
         'quantity': 1,
         'total_coins': row['coins_spent'] ?? 0,
       });
+      _addGiftAnnouncement(
+        senderId: row['sender_id']?.toString() ?? '',
+        senderName: sender?['display_name']?.toString() ?? 'Viewer',
+        receiverName: receiver?['display_name']?.toString() ?? _hostDisplayName,
+        giftName: (row['zoonl_gift_name'] ?? gift?['zoonl_gift_name'] ?? 'ZOONL LIVE Gift').toString(),
+        quantity: 1,
+      );
     } catch (_) {}
   }
+  void _addGiftAnnouncement({
+    required String senderId,
+    required String senderName,
+    required String receiverName,
+    required String giftName,
+    required int quantity,
+  }) {
+    if (!mounted) return;
+    if (senderId.isNotEmpty) unawaited(_loadChatBadge(senderId));
+    setState(() {
+      _messages.add({
+        'sender_id': senderId,
+        'name': senderName,
+        'message': 'sent $giftName to $receiverName  ×$quantity',
+        'badge': 'NONE',
+        'tier': 'NONE',
+        'chatColor': '',
+        'frameMedia': '',
+        'level': '1',
+        'avatar': '',
+        'userLevelSpec': <String, dynamic>{},
+      });
+    });
+  }
+
   Future<void> _playGiftSound(String url) async {
     if (url.trim().isEmpty) return;
     final previous = _giftAudioPlayer;
