@@ -293,7 +293,12 @@ class _OfficialAgencyPortalScreenState
           decoration: const InputDecoration(labelText: 'Bank account country'),
           items: const ['Afghanistan','Australia','Bahrain','Bangladesh','Canada','China','Egypt','France','Germany','India','Indonesia','Iraq','Italy','Japan','Jordan','Kenya','Kuwait','Malaysia','Nepal','Netherlands','New Zealand','Nigeria','Oman','Pakistan','Philippines','Qatar','Saudi Arabia','Singapore','South Africa','Sri Lanka','Switzerland','Thailand','Turkey','United Arab Emirates','United Kingdom','United States']
             .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-          onChanged: (v) { if (v != null) bankCountry = v; },
+          onChanged: (v) {
+            if (v != null) {
+              bankCountry = v;
+              currency.text = _agencyCurrencyForCountry(v);
+            }
+          },
         ),
         const SizedBox(height: 8),
         const Text('Changes are saved to your agency application and sent to the Owner for review. Adult verification remains required.', style: TextStyle(fontSize: 11)),
