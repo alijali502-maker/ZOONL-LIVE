@@ -1860,13 +1860,17 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           final item = Map<String, dynamic>.from(row as Map);
           profiles[item['id'].toString()] = item;
         }
-        final publicRows = await Backend.client
-            .from('user_public_profiles')
-            .select('user_id,zoonl_id')
-            .inFilter('user_id', ids);
-        for (final row in publicRows as List) {
-          final item = Map<String, dynamic>.from(row as Map);
-          publicProfiles[item['user_id'].toString()] = item;
+        try {
+          final publicRows = await Backend.client
+              .from('user_public_profiles')
+              .select('user_id,zoonl_id')
+              .inFilter('user_id', ids);
+          for (final row in publicRows as List) {
+            final item = Map<String, dynamic>.from(row as Map);
+            publicProfiles[item['user_id'].toString()] = item;
+          }
+        } catch (_) {
+          // Public IDs are optional; video playback must not depend on them.
         }
       }
       for (final video in videos) {
