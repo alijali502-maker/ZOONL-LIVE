@@ -168,7 +168,7 @@ class _CallIncomingOverlayState extends State<CallIncomingOverlay>
           },
         )
         ..subscribe();
-      ringTimeout = Timer(const Duration(seconds: 45), () {
+      ringTimeout = Timer(const Duration(seconds: 5), () {
         unawaited(CallIncomingOverlay.navigatorKey.currentState?.maybePop());
       });
       answer = await showDialog<bool>(
