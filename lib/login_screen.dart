@@ -656,7 +656,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       child: ElevatedButton(
         onPressed: _loading ? null : action,
         style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0xFF35C6D0),
+          backgroundColor: const Color(0x00000000),
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(15),
@@ -671,12 +671,23 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   color: Colors.white,
                 ),
               )
-            : Text(
-                label,
-                style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1,
-                ),
+            : Stack(
+                alignment: Alignment.center,
+                children: [
+                  Image.network(
+                    'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
+                    width: double.infinity,
+                    height: 54,
+                    fit: BoxFit.fill,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                  ),
+                  Text(label, style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.1,
+                    shadows: [Shadow(color: Color(0xAA321044), blurRadius: 8)],
+                  )),
+                ],
               ),
       ),
     );
