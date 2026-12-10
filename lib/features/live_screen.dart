@@ -643,12 +643,21 @@ class _LiveScreenState extends State<LiveScreen> {
       borderRadius: BorderRadius.circular(10),
       child: Container(
         constraints: const BoxConstraints(maxWidth: 190),
-        margin: const EdgeInsets.only(top: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+        margin: const EdgeInsets.only(top: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
         decoration: BoxDecoration(
-          color: const Color(0xB9090A12),
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: star == 0
+                ? const [Color(0xE8DCE7F5), Color(0xE8AEBBD4)]
+                : [
+                    tierColor.withOpacity(.92),
+                    Color.lerp(tierColor, const Color(0xFF713B9B), .38)!,
+                  ],
+          ),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: tierColor.withOpacity(star == 0 ? .8 : .9)),
+          border: Border.all(color: star == 0 ? const Color(0xFFF5F1FF) : tierColor.withOpacity(.95)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -670,7 +679,7 @@ class _LiveScreenState extends State<LiveScreen> {
             const SizedBox(height: 2),
             SizedBox(
               width: 174,
-              height: 34,
+              height: 43,
               child: ColorFiltered(
                 colorFilter: star == 0
                     ? const ColorFilter.matrix(<double>[
@@ -4082,14 +4091,14 @@ class _LiveScreenState extends State<LiveScreen> {
         if (_giftBanner != null) Positioned.fill(child:_liveGiftBanner()),
         if (_chatEnabled) Positioned(left:10,right:10,bottom:8,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: math.min(88, MediaQuery.of(context).size.height * .14)),
+            constraints: BoxConstraints(maxHeight: math.min(190, MediaQuery.of(context).size.height * .28)),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (_messages.isNotEmpty)
                 SizedBox(
-                  height: 52,
+                  height: math.min(132, MediaQuery.of(context).size.height * .20),
                   child: ListView.builder(
                     reverse: true,
-                    itemCount: _messages.length.clamp(0, 2),
+                    itemCount: _messages.length.clamp(0, 5),
                     itemBuilder: (context, index) {
                       final item = _messages[_messages.length - 1 - index];
                       final senderId = item['sender_id'] ?? '';
