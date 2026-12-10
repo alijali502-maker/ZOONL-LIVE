@@ -278,8 +278,10 @@ class _OfficialAgencyPortalScreenState
     final holder = TextEditingController(text: (app['bank_account_holder'] ?? '').toString());
     final bank = TextEditingController(text: (app['bank_name'] ?? '').toString());
     final iban = TextEditingController(text: (app['bank_iban'] ?? '').toString());
-    final currency = TextEditingController(text: (app['bank_currency'] ?? 'USD').toString());
-    String bankCountry = (app['bank_country'] ?? contact['country'] ?? '').toString();
+    String bankCountry = (app['bank_country'] ?? contact['country'] ?? 'United Arab Emirates').toString();
+    final currency = TextEditingController(
+      text: (app['bank_currency'] ?? _agencyCurrencyForCountry(bankCountry)).toString(),
+    );
     final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Update Agency Contact and Bank Details'),
       content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
