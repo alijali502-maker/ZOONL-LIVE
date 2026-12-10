@@ -397,7 +397,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                           trailing: Text((tx['amount'] ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
                         )),
                     _section('REQUEST FINAL WITHDRAWAL'),
-                    const Text('Enter the payout destination. These details are stored privately and are visible only to you and the authorized Owner reviewer.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                    const Text('Final withdrawal requests also require at least USD 50 equivalent. Enter the payout destination. These details are stored privately and are visible only to you and the authorized Owner reviewer.', style: TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
                     _currencySelector(value: _withdrawCurrency, options: _wallets, onChanged: (v) => setState(() => _withdrawCurrency = v ?? _withdrawCurrency), label: 'Currency wallet'),
                     _field(_withdrawAmount, 'Withdrawal amount', keyboard: const TextInputType.numberWithOptions(decimal: true)),
