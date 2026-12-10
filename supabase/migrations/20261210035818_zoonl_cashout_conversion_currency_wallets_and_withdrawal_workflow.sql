@@ -57,7 +57,7 @@ CREATE OR REPLACE FUNCTION public.get_zoonl_earning_settings()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare r public.zoonl_earning_settings%rowtype; rates jsonb;
 begin
   if auth.uid() is null then raise exception 'LOGIN_REQUIRED'; end if;
@@ -76,14 +76,14 @@ begin
     'payout_currency_rates',rates,'updated_at',r.updated_at
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.owner_upsert_zoonl_payout_currency_rate(p_currency_code text, p_usd_per_unit numeric, p_enabled boolean DEFAULT true)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare code text:=upper(trim(coalesce(p_currency_code,'')));
 begin
  if auth.uid() is null then raise exception 'LOGIN_REQUIRED'; end if;
@@ -101,14 +101,14 @@ begin
    enabled=excluded.enabled,updated_by=auth.uid(),updated_at=now();
  return jsonb_build_object('currency_code',code,'usd_per_unit',p_usd_per_unit,'enabled',coalesce(p_enabled,true));
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.set_zoonl_cashout_password(p_password text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth', 'extensions'
-AS $function$
+AS $function$;
 declare uid uuid:=auth.uid(); inserted_uid uuid;
 begin
   if uid is null then raise exception 'LOGIN_REQUIRED'; end if;
@@ -123,14 +123,14 @@ begin
   if inserted_uid is null then return jsonb_build_object('success',false,'code','PASSWORD_ALREADY_SET'); end if;
   return jsonb_build_object('success',true);
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.change_zoonl_cashout_password(p_current_password text, p_new_password text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth', 'extensions'
-AS $function$
+AS $function$;
 declare uid uuid:=auth.uid(); c public.zoonl_cashout_credentials%rowtype; attempts integer;
 begin
   if uid is null then raise exception 'LOGIN_REQUIRED'; end if;
@@ -150,14 +150,14 @@ begin
   where user_id=uid;
   return jsonb_build_object('success',true);
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.request_zoonl_cashout_password_reset()
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare uid uuid:=auth.uid(); owner_id uuid;
 begin
   if uid is null then raise exception 'LOGIN_REQUIRED'; end if;
@@ -169,14 +169,14 @@ begin
   end if;
   return jsonb_build_object('success',true,'message','Reset request sent to ZOONL LIVE Owner Support.');
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.owner_clear_zoonl_cashout_password(p_user_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 begin
   if auth.uid() is null then raise exception 'LOGIN_REQUIRED'; end if;
   if not public.is_zoonl_owner() then raise exception 'OWNER_ONLY'; end if;
@@ -188,14 +188,14 @@ begin
   values(p_user_id,'Cash Out Password Reset Approved','Your old Cash Out password was cleared. Create a new password in the Cash Out screen.','cashout_password_reset',false);
   return jsonb_build_object('success',true);
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_my_cashout_dashboard()
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare
   uid uuid:=auth.uid();
   dash jsonb;
@@ -242,14 +242,14 @@ begin
     'conversions',conversions,'withdrawal_history',withdrawals,'agency',agency
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.convert_zoonl_diamonds_to_wallet(p_diamonds bigint, p_currency_code text, p_password text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth', 'extensions'
-AS $function$
+AS $function$;
 declare
   uid uuid:=auth.uid();
   c public.zoonl_cashout_credentials%rowtype;
@@ -339,14 +339,14 @@ begin
     'usd_equivalent',usd,'currency_code',upper(trim(p_currency_code)),'currency_amount',amount,
     'usd_per_unit',rate,'agency_id',agency_id);
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.request_zoonl_withdrawal(p_currency_code text, p_amount numeric, p_payout_method text, p_payout_details jsonb, p_password text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth', 'extensions'
-AS $function$
+AS $function$;
 declare
  uid uuid:=auth.uid();
  c public.zoonl_cashout_credentials%rowtype;
@@ -413,14 +413,14 @@ begin
 
  return jsonb_build_object('success',true,'request_id',req_id,'amount',p_amount,'currency',code,'usd_equivalent',usd,'request_status','pending');
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.owner_review_zoonl_withdrawal(p_request_id uuid, p_decision text, p_note text DEFAULT NULL::text, p_provider_reference text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare
  uid uuid:=auth.uid();
  req public.withdrawal_requests%rowtype;
@@ -470,14 +470,14 @@ begin
 
  return jsonb_build_object('success',true,'request_id',p_request_id,'request_status',decision);
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_owner_cashout_password_reset_requests()
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 begin
  if auth.uid() is null then raise exception 'LOGIN_REQUIRED'; end if;
  if not public.is_zoonl_owner() then raise exception 'OWNER_ONLY'; end if;
@@ -492,7 +492,7 @@ begin
   where c.reset_requested_at is not null
  ),'[]'::jsonb);
 end;
-$function$
+$function$;
 
 revoke all on function public.get_my_cashout_dashboard() from public,anon;
 revoke all on function public.set_zoonl_cashout_password(text) from public,anon,authenticated;
