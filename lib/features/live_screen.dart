@@ -293,6 +293,7 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _guestPlusOpen = false;
   String? _myPendingGuestCallRequestId;
   String? _lastHandledAcceptedCallRequestId;
+  int _selectedGuestSeatNumber = 2;
   final Set<String> _seenGuestCallRequestIds = <String>{};
   String? _guestSeatId;
   List<Map<String, dynamic>> _guestSeats = <Map<String, dynamic>>[];
@@ -4286,7 +4287,7 @@ class _LiveScreenState extends State<LiveScreen> {
             final onTap = isHostSeat || active
                 ? (_isHost && !isHostSeat && active ? () => _removeGuestSeat(seat) : null)
                 : canRequest
-                    ? () => _requestAudioSeat(seatNumber)
+                    ? () => setState(() => _selectedGuestSeatNumber = seatNumber)
                     : canDirectJoin
                         ? () => _joinOpenAudioSeat(seatNumber)
                         : canHostInvite
@@ -4370,9 +4371,24 @@ class _LiveScreenState extends State<LiveScreen> {
         else if (_myPendingGuestCallRequestId != null)
           const Text('JOIN CALL REQUEST SENT • WAITING FOR HOST',
             style: TextStyle(color: Color(0xFFE6C47A), fontSize: 9, fontWeight: FontWeight.w900))
-        else if (_guestCallOpen)
-          const Text('Choose an empty seat to request a call with the host.',
-            style: TextStyle(color: Colors.white70, fontSize: 9))
+        else if (_guestCallOpen && !_isGuest)
+          Row(children: [
+            Expanded(
+              child: Text('SEAT $_selectedGuestSeatNumber SELECTED',
+                style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+            ),
+            FilledButton.icon(
+              onPressed: () => _requestAudioSeat(_selectedGuestSeatNumber),
+              icon: const Icon(Icons.call_rounded, size: 14),
+              label: const Text('JOIN CALL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFE6C47A),
+                foregroundColor: const Color(0xFF21172B),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                minimumSize: Size.zero,
+              ),
+            ),
+          ])
         else if (_guestPlusOpen)
           const Text('Choose any empty seat to join directly.',
             style: TextStyle(color: Colors.white70, fontSize: 9))
