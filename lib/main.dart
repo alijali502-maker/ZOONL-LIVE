@@ -1938,22 +1938,40 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       _showMessage('Short videos must be between 1 and 60 seconds.');
       return;
     }
-    final extension = picked.path.split('.').last.toLowerCase();
-    final contentType = extension == 'mov'
-        ? 'video/quicktime'
-        : extension == 'webm'
-            ? 'video/webm'
-            : 'video/mp4';
-    final safeExtension = ['mp4', 'mov', 'webm'].contains(extension)
-        ? extension
-        : 'mp4';
-    final storagePath = '$userId/${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+
+    var stage = 'reading video';
     var uploaded = false;
+    String? storagePath;
     if (mounted) setState(() => _shortUploading = true);
     try {
-      await Backend.client.storage.from('zoonl-shorts').upload(
+      // XFile.readAsBytes also handles Android content:// picker sources.
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) throw StateError('The selected video file is empty.');
+      if (bytes.length > 100 * 1024 * 1024) {
+        throw StateError('Video is larger than the 100 MB upload limit. Choose a smaller video.');
+      }
+
+      final fileName = picked.name.toLowerCase();
+      final pathName = picked.path.toLowerCase();
+      final extension = fileName.contains('.')
+          ? fileName.split('.').last
+          : pathName.contains('.')
+              ? pathName.split('.').last
+              : 'mp4';
+      final safeExtension = const ['mp4', 'mov', 'webm'].contains(extension)
+          ? extension
+          : 'mp4';
+      final contentType = safeExtension == 'mov'
+          ? 'video/quicktime'
+          : safeExtension == 'webm'
+              ? 'video/webm'
+              : 'video/mp4';
+      storagePath = '$userId/${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+
+      stage = 'uploading video to ZOONL Storage';
+      await Backend.client.storage.from('zoonl-shorts').uploadBinary(
         storagePath,
-        File(picked.path),
+        bytes,
         fileOptions: FileOptions(
           cacheControl: '3600',
           contentType: contentType,
@@ -1961,9 +1979,11 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         ),
       );
       uploaded = true;
+
       final videoUrl = Backend.client.storage
           .from('zoonl-shorts')
           .getPublicUrl(storagePath);
+      stage = 'publishing Short to the feed';
       await Backend.client.from('short_videos').insert({
         'user_id': userId,
         'storage_path': storagePath,
@@ -1975,6 +1995,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         'likes_count': 0,
         'is_filter_baked': false,
       });
+
       shortCaptionCtrl.clear();
       final old = _shortPreviewController;
       if (mounted) {
@@ -1987,12 +2008,12 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       await _loadShortVideos();
       _showMessage('Short uploaded successfully.');
     } catch (error) {
-      if (uploaded) {
+      if (uploaded && storagePath != null) {
         try {
           await Backend.client.storage.from('zoonl-shorts').remove([storagePath]);
         } catch (_) {}
       }
-      _showMessage('Short upload failed: $error');
+      _showMessage('Short failed while $stage: $error');
     } finally {
       if (mounted) setState(() => _shortUploading = false);
     }
