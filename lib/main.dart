@@ -1895,11 +1895,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         maxDuration: const Duration(seconds: 60),
       );
       if (picked == null) return;
-      final previous = _selectedShortVideo;
       if (mounted) setState(() => _selectedShortVideo = picked);
-      if (previous != null && previous.path != picked.path) {
-        // XFile handles Android content:// picker sources; no local File path is assumed.
-      }
     } catch (error) {
       _showMessage('Video could not be selected: $error');
     }
