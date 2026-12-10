@@ -338,6 +338,10 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
   DateTime? _recordStarted;
   late final AnimationController _waveController;
   String? _myAvatarUrl;
+  Timer? _ringTimer;
+  bool _callInProgress = false;
+  String? _activeCallId;
+  String _callLabel = 'Calling…';
   final AudioRecorder _recorder = AudioRecorder();
   final ImagePicker _picker = ImagePicker();
   final Map<String, String> _mediaUrls = {};
@@ -372,6 +376,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
     _scroll.dispose();
     _recorder.dispose();
     _waveController.dispose();
+    _ringTimer?.cancel();
     if (_channel != null) _db.removeChannel(_channel!);
     super.dispose();
   }
@@ -383,6 +388,17 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
       final row = await _db.from('profiles').select('avatar_url').eq('id', uid).maybeSingle();
       if (mounted) setState(() => _myAvatarUrl = row?['avatar_url']?.toString());
     } catch (_) {}
+  }
+
+  void _startRingtone() {
+    _ringTimer?.cancel();
+    SystemSound.play(SystemSoundType.alert);
+    _ringTimer = Timer.periodic(const Duration(seconds: 2), (_) => SystemSound.play(SystemSoundType.alert));
+  }
+
+  void _stopRingtone() {
+    _ringTimer?.cancel();
+    _ringTimer = null;
   }
 
   Future<void> _loadPresence() async {
@@ -443,6 +459,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
     final id = call['id']?.toString() ?? '';
     if (id.isEmpty || !_handledCallIds.add(id) || !mounted) return;
     final video = call['call_type'] == 'video';
+    _startRingtone();
     final accepted = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
@@ -455,6 +472,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
         ],
       ),
     );
+    _stopRingtone();
     if (!mounted) return;
     try {
       await _db.from('private_call_requests').update({
@@ -482,6 +500,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
         'livekit_room': 'zoonl-private-${DateTime.now().microsecondsSinceEpoch}',
       }).select('id').single();
       final callId = call['id'].toString();
+      if (mounted) setState(() { _callInProgress = true; _activeCallId = callId; _callLabel = _online ? 'Ringing ${widget.peerName}…' : 'User offline • Call notification saved'; });
+      _startRingtone();
       final completer = Completer<String>();
       final channel = _db.channel('private-call-wait-$callId')
         ..onPostgresChanges(event: PostgresChangeEvent.update, schema: 'public', table: 'private_call_requests',
@@ -502,21 +522,36 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
       } finally {
         await _db.removeChannel(channel);
       }
+      _stopRingtone();
+      if (mounted) setState(() { _callInProgress = false; _activeCallId = null; });
       if (status == 'accepted' && mounted) {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
           callId: callId, peerName: widget.peerName, callType: type)));
       } else {
-        await _db.from('private_call_requests').update({
-          'call_status': status == 'rejected' ? 'cancelled' : 'missed',
-          'ended_at': DateTime.now().toUtc().toIso8601String(),
-        }).eq('id', callId);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : 'No answer.')));
+        if (status != 'cancelled') {
+          await _db.from('private_call_requests').update({'call_status': status == 'rejected' ? 'cancelled' : 'missed', 'ended_at': DateTime.now().toUtc().toIso8601String()}).eq('id', callId);
+        }
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : status == 'cancelled' ? 'Call cancelled.' : 'No answer.')));
       }
     } on PostgrestException catch (e) {
+      _stopRingtone();
+      if (mounted) setState(() { _callInProgress = false; _activeCallId = null; });
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message.contains('friends') ? 'Audio and video calls are available to friends only.' : 'Call could not start.')));
     } catch (_) {
+      _stopRingtone();
+      if (mounted) setState(() { _callInProgress = false; _activeCallId = null; });
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Call could not start.')));
     }
+  }
+
+  Future<void> _cancelOutgoingCall() async {
+    final id = _activeCallId;
+    if (id == null) return;
+    try {
+      await _db.from('private_call_requests').update({'call_status': 'cancelled', 'ended_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id).eq('caller_id', _db.auth.currentUser!.id);
+    } catch (_) {}
+    _stopRingtone();
+    if (mounted) setState(() { _callInProgress = false; _activeCallId = null; });
   }
 
   Future<void> _sendPickedMedia(bool video) async {
@@ -644,6 +679,18 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
         decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF0F6), Color(0xFFE8F7FF), Color(0xFFF0E9FF), Color(0xFFFFF4E8)])),
         child: Column(
         children: [
+          if (_callInProgress)
+            Container(
+              margin: const EdgeInsets.fromLTRB(12, 10, 12, 2),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFBCEFEA), Color(0xFFE8D7FF), Color(0xFFFFDCE8)]), borderRadius: BorderRadius.circular(16), boxShadow: const [BoxShadow(color: Color(0x334B8DB0), blurRadius: 12, offset: Offset(0, 4))]),
+              child: Row(children: [
+                const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF6E4BA5))),
+                const SizedBox(width: 10),
+                Expanded(child: Text(_callLabel, style: const TextStyle(color: Color(0xFF403652), fontWeight: FontWeight.w700))),
+                TextButton(onPressed: _cancelOutgoingCall, child: const Text('CANCEL')),
+              ]),
+            ),
           Expanded(
             child: ListView.builder(
               controller: _scroll,
