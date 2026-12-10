@@ -254,7 +254,7 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
                 ),
               ),
             ),
-          else if (status.isNotEmpty)
+          if (_statusLoadError == null && status.isNotEmpty)
             Card(
               child: ListTile(
                 leading: Icon(
