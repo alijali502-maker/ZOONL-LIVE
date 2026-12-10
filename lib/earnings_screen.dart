@@ -158,6 +158,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
     final liveMinutes = (dashboard['live_duration_minutes'] as num?)?.toInt() ?? 0;
     final validDays = (dashboard['valid_days'] as num?)?.toInt() ?? 0;
     final validDaysRequired = (dashboard['valid_days_required'] as num?)?.toInt() ?? 15;
+    final minimumLiveMinutes = (dashboard['minimum_continuous_live_minutes'] as num?)?.toInt() ?? 60;
     final graceActive = dashboard['grace_period_active'] == true;
     final rulesEnforced = dashboard['rules_enforced'] == true;
     final actualDiamonds = (dashboard['actual_earning_diamonds'] as num?)?.toInt() ?? 0;
@@ -310,10 +311,18 @@ class _EarningsScreenState extends State<EarningsScreen> {
               '${salaryTarget} Diamonds',
               Icons.flag_outlined,
             ),
-            _summaryCard(
-              'Basic Salary Progress',
-              '${actualDiamonds} / ${salaryTarget} Diamonds earned',
-              Icons.show_chart_rounded,
+            Card(
+              color: Colors.white.withOpacity(.95),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('BASIC SALARY PROGRESS', style: TextStyle(fontWeight: FontWeight.w900, color: ZoonlTheme.textPrimary)),
+                  const SizedBox(height: 12),
+                  _progressRow('Actual earning • Diamonds', actualDiamonds, salaryTarget),
+                  _progressRow('Live duration • Minutes', liveMinutes, validDaysRequired * minimumLiveMinutes),
+                  _progressRow('Valid live days', validDays, validDaysRequired),
+                ]),
+              ),
             ),
             _summaryCard(
               'Monthly Net Earnings',
@@ -428,6 +437,24 @@ class _EarningsScreenState extends State<EarningsScreen> {
     padding: const EdgeInsets.only(bottom: 9),
     child: Text(value, style: const TextStyle(color: Color(0xFFBFA8F2), fontWeight: FontWeight.w900, letterSpacing: .6)),
   );
+
+  Widget _progressRow(String label, int value, int target) {
+    final progress = target <= 0 ? 0.0 : (value / target).clamp(0.0, 1.0).toDouble();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(label, style: const TextStyle(fontSize: 11, color: ZoonlTheme.textSecondary))),
+          Text('$value / $target', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: ZoonlTheme.textPrimary)),
+        ]),
+        const SizedBox(height: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(20),
+          child: LinearProgressIndicator(value: progress, minHeight: 7, backgroundColor: const Color(0xFFEAE3F3)),
+        ),
+      ]),
+    );
+  }
 
   Widget _summaryCard(String title, String value, IconData icon) => Card(
     color: Colors.white.withOpacity(.94),
