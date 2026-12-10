@@ -7,7 +7,7 @@ import 'host_verification_screen.dart';
 
 const _agencyInk = Color(0xFF2E2140);
 const _agencyPurple = Color(0xFF8061A8);
-const _agencyGold = Color(0xFFD8B56D);
+const _agencyGold = Color(0xFF67D7D0);
 const _agencyLilac = Color(0xFFF2ECF8);
 const _agencyMuted = Color(0xFF766B80);
 
