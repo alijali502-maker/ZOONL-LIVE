@@ -686,6 +686,7 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
                   const Text('The system checks the official Owner-issued code and displays the registered agency name before host registration.',
                       style: TextStyle(fontSize: 11, color: _agencyMuted)),
                 ],
+                ],
                 const SizedBox(height: 14),
                 if (appStatus != 'approved')
                   FilledButton.icon(
