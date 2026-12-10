@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
 import 'package:image_picker/image_picker.dart';
 import 'profile_edit_screen.dart';
 import 'svip_store_screen.dart';
@@ -739,6 +740,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           _profileFolder(Icons.inventory_2_rounded, 'My Bag', const Color(0xFF35AFA8),
             () => _openCosmeticCatalog(bagOnly: true),
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_my_bag.jpeg.png'),
+          _profileFolder(Icons.card_giftcard_rounded, 'Gifting', const Color(0xFFFF6F9C),
+            _openGiftCatalog),
           _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
             () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
               builder: (_) => const UserLevelDesignScreen(),
@@ -857,6 +860,12 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800, fontSize: 11)),
         ]),
       ),
+    );
+  }
+
+  void _openGiftCatalog() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(builder: (_) => const ZoonlGiftCatalogScreen()),
     );
   }
 
@@ -1146,7 +1155,7 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
           items = <Map<String, dynamic>>[];
         } else {
           final catalog = await db.from('zoonl_live_cosmetics')
-              .select('zoonl_item_code,zoonl_item_name,item_type,media_url,sound_fx,color_theme_hex,coin_price,min_level_req,is_active,sort_order')
+              .select('zoonl_item_code,zoonl_item_name,item_type,media_url,is_animated_video,sound_fx,color_theme_hex,coin_price,min_level_req,is_active,sort_order')
               .eq('project_name', 'ZOONL LIVE')
               .inFilter('zoonl_item_code', codes)
               .order('sort_order');
@@ -1380,8 +1389,10 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
                         child: Container(
                           color: const Color(0xFFF2EDFA),
                           child: url.startsWith('http')
-                              ? Image.network(url, fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported_outlined, size: 42, color: Colors.black38))
+                              ? _CosmeticMediaPreview(
+                                  url: url,
+                                  isVideo: item['is_animated_video'] == true,
+                                )
                               : Icon(
                                   item['item_type'] == 'ENTRY_EFFECT'
                                       ? Icons.directions_run_rounded
@@ -1464,6 +1475,236 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
           ],
         ),
       ),
+    );
+  }
+}
+
+class ZoonlGiftCatalogScreen extends StatefulWidget {
+  const ZoonlGiftCatalogScreen({super.key});
+
+  @override
+  State<ZoonlGiftCatalogScreen> createState() => _ZoonlGiftCatalogScreenState();
+}
+
+class _ZoonlGiftCatalogScreenState extends State<ZoonlGiftCatalogScreen> {
+  final SupabaseClient _db = Supabase.instance.client;
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _gifts = <Map<String, dynamic>>[];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      final rows = await _db.from('zoonl_live_gifts')
+          .select('zoonl_gift_code,zoonl_gift_name,category,coin_price,animation_url,image_url,preview_url,asset_path')
+          .eq('is_active', true)
+          .order('sort_order', ascending: true);
+      final items = (rows as List).map((raw) {
+        final row = Map<String, dynamic>.from(raw as Map);
+        final path = (row['asset_path'] ?? '').toString().trim();
+        final stored = path.isEmpty
+            ? ''
+            : path.startsWith('http')
+                ? path
+                : _db.storage.from('zoonl-live-cosmetics').getPublicUrl(path);
+        final image = (row['image_url'] ?? row['preview_url'] ?? '').toString().trim();
+        final animation = (row['animation_url'] ?? '').toString().trim();
+        row['media_url'] = image.isNotEmpty ? image : animation.isNotEmpty ? animation : stored;
+        return row;
+      }).toList();
+      if (!mounted) return;
+      setState(() { _gifts = items; _loading = false; });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  bool _isVideo(String url) {
+    final value = url.toLowerCase().split('?').first;
+    return value.endsWith('.mp4') || value.endsWith('.mov') || value.endsWith('.webm');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: ZoonlTheme.background,
+      appBar: AppBar(
+        title: const Text('ZOONL LIVE Gifting'),
+        actions: [IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh))],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.all(14),
+          children: [
+            Card(
+              color: ZoonlTheme.surface,
+              child: const Padding(
+                padding: EdgeInsets.all(13),
+                child: Text(
+                  'Browse the live gift catalogue. Gifts are sent from inside a live room.',
+                  style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 12),
+                ),
+              ),
+            ),
+            if (_loading)
+              const Padding(padding: EdgeInsets.all(36), child: Center(child: CircularProgressIndicator()))
+            else if (_error != null)
+              Center(child: Padding(
+                padding: const EdgeInsets.all(22),
+                child: Text('Gifts could not load: $_error', textAlign: TextAlign.center),
+              ))
+            else if (_gifts.isEmpty)
+              const Padding(padding: EdgeInsets.all(26), child: Center(child: Text('No active gifts in Supabase.')))
+            else
+              GridView.builder(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                itemCount: _gifts.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  childAspectRatio: .78,
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
+                ),
+                itemBuilder: (context, index) {
+                  final gift = _gifts[index];
+                  final url = (gift['media_url'] ?? '').toString();
+                  return Container(
+                    decoration: BoxDecoration(
+                      color: ZoonlTheme.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: ZoonlTheme.champagne.withOpacity(.35)),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(children: [
+                      Expanded(
+                        child: Container(
+                          width: double.infinity,
+                          color: const Color(0xFF1A2133),
+                          child: url.startsWith('http')
+                              ? _CosmeticMediaPreview(url: url, isVideo: _isVideo(url))
+                              : const Center(
+                                  child: Icon(Icons.card_giftcard_rounded,
+                                    color: ZoonlTheme.champagne, size: 54),
+                                ),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(9),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text((gift['zoonl_gift_name'] ?? 'ZOONL Gift').toString(),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w900, color: ZoonlTheme.textPrimary, fontSize: 12)),
+                          const SizedBox(height: 3),
+                          Text((gift['category'] ?? 'General').toString(),
+                            style: const TextStyle(color: ZoonlTheme.textSecondary, fontSize: 9)),
+                          const SizedBox(height: 5),
+                          Row(children: [
+                            const Icon(Icons.monetization_on_rounded, size: 15, color: ZoonlTheme.champagne),
+                            const SizedBox(width: 4),
+                            Text((gift['coin_price'] ?? 0).toString(),
+                              style: const TextStyle(color: ZoonlTheme.champagne, fontWeight: FontWeight.w900, fontSize: 11)),
+                          ]),
+                        ]),
+                      ),
+                    ]),
+                  );
+                },
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CosmeticMediaPreview extends StatefulWidget {
+  const _CosmeticMediaPreview({required this.url, required this.isVideo});
+  final String url;
+  final bool isVideo;
+
+  @override
+  State<_CosmeticMediaPreview> createState() => _CosmeticMediaPreviewState();
+}
+
+class _CosmeticMediaPreviewState extends State<_CosmeticMediaPreview> {
+  VideoPlayerController? _controller;
+  Future<void>? _initializing;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepare();
+  }
+
+  @override
+  void didUpdateWidget(covariant _CosmeticMediaPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.url != widget.url || oldWidget.isVideo != widget.isVideo) _prepare();
+  }
+
+  Future<void> _prepare() async {
+    final previous = _controller;
+    _controller = null;
+    await previous?.dispose();
+    if (!widget.isVideo || !widget.url.startsWith('http')) {
+      if (mounted) setState(() {});
+      return;
+    }
+    final next = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+    try {
+      final future = next.initialize();
+      if (mounted) setState(() { _controller = next; _initializing = future; });
+      await future;
+      await next.setLooping(true);
+      await next.setVolume(0);
+      await next.play();
+      if (mounted) setState(() {});
+    } catch (_) {
+      await next.dispose();
+      if (mounted) setState(() { _controller = null; _initializing = null; });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.isVideo) {
+      return Image.network(widget.url, fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => const Icon(Icons.image_not_supported_outlined, size: 42, color: Colors.white54));
+    }
+    final controller = _controller;
+    if (controller == null) {
+      return const Center(child: Icon(Icons.movie_creation_outlined, color: Colors.white54, size: 36));
+    }
+    return FutureBuilder<void>(
+      future: _initializing,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done || !controller.value.isInitialized) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(
+            width: controller.value.size.width,
+            height: controller.value.size.height,
+            child: VideoPlayer(controller),
+          ),
+        );
+      },
     );
   }
 }
