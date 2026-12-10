@@ -591,13 +591,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           ]),
           const SizedBox(height: 12),
           Text(name, style: TextStyle(
-            color: vvipMembership.isNotEmpty ? const Color(0xFFFF8B76)
-                : svipMembership.isNotEmpty ? const Color(0xFFC9A0FF) : Colors.white,
+            color: vvipMembership.isNotEmpty ? const Color(0xFF9BCBFF)
+                : svipMembership.isNotEmpty ? const Color(0xFFFF3154) : Colors.white,
             fontSize: 24, fontWeight: FontWeight.bold,
             shadows: vvipMembership.isNotEmpty
-                ? const [Shadow(color: Color(0xFFFF3048), blurRadius: 12)]
+                ? const [Shadow(color: Color(0xFF4D8DFF), blurRadius: 14), Shadow(color: Color(0xFFBCEBFF), blurRadius: 5)]
                 : svipMembership.isNotEmpty
-                    ? const [Shadow(color: Color(0xFF8D4DFF), blurRadius: 12)] : null)),
+                    ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)] : null)),
           Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
           Builder(builder: (context) {
             final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
@@ -683,13 +683,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
               if (svipMembership.isNotEmpty)
                 Tooltip(message: 'SVIP membership active', child: Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png',
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png',
                   width: 34, height: 34, fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Text('SVIP', style: TextStyle(color: Color(0xFFC9A0FF), fontWeight: FontWeight.w900, fontSize: 10)),
                 )),
               if (vvipMembership.isNotEmpty)
                 Tooltip(message: 'VVIP membership active', child: Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png',
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
                   width: 38, height: 38, fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Text('VVIP', style: TextStyle(color: Color(0xFFFF806F), fontWeight: FontWeight.w900, fontSize: 10)),
                 )),
