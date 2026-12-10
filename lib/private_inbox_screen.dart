@@ -115,9 +115,6 @@ class _InboxScreenState extends State<InboxScreen> {
       final publicProfiles = ids.isEmpty ? <dynamic>[] : await _db.from('user_public_profiles')
           .select('user_id,zoonl_id,display_name,username,avatar_url,last_seen_at,is_verified')
           .inFilter('user_id', ids.toList());
-      final presence = ids.isEmpty ? <dynamic>[] : await _db.from('user_presence')
-          .select('user_id,is_online,last_seen_at')
-          .inFilter('user_id', ids.toList());
 
       final profileMap = <String, Map<String, dynamic>>{};
       for (final p in profiles) {
@@ -127,11 +124,6 @@ class _InboxScreenState extends State<InboxScreen> {
       for (final p in publicProfiles) {
         publicMap[p['user_id'].toString()] = Map<String, dynamic>.from(p);
       }
-      final presenceMap = <String, Map<String, dynamic>>{};
-      for (final p in presence) {
-        presenceMap[p['user_id'].toString()] = Map<String, dynamic>.from(p);
-      }
-
       final grouped = <String, Map<String, dynamic>>{};
       for (final raw in messages as List) {
         final m = Map<String, dynamic>.from(raw);
@@ -139,7 +131,10 @@ class _InboxScreenState extends State<InboxScreen> {
         if (grouped.containsKey(other)) continue;
         final p = profileMap[other] ?? {};
         final pp = publicMap[other] ?? {};
-        final online = presenceMap[other] ?? {};
+        final lastSeen = DateTime.tryParse((pp['last_seen_at'] ?? '').toString());
+        final isOnline = lastSeen != null &&
+            DateTime.now().toUtc().difference(lastSeen.toUtc()) <
+                const Duration(seconds: 90);
         final unread = (messages as List).where((x) =>
           x['sender_id'] == other && x['receiver_id'] == uid && x['is_read'] != true).length;
         grouped[other] = {
@@ -148,8 +143,8 @@ class _InboxScreenState extends State<InboxScreen> {
           'display_name': pp['display_name'] ?? p['display_name'] ?? pp['username'] ?? p['username'] ?? 'ZOONL User',
           'avatar_url': pp['avatar_url'] ?? p['avatar_url'],
           'zoonl_id': pp['zoonl_id'] ?? 'ID pending',
-          'is_online': online['is_online'] == true,
-          'last_seen_at': online['last_seen_at'] ?? pp['last_seen_at'],
+          'is_online': isOnline,
+          'last_seen_at': pp['last_seen_at'],
           'unread_count': unread,
         };
       }
@@ -408,8 +403,15 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
 
   Future<void> _loadPresence() async {
     try {
-      final p = await _db.from('user_presence').select('is_online').eq('user_id', widget.peerId).maybeSingle();
-      if (mounted) setState(() => _online = p?['is_online'] == true);
+      final p = await _db.from('user_public_profiles')
+          .select('last_seen_at')
+          .eq('user_id', widget.peerId)
+          .maybeSingle();
+      final lastSeen = DateTime.tryParse((p?['last_seen_at'] ?? '').toString());
+      final online = lastSeen != null &&
+          DateTime.now().toUtc().difference(lastSeen.toUtc()) <
+              const Duration(seconds: 90);
+      if (mounted) setState(() => _online = online);
     } catch (_) {}
   }
 
