@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -167,6 +168,97 @@ class _OfficialAgencyPortalScreenState
       name.dispose(); phone.dispose(); whatsapp.dispose(); message.dispose();
       if (mounted) setState(() => _submitting = false);
     }
+  }
+
+
+  Future<void> _editOwnAgencyDetails(Map<String, dynamic> app) async {
+    final contact = app['contact_details'] is Map ? Map<String, dynamic>.from(app['contact_details'] as Map) : <String, dynamic>{};
+    final phone = TextEditingController(text: (contact['phone'] ?? '').toString());
+    final whatsapp = TextEditingController(text: (contact['whatsapp'] ?? '').toString());
+    final holder = TextEditingController(text: (app['bank_account_holder'] ?? '').toString());
+    final bank = TextEditingController(text: (app['bank_name'] ?? '').toString());
+    final iban = TextEditingController(text: (app['bank_iban'] ?? '').toString());
+    final currency = TextEditingController(text: (app['bank_currency'] ?? 'USD').toString());
+    final country = (app['bank_country'] ?? contact['country'] ?? '').toString();
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Update Agency Contact and Bank Details'),
+      content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number')),
+        TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp number')),
+        TextField(controller: holder, decoration: const InputDecoration(labelText: 'Account holder name')),
+        TextField(controller: bank, decoration: const InputDecoration(labelText: 'Bank name')),
+        TextField(controller: iban, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'IBAN / account number')),
+        TextField(controller: currency, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Currency code')),
+        Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.only(top: 8), child: Text('Bank country: ${country}', style: const TextStyle(fontSize: 12)))),
+        const SizedBox(height: 8),
+        const Text('Changes are saved to your agency application and sent to the Owner for review. Adult verification remains required.', style: TextStyle(fontSize: 11)),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCEL')),
+        FilledButton(onPressed: () {
+          if (phone.text.trim().isEmpty || whatsapp.text.trim().isEmpty || holder.text.trim().isEmpty || bank.text.trim().isEmpty || iban.text.trim().isEmpty || currency.text.trim().isEmpty) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complete all contact and bank fields.')));
+            return;
+          }
+          Navigator.pop(ctx, true);
+        }, child: const Text('SAVE CHANGES')),
+      ],
+    ));
+    if (saved == true) {
+      try {
+        await Backend.client.rpc('agency_update_own_payment_details', params: {
+          'p_application_id': app['id'].toString(), 'p_phone': phone.text.trim(), 'p_whatsapp': whatsapp.text.trim(),
+          'p_account_holder': holder.text.trim(), 'p_bank_name': bank.text.trim(), 'p_iban': iban.text.trim(),
+          'p_bank_country': country, 'p_bank_currency': currency.text.trim().toUpperCase(),
+        });
+        _message('Agency contact and bank details updated.');
+        await _load();
+      } catch (e) { _message('Details could not be updated: $e'); }
+    }
+    phone.dispose(); whatsapp.dispose(); holder.dispose(); bank.dispose(); iban.dispose(); currency.dispose();
+  }
+
+  Widget _sharedPaymentCards(Map<String, dynamic> app) {
+    return FutureBuilder<List<dynamic>>(
+      future: Backend.client.rpc('get_my_shared_agency_payment_accounts', params: {'p_application_id': app['id'].toString()})
+          .then((value) => value is List ? value : <dynamic>[]),
+      builder: (context, snapshot) {
+        final cards = snapshot.data ?? const [];
+        if (cards.isEmpty) return const SizedBox.shrink();
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const SizedBox(height: 10),
+          const Text('PAYMENT DETAILS SHARED BY OWNER', style: TextStyle(color: _agencyPurple, fontWeight: FontWeight.w900, fontSize: 11)),
+          for (final raw in cards) Builder(builder: (context) {
+            final card = Map<String, dynamic>.from(raw as Map);
+            Widget field(String label, dynamic rawValue) {
+              final value = (rawValue ?? '').toString().trim();
+              if (value.isEmpty) return const SizedBox.shrink();
+              return Padding(padding: const EdgeInsets.symmetric(vertical: 3), child: Row(children: [
+                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(label, style: const TextStyle(color: _agencyMuted, fontSize: 9, fontWeight: FontWeight.w800)),
+                  SelectableText(value, style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w700, fontSize: 12)),
+                ])),
+                IconButton(tooltip: 'Copy ${label}', onPressed: () async { await Clipboard.setData(ClipboardData(text: value)); _message('${label} copied.'); }, icon: const Icon(Icons.copy_rounded, color: _agencyPurple, size: 18)),
+              ]));
+            }
+            return Container(
+              margin: const EdgeInsets.only(top: 8), padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFE4F8F5), Color(0xFFF0E8FF), Color(0xFFFFEAF1)]), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFB7DCD7))),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text((card['label'] ?? 'Owner payment account').toString(), style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, fontSize: 14)),
+                Text('${card['country'] ?? ''} • ${card['currency'] ?? ''} • ${card['method_type'] ?? ''}', style: const TextStyle(color: _agencyPurple, fontSize: 10, fontWeight: FontWeight.w800)),
+                const Divider(color: Color(0xFFD6CDE6)),
+                field('Account holder', card['account_holder']), field('Bank', card['bank_name']),
+                field('Account number', card['account_number']), field('IBAN', card['iban']),
+                field('Wallet provider', card['wallet_provider']), field('Wallet number', card['wallet_number']),
+                field('Branch details', card['branch_details']), field('Instructions', card['instructions']),
+                const Text('This private card is shown only for this application and will disappear after the deposit receipt is submitted.', style: TextStyle(color: _agencyMuted, fontSize: 10)),
+              ]),
+            );
+          }),
+        ]);
+      },
+    );
   }
 
   Future<void> _sendAgencyMessage(Map<String, dynamic> app) async {
@@ -390,6 +482,9 @@ class _OfficialAgencyPortalScreenState
                               title: Text((app['proposed_name'] ?? 'Agency application').toString()),
                               subtitle: Text('Status: ${app['application_status']} • Agreed deposit: ${app['negotiated_deposit_amount'] ?? 300} USD\\n${app['owner_upload_request'] ?? app['review_note'] ?? 'Waiting for Owner reply'}'),
                             ),
+                            _sharedPaymentCards(app),
+                            if (['documents_submitted','approved'].contains(app['application_status']))
+                              Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: _submitting ? null : () => _editOwnAgencyDetails(app), icon: const Icon(Icons.edit_note), label: const Text('EDIT MY BANK / CONTACT DETAILS'))),
                             FutureBuilder<List<dynamic>>(
                               future: Backend.client.from('agency_application_messages').select('sender_role,message,created_at').eq('application_id',app['id'].toString()).order('created_at'),
                               builder:(context,snapshot) {
