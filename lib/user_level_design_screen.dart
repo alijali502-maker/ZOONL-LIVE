@@ -138,7 +138,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
               duration: const Duration(milliseconds: 850),
               curve: Curves.elasticOut,
               builder: (context, value, child) => Opacity(
-                opacity: value.clamp(0.0, 1.0),
+                opacity: value.clamp(0.0, 1.0).toDouble(),
                 child: Transform.rotate(
                   angle: (1 - value) * .18,
                   child: Transform.scale(scale: value, child: child),
