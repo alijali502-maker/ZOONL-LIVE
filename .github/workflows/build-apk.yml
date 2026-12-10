@@ -17,6 +17,7 @@ on:
       - fix/nav-3d-on-1252-base
       - feature/earning-diamonds-system-20261209
       - feature/daily-star-auto-engine-20261211
+      # Keep the Star Engine feature branch on the standard analyze-test-APK pipeline.
 
 permissions:
   contents: read
