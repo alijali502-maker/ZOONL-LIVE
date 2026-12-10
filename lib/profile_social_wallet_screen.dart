@@ -547,7 +547,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     10000, 50000, 200000, 1000000, 2000000,
   ];
 
-  String _dailyStarBadgeFile(int star) => switch (star.clamp(0, 5)) {
+  String _dailyStarBadgeFile(int star) => switch (star.clamp(0, 5).toInt()) {
     0 => 'star_0_silver.jpg',
     1 => 'star_1_emerald.jpg',
     2 => 'star_2_cyan.jpg',
@@ -556,7 +556,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     _ => 'star_5_royal_violet_v2.jpg',
   };
 
-  String _dailyStarPattiFile(int star) => switch (star.clamp(1, 5)) {
+  String _dailyStarPattiFile(int star) => switch (star.clamp(1, 5).toInt()) {
     1 => 'patti_1_star.jpg',
     2 => 'patti_2_star.jpg',
     3 => 'patti_3_star_rising.jpg',
@@ -568,7 +568,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       db.storage.from('room-star').getPublicUrl(fileName);
 
   Widget _dailyStarProfileCard() {
-    final star = ((dailyStar['current_star'] as num?)?.toInt() ?? 0).clamp(0, 5);
+    final star = ((dailyStar['current_star'] as num?)?.toInt() ?? 0).clamp(0, 5).toInt();
     final coins = (dailyStar['total_coins'] as num?)?.toInt() ?? 0;
     final target = star >= 5 ? _dailyStarThresholds.last : _dailyStarThresholds[star];
     final previous = star == 0 ? 0 : _dailyStarThresholds[star - 1];
