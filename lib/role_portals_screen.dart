@@ -6,6 +6,7 @@ import 'owner_agency_review_screen.dart';
 import 'admin_actions_panel.dart';
 import 'profile_social_wallet_screen.dart';
 import 'svip_store_screen.dart';
+import 'owner_earning_settings_screen.dart';
 
 
 
@@ -144,6 +145,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Store & Cosmetics', Icons.storefront_outlined),
     _PortalSection('SVIP Membership', Icons.diamond_outlined),
     _PortalSection('Host Applications', Icons.how_to_reg_outlined),
+    _PortalSection('Earning Rules & Salary', Icons.monetization_on_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -164,6 +166,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     '',
     '',
     'host_applications',
+    '',
   ];
 
   String get _table => _portalTables[selected];
@@ -604,7 +607,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   }
 
   Future<void> _loadRecords() async {
-    if (selected == 0 || selected == 14 || selected == 15) {
+    if (selected == 0 || selected == 14 || selected == 15 || selected == 17) {
       setState(() { loading = false; error = null; records = []; });
       return;
     }
@@ -668,7 +671,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       )
                     : selected == 15
                         ? const SvipOwnerControlScreen()
-                        : _records(),
+                        : selected == 17
+                            ? const OwnerEarningSettingsScreen()
+                            : _records(),
       ),
     ]);
   }
@@ -716,6 +721,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         onPressed: () => _select(5),
         icon: const Icon(Icons.account_balance_wallet),
         label: const Text('OPEN WALLET & TOP-UP RECORDS'),
+      ),
+      OutlinedButton.icon(
+        onPressed: () => _select(17),
+        icon: const Icon(Icons.monetization_on_outlined),
+        label: const Text('OPEN EARNING RULES & SALARY SETTINGS'),
       ),
     ],
   );
