@@ -571,7 +571,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
       final safeExt = RegExp(r'^[a-z0-9]{2,5}$').hasMatch(ext) ? ext : (type == 'video' ? 'mp4' : type == 'audio' ? 'm4a' : 'jpg');
       final mime = type == 'video' ? 'video/mp4' : type == 'audio' ? 'audio/mp4' : safeExt == 'png' ? 'image/png' : safeExt == 'webp' ? 'image/webp' : 'image/jpeg';
       path = '$uid/${widget.peerId}/${DateTime.now().microsecondsSinceEpoch}.$safeExt';
-      await _db.storage.from('private-chat-media').uploadBinary(path, await file.readAsBytes(),
+      await _db.storage.from('private-chat-media').upload(path, File(file.path),
         fileOptions: FileOptions(contentType: mime, upsert: false));
       await _db.from('private_messages').insert({
         'sender_id': uid, 'receiver_id': widget.peerId,
@@ -655,7 +655,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
                   Text(widget.peerName, style: const TextStyle(fontSize: 15)),
                   Text(
                     'ID: ${widget.peerZoonlId} • ${_online ? "Online" : "Offline"}',
-                    style: const TextStyle(fontSize: 10, color: Colors.white70),
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF7A6A8D)),
                   ),
                 ],
               ),
@@ -743,7 +743,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
                   IconButton(
                     onPressed: _sending ? null : _showAttachmentOptions,
                     tooltip: 'Attach photo or video',
-                    icon: const Icon(Icons.attach_file),
+                    icon: const Icon(Icons.attach_file, color: Color(0xFF7254A4)),
                   ),
                   Expanded(
                     child: _recording
@@ -787,13 +787,13 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
                   IconButton(
                     onPressed: _sending ? null : _toggleVoiceNote,
                     tooltip: _recording ? 'Stop and send voice note' : 'Record voice note',
-                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic_none),
+                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic_none, color: Color(0xFF7254A4)),
                   ),
                   IconButton(
                     onPressed: _sending ? null : _send,
                     icon: _sending
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.send),
+                        : const Icon(Icons.send, color: Color(0xFF7254A4)),
                   ),
                 ],
               ),
