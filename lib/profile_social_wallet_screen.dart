@@ -586,6 +586,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     10000, 50000, 200000, 1000000, 2000000,
   ];
 
+  String _dailyStarTierTitle(int star) => switch (star) {
+    3 => 'Rising Star',
+    4 => 'Big Star',
+    5 => 'Super Star',
+    _ => '$star Star',
+  };
+
   String _dailyStarBadgeFile(int star) => switch (star.clamp(0, 5).toInt()) {
     0 => 'star_0_silver.jpg',
     1 => 'star_1_emerald.jpg',
@@ -660,7 +667,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(star == 5 ? '5 STAR • SUPER STAR' : '$star STAR',
+                      Text(star >= 3 ? '$star STAR • ${_dailyStarTierTitle(star).toUpperCase()}' : '$star STAR',
                         style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 3),
                       Text(
@@ -765,7 +772,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text('$tier Star • ${milestone.toString()} Coins',
+                                    Text('${_dailyStarTierTitle(tier)} • ${milestone.toString()} Coins',
                                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
                                     Text(completed ? 'Completed today' : '${left.toString()} coins remaining',
                                       style: const TextStyle(color: Colors.white60, fontSize: 10)),
