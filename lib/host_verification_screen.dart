@@ -20,7 +20,10 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
   XFile? _back;
   XFile? _selfie;
   DateTime? _dob;
-  String _country = 'Germany';
+  String _country = 'United Arab Emirates';
+  static const List<String> _countries = [
+    'Afghanistan','Albania','Algeria','Argentina','Australia','Austria','Bahrain','Bangladesh','Belgium','Brazil','Canada','China','Denmark','Egypt','Finland','France','Germany','Ghana','Greece','Hong Kong','India','Indonesia','Iraq','Ireland','Italy','Japan','Jordan','Kenya','Kuwait','Malaysia','Mexico','Nepal','Netherlands','New Zealand','Nigeria','Norway','Oman','Pakistan','Philippines','Poland','Portugal','Qatar','Romania','Russia','Saudi Arabia','Singapore','South Africa','South Korea','Spain','Sri Lanka','Sweden','Switzerland','Thailand','Turkey','Ukraine','United Arab Emirates','United Kingdom','United States','Vietnam'
+  ];
   bool _consent = false;
   bool _busy = false;
   bool _loadingStatus = true;
@@ -47,7 +50,7 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
     try {
       final rows = await _db
           .from('host_verification_submissions')
-          .select('id,verification_status,review_note,created_at')
+          .select('id,verification_status,review_note,created_at,legal_name,date_of_birth,country')
           .eq('user_id', uid)
           .order('created_at', ascending: false)
           .limit(1);
@@ -56,6 +59,13 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
           _submission = rows.isEmpty
               ? null
               : Map<String, dynamic>.from(rows.first);
+          if (_submission != null) {
+            _legalName.text = (_submission!['legal_name'] ?? '').toString();
+            final dobValue = _submission!['date_of_birth']?.toString();
+            if (dobValue != null && dobValue.isNotEmpty) _dob = DateTime.tryParse(dobValue);
+            final savedCountry = _submission!['country']?.toString();
+            if (savedCountry != null && _countries.contains(savedCountry)) _country = savedCountry;
+          }
           _loadingStatus = false;
         });
       }
@@ -235,17 +245,18 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
                 title: Text(status == 'pending'
                     ? 'Verification: UNDER PROCESS'
                     : status == 'approved' ? 'Verification: VERIFIED' : 'Verification: ${status.toUpperCase()}'),
-                subtitle: Text(status == 'pending'
-                    ? 'Your ID verification is under process. Please wait for Owner review. You will be notified when a decision is made.'
-                    : status == 'approved'
-                        ? 'Your adult identity verification is approved.'
-                        : (_submission?['review_note'] ?? 'Please review the information and submit again.').toString()),
+                subtitle: Text([
+                  if ((_submission?['legal_name'] ?? '').toString().isNotEmpty) 'Name: ${_submission!['legal_name']}',
+                  if ((_submission?['date_of_birth'] ?? '').toString().isNotEmpty) 'Date of birth: ${_submission!['date_of_birth']}',
+                  if ((_submission?['country'] ?? '').toString().isNotEmpty) 'ID country: ${_submission!['country']}',
+                  status == 'pending' ? 'Your ID verification is under process. Please wait for Owner review. You will be notified when a decision is made.' : status == 'approved' ? 'Your adult identity verification is approved.' : (_submission?['review_note'] ?? 'Please review the information and submit again.').toString(),
+                ].join('\\n')),
               ),
             ),
-          const Text('Adult host verification',
+          const Text('Before you begin: ZOONL LIVE Host Verification',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
-          const Text('Host registration is available only to people aged 18 or older. Your documents are uploaded to private storage and can be reviewed only by authorized ZOONL LIVE reviewers.',
+          const Text('Step 1: Enter your legal name, date of birth and the country that issued your ID. Step 2: Upload the front and back of your own valid ID. Step 3: Take a clear selfie with your face and the same ID visible. Step 4: Accept the privacy notice and submit. Your status will show Under Process until an authorized Owner reviewer decides. This process is only for adults aged 18 or older. Documents are stored privately and can be reviewed only by authorized ZOONL LIVE reviewers.',
               style: TextStyle(fontSize: 12, height: 1.4)),
           const SizedBox(height: 14),
           TextField(
@@ -273,7 +284,7 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
           DropdownButtonFormField<String>(
             value: _country,
             decoration: const InputDecoration(labelText: 'Country', border: OutlineInputBorder()),
-            items: const ['Germany','Pakistan','United Arab Emirates','Saudi Arabia','India','Other']
+            items: _countries
                 .map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
             onChanged: locked || _busy ? null : (value) => setState(() => _country = value ?? 'Germany'),
           ),
