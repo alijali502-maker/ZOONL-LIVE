@@ -38,6 +38,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Timer? _svipExpiryTimer;
   Timer? _vvipExpiryTimer;
   Timer? _dailyStarResetTimer;
+  RealtimeChannel? _dailyStarChannel;
   String profileFrameUrl = '';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
@@ -55,6 +56,25 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     super.initState();
     _load();
     _scheduleDailyStarReset();
+    if (uid.isNotEmpty) {
+      _dailyStarChannel = db
+          .channel('profile-daily-star-$uid')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'broadcaster_daily_stars',
+            filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'broadcaster_id', value: uid),
+            callback: (_) => unawaited(_refreshDailyStarData()),
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'broadcaster_daily_stars',
+            filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'broadcaster_id', value: uid),
+            callback: (_) => unawaited(_refreshDailyStarData()),
+          )
+          .subscribe();
+    }
   }
 
   void _scheduleDailyStarReset() {
@@ -260,6 +280,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     _svipExpiryTimer?.cancel();
     _vvipExpiryTimer?.cancel();
     _dailyStarResetTimer?.cancel();
+    final channel = _dailyStarChannel;
+    if (channel != null) unawaited(db.removeChannel(channel));
     super.dispose();
   }
 
