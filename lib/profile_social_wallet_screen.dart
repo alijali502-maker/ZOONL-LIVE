@@ -136,8 +136,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         final historyRows = await db.from('daily_star_gift_records')
             .select('gift_name,sender_name,coins_spent,total_coins_after,star_after,bonus_diamonds,day_utc,created_at')
             .eq('broadcaster_id', uid)
-            .order('created_at', ascending: false)
-            .limit(100);
+            .order('created_at', ascending: false);
         loadedDailyStarRecords = List<Map<String, dynamic>>.from(historyRows);
       } catch (_) {
         // Star history is optional presentation data and must not block Profile.
