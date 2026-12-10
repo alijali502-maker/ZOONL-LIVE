@@ -668,12 +668,12 @@ class _LiveScreenState extends State<LiveScreen> {
               children: [
                 Text(
                   star == 0 ? '0 STAR' : '${star.toString()} STAR • ${_starTierTitle(star).toUpperCase()}',
-                  style: TextStyle(color: star == 0 ? Colors.white70 : tierColor,
+                  style: const TextStyle(color: Color(0xFF38234F),
                     fontSize: 9, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(width: 8),
                 Text(_hostStarDailyCoins.toString(),
-                  style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
+                  style: const TextStyle(color: Color(0xFF38234F), fontSize: 8, fontWeight: FontWeight.w900)),
               ],
             ),
             const SizedBox(height: 2),
@@ -699,7 +699,7 @@ class _LiveScreenState extends State<LiveScreen> {
             ),
             const SizedBox(height: 2),
             Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w700)),
+              style: const TextStyle(color: Color(0xFF38234F), fontSize: 8, fontWeight: FontWeight.w800)),
             const SizedBox(height: 4),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
@@ -4116,9 +4116,9 @@ class _LiveScreenState extends State<LiveScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xA9080A12),
+                  color: const Color(0xD63F285A),
                   borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: Colors.white24),
+                  border: Border.all(color: const Color(0x99D9B6FF)),
                 ),
                 child: Row(children: [
                   Expanded(
