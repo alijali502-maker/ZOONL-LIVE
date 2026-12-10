@@ -24,7 +24,7 @@ begin
   end if;
 
   select pg_get_functiondef('public.owner_set_agency_deposit_status(uuid,text,text)'::regprocedure) into v_definition;
-  if position('ADULT_IDENTITY_VERIFICATION_REQUIRED' in v_definition)=0 then
+  if position('raise exception ''ADULT_IDENTITY_VERIFICATION_REQUIRED''' in v_definition)=0 then
     if position(v_owner_check in v_definition)=0 then
       raise exception 'Owner deposit function authorization pattern changed; migration stopped.';
     end if;
@@ -33,7 +33,7 @@ begin
   end if;
 
   select pg_get_functiondef('public.owner_review_agency_application(uuid,text,text)'::regprocedure) into v_definition;
-  if position('ADULT_IDENTITY_VERIFICATION_REQUIRED' in v_definition)=0 then
+  if position('raise exception ''ADULT_IDENTITY_VERIFICATION_REQUIRED''' in v_definition)=0 then
     if position(v_owner_check in v_definition)=0 then
       raise exception 'Owner review function authorization pattern changed; migration stopped.';
     end if;
@@ -42,7 +42,7 @@ begin
   end if;
 
   select pg_get_functiondef('public.owner_review_agency_application(uuid,text,text)'::regprocedure) into v_definition;
-  if position('APPLICANT_ADULT_IDENTITY_VERIFICATION_REQUIRED' in v_definition)=0 then
+  if position('raise exception ''APPLICANT_ADULT_IDENTITY_VERIFICATION_REQUIRED''' in v_definition)=0 then
     if position(v_application_anchor in v_definition)=0 then
       raise exception 'Owner application review function anchor changed; migration stopped.';
     end if;
