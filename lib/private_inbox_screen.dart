@@ -1,6 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:record/record.dart';
+import 'package:video_player/video_player.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'agency_host_portals_screen.dart';
 import 'host_verification_screen.dart';
@@ -325,6 +331,11 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   List<Map<String, dynamic>> _messages = [];
   bool _sending = false;
   bool _online = false;
+  bool _recording = false;
+  DateTime? _recordStarted;
+  final AudioRecorder _recorder = AudioRecorder();
+  final ImagePicker _picker = ImagePicker();
+  final Map<String, String> _mediaUrls = {};
   RealtimeChannel? _channel;
 
   @override
@@ -344,6 +355,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   void dispose() {
     _text.dispose();
     _scroll.dispose();
+    _recorder.dispose();
     if (_channel != null) _db.removeChannel(_channel!);
     super.dispose();
   }
@@ -363,7 +375,18 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         .or('and(sender_id.eq.$uid,receiver_id.eq.${widget.peerId}),and(sender_id.eq.${widget.peerId},receiver_id.eq.$uid)')
         .order('created_at');
       if (!mounted) return;
-      setState(() => _messages = (rows as List).map((e) => Map<String,dynamic>.from(e)).toList());
+      final loaded = (rows as List).map((e) => Map<String,dynamic>.from(e)).toList();
+      for (final m in loaded) {
+        final path = m['media_path']?.toString();
+        final id = m['id']?.toString();
+        if (path != null && path.isNotEmpty && id != null && !_mediaUrls.containsKey(id)) {
+          try {
+            _mediaUrls[id] = await _db.storage.from('private-chat-media').createSignedUrl(path, 3600);
+          } catch (_) {}
+        }
+      }
+      if (!mounted) return;
+      setState(() => _messages = loaded);
       final unread = _messages.where((m) => m['receiver_id'] == uid && m['is_read'] != true).map((m) => m['id']).toList();
       if (unread.isNotEmpty) {
         await _db.from('private_messages').update({'is_read': true,'read_at':DateTime.now().toUtc().toIso8601String()}).inFilter('id',unread).eq('receiver_id',uid);
@@ -389,6 +412,123 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  Future<void> _sendPickedMedia(bool video) async {
+    final file = video ? await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(minutes: 3))
+        : await _picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: 2000);
+    if (file == null) return;
+    await _uploadAndSend(file, video ? 'video' : 'image');
+  }
+
+  Future<void> _uploadAndSend(XFile file, String type, {int? durationMs}) async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null || _sending) return;
+    setState(() => _sending = true);
+    String? path;
+    try {
+      final ext = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : (type == 'video' ? 'mp4' : 'jpg');
+      final safeExt = RegExp(r'^[a-z0-9]{2,5}
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(children: [
+          CircleAvatar(backgroundImage: widget.peerAvatar != null ? NetworkImage(widget.peerAvatar!) : null,child: widget.peerAvatar == null ? const Icon(Icons.person) : null),
+          const SizedBox(width: 9),
+          Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(widget.peerName,style:const TextStyle(fontSize:15)),
+            Text('ID: ${widget.peerZoonlId} • ${_online ? 'Online' : 'Offline'}',style:const TextStyle(fontSize:10,color:Colors.white70)),
+          ])),
+        ]),
+        actions: [
+          IconButton(tooltip:'Audio call',onPressed:null,icon:const Icon(Icons.call)),
+          IconButton(tooltip:'Video call',onPressed:null,icon:const Icon(Icons.videocam)),
+        ],
+      ),
+      body: Column(children:[
+        Expanded(child: ListView.builder(controller:_scroll,padding:const EdgeInsets.all(12),itemCount:_messages.length,itemBuilder:(context,index){
+          final m=_messages[index]; final mine=m['sender_id']==uid;
+          return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
+            margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.symmetric(horizontal:13,vertical:9),
+            constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
+            decoration:BoxDecoration(color:mine?const Color(0xFF476B82):const Color(0xFF293B4A),borderRadius:BorderRadius.circular(17)),
+            child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
+              _mediaContent(m),
+              if(mine) Text(m['read_at']!=null?'Read':m['delivered_at']!=null?'Delivered':'Sent',style:const TextStyle(color:Colors.white60,fontSize:9)),
+            ]),
+          );
+        })),
+        SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(8,6,8,8),child:Row(children:[
+          IconButton(onPressed:_sending?null:_showAttachmentOptions,tooltip:'Attach photo or video',icon:const Icon(Icons.attach_file)),
+          Expanded(child:TextField(controller:_text,minLines:1,maxLines:4,textInputAction:TextInputAction.send,onSubmitted:(_)=>_send(),decoration:InputDecoration(hintText:'Message...',filled:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide.none)))),
+          IconButton(onPressed:_sending?null:_toggleVoiceNote,tooltip:_recording?'Stop and send voice note':'Record voice note',icon:Icon(_recording?Icons.stop_circle:Icons.mic_none,color:_recording?Colors.red:null)),
+          IconButton(onPressed:_sending?null:_send,icon:_sending?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send)),
+        ]))),
+      ]),
+    );
+  }
+}
+).hasMatch(ext) ? ext : (type == 'video' ? 'mp4' : 'jpg');
+      final mime = type == 'video' ? 'video/mp4' : type == 'audio' ? 'audio/mp4' : safeExt == 'png' ? 'image/png' : safeExt == 'webp' ? 'image/webp' : 'image/jpeg';
+      path = '$uid/${widget.peerId}/${DateTime.now().microsecondsSinceEpoch}.$safeExt';
+      await _db.storage.from('private-chat-media').uploadBinary(path, await file.readAsBytes(),
+        fileOptions: FileOptions(contentType: mime, upsert: false));
+      await _db.from('private_messages').insert({
+        'sender_id': uid, 'receiver_id': widget.peerId,
+        'message': type == 'audio' ? 'Voice note' : type == 'video' ? 'Video' : 'Photo',
+        'message_type': type, 'media_path': path, 'media_mime_type': mime,
+        if (durationMs != null) 'media_duration_ms': durationMs,
+      });
+      await _load(silent: true);
+    } catch (_) {
+      if (path != null) {
+        try { await _db.storage.from('private-chat-media').remove([path]); } catch (_) {}
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Upload failed. Check the file and recipient privacy settings.')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _toggleVoiceNote() async {
+    if (_recording) {
+      final path = await _recorder.stop();
+      final started = _recordStarted;
+      if (mounted) setState(() { _recording = false; _recordStarted = null; });
+      if (path != null) {
+        final duration = started == null ? null : DateTime.now().difference(started).inMilliseconds;
+        await _uploadAndSend(XFile(path, name: 'voice_note.m4a'), 'audio', durationMs: duration);
+      }
+      return;
+    }
+    try {
+      if (!await _recorder.hasPermission()) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Microphone permission is required for voice notes.')));
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/zoonl_voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
+      await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000, sampleRate: 44100), path: path);
+      if (mounted) setState(() { _recording = true; _recordStarted = DateTime.now(); });
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Voice recording could not start on this device.')));
+    }
+  }
+
+  Future<void> _showAttachmentOptions() async {
+    showModalBottomSheet<void>(context: context, builder: (ctx) => SafeArea(child: Wrap(children: [
+      ListTile(leading: const Icon(Icons.photo), title: const Text('Send photo'), onTap: () { Navigator.pop(ctx); _sendPickedMedia(false); }),
+      ListTile(leading: const Icon(Icons.video_library), title: const Text('Send video'), onTap: () { Navigator.pop(ctx); _sendPickedMedia(true); }),
+    ])));
+  }
+
+  Widget _mediaContent(Map<String, dynamic> message) {
+    final type = (message['message_type'] ?? 'text').toString();
+    final url = _mediaUrls[message['id']?.toString()];
+    if (url == null) return Text(type == 'audio' ? 'Voice note' : type == 'video' ? 'Video' : type == 'image' ? 'Photo' : (message['message'] ?? '').toString(), style: const TextStyle(color: Colors.white));
+    if (type == 'image') return ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 220, fit: BoxFit.cover));
+    if (type == 'video') return SizedBox(width: 230, child: _ChatVideo(url: url));
+    if (type == 'audio') return _ChatAudio(url: url);
+    return Text((message['message'] ?? '').toString(), style: const TextStyle(color: Colors.white));
   }
 
   @override
@@ -430,5 +570,55 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         ]))),
       ]),
     );
+  }
+}
+
+
+class _ChatAudio extends StatefulWidget {
+  final String url;
+  const _ChatAudio({required this.url});
+  @override
+  State<_ChatAudio> createState() => _ChatAudioState();
+}
+class _ChatAudioState extends State<_ChatAudio> {
+  late final AudioPlayer _player = AudioPlayer();
+  bool _playing = false;
+  @override
+  void initState() { super.initState(); _player.playerStateStream.listen((s) { if (mounted) setState(() => _playing = s.playing); }); }
+  @override
+  void dispose() { _player.dispose(); super.dispose(); }
+  Future<void> _toggle() async {
+    try {
+      if (_playing) { await _player.pause(); }
+      else { await _player.setUrl(widget.url); await _player.play(); }
+    } catch (_) {}
+  }
+  @override
+  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
+    IconButton(onPressed: _toggle, icon: Icon(_playing ? Icons.pause_circle : Icons.play_circle, color: Colors.white)),
+    const Text('Voice note', style: TextStyle(color: Colors.white)),
+  ]);
+}
+
+class _ChatVideo extends StatefulWidget {
+  final String url;
+  const _ChatVideo({required this.url});
+  @override
+  State<_ChatVideo> createState() => _ChatVideoState();
+}
+class _ChatVideoState extends State<_ChatVideo> {
+  late final VideoPlayerController _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  @override
+  void initState() { super.initState(); _controller.initialize().then((_) { if (mounted) setState(() {}); }); }
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    if (!_controller.value.isInitialized) return const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()));
+    return AspectRatio(aspectRatio: _controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
+      VideoPlayer(_controller),
+      IconButton(onPressed: () { setState(() { _controller.value.isPlaying ? _controller.pause() : _controller.play(); }); },
+        icon: Icon(_controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle, size: 44, color: Colors.white)),
+    ]));
   }
 }
