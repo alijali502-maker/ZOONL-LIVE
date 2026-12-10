@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'agency_host_portals_screen.dart';
+import 'host_verification_screen.dart';
 
 class InboxScreen extends StatefulWidget {
   final VoidCallback? onOpenLive;
@@ -194,9 +196,13 @@ class _InboxScreenState extends State<InboxScreen> {
     if (!mounted) return;
     final type = (n['notification_type'] ?? '').toString();
     if (type.contains('host')) {
-      _notice('Open Host Registration to view the latest review status.');
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const HostVerificationScreen(),
+      ));
     } else if (type.contains('agency')) {
-      _notice('Open Official Agency Portal to view the request and Owner reply.');
+      await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => const OfficialAgencyPortalScreen(),
+      ));
     } else {
       _notice((n['body'] ?? n['title'] ?? 'Notification').toString());
     }
