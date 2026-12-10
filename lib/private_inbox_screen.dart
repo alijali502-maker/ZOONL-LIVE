@@ -381,7 +381,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return;
     try {
-      final rows = await _db.from('private_messages').select('id,sender_id,receiver_id,message,message_type,created_at,is_read,delivered_at,read_at')
+      final rows = await _db.from('private_messages').select('id,sender_id,receiver_id,message,message_type,media_path,media_mime_type,media_duration_ms,created_at,is_read,delivered_at,read_at')
         .or('and(sender_id.eq.$uid,receiver_id.eq.${widget.peerId}),and(sender_id.eq.${widget.peerId},receiver_id.eq.$uid)')
         .order('created_at');
       if (!mounted) return;
@@ -476,6 +476,11 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
             if (!completer.isCompleted && status != 'ringing') completer.complete(status);
           })
         ..subscribe();
+      try {
+        final initial = await _db.from('private_call_requests').select('call_status').eq('id', callId).single();
+        final initialStatus = initial['call_status']?.toString() ?? '';
+        if (initialStatus != 'ringing' && !completer.isCompleted) completer.complete(initialStatus);
+      } catch (_) {}
       String status;
       try {
         status = await completer.future.timeout(const Duration(seconds: 45), onTimeout: () => 'missed');
