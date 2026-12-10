@@ -37,6 +37,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> vvipMembership = {};
   Timer? _svipExpiryTimer;
   Timer? _vvipExpiryTimer;
+  Timer? _dailyStarResetTimer;
   String profileFrameUrl = '';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
@@ -53,6 +54,43 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   void initState() {
     super.initState();
     _load();
+    _scheduleDailyStarReset();
+  }
+
+  void _scheduleDailyStarReset() {
+    _dailyStarResetTimer?.cancel();
+    final now = DateTime.now().toUtc();
+    final nextMidnight = DateTime.utc(now.year, now.month, now.day + 1);
+    _dailyStarResetTimer = Timer(nextMidnight.difference(now) + const Duration(seconds: 1), () async {
+      if (!mounted) return;
+      await _refreshDailyStarData();
+      _scheduleDailyStarReset();
+    });
+  }
+
+  Future<void> _refreshDailyStarData() async {
+    final userId = uid;
+    if (userId.isEmpty) return;
+    try {
+      final todayUtc = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+      final starRow = await db.from('broadcaster_daily_stars')
+          .select('total_coins,current_star,day_utc')
+          .eq('broadcaster_id', userId)
+          .eq('day_utc', todayUtc)
+          .maybeSingle();
+      final historyRows = await db.from('daily_star_gift_records')
+          .select('gift_name,sender_name,coins_spent,total_coins_after,star_after,bonus_diamonds,day_utc,created_at')
+          .eq('broadcaster_id', userId)
+          .order('created_at', ascending: false)
+          .limit(100);
+      if (!mounted) return;
+      setState(() {
+        dailyStar = Map<String, dynamic>.from(starRow ?? {});
+        dailyStarRecords = List<Map<String, dynamic>>.from(historyRows);
+      });
+    } catch (_) {
+      // Keep the current profile visible if the midnight refresh is unavailable.
+    }
   }
 
   Future<void> _load() async {
@@ -221,6 +259,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   void dispose() {
     _svipExpiryTimer?.cancel();
     _vvipExpiryTimer?.cancel();
+    _dailyStarResetTimer?.cancel();
     super.dispose();
   }
 
