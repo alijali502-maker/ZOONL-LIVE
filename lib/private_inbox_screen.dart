@@ -92,11 +92,6 @@ class _InboxScreenState extends State<InboxScreen> {
           .or('sender_id.eq.$uid,receiver_id.eq.$uid')
           .order('created_at', ascending: false)
           .limit(250);
-      final callRows = await _db.from('private_call_requests')
-          .select('id,caller_id,callee_id,call_status,call_type,created_at')
-          .or('and(caller_id.eq.$uid,callee_id.eq.${widget.peerId}),and(caller_id.eq.${widget.peerId},callee_id.eq.$uid)')
-          .order('created_at', ascending: false)
-          .limit(50);
       final notifications = await _db.from('user_notifications')
           .select('id,title,body,notification_type,related_id,is_read,created_at')
           .eq('user_id', uid)
@@ -345,7 +340,6 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
   final AudioRecorder _recorder = AudioRecorder();
   final ImagePicker _picker = ImagePicker();
   final Map<String, String> _mediaUrls = {};
-  final Set<String> _handledCallIds = {};
   RealtimeChannel? _channel;
 
   @override
@@ -422,6 +416,11 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
       final rows = await _db.from('private_messages').select('id,sender_id,receiver_id,message,message_type,media_path,media_mime_type,media_duration_ms,created_at,is_read,delivered_at,read_at')
         .or('and(sender_id.eq.$uid,receiver_id.eq.${widget.peerId}),and(sender_id.eq.${widget.peerId},receiver_id.eq.$uid)')
         .order('created_at');
+      final callRows = await _db.from('private_call_requests')
+          .select('id,caller_id,callee_id,call_status,call_type,created_at')
+          .or('and(caller_id.eq.$uid,callee_id.eq.${widget.peerId}),and(caller_id.eq.${widget.peerId},callee_id.eq.$uid)')
+          .order('created_at', ascending: false)
+          .limit(50);
       if (!mounted) return;
       final loaded = (rows as List).map((e) => Map<String,dynamic>.from(e)).toList();
       for (final rawCall in callRows as List) {
