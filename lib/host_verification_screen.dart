@@ -250,7 +250,7 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
                   if ((_submission?['date_of_birth'] ?? '').toString().isNotEmpty) 'Date of birth: ${_submission!['date_of_birth']}',
                   if ((_submission?['country'] ?? '').toString().isNotEmpty) 'ID country: ${_submission!['country']}',
                   status == 'pending' ? 'Your ID verification is under process. Please wait for Owner review. You will be notified when a decision is made.' : status == 'approved' ? 'Your adult identity verification is approved.' : (_submission?['review_note'] ?? 'Please review the information and submit again.').toString(),
-                ].join('\\n')),
+                ].join('\n')),
               ),
             ),
           const Text('Before you begin: ZOONL LIVE Host Verification',
