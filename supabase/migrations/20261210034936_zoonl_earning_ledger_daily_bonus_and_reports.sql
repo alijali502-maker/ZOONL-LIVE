@@ -47,7 +47,7 @@ CREATE OR REPLACE FUNCTION public.apply_zoonl_earning_ledger()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare
   s public.zoonl_earning_settings%rowtype;
   a_id uuid;
@@ -136,7 +136,7 @@ begin
   end if;
   return new;
 end;
-$function$
+$function$;
 
 drop trigger if exists trg_apply_zoonl_earning_ledger on public.zoonl_live_gift_transactions;
 create trigger trg_apply_zoonl_earning_ledger after insert on public.zoonl_live_gift_transactions
@@ -187,7 +187,7 @@ CREATE OR REPLACE FUNCTION public.owner_update_zoonl_earning_settings(p_settings
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare r public.zoonl_earning_settings%rowtype;
 begin
   if auth.uid() is null then raise exception 'LOGIN_REQUIRED'; end if;
@@ -217,14 +217,14 @@ begin
     'basic_salary_amount',r.basic_salary_amount,'basic_salary_currency',r.basic_salary_currency,'updated_at',r.updated_at
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_my_earning_dashboard(p_month_start date DEFAULT (date_trunc('month'::text, now()))::date)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare
   uid uuid:=auth.uid();
   m_start date:=date_trunc('month',coalesce(p_month_start,current_date)::timestamp)::date;
@@ -310,14 +310,14 @@ begin
     'basic_salary_currency',s.basic_salary_currency,'earnings',earning_rows,'daily_earnings',daily_rows,'daily_live',live_rows
   );
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_my_agency_earning_report(p_agency_id uuid, p_month_start date DEFAULT (date_trunc('month'::text, now()))::date)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare
   uid uuid:=auth.uid();
   m_start date:=date_trunc('month',coalesce(p_month_start,current_date)::timestamp)::date;
@@ -362,7 +362,7 @@ begin
     'commission_percent',ag.commission_percent,'month_start',m_start,'month_end',m_end,
     'totals',totals,'hosts',hosts);
 end;
-$function$
+$function$;
 
 
 revoke all on function public.apply_zoonl_earning_ledger() from public,anon,authenticated;
