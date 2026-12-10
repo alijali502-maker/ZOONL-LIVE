@@ -26,11 +26,13 @@ const _agencyCountryDialCodes = <String, String>{
 };
 
 String _agencyE164(String dialCode, String rawNumber) {
-  final digits = rawNumber.replaceAll(RegExp(r'[^0-9]'), '');
+  var digits = rawNumber.replaceAll(RegExp(r'[^0-9]'), '');
+  if (digits.startsWith('00')) digits = digits.substring(2);
   final codeDigits = dialCode.replaceAll(RegExp(r'[^0-9]'), '');
-  final national = digits.startsWith(codeDigits)
+  var national = digits.startsWith(codeDigits)
       ? digits.substring(codeDigits.length)
       : digits;
+  if (national.startsWith('0')) national = national.substring(1);
   return '$dialCode$national';
 }
 
