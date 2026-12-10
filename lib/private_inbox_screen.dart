@@ -596,6 +596,10 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
         if (mounted) ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('User unreachable.')),
         );
+      } else if (status == 'ended') {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Call ended before the connection was ready.')),
+        );
       }
     } on PostgrestException catch (e) {
       _stopRingtone();
@@ -965,13 +969,39 @@ class PrivateCallScreen extends StatefulWidget {
 class _PrivateCallScreenState extends State<PrivateCallScreen> {
   final SupabaseClient _db = Supabase.instance.client;
   Room? _room;
+  RealtimeChannel? _callChannel;
   bool _connecting = true;
+  bool _ending = false;
   String? _error;
   bool _muted = false;
   bool _cameraOn = true;
 
   @override
-  void initState() { super.initState(); _connect(); }
+  void initState() {
+    super.initState();
+    _callChannel = _db.channel('private-call-screen-${widget.callId}')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.update,
+        schema: 'public',
+        table: 'private_call_requests',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'id',
+          value: widget.callId,
+        ),
+        callback: (payload) {
+          final status = payload.newRecord['call_status']?.toString() ?? '';
+          if ((status == 'ended' || status == 'missed' || status == 'cancelled') &&
+              !_ending && !_connecting && _error == null && mounted) {
+            _ending = true;
+            unawaited(_room?.disconnect());
+            unawaited(Navigator.of(context).maybePop<void>().then<void>((_) {}));
+          }
+        },
+      )
+      ..subscribe();
+    _connect();
+  }
 
   Future<void> _connect() async {
     try {
@@ -1059,6 +1089,8 @@ class _PrivateCallScreenState extends State<PrivateCallScreen> {
   }
 
   Future<void> _end() async {
+    if (_ending) return;
+    _ending = true;
     try {
       await _db.rpc('zoonl_finish_private_call', params: {
         'p_call_id': widget.callId,
@@ -1073,6 +1105,7 @@ class _PrivateCallScreenState extends State<PrivateCallScreen> {
   void dispose() {
     _room?.removeListener(_changed);
     _room?.disconnect();
+    if (_callChannel != null) _db.removeChannel(_callChannel!);
     super.dispose();
   }
 
