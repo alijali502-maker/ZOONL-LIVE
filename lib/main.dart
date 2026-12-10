@@ -1944,7 +1944,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     String? storagePath;
     if (mounted) setState(() => _shortUploading = true);
     try {
-      // XFile.readAsBytes also handles Android content:// picker sources.
+      // XFile.readAsBytes also supports Android content:// picker sources.
       final bytes = await picked.readAsBytes();
       if (bytes.isEmpty) throw StateError('The selected video file is empty.');
       if (bytes.length > 100 * 1024 * 1024) {
@@ -1995,7 +1995,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         'likes_count': 0,
         'is_filter_baked': false,
       });
-
       shortCaptionCtrl.clear();
       final old = _shortPreviewController;
       if (mounted) {
@@ -2013,7 +2012,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           await Backend.client.storage.from('zoonl-shorts').remove([storagePath]);
         } catch (_) {}
       }
-      _showMessage('Short failed while $stage: $error');
+      _showMessage('Short upload failed while $stage: $error');
     } finally {
       if (mounted) setState(() => _shortUploading = false);
     }
