@@ -321,7 +321,7 @@ class _LiveScreenState extends State<LiveScreen> {
   int _hostStarCount = 0;
   List<Map<String, dynamic>> _viewerPreviewProfiles = <Map<String, dynamic>>[];
   bool _loadingViewerPreview = false;
-  static const List<int> _starThresholds = <int>[10000, 50000, 300000, 600000, 1000000];
+  static const List<int> _starThresholds = <int>[10000, 50000, 200000, 1000000, 2000000];
   static const List<Color> _starColors = <Color>[Color(0xFF42C7FF), Color(0xFF56E39B), Color(0xFFB68AFF), Color(0xFFFF6F75), Color(0xFFFFD66E)];
   String _hostDisplayName = '';
   String _hostZoonlId = '';
@@ -568,69 +568,201 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
+  String _starBadgeFile(int star) => switch (star.clamp(0, 5)) {
+    0 => 'star_0_silver.jpg',
+    1 => 'star_1_emerald.jpg',
+    2 => 'star_2_cyan.jpg',
+    3 => 'star_3_sapphire_v2.jpg',
+    4 => 'star_4_amber_v2.jpg',
+    _ => 'star_5_royal_violet_v2.jpg',
+  };
+
+  String _starPattiFile(int star) => switch (star.clamp(1, 5)) {
+    1 => 'patti_1_star.jpg',
+    2 => 'patti_2_star.jpg',
+    3 => 'patti_3_star_rising.jpg',
+    4 => 'patti_4_star_big.jpg',
+    _ => 'patti_5_star_super.jpg',
+  };
+
+  String _starAssetUrl(String fileName) =>
+      _supabase.storage.from('room-star').getPublicUrl(fileName);
+
   Future<void> _loadHostStarProgress(String userId) async {
     try {
-      final row = await _supabase.from('streamer_gifting_summary').select('daily_coins').eq('streamer_id', userId).maybeSingle();
-      final coins = (row?['daily_coins'] as num?)?.toInt() ?? 0;
-      var stars = 0;
-      for (final target in _starThresholds) { if (coins >= target) { stars++; } else { break; } }
+      final utcDay = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+      final row = await _supabase
+          .from('broadcaster_daily_stars')
+          .select('total_coins,current_star')
+          .eq('broadcaster_id', userId)
+          .eq('day_utc', utcDay)
+          .maybeSingle();
+      final coins = (row?['total_coins'] as num?)?.toInt() ?? 0;
+      final stars = ((row?['current_star'] as num?)?.toInt() ?? 0).clamp(0, 5);
       if (!mounted) return;
-      setState(() { _hostStarDailyCoins = coins; _hostStarCount = stars; });
-    } catch (_) { if (mounted) setState(() { _hostStarDailyCoins = 0; _hostStarCount = 0; }); }
+      setState(() {
+        _hostStarDailyCoins = coins;
+        _hostStarCount = stars;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _hostStarDailyCoins = 0;
+          _hostStarCount = 0;
+        });
+      }
+    }
   }
 
   Widget _hostStarStrip() {
-    final stars = _hostStarCount.clamp(0, 5);
-    final next = stars >= 5 ? _starThresholds.last : _starThresholds[stars];
-    final previous = stars == 0 ? 0 : _starThresholds[stars - 1];
-    final progress = stars >= 5
+    final star = _hostStarCount.clamp(0, 5);
+    final next = star >= 5 ? _starThresholds.last : _starThresholds[star];
+    final previous = star == 0 ? 0 : _starThresholds[star - 1];
+    final progress = star >= 5
         ? 1.0
         : ((_hostStarDailyCoins - previous) / (next - previous))
             .clamp(0.0, 1.0)
             .toDouble();
-    return SizedBox(
-      width: 92,
-      height: 7,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Stack(
-          fit: StackFit.expand,
+    final remaining = math.max(0, next - _hostStarDailyCoins);
+    final starLabel = star == 5 ? '5 STAR • SUPER STAR' : '$star STAR';
+    final hint = star == 5
+        ? '2M reached • Genie Entrance unlocked'
+        : '${remaining.toString()} coins to ${star + 1} Star';
+    return InkWell(
+      onTap: _showDailyStarHistory,
+      borderRadius: BorderRadius.circular(13),
+      child: Container(
+        margin: const EdgeInsets.only(top: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xBB090A15),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: const Color(0x77F4C96A)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const ColoredBox(color: Colors.white12),
-            Row(
-              children: List.generate(5, (index) {
-                final tierColor = _starColors[index];
-                final completed = index < stars;
-                final current = index == stars && stars < 5;
-                final fill = completed ? 1.0 : current ? progress : 0.0;
-                return Expanded(
-                  child: Container(
-                    margin: EdgeInsets.only(right: index == 4 ? 0 : 2),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          tierColor.withOpacity(completed || current ? .55 : .12),
-                          tierColor.withOpacity(completed || current ? 1 : .22),
-                          Colors.white.withOpacity(completed ? .85 : .08),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(5),
-                      boxShadow: completed || current
-                          ? [BoxShadow(color: tierColor.withOpacity(.65), blurRadius: 5)]
-                          : const [],
-                    ),
-                    foregroundDecoration: BoxDecoration(
-                      color: Colors.black.withOpacity((1 - fill) * .72),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                );
-              }),
+            Image.network(
+              _starAssetUrl(_starBadgeFile(star)),
+              width: 31,
+              height: 31,
+              fit: BoxFit.cover,
+              opacity: star == 0 ? const AlwaysStoppedAnimation(.58) : null,
+              errorBuilder: (_, __, ___) => Icon(
+                Icons.stars_rounded,
+                color: star == 0 ? Colors.white38 : const Color(0xFFFFD66E),
+                size: 28,
+              ),
             ),
+            const SizedBox(width: 7),
+            Flexible(
+              child: SizedBox(
+                width: 145,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(starLabel,
+                      style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 2),
+                    Text(hint,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 5),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 4,
+                        backgroundColor: Colors.white24,
+                        valueColor: const AlwaysStoppedAnimation(Color(0xFFFFD66E)),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            if (star > 0) ...[
+              const SizedBox(width: 7),
+              Image.network(
+                _starAssetUrl(_starPattiFile(star)),
+                width: 54,
+                height: 25,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD66E), size: 22),
+              ),
+            ],
+            const SizedBox(width: 3),
+            const Icon(Icons.history_rounded, color: Colors.white70, size: 16),
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _showDailyStarHistory() async {
+    final broadcasterId = _roomOwnerId ?? (_isHost ? _myId : null);
+    if (broadcasterId == null) {
+      _showMessage('Star history is not available for this room yet.');
+      return;
+    }
+    try {
+      final rows = await _supabase
+          .from('daily_star_gift_records')
+          .select('gift_name,sender_name,coins_spent,total_coins_after,star_after,bonus_diamonds,day_utc,created_at')
+          .eq('broadcaster_id', broadcasterId)
+          .order('created_at', ascending: false)
+          .limit(100);
+      final records = List<Map<String, dynamic>>.from(rows);
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF151020),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .78,
+            child: Column(
+              children: [
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('DAILY STAR • PATTI HISTORY',
+                    style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 15)),
+                ),
+                Expanded(
+                  child: records.isEmpty
+                      ? const Center(child: Text('No gifts recorded yet.', style: TextStyle(color: Colors.white70)))
+                      : ListView.builder(
+                          itemCount: records.length,
+                          itemBuilder: (_, index) {
+                            final record = records[index];
+                            final date = DateTime.tryParse(record['created_at']?.toString() ?? '')?.toLocal();
+                            final bonus = (record['bonus_diamonds'] as num?)?.toInt() ?? 0;
+                            return ListTile(
+                              leading: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD66E)),
+                              title: Text('${record['gift_name']} • ${record['coins_spent']} coins',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                              subtitle: Text(
+                                '${record['sender_name']} • ${date == null ? record['day_utc'] : date.toString().substring(0, 16)} • ${record['total_coins_after']} daily coins • ${record['star_after']} Star',
+                                style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                              trailing: Text(bonus > 0 ? '+${bonus} D' : 'Logged',
+                                style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
+                            );
+                          },
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      _showMessage('Star history could not load: ${_readable(error)}');
+    }
   }
 
   Future<void> _loadHostIdentity(String userId) async {
@@ -706,6 +838,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   SizedBox(width: 4),
                   Text('LIVE NOW', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
                 ]),
+                _hostStarStrip(),
               ],
             )),
           ]),
@@ -1766,6 +1899,34 @@ class _LiveScreenState extends State<LiveScreen> {
             value: roomId,
           ),
           callback: (payload) => unawaited(_showRemoteGift(payload.newRecord)),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'broadcaster_daily_stars',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'broadcaster_id',
+            value: _roomOwnerId ?? _myId ?? '',
+          ),
+          callback: (_) {
+            final hostId = _roomOwnerId ?? (_isHost ? _myId : null);
+            if (hostId != null) unawaited(_loadHostStarProgress(hostId));
+          },
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'broadcaster_daily_stars',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'broadcaster_id',
+            value: _roomOwnerId ?? _myId ?? '',
+          ),
+          callback: (_) {
+            final hostId = _roomOwnerId ?? (_isHost ? _myId : null);
+            if (hostId != null) unawaited(_loadHostStarProgress(hostId));
+          },
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.insert,
