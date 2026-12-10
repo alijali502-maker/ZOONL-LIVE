@@ -359,8 +359,15 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
                   OutlinedButton(onPressed:()=>_setDepositStatus(row,'verified'),child:const Text('VERIFY DEPOSIT')),
                 if (row['deposit_status'] != 'rejected' && row['deposit_receipt_path'] != null)
                   TextButton(onPressed:()=>_setDepositStatus(row,'rejected'),child:const Text('REJECT DEPOSIT')),
-                if (depositVerified && pendingDocs)
-                  FilledButton(onPressed:()=>_reviewApplication(row,'approved'),child:const Text('APPROVE AGENCY')),
+                if (pendingDocs) ...[
+                  FilledButton(
+                    onPressed: depositVerified ? () => _reviewApplication(row,'approved') : null,
+                    child: const Text('APPROVE AGENCY'),
+                  ),
+                  if (!depositVerified)
+                    const Text('Verify the agreed deposit receipt first. Approval becomes available immediately after verification.',
+                      style: TextStyle(color: _muted, fontSize: 11)),
+                ],
                 TextButton(onPressed:()=>_reviewApplication(row,'rejected'),child:const Text('REJECT APPLICATION')),
               ],
             ]),
