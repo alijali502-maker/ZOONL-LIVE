@@ -12,6 +12,7 @@ class OwnerAgencyReviewScreen extends StatefulWidget {
 class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
   static const Color _panel = Color(0xFF17232E);
   static const Color _gold = Color(0xFFD6B46A);
+  static const Color _sectionAccent = Color(0xFF4B2D78);
   static const Color _muted = Color(0xFFAAB5BE);
 
   bool _loading = true;
@@ -343,15 +344,15 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
                 child: Text(
                   'AGENCY APPLICATION REVIEWS',
                   style: TextStyle(
-                    color: _gold,
-                    fontWeight: FontWeight.w800,
+                    color: _sectionAccent,
+                    fontWeight: FontWeight.w900,
                     letterSpacing: .7,
                   ),
                 ),
               ),
               IconButton(
                 onPressed: _loading ? null : _load,
-                icon: const Icon(Icons.refresh, color: _gold),
+                icon: const Icon(Icons.refresh, color: _sectionAccent),
               ),
             ],
           ),
