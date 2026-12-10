@@ -872,6 +872,20 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               icon: const Icon(Icons.edit, color: _gold),
                               onPressed: () => _editGiftPrice(row),
                             )
+                          : selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())
+                              ? PopupMenuButton<String>(
+                                  onSelected: (decision) => _reviewWithdrawal(row, decision),
+                                  itemBuilder: (_) => [
+                                    if (row['request_status'] == 'pending')
+                                      const PopupMenuItem(value: 'under_review', child: Text('Move to Under Review')),
+                                    if (row['request_status'] == 'pending' || row['request_status'] == 'under_review')
+                                      const PopupMenuItem(value: 'approved', child: Text('Approve')),
+                                    if (row['request_status'] == 'pending' || row['request_status'] == 'under_review' || row['request_status'] == 'approved')
+                                      const PopupMenuItem(value: 'rejected', child: Text('Reject and Refund')),
+                                    if (row['request_status'] == 'approved')
+                                      const PopupMenuItem(value: 'paid', child: Text('Mark Paid with Reference')),
+                                  ],
+                                )
                           : selected == 13 || (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
                                   (selected == 16 && (row['application_status'] ?? '') == 'pending')
                               ? PopupMenuButton<String>(
@@ -898,6 +912,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               : const Icon(Icons.chevron_right, color: _gold),
                       onTap: selected == 6 || selected == 13 ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
+                              (selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())) ||
                               (selected == 16 && (row['application_status'] ?? '') == 'pending')
                           ? null
                           : () => showDialog<void>(
