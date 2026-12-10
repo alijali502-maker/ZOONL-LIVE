@@ -25,125 +25,111 @@ import '../widgets/zoonl_user_level_sticker.dart';
 
 
 class _AudioRoomThemeBackdrop extends StatefulWidget {
-  const _AudioRoomThemeBackdrop({required this.themeCode, required this.child});
+  const _AudioRoomThemeBackdrop({
+    required this.themeCode,
+    required this.backgroundUrl,
+    required this.mediaType,
+    required this.child,
+  });
+
   final String themeCode;
+  final String backgroundUrl;
+  final String mediaType;
   final Widget child;
 
   @override
   State<_AudioRoomThemeBackdrop> createState() => _AudioRoomThemeBackdropState();
 }
 
-class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 16),
-  )..repeat();
+class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop> {
+  VideoPlayerController? _videoController;
 
-  static const Map<String, List<Color>> _palettes = {
-    'aurora': [Color(0xFF103C55), Color(0xFF30245C), Color(0xFF071725)],
-    'rose_garden': [Color(0xFF762D58), Color(0xFF341C48), Color(0xFF130F2A)],
-    'moonlight': [Color(0xFF18365E), Color(0xFF17213F), Color(0xFF080F24)],
-    'golden_palace': [Color(0xFF77501E), Color(0xFF3B2549), Color(0xFF160F29)],
-    'waterfall': [Color(0xFF126A78), Color(0xFF174A68), Color(0xFF081C35)],
-    'ocean_dream': [Color(0xFF075B83), Color(0xFF142F69), Color(0xFF07182F)],
-    'sakura': [Color(0xFF8A426D), Color(0xFF57315F), Color(0xFF21162F)],
-    'starfall': [Color(0xFF253A73), Color(0xFF30245D), Color(0xFF090F2C)],
-    'rainy_window': [Color(0xFF31536D), Color(0xFF26334F), Color(0xFF0C1428)],
-    'butterfly': [Color(0xFF315B6D), Color(0xFF62406C), Color(0xFF16182F)],
-    'crystal_cave': [Color(0xFF3D5E8B), Color(0xFF563B7C), Color(0xFF101A38)],
-    'neon_city': [Color(0xFF3C1B68), Color(0xFF142C61), Color(0xFF090E27)],
-    'cloud_dream': [Color(0xFF6582A5), Color(0xFF725A8B), Color(0xFF29234C)],
-    'ember_glow': [Color(0xFF87401F), Color(0xFF4C243E), Color(0xFF170F27)],
-    'love_lights': [Color(0xFF87365F), Color(0xFF49275F), Color(0xFF180F2D)],
-  };
+  bool get _isVideo {
+    final path = widget.backgroundUrl.toLowerCase().split('?').first;
+    return widget.mediaType.toLowerCase() == 'video' ||
+        path.endsWith('.mp4') || path.endsWith('.webm');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _prepareVideo();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AudioRoomThemeBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.backgroundUrl != widget.backgroundUrl ||
+        oldWidget.mediaType != widget.mediaType) {
+      _prepareVideo();
+    }
+  }
+
+  Future<void> _prepareVideo() async {
+    final previous = _videoController;
+    _videoController = null;
+    await previous?.dispose();
+    if (!_isVideo || !widget.backgroundUrl.startsWith('http')) {
+      if (mounted) setState(() {});
+      return;
+    }
+    final next = VideoPlayerController.networkUrl(Uri.parse(widget.backgroundUrl));
+    try {
+      await next.initialize();
+      await next.setLooping(true);
+      await next.setVolume(0);
+      await next.play();
+      if (!mounted) {
+        await next.dispose();
+        return;
+      }
+      setState(() => _videoController = next);
+    } catch (_) {
+      await next.dispose();
+      if (mounted) setState(() {});
+    }
+  }
 
   @override
   void dispose() {
-    _motion.dispose();
+    _videoController?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = _palettes[widget.themeCode] ?? _palettes['aurora']!;
-    return AnimatedBuilder(
-      animation: _motion,
-      builder: (context, _) => Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: colors,
-              ),
-            ),
-          ),
-          CustomPaint(
-            painter: _AudioThemePainter(
-              themeCode: widget.themeCode,
-              phase: _motion.value,
-            ),
-          ),
-          widget.child,
-        ],
-      ),
+    final video = _videoController;
+    final url = widget.backgroundUrl.trim();
+    Widget background;
+    if (_isVideo && video != null && video.value.isInitialized) {
+      background = SizedBox.expand(child: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: video.value.size.width,
+          height: video.value.size.height,
+          child: VideoPlayer(video),
+        ),
+      ));
+    } else if (!_isVideo && url.startsWith('http')) {
+      background = Image.network(
+        url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF101522)),
+      );
+    } else {
+      background = const ColoredBox(color: Color(0xFF101522));
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        background,
+        const ColoredBox(color: Color(0x44000000)),
+        widget.child,
+      ],
     );
   }
-}
-
-class _AudioThemePainter extends CustomPainter {
-  const _AudioThemePainter({required this.themeCode, required this.phase});
-  final String themeCode;
-  final double phase;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..style = PaintingStyle.fill;
-    final isWater = themeCode == 'waterfall' || themeCode == 'ocean_dream' ||
-        themeCode == 'rainy_window';
-    final isWarm = themeCode == 'rose_garden' || themeCode == 'sakura' ||
-        themeCode == 'love_lights' || themeCode == 'ember_glow';
-    final particleColor = isWater
-        ? const Color(0x8878E9F2)
-        : isWarm ? const Color(0x99FFC1D9) : const Color(0x99FFE8A6);
-
-    for (var i = 0; i < 34; i++) {
-      final seed = i * 37.0;
-      final x = ((seed * 13.7) % 100) / 100 * size.width;
-      final travel = (phase + (i * 0.071)) % 1.0;
-      final y = isWater
-          ? ((travel * (size.height + 30)) - 15)
-          : (size.height * (1 - travel));
-      final drift = math.sin((phase * math.pi * 2) + i) * 13;
-      final radius = 1.5 + (i % 4) * 1.1;
-      paint.color = particleColor.withOpacity(0.25 + (i % 5) * 0.11);
-      canvas.drawCircle(Offset(x + drift, y), radius, paint);
-    }
-
-    if (isWater) {
-      final wavePaint = Paint()
-        ..color = const Color(0x447FE8F4)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2;
-      for (var row = 0; row < 5; row++) {
-        final path = Path();
-        final baseY = size.height * (0.58 + row * 0.075);
-        path.moveTo(0, baseY);
-        for (var x = 0.0; x <= size.width; x += 12) {
-          final y = baseY + math.sin((x / 42) + phase * math.pi * 2 + row) * 7;
-          path.lineTo(x, y);
-        }
-        canvas.drawPath(path, wavePaint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _AudioThemePainter oldDelegate) =>
-      oldDelegate.phase != phase || oldDelegate.themeCode != themeCode;
 }
 
 class _LiveGiftMedia extends StatefulWidget {
@@ -397,6 +383,21 @@ class _LiveScreenState extends State<LiveScreen> {
           .select('theme_code,theme_name,description,coin_price,sort_order,background_url,preview_url,media_type,storage_path')
           .eq('is_active', true)
           .order('sort_order');
+      final catalog = (rows as List).map((row) {
+        final item = Map<String, dynamic>.from(row as Map);
+        final path = (item['storage_path'] ?? '').toString().trim();
+        var background = (item['background_url'] ?? '').toString().trim();
+        if (background.isEmpty && path.isNotEmpty) {
+          background = _supabase.storage
+              .from('zoonl-live-cosmetics')
+              .getPublicUrl(path);
+        }
+        item['background_url'] = background;
+        final preview = (item['preview_url'] ?? '').toString().trim();
+        item['preview_url'] = preview.isNotEmpty ? preview : background;
+        item['media_type'] = (item['media_type'] ?? 'image').toString();
+        return item;
+      }).toList();
       final userId = _myId;
       final owned = userId == null
           ? <dynamic>[]
@@ -404,13 +405,15 @@ class _LiveScreenState extends State<LiveScreen> {
               .select('theme_code').eq('user_id', userId);
       if (!mounted) return;
       setState(() {
-        _audioThemeCatalog = List<Map<String, dynamic>>.from(rows);
+        _audioThemeCatalog = catalog;
         for (final row in owned as List) {
           _audioThemeUnlocked.add(row['theme_code'].toString());
         }
       });
-    } catch (error) {      if (mounted) _showMessage('Audio themes could not load: ${_readable(error)}');
-    }  }
+    } catch (error) {
+      if (mounted) _showMessage('Audio themes could not load: ${_readable(error)}');
+    }
+  }
 
   Future<void> _chooseAudioTheme(String code) async {
     Map<String, dynamic>? theme;
@@ -523,17 +526,25 @@ class _LiveScreenState extends State<LiveScreen> {
                     final price = (item['coin_price'] as num?)?.toInt() ?? 0;
                     final owned = price == 0 || _audioThemeUnlocked.contains(code);
                     return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: const Color(0xFF49305E),
-                        child: Icon(
-                          code == 'waterfall' || code == 'ocean_dream'
-                              ? Icons.water
-                              : code == 'rose_garden' || code == 'sakura'
-                                  ? Icons.local_florist
-                                  : code == 'starfall' || code == 'moonlight'
-                                      ? Icons.nights_stay
-                                      : Icons.auto_awesome,
-                          color: const Color(0xFFE6C47A),
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 54,
+                          height: 54,
+                          child: (item['preview_url'] ?? '').toString().startsWith('http')
+                              ? Image.network(
+                                  item['preview_url'].toString(),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const ColoredBox(
+                                    color: Color(0xFF172033),
+                                    child: Icon(Icons.image_not_supported_outlined,
+                                      color: Colors.white54),
+                                  ),
+                                )
+                              : const ColoredBox(
+                                  color: Color(0xFF172033),
+                                  child: Icon(Icons.image_outlined, color: Colors.white54),
+                                ),
                         ),
                       ),
                       title: Text(item['theme_name'].toString(),
@@ -4102,11 +4113,19 @@ class _LiveScreenState extends State<LiveScreen> {
   Widget _buildLiveRoom() {
     final liveParticipants = _lk?.remoteParticipants.values.where((p) => _isHost || p.identity != _roomOwnerId).toList() ?? [];
     final viewers = liveParticipants.length;
+    final activeAudioTheme = _audioThemeCatalog.firstWhere(
+      (item) => item['theme_code']?.toString() == _audioThemeCode,
+      orElse: () => <String, dynamic>{},
+    );
     return Column(children: [
       Expanded(child: Stack(fit: StackFit.expand, children: [
         Positioned.fill(child: ColoredBox(color: const Color(0xFF080A12),
           child: _selectedRoomType == 'audio'
-            ? _AudioRoomThemeBackdrop(themeCode: _audioThemeCode, child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ? _AudioRoomThemeBackdrop(
+                themeCode: _audioThemeCode,
+                backgroundUrl: (activeAudioTheme['background_url'] ?? '').toString(),
+                mediaType: (activeAudioTheme['media_type'] ?? 'image').toString(),
+                child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.headphones, size: 92, color: Colors.white), SizedBox(height: 10),
                 Text('AUDIO LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20))])))
             : SizedBox.expand(child: _videoLayer()))),
