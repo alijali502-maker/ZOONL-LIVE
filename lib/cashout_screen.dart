@@ -236,13 +236,14 @@ class _CashOutScreenState extends State<CashOutScreen> {
     child: Text(title, style: const TextStyle(color: Color(0xFFBFA8F2), fontWeight: FontWeight.w900, letterSpacing: .7)),
   );
 
-  Widget _field(TextEditingController controller, String label, {bool secret = false, TextInputType? keyboard}) =>
+  Widget _field(TextEditingController controller, String label, {bool secret = false, TextInputType? keyboard, ValueChanged<String>? onChanged}) =>
       Padding(
         padding: const EdgeInsets.only(bottom: 10),
         child: TextField(
           controller: controller,
           obscureText: secret,
           keyboardType: keyboard,
+          onChanged: onChanged,
           decoration: InputDecoration(
             labelText: label,
             filled: true,
@@ -276,6 +277,12 @@ class _CashOutScreenState extends State<CashOutScreen> {
     final diamonds = (_dashboard['diamonds_balance'] as num?)?.toInt() ?? 0;
     final minDiamonds = (_dashboard['minimum_cashout_diamonds'] as num?)?.toInt() ?? 0;
     final minUsd = (_dashboard['cashout_minimum_usd'] as num?) ?? 50;
+    final diamondsPerUsd = (_dashboard['diamonds_per_usd'] as num?)?.toDouble() ?? 100;
+    final selectedRate = _rates.where((r) => r['currency_code'] == _convertCurrency).toList();
+    final usdPerUnit = selectedRate.isEmpty ? 1.0 : (selectedRate.first['usd_per_unit'] as num?)?.toDouble() ?? 1.0;
+    final previewDiamonds = int.tryParse(_diamonds.text.trim()) ?? 0;
+    final previewUsd = previewDiamonds / diamondsPerUsd;
+    final previewCurrency = usdPerUnit <= 0 ? 0.0 : previewUsd / usdPerUnit;
     final agency = _dashboard['agency'] is Map ? Map<String, dynamic>.from(_dashboard['agency'] as Map) : null;
     return Scaffold(
       appBar: AppBar(
@@ -331,8 +338,25 @@ class _CashOutScreenState extends State<CashOutScreen> {
                     _section('CONVERT DIAMONDS TO CURRENCY WALLET'),
                     const Text('The conversion moves Diamonds into your selected currency wallet. It does not send money to a bank or payment provider.', style: TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
-                    _field(_diamonds, 'Diamonds to convert', keyboard: TextInputType.number),
+                    _field(
+                      _diamonds,
+                      'Diamonds to convert',
+                      keyboard: TextInputType.number,
+                      onChanged: (_) => setState(() {}),
+                    ),
                     _currencySelector(value: _convertCurrency, options: _rates, onChanged: (v) => setState(() => _convertCurrency = v ?? _convertCurrency), label: 'Receive currency'),
+                    Card(
+                      color: Colors.white.withOpacity(.92),
+                      child: ListTile(
+                        leading: const Icon(Icons.currency_exchange, color: Color(0xFF8B5CF6)),
+                        title: const Text('Conversion Preview'),
+                        subtitle: Text('${previewUsd.toStringAsFixed(2)} USD equivalent'),
+                        trailing: Text(
+                          '${previewCurrency.toStringAsFixed(2)} $_convertCurrency',
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF8B5CF6)),
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     _field(_password, 'Cash Out password', secret: true),
                     FilledButton.icon(
