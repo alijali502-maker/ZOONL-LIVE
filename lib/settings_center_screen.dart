@@ -295,8 +295,8 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
                     child: Center(
                     child: Image.network(
                       'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
-                      width: 164,
-                      height: 58,
+                      width: 190,
+                      height: 64,
                       fit: BoxFit.contain,
                       filterQuality: FilterQuality.high,
                       errorBuilder: (_, __, ___) => const Icon(Icons.logout, color: Colors.white),
