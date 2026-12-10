@@ -69,7 +69,7 @@ class _OfficialAgencyPortalScreenState
           : <Map<String, dynamic>>[];
       final appsRaw = await Backend.client
           .from('agency_applications')
-          .select('id,proposed_name,application_status,deposit_status,deposit_amount,review_note,created_at')
+          .select('*')
           .eq('applicant_id', Backend.currentUserId!)
           .order('created_at', ascending: false)
           .limit(10);
@@ -107,127 +107,161 @@ class _OfficialAgencyPortalScreenState
 
   Future<void> _startApplication() async {
     final name = TextEditingController();
-    String country = 'United Arab Emirates';
     final phone = TextEditingController();
     final whatsapp = TextEditingController();
-    final reference = TextEditingController();
-    XFile? receipt;
+    final message = TextEditingController();
+    String country = 'United Arab Emirates';
     String type = 'streamer';
-
     final form = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: const Text('Apply for an Official Agency'),
+          title: const Text('Request an Official Agency'),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const _AgencySeal(size: 66),
-                  const SizedBox(height: 8),
-                  TextField(controller: name, decoration: const InputDecoration(labelText: 'Proposed official agency name')),
-                  DropdownButtonFormField<String>(
-                    value: country,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Agency country'),
-                    items: const [
-                      'Afghanistan','Australia','Bahrain','Bangladesh','Canada','China','Egypt','France','Germany','India','Indonesia','Iraq','Italy','Japan','Jordan','Kenya','Kuwait','Malaysia','Nepal','Netherlands','New Zealand','Nigeria','Oman','Pakistan','Philippines','Qatar','Saudi Arabia','Singapore','South Africa','Sri Lanka','Switzerland','Thailand','Turkey','United Arab Emirates','United Kingdom','United States'
-                    ].map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
-                    onChanged: (value) => setDialogState(() => country = value ?? 'United Arab Emirates'),
-                  ),
-                  DropdownButtonFormField<String>(
-                    value: type,
-                    decoration: const InputDecoration(labelText: 'Agency category'),
-                    items: const [
-                      DropdownMenuItem(value: 'streamer', child: Text('Streamer Agency')),
-                      DropdownMenuItem(value: 'topup', child: Text('Top-up Agency')),
-                      DropdownMenuItem(value: 'both', child: Text('Streamer + Top-up Agency')),
-                    ],
-                    onChanged: (v) => setDialogState(() => type = v ?? 'streamer'),
-                  ),
-                  TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact phone')),
-                  TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp')),
-                  TextField(controller: reference, decoration: const InputDecoration(labelText: 'USD 300 deposit reference')),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed: () async {
-                      final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-                      if (picked != null) setDialogState(() => receipt = picked);
-                    },
-                    icon: const Icon(Icons.receipt_long),
-                    label: Text(receipt == null ? 'Attach deposit receipt' : 'Receipt selected'),
-                  ),
-                  const Text('The existing Owner policy requires a USD 300 deposit receipt. The agency is not official until the receipt is verified and the Owner approves the application.',
-                      style: TextStyle(fontSize: 11, color: _agencyMuted)),
-                ],
-              ),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const _AgencySeal(size: 66),
+                const Text('Step 1 of 2 • Send your request first. Do not pay or upload documents yet. The Owner will reply here with the next step and any approved discount.'),
+                TextField(controller: name, decoration: const InputDecoration(labelText: 'Proposed agency name')),
+                DropdownButtonFormField<String>(
+                  value: country, isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Agency country'),
+                  items: const ['Afghanistan','Australia','Bahrain','Bangladesh','Canada','China','Egypt','France','Germany','India','Indonesia','Iraq','Italy','Japan','Jordan','Kenya','Kuwait','Malaysia','Nepal','Netherlands','New Zealand','Nigeria','Oman','Pakistan','Philippines','Qatar','Saudi Arabia','Singapore','South Africa','Sri Lanka','Switzerland','Thailand','Turkey','United Arab Emirates','United Kingdom','United States']
+                    .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+                  onChanged: (v) => setDialogState(() => country = v ?? country),
+                ),
+                DropdownButtonFormField<String>(
+                  value: type, decoration: const InputDecoration(labelText: 'Agency category'),
+                  items: const [
+                    DropdownMenuItem(value: 'streamer', child: Text('Streamer Agency')),
+                    DropdownMenuItem(value: 'topup', child: Text('Top-up Agency')),
+                    DropdownMenuItem(value: 'both', child: Text('Streamer + Top-up Agency')),
+                  ],
+                  onChanged: (v) => setDialogState(() => type = v ?? 'streamer'),
+                ),
+                TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number with country code')),
+                TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp number')),
+                TextField(controller: message, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'Message to Owner • request, question or discount request')),
+              ]),
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
-                if (name.text.trim().isEmpty || country.isEmpty ||
-                    phone.text.trim().isEmpty || whatsapp.text.trim().isEmpty ||
-                    reference.text.trim().isEmpty || receipt == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Complete all agency details and attach the receipt.')),
-                  );
-                  return;
-                }
-                Navigator.pop(dialogContext, true);
-              },
-              child: const Text('Submit application'),
-            ),
+            FilledButton(onPressed: () {
+              if (name.text.trim().isEmpty || phone.text.trim().isEmpty || whatsapp.text.trim().isEmpty || message.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complete the agency name, contact numbers and message.')));
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            }, child: const Text('Send request')),
           ],
         ),
       ),
     );
-
     try {
-      if (form != true || receipt == null) return;
-      final uid = Backend.currentUserId;
-      if (uid == null) throw StateError('Sign in is required.');
+      if (form != true) return;
       setState(() => _submitting = true);
-      final ext = receipt!.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
-      final path = '$uid/agency_deposit_${DateTime.now().microsecondsSinceEpoch}.$ext';
-      await Backend.client.storage.from('agency-documents-private').uploadBinary(
-        path,
-        await receipt!.readAsBytes(),
-        fileOptions: FileOptions(
-          contentType: ext == 'png' ? 'image/png' : 'image/jpeg',
-          upsert: false,
-        ),
-      );
-      await Backend.client.rpc('submit_agency_application', params: {
+      await Backend.client.rpc('submit_agency_inquiry', params: {
         'p_proposed_name': name.text.trim(),
         'p_agency_type': type,
-        'p_contact_details': {
-          'country': country,
-          'phone': phone.text.trim(),
-          'whatsapp': whatsapp.text.trim(),
-        },
-        'p_deposit_reference': reference.text.trim(),
-        'p_deposit_receipt_path': path,
+        'p_contact_details': {'country': country, 'phone': phone.text.trim(), 'whatsapp': whatsapp.text.trim()},
+        'p_message': message.text.trim(),
       });
-      _message('Agency application submitted. Owner review is required.');
+      _message('Agency request sent to Owner. Track the reply in this portal.');
       await _load();
     } on PostgrestException catch (e) {
-      _message(e.message.contains('ADULT_VERIFICATION_REQUIRED')
-          ? 'Approved adult ID verification is required before agency registration.'
-          : 'Application failed: ${e.message}');
+      _message(e.message.contains('APPROVED_ADULT_KYC_REQUIRED')
+        ? 'Approved adult identity verification is required before an agency request can be accepted.'
+        : 'Agency request failed: ${e.message}');
     } catch (e) {
-      _message('Application failed: $e');
+      _message('Agency request failed: $e');
     } finally {
-      name.dispose();
-      phone.dispose();
-      whatsapp.dispose();
-      reference.dispose();
+      name.dispose(); phone.dispose(); whatsapp.dispose(); message.dispose();
       if (mounted) setState(() => _submitting = false);
     }
   }
+
+  Future<void> _uploadAgencyDocuments(Map<String, dynamic> application) async {
+    final holder = TextEditingController();
+    final bank = TextEditingController();
+    final iban = TextEditingController();
+    final reference = TextEditingController();
+    final country = (application['contact_details'] is Map
+      ? (application['contact_details']['country'] ?? '').toString() : '').toString();
+    XFile? front; XFile? back; XFile? bankProof; XFile? receipt;
+    final form = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
+        title: const Text('Step 2 • Secure Agency Documents'),
+        content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Owner has requested documents. Upload both sides of your ID, bank proof and the agreed USD ${application['negotiated_deposit_amount'] ?? 300} deposit receipt. Bank country must match $country. Use an account you own.'),
+          TextField(controller: holder, decoration: const InputDecoration(labelText: 'Bank account holder name')),
+          TextField(controller: bank, decoration: const InputDecoration(labelText: 'Bank name')),
+          TextField(controller: iban, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'IBAN / account number')),
+          _pickAgencyFile('ID card front', front, (v) => setDialogState(() => front = v)),
+          _pickAgencyFile('ID card back', back, (v) => setDialogState(() => back = v)),
+          _pickAgencyFile('Bank proof / account confirmation', bankProof, (v) => setDialogState(() => bankProof = v)),
+          _pickAgencyFile('Agreed deposit receipt', receipt, (v) => setDialogState(() => receipt = v)),
+          const Text('Your bank account name and IBAN are used for agency settlements. ZOONL LIVE will not ask you to upload another person’s bank account. Files are stored in private storage and visible only to authorized reviewers.'),
+        ]))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () {
+            if (holder.text.trim().isEmpty || bank.text.trim().isEmpty || iban.text.trim().isEmpty || front == null || back == null || bankProof == null || receipt == null) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('All ID, bank and deposit documents are required.')));
+              return;
+            }
+            Navigator.pop(dialogContext, true);
+          }, child: const Text('Submit documents')),
+        ],
+      )),
+    );
+    try {
+      if (form != true) return;
+      setState(() => _submitting = true);
+      final uid = Backend.currentUserId!;
+      Future<String> upload(XFile file, String label) async {
+        final ext = file.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
+        final path = '$uid/agency_${application['id']}_${label}_${DateTime.now().microsecondsSinceEpoch}.$ext';
+        await Backend.client.storage.from('agency-documents-private').uploadBinary(path, await file.readAsBytes(),
+          fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: false));
+        return path;
+      }
+      final frontPath = await upload(front!, 'id_front');
+      final backPath = await upload(back!, 'id_back');
+      final bankPath = await upload(bankProof!, 'bank_proof');
+      final receiptPath = await upload(receipt!, 'deposit_receipt');
+      final currency = country == 'United Arab Emirates' ? 'AED' : country == 'Pakistan' ? 'PKR' : country == 'Saudi Arabia' ? 'SAR' : country == 'United States' ? 'USD' : country == 'United Kingdom' ? 'GBP' : country == 'India' ? 'INR' : country == 'Qatar' ? 'QAR' : country == 'Kuwait' ? 'KWD' : country == 'Bahrain' ? 'BHD' : country == 'Oman' ? 'OMR' : country == 'Canada' ? 'CAD' : country == 'Australia' ? 'AUD' : 'USD';
+      await Backend.client.rpc('submit_agency_documents', params: {
+        'p_application_id': application['id'],
+        'p_id_front_path': frontPath, 'p_id_back_path': backPath,
+        'p_bank_account_holder': holder.text.trim(), 'p_bank_name': bank.text.trim(),
+        'p_bank_iban': iban.text.trim(), 'p_bank_country': country, 'p_bank_currency': currency,
+        'p_bank_proof_path': bankPath, 'p_deposit_reference': reference.text.trim().isEmpty ? 'Receipt uploaded' : reference.text.trim(),
+        'p_deposit_receipt_path': receiptPath,
+      });
+      _message('Agency documents submitted. Owner verification is pending.');
+      await _load();
+    } catch (e) {
+      _message('Document submission failed: $e');
+    } finally {
+      holder.dispose(); bank.dispose(); iban.dispose(); reference.dispose();
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Widget _pickAgencyFile(String label, XFile? file, ValueChanged<XFile?> onPicked) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: OutlinedButton.icon(
+      onPressed: () async {
+        final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+        if (picked != null) onPicked(picked);
+      },
+      icon: const Icon(Icons.upload_file),
+      label: Text(file == null ? 'Upload $label' : '$label selected'),
+    ),
+  );
 
   void _message(String value) {
     if (!mounted) return;
@@ -330,7 +364,10 @@ class _OfficialAgencyPortalScreenState
                         child: ListTile(
                           leading: const Icon(Icons.business_outlined),
                           title: Text((app['proposed_name'] ?? 'Agency application').toString()),
-                          subtitle: Text('Application: ${app['application_status']} • Deposit: ${app['deposit_status']} • Amount: ${app['deposit_amount']} USD'),
+                          subtitle: Text('Status: ${app['application_status']} • Agreed deposit: ${app['negotiated_deposit_amount'] ?? 300} USD • ${app['review_note'] ?? 'Waiting for Owner reply'}'),
+                          trailing: app['application_status'] == 'upload_requested'
+                            ? TextButton(onPressed: _submitting ? null : () => _uploadAgencyDocuments(app), child: const Text('UPLOAD DOCS'))
+                            : null,
                         ),
                       ),
                   ],
