@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -326,7 +327,7 @@ class PrivateChatScreen extends StatefulWidget {
   State<PrivateChatScreen> createState() => _PrivateChatScreenState();
 }
 
-class _PrivateChatScreenState extends State<PrivateChatScreen> {
+class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTickerProviderStateMixin {
   final SupabaseClient _db = Supabase.instance.client;
   final TextEditingController _text = TextEditingController();
   final ScrollController _scroll = ScrollController();
@@ -335,6 +336,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   bool _online = false;
   bool _recording = false;
   DateTime? _recordStarted;
+  late final AnimationController _waveController;
+  String? _myAvatarUrl;
   final AudioRecorder _recorder = AudioRecorder();
   final ImagePicker _picker = ImagePicker();
   final Map<String, String> _mediaUrls = {};
@@ -344,8 +347,10 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   @override
   void initState() {
     super.initState();
+    _waveController = AnimationController(vsync: this, duration: const Duration(milliseconds: 700));
     _load();
     _loadPresence();
+    _loadMyAvatar();
     final myId = _db.auth.currentUser?.id;
     _channel = _db.channel('chat-$myId-${widget.peerId}')
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_messages',
@@ -366,8 +371,18 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     _text.dispose();
     _scroll.dispose();
     _recorder.dispose();
+    _waveController.dispose();
     if (_channel != null) _db.removeChannel(_channel!);
     super.dispose();
+  }
+
+  Future<void> _loadMyAvatar() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final row = await _db.from('profiles').select('avatar_url').eq('id', uid).maybeSingle();
+      if (mounted) setState(() => _myAvatarUrl = row?['avatar_url']?.toString());
+    } catch (_) {}
   }
 
   Future<void> _loadPresence() async {
@@ -544,6 +559,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     if (_recording) {
       final path = await _recorder.stop();
       final started = _recordStarted;
+      _waveController.stop();
       if (mounted) setState(() { _recording = false; _recordStarted = null; });
       if (path != null) {
         final duration = started == null ? null : DateTime.now().difference(started).inMilliseconds;
@@ -559,6 +575,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       final dir = await getTemporaryDirectory();
       final path = '${dir.path}/zoonl_voice_${DateTime.now().microsecondsSinceEpoch}.m4a';
       await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc, bitRate: 96000, sampleRate: 44100), path: path);
+      _waveController.repeat();
       if (mounted) setState(() { _recording = true; _recordStarted = DateTime.now(); });
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Voice recording could not start on this device.')));
@@ -575,7 +592,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   Widget _mediaContent(Map<String, dynamic> message) {
     final type = (message['message_type'] ?? 'text').toString();
     final url = _mediaUrls[message['id']?.toString()];
-    if (url == null) return Text(type == 'audio' ? 'Voice note' : type == 'video' ? 'Video' : type == 'image' ? 'Photo' : (message['message'] ?? '').toString(), style: const TextStyle(color: Colors.white));
+    if (url == null) return Text(type == 'audio' ? 'Voice note' : type == 'video' ? 'Video' : type == 'image' ? 'Photo' : (message['message'] ?? '').toString(), style: const TextStyle(color: Color(0xFF403652)));
     if (type == 'image') return ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 220, fit: BoxFit.cover));
     if (type == 'video') return SizedBox(width: 230, child: _ChatVideo(url: url));
     if (type == 'audio') return _ChatAudio(url: url);
@@ -587,6 +604,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     final uid = _db.auth.currentUser?.id;
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: const Color(0xFFEDE7FF),
+        foregroundColor: const Color(0xFF382C58),
         title: Row(
           children: [
             CircleAvatar(
@@ -621,7 +640,9 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: Container(
+        decoration: const BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFFFF0F6), Color(0xFFE8F7FF), Color(0xFFF0E9FF), Color(0xFFFFF4E8)])),
+        child: Column(
         children: [
           Expanded(
             child: ListView.builder(
@@ -631,31 +652,36 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
               itemBuilder: (context, index) {
                 final message = _messages[index];
                 final mine = message['sender_id'] == uid;
-                return Align(
-                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-                    decoration: BoxDecoration(
-                      color: mine ? const Color(0xFF476B82) : const Color(0xFF293B4A),
-                      borderRadius: BorderRadius.circular(17),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        _mediaContent(message),
-                        if (mine)
-                          Text(
-                            message['read_at'] != null
-                                ? 'Read'
-                                : message['delivered_at'] != null
-                                    ? 'Delivered'
-                                    : 'Sent',
-                            style: const TextStyle(color: Colors.white60, fontSize: 9),
-                          ),
+                final avatar = mine ? _myAvatarUrl : widget.peerAvatar;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (!mine) ...[
+                        CircleAvatar(radius: 13, backgroundColor: const Color(0xFFDCCFF5), backgroundImage: avatar == null || avatar.isEmpty ? null : NetworkImage(avatar), child: avatar == null || avatar.isEmpty ? const Icon(Icons.person, size: 15, color: Color(0xFF66517E)) : null),
+                        const SizedBox(width: 7),
                       ],
-                    ),
+                      Flexible(child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                        constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .70),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: mine ? const [Color(0xFFD9F8F1), Color(0xFFDCEBFF)] : const [Color(0xFFFFE3EF), Color(0xFFFFF0D9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                          borderRadius: BorderRadius.circular(17),
+                          border: Border.all(color: mine ? const Color(0xFF9ADFD4) : const Color(0xFFF0C6D8)),
+                          boxShadow: const [BoxShadow(color: Color(0x1F725D91), blurRadius: 8, offset: Offset(0, 3))],
+                        ),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                          _mediaContent(message),
+                          if (mine) Text(message['read_at'] != null ? 'Read' : message['delivered_at'] != null ? 'Delivered' : 'Sent', style: const TextStyle(color: Color(0xFF766B86), fontSize: 9)),
+                        ]),
+                      )),
+                      if (mine) ...[
+                        const SizedBox(width: 7),
+                        CircleAvatar(radius: 13, backgroundColor: const Color(0xFFDCCFF5), backgroundImage: avatar == null || avatar.isEmpty ? null : NetworkImage(avatar), child: avatar == null || avatar.isEmpty ? const Icon(Icons.person, size: 15, color: Color(0xFF66517E)) : null),
+                      ],
+                    ],
                   ),
                 );
               },
@@ -673,21 +699,43 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                     icon: const Icon(Icons.attach_file),
                   ),
                   Expanded(
-                    child: TextField(
-                      controller: _text,
-                      minLines: 1,
-                      maxLines: 4,
-                      textInputAction: TextInputAction.send,
-                      onSubmitted: (_) => _send(),
-                      decoration: InputDecoration(
-                        hintText: 'Message...',
-                        filled: true,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(24),
-                          borderSide: BorderSide.none,
-                        ),
-                      ),
-                    ),
+                    child: _recording
+                        ? Container(
+                            height: 50,
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            decoration: BoxDecoration(color: const Color(0xFFFFF0F4), borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFFFF9AAE))),
+                            child: AnimatedBuilder(
+                              animation: _waveController,
+                              builder: (context, _) => Row(children: [
+                                const Icon(Icons.fiber_manual_record, color: Color(0xFFE94F73), size: 12),
+                                const SizedBox(width: 7),
+                                const Text('Recording', style: TextStyle(color: Color(0xFF75405B), fontWeight: FontWeight.w800, fontSize: 12)),
+                                const SizedBox(width: 8),
+                                Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, crossAxisAlignment: CrossAxisAlignment.center, children: List.generate(22, (i) {
+                                  final wave = math.sin((_waveController.value * math.pi * 2) + i * .62).abs();
+                                  return Container(width: 3, height: 5 + wave * 22, decoration: BoxDecoration(color: const Color(0xFFE45D87), borderRadius: BorderRadius.circular(4)));
+                                }))),
+                                const SizedBox(width: 7),
+                                Text(_recordStarted == null ? '0s' : '\u0024{DateTime.now().difference(_recordStarted!).inSeconds}s', style: const TextStyle(color: Color(0xFF75405B), fontSize: 11, fontWeight: FontWeight.w700)),
+                              ]),
+                            ),
+                          )
+                        : TextField(
+                            controller: _text,
+                            enabled: !_sending,
+                            minLines: 1,
+                            maxLines: 4,
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _send(),
+                            style: const TextStyle(color: Color(0xFF403652)),
+                            decoration: InputDecoration(
+                              hintText: _sending ? 'Uploading…' : 'Message...',
+                              hintStyle: const TextStyle(color: Color(0xFF8B8198)),
+                              filled: true,
+                              fillColor: const Color(0xFFFFFCFF),
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                            ),
+                          ),
                   ),
                   IconButton(
                     onPressed: _sending ? null : _toggleVoiceNote,
@@ -705,7 +753,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }
@@ -732,8 +780,8 @@ class _ChatAudioState extends State<_ChatAudio> {
   }
   @override
   Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    IconButton(onPressed: _toggle, icon: Icon(_playing ? Icons.pause_circle : Icons.play_circle, color: Colors.white)),
-    const Text('Voice note', style: TextStyle(color: Colors.white)),
+    IconButton(onPressed: _toggle, icon: Icon(_playing ? Icons.pause_circle : Icons.play_circle, color: const Color(0xFF7254A4))),
+    const Text('Voice note', style: TextStyle(color: Color(0xFF403652))),
   ]);
 }
 
