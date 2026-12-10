@@ -306,6 +306,7 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
               ),
             ),
           ),
+          ),
         ]),
     );
   }
