@@ -9,12 +9,13 @@ on:
   push:
     branches:
       - main
+      - ui/3d-bottom-navigation-holder
 
 permissions:
   contents: read
 
 concurrency:
-  group: zoonl-live-main
+  group: zoonl-live-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
