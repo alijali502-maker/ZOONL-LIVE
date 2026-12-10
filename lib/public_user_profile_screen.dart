@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'features/live_screen.dart';
+import 'private_inbox_screen.dart';
 
 class PublicUserProfileScreen extends StatefulWidget {
   const PublicUserProfileScreen({super.key, required this.person, required this.membership});
@@ -13,6 +14,56 @@ class PublicUserProfileScreen extends StatefulWidget {
 
 class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool _openingLive = false;
+  bool _following = false;
+  bool _followBusy = false;
+
+  String get _myId => Backend.currentUserId ?? '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFollowState();
+  }
+
+  Future<void> _loadFollowState() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (_myId.isEmpty || target.isEmpty || target == _myId) return;
+    try {
+      final row = await Backend.client.from('user_follows').select('id')
+          .eq('follower_id', _myId).eq('following_id', target).maybeSingle();
+      if (mounted) setState(() => _following = row != null);
+    } catch (_) {}
+  }
+
+  Future<void> _toggleFollow() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (_myId.isEmpty || target.isEmpty || target == _myId || _followBusy) return;
+    setState(() => _followBusy = true);
+    try {
+      if (_following) {
+        await Backend.client.from('user_follows').delete()
+            .eq('follower_id', _myId).eq('following_id', target);
+      } else {
+        await Backend.client.from('user_follows').insert({'follower_id': _myId, 'following_id': target});
+      }
+      if (mounted) setState(() => _following = !_following);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Follow update failed: $e')));
+    } finally {
+      if (mounted) setState(() => _followBusy = false);
+    }
+  }
+
+  void _openChat() {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty || target == _myId) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrivateChatScreen(
+      peerId: target,
+      peerName: (widget.person['display_name'] ?? widget.person['username'] ?? 'ZOONL User').toString(),
+      peerAvatar: widget.person['avatar_url']?.toString(),
+      peerZoonlId: (widget.person['zoonl_id'] ?? 'ID').toString(),
+    )));
+  }
 
   Future<void> _openLive() async {
     if (_openingLive) return;
@@ -59,7 +110,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final avatar = (p['avatar_url'] ?? '').toString();
     final live = p['is_live'] == true;
     final membership = widget.membership;
-    final memberColor = membership == 'VVIP' ? const Color(0xFFE6A2A9) : membership == 'SVIP' ? const Color(0xFFC9A0FF) : const Color(0xFFE8B8D7);
+    final membershipCodes = (p['membership_codes'] is List ? (p['membership_codes'] as List).map((e) => e.toString()).toList() : <String>[membership]);
+    final memberColor = membershipCodes.contains('VVIP') ? const Color(0xFF9BCBFF) : membershipCodes.contains('SVIP') ? const Color(0xFFFF3154) : const Color(0xFFE5A83D);
     return Scaffold(
       backgroundColor: const Color(0xFFF6F2FA),
       appBar: AppBar(title: const Text('User Profile'), backgroundColor: const Color(0xFFF0EAF8), foregroundColor: const Color(0xFF30264A), elevation: 0),
@@ -74,15 +126,16 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
               child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 45, color: Color(0xFF8057B8))),
             const SizedBox(height: 10),
-            Text(name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
+            Text(name, textAlign: TextAlign.center, style: TextStyle(color: memberColor, fontSize: 21, fontWeight: FontWeight.w900, shadows: [Shadow(color: memberColor.withOpacity(.65), blurRadius: 12), Shadow(color: memberColor.withOpacity(.25), blurRadius: 22)])),
             const SizedBox(height: 4),
             Text('ZOONL ID  ${p['zoonl_id'] ?? 'N/A'}', style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
-            if (membership != 'NONE') Padding(
+            if (membershipCodes.any((code) => code != 'NONE')) Padding(
               padding: const EdgeInsets.only(top: 9),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (membership == 'SVIP') Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png', width: 42, height: 42, fit: BoxFit.contain),
-                if (membership == 'VVIP') Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png', width: 46, height: 46, fit: BoxFit.contain),
-                Text('$membership MEMBER', style: TextStyle(color: memberColor, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                if (membershipCodes.contains('VVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 48, height: 48, fit: BoxFit.contain),
+                if (membershipCodes.contains('SVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 44, height: 44, fit: BoxFit.contain),
+                if (membershipCodes.contains('VIP')) const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5A83D), size: 38),
+                Text('${membershipCodes.where((code) => code != 'NONE').join(' + ')} MEMBER', style: TextStyle(color: memberColor, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1)),
               ]),
             ),
             if (p['is_verified'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('VERIFIED', style: TextStyle(color: Color(0xFF8CE7D3), fontWeight: FontWeight.w900, letterSpacing: 1))),
@@ -92,6 +145,24 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               icon: const Icon(Icons.live_tv_rounded),
               label: Text(_openingLive ? 'Opening Live...' : 'JOIN LIVE NOW'),
               style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE84462), foregroundColor: Colors.white))),
+            if (_myId.isNotEmpty && (p['user_id'] ?? '').toString() != _myId) ...[
+              const SizedBox(height: 9),
+              Row(children: [
+                Expanded(child: OutlinedButton.icon(
+                  onPressed: _followBusy ? null : _toggleFollow,
+                  icon: Icon(_following ? Icons.check_circle : Icons.person_add_alt_1),
+                  label: Text(_following ? 'FOLLOWING' : 'FOLLOW'),
+                  style: OutlinedButton.styleFrom(foregroundColor: memberColor, side: BorderSide(color: memberColor)),
+                )),
+                const SizedBox(width: 8),
+                Expanded(child: FilledButton.icon(
+                  onPressed: _openChat,
+                  icon: const Icon(Icons.chat_bubble_rounded),
+                  label: const Text('CHAT'),
+                  style: FilledButton.styleFrom(backgroundColor: memberColor, foregroundColor: const Color(0xFF21152F)),
+                )),
+              ]),
+            ],
           ]),
         ),
         const SizedBox(height: 14),

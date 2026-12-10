@@ -11,12 +11,14 @@ class OwnerAgencyReviewScreen extends StatefulWidget {
 
 class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
   static const Color _panel = Color(0xFF17232E);
-  static const Color _gold = Color(0xFFD6B46A);
+  static const Color _gold = Color(0xFF67D7D0);
+  static const Color _sectionAccent = Color(0xFF4B2D78);
   static const Color _muted = Color(0xFFAAB5BE);
 
   bool _loading = true;
   String? _error;
   List<Map<String, dynamic>> _rows = [];
+  List<Map<String, dynamic>> _agencies = [];
 
   @override
   void initState() {
@@ -30,10 +32,18 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
       _error = null;
     });
     try {
-      final rows = await Backend.fetchPortalRows('agency_applications');
+      final results = await Future.wait<dynamic>([
+        Backend.fetchPortalRows('agency_applications'),
+        Backend.client.rpc('get_owner_agency_directory'),
+      ]);
+      final rawDirectory = results[1];
+      final directory = rawDirectory is List
+          ? rawDirectory.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+          : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() {
-        _rows = rows;
+        _rows = results[0] as List<Map<String, dynamic>>;
+        _agencies = directory;
         _loading = false;
       });
     } catch (error) {
@@ -154,6 +164,76 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
     }
   }
 
+  Future<void> _replyToInquiry(Map<String, dynamic> row) async {
+    final message = TextEditingController();
+    final amount = TextEditingController(text: (row['negotiated_deposit_amount'] ?? 300).toString());
+    bool requestUploads = true;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(builder: (dialogContext, setDialogState) => AlertDialog(
+        backgroundColor: _panel,
+        title: const Text('Reply to Agency Request', style: TextStyle(color: _gold)),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Applicant: ${row['proposed_name'] ?? 'Agency'} • Type: ${row['agency_type'] ?? '—'}'),
+          TextField(controller: message, minLines: 3, maxLines: 6, decoration: const InputDecoration(labelText: 'Message to applicant')),
+          TextField(controller: amount, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Agreed deposit amount (USD, max 300)')),
+          SwitchListTile(
+            value: requestUploads,
+            onChanged: (v) => setDialogState(() => requestUploads = v),
+            title: const Text('Request ID, bank and deposit documents now'),
+          ),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(onPressed: () {
+            final parsed = double.tryParse(amount.text.trim());
+            if (message.text.trim().isEmpty || parsed == null || parsed < 0 || parsed > 300) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a message and a valid discount amount from 0 to 300 USD.')));
+              return;
+            }
+            Navigator.pop(dialogContext, true);
+          }, child: const Text('SEND REPLY')),
+        ],
+      )),
+    );
+    if (result != true) { message.dispose(); amount.dispose(); return; }
+    try {
+      await Backend.client.rpc('owner_reply_agency_inquiry', params: {
+        'p_application_id': row['id'].toString(),
+        'p_message': message.text.trim(),
+        'p_request_uploads': requestUploads,
+        'p_discounted_amount': double.parse(amount.text.trim()),
+      });
+      _message(requestUploads ? 'Reply sent. Applicant can now upload documents.' : 'Reply sent to applicant.');
+      await _load();
+    } catch (error) {
+      _message('Could not send agency reply: $error');
+    } finally {
+      message.dispose(); amount.dispose();
+    }
+  }
+
+  Future<void> _viewPrivateAgencyFile(String? rawPath, String title) async {
+    final path = (rawPath ?? '').trim();
+    if (path.isEmpty) { _message('No $title uploaded yet.'); return; }
+    try {
+      final url = await Backend.client.storage.from('agency-documents-private').createSignedUrl(path, 180);
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (ctx) => Dialog(
+        backgroundColor: _panel,
+        child: SizedBox(width: 520,height: 520,child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(children: [
+            Text(title.toUpperCase(),style: const TextStyle(color:_gold,fontWeight:FontWeight.w900)),
+            const SizedBox(height: 12),
+            Expanded(child: InteractiveViewer(child: Image.network(url,fit:BoxFit.contain,errorBuilder:(_,__,___)=>const Center(child:Text('Private file preview unavailable.'))))),
+            TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('CLOSE')),
+          ]),
+        )),
+      ));
+    } catch (e) { _message('$title could not be opened: $e'); }
+  }
+
   Future<void> _reviewApplication(
     Map<String, dynamic> row,
     String decision,
@@ -209,73 +289,132 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
   }
 
   Widget _applicationCard(Map<String, dynamic> row) {
-    final pending = row['application_status'] == 'pending';
+    final status = (row['application_status'] ?? '').toString();
+    final pendingDocs = status == 'documents_submitted';
+    final canReply = status == 'inquiry' || status == 'upload_requested';
+    final pending = canReply || pendingDocs || status == 'pending';
     final depositVerified = row['deposit_status'] == 'verified';
     final name = (row['proposed_name'] ?? 'Agency application').toString();
-
+    final messages = Backend.client.from('agency_application_messages')
+      .select('sender_role,message,message_type,created_at')
+      .eq('application_id', row['id'].toString())
+      .order('created_at');
     return Card(
-      color: _panel,
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              name,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              children: [
-                _status('Type', row['agency_type']),
-                _status('Application', row['application_status']),
-                _status('Deposit', row['deposit_status']),
-                _status('Amount', row['deposit_amount']),
-              ],
-            ),
-            _status('Reference', row['deposit_reference']),
-            if ((row['review_note'] ?? '').toString().trim().isNotEmpty)
-              _status('Review note', row['review_note']),
-            if (pending) ...[
-              const Divider(color: Color(0xFF354653)),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _viewReceipt(row),
-                    icon: const Icon(Icons.receipt_long),
-                    label: const Text('VIEW RECEIPT'),
+      color: _panel, margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(padding: const EdgeInsets.all(14), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: const TextStyle(color: Colors.white,fontSize:16,fontWeight:FontWeight.w800)),
+          const SizedBox(height: 8),
+          Wrap(children: [
+            _status('Type',row['agency_type']),_status('Application',status),
+            _status('Country',(row['contact_details'] is Map ? row['contact_details']['country'] : '—')),
+            _status('Agreed deposit',row['negotiated_deposit_amount'] ?? row['deposit_amount']),
+            _status('Deposit',row['deposit_status']),
+          ]),
+          if ((row['request_message'] ?? '').toString().isNotEmpty) _status('Initial request',row['request_message']),
+          if ((row['bank_account_holder'] ?? '').toString().isNotEmpty) ...[
+            const Divider(color:Color(0xFF354653)),
+            _status('Bank account holder',row['bank_account_holder']),
+            _status('Bank name',row['bank_name']),
+            _status('IBAN',row['bank_iban']),
+            _status('Bank country / currency','${row['bank_country']} / ${row['bank_currency']}'),
+            Wrap(spacing:6,children:[
+              TextButton(onPressed:()=>_viewPrivateAgencyFile(row['id_front_path']?.toString(),'ID front'),child:const Text('VIEW ID FRONT')),
+              TextButton(onPressed:()=>_viewPrivateAgencyFile(row['id_back_path']?.toString(),'ID back'),child:const Text('VIEW ID BACK')),
+              TextButton(onPressed:()=>_viewPrivateAgencyFile(row['bank_proof_path']?.toString(),'Bank proof'),child:const Text('VIEW BANK PROOF')),
+              TextButton(onPressed:()=>_viewReceipt(row),child:const Text('VIEW DEPOSIT RECEIPT')),
+            ]),
+          ],
+          FutureBuilder<List<dynamic>>(
+            future: messages,
+            builder:(context,snapshot) {
+              final rows=snapshot.data ?? const [];
+              if(rows.isEmpty) return const SizedBox.shrink();
+              return Container(
+                width:double.infinity, margin:const EdgeInsets.only(top:8),
+                padding:const EdgeInsets.all(10),
+                decoration:BoxDecoration(color:const Color(0xFF263644),borderRadius:BorderRadius.circular(10)),
+                child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                  const Text('REQUEST CONVERSATION',style:TextStyle(color:_gold,fontWeight:FontWeight.w900,fontSize:11)),
+                  for(final item in rows)
+                    Padding(padding:const EdgeInsets.only(top:6),child:Text('${item['sender_role']=='owner'?'OWNER':'APPLICANT'}: ${item['message']}',style:const TextStyle(color:Colors.white,fontSize:12))),
+                ]),
+              );
+            },
+          ),
+          if ((row['review_note'] ?? '').toString().trim().isNotEmpty) _status('Latest note',row['review_note']),
+          if (pending) ...[
+            const Divider(color: Color(0xFF354653)),
+            Wrap(spacing:8,runSpacing:8,children:[
+              if (canReply)
+                FilledButton.icon(onPressed:()=>_replyToInquiry(row),icon:const Icon(Icons.chat),label:const Text('REPLY / REQUEST DOCUMENTS')),
+              if (pendingDocs || status=='pending') ...[
+                OutlinedButton.icon(onPressed:()=>_viewPrivateAgencyFile(row['id_front_path']?.toString(),'ID front'),icon:const Icon(Icons.badge),label:const Text('ID FRONT')),
+                OutlinedButton.icon(onPressed:()=>_viewPrivateAgencyFile(row['id_back_path']?.toString(),'ID back'),icon:const Icon(Icons.badge_outlined),label:const Text('ID BACK')),
+                if (row['bank_proof_path'] != null)
+                  OutlinedButton(onPressed:()=>_viewPrivateAgencyFile(row['bank_proof_path']?.toString(),'Bank proof'),child:const Text('BANK PROOF')),
+                if (row['deposit_receipt_path'] != null)
+                  OutlinedButton.icon(onPressed:()=>_viewReceipt(row),icon:const Icon(Icons.receipt),label:const Text('VIEW RECEIPT')),
+                if (!depositVerified && row['deposit_receipt_path'] != null)
+                  OutlinedButton(onPressed:()=>_setDepositStatus(row,'verified'),child:const Text('VERIFY DEPOSIT')),
+                if (row['deposit_status'] != 'rejected' && row['deposit_receipt_path'] != null)
+                  TextButton(onPressed:()=>_setDepositStatus(row,'rejected'),child:const Text('REJECT DEPOSIT')),
+                if (pendingDocs) ...[
+                  FilledButton(
+                    onPressed: depositVerified ? () => _reviewApplication(row,'approved') : null,
+                    child: const Text('APPROVE AGENCY'),
                   ),
                   if (!depositVerified)
-                    OutlinedButton(
-                      onPressed: () => _setDepositStatus(row, 'verified'),
-                      child: const Text('VERIFY DEPOSIT'),
-                    ),
-                  if (row['deposit_status'] != 'rejected')
-                    TextButton(
-                      onPressed: () => _setDepositStatus(row, 'rejected'),
-                      child: const Text('REJECT DEPOSIT'),
-                    ),
-                  if (depositVerified)
-                    FilledButton(
-                      onPressed: () => _reviewApplication(row, 'approved'),
-                      child: const Text('APPROVE AGENCY'),
-                    ),
-                  TextButton(
-                    onPressed: () => _reviewApplication(row, 'rejected'),
-                    child: const Text('REJECT APPLICATION'),
-                  ),
+                    const Text('Verify the agreed deposit receipt first. Approval becomes available immediately after verification.',
+                      style: TextStyle(color: _muted, fontSize: 11)),
                 ],
-              ),
-            ],
+                TextButton(onPressed:()=>_reviewApplication(row,'rejected'),child:const Text('REJECT APPLICATION')),
+              ],
+            ]),
           ],
-        ),
+        ],
+      )),
+    );
+  }
+
+  Widget _agencyCard(Map<String, dynamic> row) {
+    final earnings = row['earnings_by_currency'] is Map
+        ? Map<String, dynamic>.from(row['earnings_by_currency'] as Map)
+        : <String, dynamic>{};
+    return Card(
+      color: _panel,
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.verified_user_rounded, color: _gold, size: 30),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text((row['agency_name'] ?? 'Agency').toString(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15)),
+              Text('OFFICIAL AGENCY ID: ${row['agency_code'] ?? '—'}',
+                  style: const TextStyle(color: _gold, fontWeight: FontWeight.w800, fontSize: 11)),
+            ])),
+            Text((row['agency_status'] ?? '').toString().toUpperCase(),
+                style: const TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.w900)),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(children: [
+            _status('Type', row['agency_type']),
+            _status('Commission', '${row['commission_percent']}%'),
+            _status('Active hosts', row['active_hosts']),
+            _status('Country', row['country']),
+          ]),
+          for (final entry in earnings.entries)
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(
+                '${entry.key}: Gross ${entry.value['gross_earnings'] ?? 0} • Agency ${entry.value['agency_commission'] ?? 0} • Hosts ${entry.value['host_earnings'] ?? 0}',
+                style: const TextStyle(color: _muted, fontSize: 11),
+              ),
+            ),
+        ]),
       ),
     );
   }
@@ -290,17 +429,17 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
             children: [
               const Expanded(
                 child: Text(
-                  'AGENCY APPLICATION REVIEWS',
+                  'AGENCY REGISTRY OVERVIEW',
                   style: TextStyle(
-                    color: _gold,
-                    fontWeight: FontWeight.w800,
+                    color: _sectionAccent,
+                    fontWeight: FontWeight.w900,
                     letterSpacing: .7,
                   ),
                 ),
               ),
               IconButton(
                 onPressed: _loading ? null : _load,
-                icon: const Icon(Icons.refresh, color: _gold),
+                icon: const Icon(Icons.refresh, color: _sectionAccent),
               ),
             ],
           ),
@@ -310,23 +449,29 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Could not load agency applications: ' + _error!,
+              'Could not load agency records: ' + _error!,
               style: const TextStyle(color: Color(0xFFE47777)),
             ),
           ),
         Expanded(
-          child: _rows.isEmpty && !_loading
-              ? const Center(
-                  child: Text(
-                    'No agency applications found.',
-                    style: TextStyle(color: _muted),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
-                  itemCount: _rows.length,
-                  itemBuilder: (_, index) => _applicationCard(_rows[index]),
-                ),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
+            children: [
+              const Text('OFFICIAL AGENCY DIRECTORY',
+                  style: TextStyle(color: _sectionAccent, fontWeight: FontWeight.w900, letterSpacing: .8)),
+              const SizedBox(height: 8),
+              if (_agencies.isEmpty && !_loading)
+                const Text('No approved agencies are registered yet.', style: TextStyle(color: Color(0xFF51465F))),
+              for (final agency in _agencies) _agencyCard(agency),
+              const SizedBox(height: 14),
+              const Text('AGENCY APPLICATION REVIEW QUEUE',
+                  style: TextStyle(color: _sectionAccent, fontWeight: FontWeight.w900, letterSpacing: .8)),
+              const SizedBox(height: 8),
+              if (_rows.isEmpty && !_loading)
+                const Text('No agency applications have reached the server yet. Ask the applicant to check the submission status and any validation message.', style: TextStyle(color: Color(0xFF51465F))),
+              for (final row in _rows) _applicationCard(row),
+            ],
+          ),
         ),
       ],
     );

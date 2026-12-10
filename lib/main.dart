@@ -14,6 +14,7 @@ import 'settings_center_screen.dart';
 import 'user_search_screen.dart';
 import 'svip_store_screen.dart';
 import 'features/live_screen.dart';
+import 'private_inbox_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -859,7 +860,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
   }
 
   Widget _buildTopActionBar() {
-    Widget actionButton({required String tooltip, required IconData icon, required VoidCallback onTap}) {
+    Widget actionButton({required String tooltip, required IconData icon, required VoidCallback onTap, String? imageFile}) {
       return Material(
         color: Colors.transparent,
         child: InkWell(
@@ -878,7 +879,9 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               border: Border.all(color: const Color(0xFFD7C5F0)),
               boxShadow: const [BoxShadow(color: Color(0x22765BB2), blurRadius: 7, offset: Offset(0, 2))],
             ),
-            child: Icon(icon, size: 19, color: const Color(0xFF684B91)),
+            child: imageFile == null
+                ? Icon(icon, size: 19, color: const Color(0xFF684B91))
+                : _navArtwork(imageFile, icon, size: 25),
           ),
         ),
       );
@@ -899,6 +902,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
           actionButton(
             tooltip: 'Settings',
             icon: Icons.settings_rounded,
+            imageFile: '1796822857433.png',
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const SettingsCenterScreen()),
             ),
@@ -909,38 +913,115 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
   }
 
   Widget _buildTopSectionTabs() {
-    const List<String> labels = <String>[
-      'Home',
-      'Short Video',
-      'Live',
-      'PK',
-      'Audio',
-      'VIP Hub',
+    const List<Map<String, String>> sections = <Map<String, String>>[
+      <String, String>{'label': 'Home', 'image': '1796823230748.png'},
+      <String, String>{'label': 'Short Video', 'image': '1796822898850.png'},
+      <String, String>{'label': 'Live', 'image': '1796890838897.png'},
+      <String, String>{'label': 'PK', 'image': '1796822922687.png'},
+      <String, String>{'label': 'Audio', 'image': '1796822822924.png'},
     ];
 
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 8),
+    return SizedBox(
+      height: 92,
       child: ListView.separated(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         scrollDirection: Axis.horizontal,
-        itemCount: labels.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemCount: 6,
+        separatorBuilder: (_, __) => const SizedBox(width: 5),
         itemBuilder: (BuildContext context, int index) {
           final bool active = topTabIndex == index;
-          return ChoiceChip(
-            label: Text(labels[index]),
-            selected: active,
-            selectedColor: const Color(0xFF35C6D0),
-            backgroundColor: const Color(0xFFFFFFFF),
-            labelStyle: TextStyle(
-              color: active
-                  ? Colors.white
-                  : const Color(0xFF8B5CF6),
-              fontWeight: FontWeight.bold,
+          if (index == 5) {
+            return InkWell(
+              onTap: () => setState(() => topTabIndex = 5),
+              borderRadius: BorderRadius.circular(14),
+              child: SizedBox(
+                width: 68,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    const SizedBox(
+                      width: 54,
+                      height: 54,
+                      child: Icon(
+                        Icons.workspace_premium_rounded,
+                        size: 43,
+                        color: Color(0xFFFFD36E),
+                      ),
+                    ),
+                    Text(
+                      'VIP Hub',
+                      maxLines: 1,
+                      style: TextStyle(
+                        color: active
+                            ? const Color(0xFFFFD36E)
+                            : const Color(0xFFE8D8B4),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    if (active)
+                      Container(
+                        margin: const EdgeInsets.only(top: 2),
+                        width: 25,
+                        height: 2,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFD36E),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final section = sections[index];
+          return InkWell(
+            onTap: () => setState(() => topTabIndex = index),
+            borderRadius: BorderRadius.circular(14),
+            child: SizedBox(
+              width: 68,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: <Widget>[
+                  SizedBox(
+                    width: 58,
+                    height: 58,
+                    child: Image.network(
+                      '$_cosmetics3dBase${section['image']}',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.image_not_supported_outlined,
+                        color: Colors.white54,
+                        size: 30,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    section['label']!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: active
+                          ? const Color(0xFFFFD36E)
+                          : const Color(0xFFE8EEF2),
+                      fontSize: 10,
+                      fontWeight: active ? FontWeight.w900 : FontWeight.w600,
+                    ),
+                  ),
+                  if (active)
+                    Container(
+                      margin: const EdgeInsets.only(top: 2),
+                      width: 25,
+                      height: 2,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF4BC2B0),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                ],
+              ),
             ),
-            onSelected: (_) {
-              setState(() => topTabIndex = index);
-            },
           );
         },
       ),
@@ -1220,103 +1301,236 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     );
   }
 
+  Widget _bottomDesignItem({
+    required String imageName,
+    required String label,
+    required int destination,
+    required IconData fallbackIcon,
+    VoidCallback? onTap,
+    bool? selectedOverride,
+  }) {
+    final bool selected = selectedOverride ?? bottomIndex == destination;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap ?? () => setState(() => bottomIndex = destination),
+        child: Container(
+          height: 61,
+          margin: const EdgeInsets.symmetric(horizontal: 0.5, vertical: 3),
+          padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 1),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            gradient: selected
+                ? const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: <Color>[Color(0xFF7899A9), Color(0xFF4A687A)],
+                  )
+                : null,
+            border: selected
+                ? Border.all(color: const Color(0xFFE8D49A), width: 0.8)
+                : null,
+            boxShadow: selected
+                ? const <BoxShadow>[
+                    BoxShadow(
+                      color: Color(0x4476D9CA),
+                      blurRadius: 7,
+                      offset: Offset(0, 2),
+                    ),
+                  ]
+                : null,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Image.network(
+                '$_cosmetics3dBase$imageName',
+                width: 30,
+                height: 30,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => Icon(
+                  fallbackIcon,
+                  size: 22,
+                  color: selected
+                      ? const Color(0xFFFFE6A6)
+                      : const Color(0xFFF0F6F8),
+                ),
+              ),
+              const SizedBox(height: 1),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 9.0,
+                  height: 1.05,
+                  color: selected
+                      ? const Color(0xFFFFE6A6)
+                      : const Color(0xFFF2F7F9),
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBottomBar() {
     return BottomAppBar(
-      color: const Color(0xFFF1E9FF),
-      elevation: 0,
+      color: Colors.transparent,
+      elevation: 12,
       padding: EdgeInsets.zero,
-      shape: const CircularNotchedRectangle(),
-      child: Container(
-        width: double.infinity,
-        height: 94,
-        padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xF7FFFFFF), Color(0xEEF1E9FF), Color(0xF7E7E0F5)],
-          ),
-          border: const Border(top: BorderSide(color: Color(0xFFDCCFF4), width: 1.2)),
-          boxShadow: const [
-            BoxShadow(color: Color(0x28765BB2), blurRadius: 18, offset: Offset(0, -5)),
-          ],
-        ),
-        child: Row(
-          children: [
-            _buildNavItem(
-              label: 'HOME',
-              file: '3d_nav_home.jpeg.png',
-              fallback: Icons.home_filled,
-              index: 0,
-              selected: bottomIndex == 0 && topTabIndex == 0,
+      child: SizedBox(
+        height: 78,
+        child: Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.topCenter,
+          children: <Widget>[
+            Container(
+              height: 68,
+              margin: const EdgeInsets.only(top: 10),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: <Color>[
+                    Color(0xFF607D8B),
+                    Color(0xFF405B6D),
+                    Color(0xFF2B4051),
+                  ],
+                ),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(25),
+                ),
+                border: const Border(
+                  top: BorderSide(color: Color(0xFFB7D1D9), width: 1.2),
+                ),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(
+                    color: Color(0x44000000),
+                    blurRadius: 13,
+                    offset: Offset(0, -3),
+                  ),
+                  BoxShadow(
+                    color: Color(0x337CE2D4),
+                    blurRadius: 12,
+                    spreadRadius: -2,
+                  ),
+                ],
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: <Widget>[
+                  _bottomDesignItem(
+                    imageName: '1796823230748.png',
+                    label: 'Home',
+                    destination: 0,
+                    fallbackIcon: Icons.home_filled,
+                    selectedOverride: bottomIndex == 0 && topTabIndex == 0,
+                    onTap: () => setState(() {
+                      bottomIndex = 0;
+                      topTabIndex = 0;
+                    }),
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796822898850.png',
+                    label: 'Short Video',
+                    destination: 0,
+                    fallbackIcon: Icons.video_library_rounded,
+                    selectedOverride: bottomIndex == 0 && topTabIndex == 1,
+                    onTap: () => setState(() {
+                      bottomIndex = 0;
+                      topTabIndex = 1;
+                    }),
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823194239.png',
+                    label: 'Message',
+                    destination: 1,
+                    fallbackIcon: Icons.mail_outline,
+                  ),
+                  const SizedBox(width: 58),
+                  _bottomDesignItem(
+                    imageName: '1796823275709.png',
+                    label: 'Support',
+                    destination: 3,
+                    fallbackIcon: Icons.support_agent,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823134222.png',
+                    label: 'Wallet',
+                    destination: 2,
+                    fallbackIcon: Icons.account_balance_wallet_outlined,
+                  ),
+                  _bottomDesignItem(
+                    imageName: '1796823307867.png',
+                    label: 'Profile',
+                    destination: 4,
+                    fallbackIcon: Icons.person_outline,
+                  ),
+                ],
+              ),
             ),
-            _buildNavItem(
-              label: 'MESSAGE',
-              file: '3d_nav_messages.jpeg.png',
-              fallback: Icons.mail_outline,
-              index: 1,
-              selected: bottomIndex == 1,
-            ),
-            Expanded(
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
+            Positioned(
+              top: 0,
+              child: GestureDetector(
                 onTap: _openCenterLiveStartSheet,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
-                  child: Container(
-                    height: 56,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFFFE4A0), Color(0xFFC89AFF), Color(0xFF65DCE2)],
-                      ),
-                      borderRadius: BorderRadius.circular(17),
-                      border: Border.all(color: const Color(0xFFFFFFFF), width: 1.5),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x558B5CF6), blurRadius: 13, offset: Offset(0, 4)),
+                child: Container(
+                  width: 58,
+                  height: 58,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: <Color>[
+                        Color(0xFFFFF0C2),
+                        Color(0xFFE4C77E),
+                        Color(0xFF76D9CA),
                       ],
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _navArtwork('3d_nav_live.jpeg.png', Icons.videocam, size: 31),
-                        const Text(
-                          'LIVE',
-                          style: TextStyle(
-                            color: Color(0xFF49345F),
-                            fontSize: 10,
-                            height: 1,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: .7,
-                          ),
-                        ),
-                      ],
+                    border: Border.all(
+                      color: const Color(0xFFFFF8E5),
+                      width: 1.7,
+                    ),
+                    boxShadow: const <BoxShadow>[
+                      BoxShadow(
+                        color: Color(0x55000000),
+                        blurRadius: 10,
+                        offset: Offset(0, 4),
+                      ),
+                      BoxShadow(
+                        color: Color(0x5576D9CA),
+                        blurRadius: 13,
+                        spreadRadius: 1,
+                      ),
+                    ],
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF496777),
+                      border: Border.all(
+                        color: const Color(0xFFE8D49A),
+                        width: 1,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.network(
+                      '${_cosmetics3dBase}1796823242642.png',
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.videocam_rounded,
+                        color: Color(0xFFFFE6A6),
+                        size: 29,
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-            _buildNavItem(
-              label: 'WALLET',
-              file: '3d_nav_wallet.jpeg.png',
-              fallback: Icons.account_balance_wallet_outlined,
-              index: 2,
-              selected: bottomIndex == 2,
-            ),
-            _buildNavItem(
-              label: 'SUPPORT',
-              file: '3d_nav_support.jpeg.png',
-              fallback: Icons.support_agent,
-              index: 3,
-              selected: bottomIndex == 3,
-            ),
-            _buildNavItem(
-              label: 'PROFILE',
-              file: '3d_nav_profile.jpeg.png',
-              fallback: Icons.person_outline,
-              index: 4,
-              selected: bottomIndex == 4,
             ),
           ],
         ),
@@ -2420,34 +2634,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   }
 
   Widget _buildInboxScreen() {
-    if (store.inboxMessages.isEmpty) {
-      return _emptyState(
-        'Inbox is empty',
-        'New messages and room invitations will appear here.',
-      );
-    }
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: store.inboxMessages.map(
-        (Map<String, dynamic> message) {
-          return _luxuryCard(
-            title:
-                'From: ${message['from']} (ID: ${message['fromId']})',
-            child: Row(
-              children: <Widget>[
-                Expanded(child: Text('${message['text']}')),
-                if (message['privateKey'] != null)
-                  ElevatedButton(
-                    onPressed: widget.onSwitchToLive,
-                    child: const Text('Open Room'),
-                  ),
-              ],
-            ),
-          );
-        },
-      ).toList(),
-    );
+    return InboxScreen(onOpenLive: widget.onSwitchToLive);
   }
 
   Widget _buildWalletAndEarningScreen() {
