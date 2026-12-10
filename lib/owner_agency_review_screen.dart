@@ -300,8 +300,9 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
     final provider = TextEditingController(text: (account?['wallet_provider'] ?? '').toString());
     final wallet = TextEditingController(text: (account?['wallet_number'] ?? '').toString());
     final instructions = TextEditingController(text: (account?['instructions'] ?? '').toString());
+    final branch = TextEditingController(text: (account?['branch_details'] ?? '').toString());
     var method = (account?['method_type'] ?? 'bank').toString();
-    final active = account?['is_active'] != false;
+    var active = account?['is_active'] != false;
     final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
       backgroundColor: _panel,
       title: Text(account == null ? 'Add Owner Payment Account' : 'Edit Owner Payment Account', style: const TextStyle(color: _gold)),
@@ -318,7 +319,9 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
         TextField(controller: iban, decoration: const InputDecoration(labelText: 'IBAN')),
         TextField(controller: provider, decoration: const InputDecoration(labelText: 'Wallet provider (if applicable)')),
         TextField(controller: wallet, decoration: const InputDecoration(labelText: 'Wallet / mobile number')),
+        TextField(controller: branch, decoration: const InputDecoration(labelText: 'Branch details')),
         TextField(controller: instructions, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'Payment instructions')),
+        SwitchListTile(value: active, onChanged: (v) => setDialogState(() => active = v), title: const Text('Account is active')),
         const SizedBox(height: 8),
         const Text('This card is private. It is only shown to an agency after you explicitly share it in that agency conversation.', style: TextStyle(color: _muted, fontSize: 11)),
       ]))),
@@ -336,26 +339,28 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
     )));
     if (saved == true) {
       try {
-        final values = {
-          'label': label.text.trim(), 'country': country.text.trim(), 'currency': currency.text.trim().toUpperCase(),
-          'method_type': method, 'account_holder': holder.text.trim(), 'bank_name': bank.text.trim(),
-          'account_number': number.text.trim(), 'iban': iban.text.trim().toUpperCase(),
-          'wallet_provider': provider.text.trim(), 'wallet_number': wallet.text.trim(),
-          'instructions': instructions.text.trim(), 'is_active': active,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        };
-        if (account == null) {
-          values['created_by'] = Backend.currentUserId!;
-          await Backend.client.from('owner_agency_payment_accounts').insert(values);
-        } else {
-          await Backend.client.from('owner_agency_payment_accounts').update(values).eq('id', account['id'].toString());
-        }
+        await Backend.client.rpc('owner_save_agency_payment_account', params: {
+          'p_account_id': account?['id'],
+          'p_label': label.text.trim(),
+          'p_country': country.text.trim(),
+          'p_currency': currency.text.trim().toUpperCase(),
+          'p_method_type': method,
+          'p_account_holder': holder.text.trim(),
+          'p_bank_name': bank.text.trim(),
+          'p_account_number': number.text.trim(),
+          'p_iban': iban.text.trim(),
+          'p_wallet_provider': provider.text.trim(),
+          'p_wallet_number': wallet.text.trim(),
+          'p_branch_details': branch.text.trim(),
+          'p_instructions': instructions.text.trim(),
+          'p_is_active': active,
+        });
         _message('Payment account saved privately.');
         if (mounted) setState(() {});
       } catch (e) { _message('Payment account could not be saved: $e'); }
     }
     label.dispose(); country.dispose(); currency.dispose(); holder.dispose(); bank.dispose();
-    number.dispose(); iban.dispose(); provider.dispose(); wallet.dispose(); instructions.dispose();
+    number.dispose(); iban.dispose(); provider.dispose(); wallet.dispose(); instructions.dispose(); branch.dispose();
   }
 
   Future<void> _manageAgencyPaymentAccounts() async {
@@ -371,7 +376,7 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
           Align(alignment: Alignment.centerRight, child: FilledButton.icon(onPressed: () async { await _editAgencyPaymentAccount(); if (ctx.mounted) Navigator.pop(ctx); }, icon: const Icon(Icons.add), label: const Text('ADD ACCOUNT'))),
           const Divider(color: _muted),
           Expanded(child: FutureBuilder<List<dynamic>>(
-            future: Backend.client.from('owner_agency_payment_accounts').select('*').order('created_at', ascending: false),
+            future: Backend.client.rpc('owner_list_agency_payment_accounts').then((value) => value is List ? value : <dynamic>[]),
             builder: (context, snapshot) {
               final accounts = snapshot.data ?? const [];
               if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
@@ -394,9 +399,8 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
 
   Future<void> _shareAgencyPaymentAccount(Map<String, dynamic> application) async {
     try {
-      final accounts = await Backend.client.from('owner_agency_payment_accounts')
-          .select('id,label,country,currency,method_type,account_holder,is_active')
-          .eq('is_active', true).order('country');
+      final rawAccounts = await Backend.client.rpc('owner_list_agency_payment_accounts');
+      final accounts = rawAccounts is List ? rawAccounts.where((a) => a is Map && a['is_active'] == true).toList() : <dynamic>[];
       if (accounts.isEmpty) { _message('Save an active Owner payment account first.'); return; }
       final selected = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
         backgroundColor: _panel,
@@ -574,7 +578,7 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
                   ),
                 ),
               ),
-              OutlinedButton.icon(onPressed: _manageAgencyPaymentAccounts, icon: const Icon(Icons.account_balance_wallet_outlined, size: 16), label: const Text('PAYMENT ACCOUNTS')),
+              OutlinedButton.icon(onPressed: _manageAgencyPaymentAccounts, icon: const Icon(Icons.account_balance_wallet_outlined, size: 16), label: const Text('ACCOUNTS')),
               IconButton(
                 onPressed: _loading ? null : _load,
                 icon: const Icon(Icons.refresh, color: _sectionAccent),
