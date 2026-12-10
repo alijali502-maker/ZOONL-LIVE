@@ -2063,6 +2063,42 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     }
   }
 
+  Future<void> _startAudioBroadcast() async {
+    if (!store.canStartLive()) {
+      _showMessage('Audio broadcast requires an approved Host account.');
+      return;
+    }
+    final userId = Backend.currentUserId;
+    if (userId == null) {
+      _showMessage('Sign in before starting an audio broadcast.');
+      return;
+    }
+    try {
+      final profile = await Backend.client
+          .from('profiles')
+          .select('display_name')
+          .eq('id', userId)
+          .maybeSingle();
+      final name = (profile?['display_name'] ??
+              store.currentUser['name'] ??
+              'ZOONL User')
+          .toString();
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => LiveScreen(
+            userName: name,
+            userId: userId,
+            roomType: 'audio',
+          ),
+        ),
+      );
+      await _loadAudioRooms();
+    } catch (error) {
+      _showMessage('Audio broadcast could not start: $error');
+    }
+  }
+
   Future<void> _joinAudioRoom(Map<String, dynamic> room) async {
     final userId = Backend.currentUserId;
     if (userId == null) {
@@ -2221,9 +2257,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   }
 
   Widget _buildAudioSection() {
-    if (!_audioRoomsLoaded && !_audioRoomsLoading) {
-      unawaited(_loadAudioRooms());
-    }
     return RefreshIndicator(
       onRefresh: _loadAudioRooms,
       child: ListView(
@@ -2239,7 +2272,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: () => _showMessage('Use the centre Broadcast button to start an Audio Room.'),
+                    onPressed: _startAudioBroadcast,
                     icon: const Icon(Icons.graphic_eq_rounded),
                     label: const Text('Start Audio Broadcast'),
                   ),
