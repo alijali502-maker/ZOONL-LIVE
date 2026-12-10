@@ -8,7 +8,6 @@ on:
       - main
       - repair/restore-app-background-20261205
       - ci/validate-nav-1252-base
-      - feature/complete-audio-video-calling-20261210
   push:
     branches:
       - main
