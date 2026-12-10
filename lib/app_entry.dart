@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_config.dart';
 import 'core/backend.dart';
+import 'core/services/call_incoming_overlay.dart';
 import 'core/zoonl_theme.dart';
 import 'login_screen.dart';
 import 'registration_completion_screen.dart';
@@ -28,6 +29,7 @@ class ZoonlEntryApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: CallIncomingOverlay.navigatorKey,
       title: AppConfig.appName,
       debugShowCheckedModeBanner: false,
       theme: ZoonlTheme.dark,
@@ -40,7 +42,7 @@ class ZoonlEntryApp extends StatelessWidget {
             errorBuilder: (_, __, ___) =>
                 const ColoredBox(color: Color(0xFFFFF7FC)),
           ),
-          child ?? const SizedBox.shrink(),
+          CallIncomingOverlay(child: child ?? const SizedBox.shrink()),
         ],
       ),
       home: const ZoonlAuthGate(),
