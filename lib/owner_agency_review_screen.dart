@@ -11,7 +11,7 @@ class OwnerAgencyReviewScreen extends StatefulWidget {
 
 class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
   static const Color _panel = Color(0xFF17232E);
-  static const Color _gold = Color(0xFFD6B46A);
+  static const Color _gold = Color(0xFF67D7D0);
   static const Color _sectionAccent = Color(0xFF4B2D78);
   static const Color _muted = Color(0xFFAAB5BE);
 
