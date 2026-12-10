@@ -29,6 +29,17 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
   bool _saving = false;
   bool _rulesEnabled = true;
   bool _rateEnabled = true;
+  static const Map<String, String> _countryCurrencies = {
+    'United Arab Emirates': 'AED', 'Pakistan': 'PKR', 'Saudi Arabia': 'SAR',
+    'United States': 'USD', 'India': 'INR', 'United Kingdom': 'GBP',
+    'Eurozone': 'EUR', 'Qatar': 'QAR', 'Kuwait': 'KWD', 'Bahrain': 'BHD',
+    'Oman': 'OMR', 'Bangladesh': 'BDT', 'Nepal': 'NPR', 'Sri Lanka': 'LKR',
+    'Philippines': 'PHP', 'Malaysia': 'MYR', 'Singapore': 'SGD', 'Turkey': 'TRY',
+    'Egypt': 'EGP', 'South Africa': 'ZAR', 'Indonesia': 'IDR', 'Thailand': 'THB',
+    'Japan': 'JPY', 'China': 'CNY', 'Canada': 'CAD', 'Australia': 'AUD',
+    'Switzerland': 'CHF', 'New Zealand': 'NZD'
+  };
+  String _selectedCurrencyCountry = 'United Arab Emirates';
   final TextEditingController _currencyCode = TextEditingController(text: 'AED');
   final TextEditingController _usdPerUnit = TextEditingController();
   List<Map<String, dynamic>> _currencyRates = [];
@@ -430,17 +441,41 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                       setState(() => _rateEnabled = rate['enabled'] == true);
                     },
                   )),
-                TextField(
-                  controller: _currencyCode,
-                  textCapitalization: TextCapitalization.characters,
-                  maxLength: 3,
-                  decoration: const InputDecoration(labelText: 'Currency code (e.g. AED, PKR, SAR)'),
+                DropdownButtonFormField<String>(
+                  value: _countryCurrencies.containsValue(_currencyCode.text)
+                      ? _selectedCurrencyCountry
+                      : 'United Arab Emirates',
+                  isExpanded: true,
+                  decoration: const InputDecoration(
+                    labelText: 'Payout country',
+                    helperText: 'Choose a country. The currency code is filled automatically.',
+                  ),
+                  items: _countryCurrencies.entries.map((entry) =>
+                    DropdownMenuItem<String>(
+                      value: entry.key,
+                      child: Text('\${entry.key} (\${entry.value})'),
+                    )).toList(),
+                  onChanged: (country) {
+                    if (country == null) return;
+                    setState(() {
+                      _selectedCurrencyCountry = country;
+                      _currencyCode.text = _countryCurrencies[country]!;
+                    });
+                  },
+                ),
+                const SizedBox(height: 8),
+                InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Selected currency code',
+                    border: OutlineInputBorder(),
+                  ),
+                  child: Text(_currencyCode.text, style: const TextStyle(fontWeight: FontWeight.w800)),
                 ),
                 TextField(
                   controller: _usdPerUnit,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                  decoration: const InputDecoration(labelText: 'USD value of 1 currency unit'),
+                  decoration: const InputDecoration(labelText: 'USD value of 1 currency unit', helperText: 'Owner enters the verified rate. This value is used for conversions.'),
                 ),
                 SwitchListTile(
                   value: _rateEnabled,
