@@ -45,7 +45,7 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       final id = Backend.currentUserId;
       if (id == null) throw StateError('Login required.');
       final profile = await Backend.client.from('profiles')
-          .select('user_coins,user_level').eq('id', id).maybeSingle();
+          .select('user_coins,user_level,last_notified_user_level').eq('id', id).maybeSingle();
       final raw = await Backend.client.from('user_levels')
           .select('level,tier_name,coins_required,c1_hex,c2_hex,c3_hex,rim_hex,shape_variant,badge_file,chat_label,badge_svg,badge_gradient,badge_border,badge_glow,chat_ribbon_bg,chat_ribbon_border,chat_ribbon_shadow,frame_name,motif,glow_primary,glow_core,glow_accent')
           .order('level');
@@ -59,19 +59,116 @@ class _UserLevelDesignScreenState extends State<UserLevelDesignScreen> {
       final historyRows = (historyRaw as List).map((e) => _map(e)).toList();
       if (rows.length != 100) throw StateError('Supabase returned ' + rows.length.toString() + ' of 100 levels.');
       if (!mounted) return;
+      final currentLevel = ((profile?['user_level'] as num?)?.toInt() ?? 1)
+          .clamp(1, 100).toInt();
+      final lastNotifiedLevel = (profile?['last_notified_user_level'] as num?)?.toInt();
       setState(() {
         _exp = (profile?['user_coins'] as num?)?.toInt() ?? 0;
-        _level = ((profile?['user_level'] as num?)?.toInt() ?? 1)
-            .clamp(1, 100).toInt();
+        _level = currentLevel;
         _selectedChatLevel = _level;
         _levels = rows;
         _history = historyRows;
         _loading = false;
       });
+      await _acknowledgeAndShowLevelUp(
+        userId: id,
+        currentLevel: currentLevel,
+        previousLevel: lastNotifiedLevel,
+      );
     } catch (e) {
       if (!mounted) return;
       setState(() { _error = e.toString(); _loading = false; });
     }
+  }
+
+  Future<void> _acknowledgeAndShowLevelUp({
+    required String userId,
+    required int currentLevel,
+    required int? previousLevel,
+  }) async {
+    if (previousLevel == null) {
+      try {
+        await Backend.client.from('profiles')
+            .update({'last_notified_user_level': currentLevel})
+            .eq('id', userId);
+      } catch (_) {}
+      return;
+    }
+    if (currentLevel <= previousLevel) {
+      if (currentLevel < previousLevel) {
+        try {
+          await Backend.client.from('profiles')
+              .update({'last_notified_user_level': currentLevel})
+              .eq('id', userId);
+        } catch (_) {}
+      }
+      return;
+    }
+    try {
+      await Backend.client.from('profiles')
+          .update({'last_notified_user_level': currentLevel})
+          .eq('id', userId);
+    } catch (_) {}
+    await Future<void>.delayed(const Duration(milliseconds: 250));
+    if (!mounted) return;
+    final row = _row(currentLevel) ?? <String, dynamic>{'level': currentLevel};
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF293A70), Color(0xFF151B35), Color(0xFF3A235B)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFFFD36A), width: 1.5),
+            boxShadow: const [
+              BoxShadow(color: Color(0x99D69B35), blurRadius: 28, spreadRadius: 2),
+              BoxShadow(color: Color(0xAA000000), blurRadius: 22, offset: Offset(0, 12)),
+            ],
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween<double>(begin: .2, end: 1),
+              duration: const Duration(milliseconds: 850),
+              curve: Curves.elasticOut,
+              builder: (context, value, child) => Opacity(
+                opacity: value.clamp(0.0, 1.0).toDouble(),
+                child: Transform.rotate(
+                  angle: (1 - value) * .18,
+                  child: Transform.scale(scale: value, child: child),
+                ),
+              ),
+              child: _emblem(row, currentLevel, size: 104),
+            ),
+            const SizedBox(height: 12),
+            const Text('LEVEL UP!',
+              style: TextStyle(color: Color(0xFFFFD36A), fontSize: 24,
+                fontWeight: FontWeight.w900, letterSpacing: 1.3)),
+            const SizedBox(height: 5),
+            Text('LEVEL $currentLevel UNLOCKED',
+              style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 4),
+            Text(_title(row),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('CONTINUE'),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
   }
 
   Map<String, dynamic>? _row(int level) {

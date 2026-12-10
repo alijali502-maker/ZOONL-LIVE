@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
+import 'package:video_player/video_player.dart';
 
 import 'app_entry.dart' as entry;
 import 'core/app_config.dart';
@@ -1681,6 +1684,13 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
   final TextEditingController shortCaptionCtrl =
       TextEditingController();
+  final ImagePicker _shortPicker = ImagePicker();
+  XFile? _selectedShortVideo;
+  bool _shortUploading = false;
+  bool _shortLoading = true;
+  List<Map<String, dynamic>> _remoteShortVideos = <Map<String, dynamic>>[];
+  bool _audioRoomsLoading = false;
+  List<Map<String, dynamic>> _remoteAudioRooms = <Map<String, dynamic>>[];
 
   double skinSmooth = 0.75;
   double faceSize = 0.50;
@@ -1753,6 +1763,25 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(_loadShortVideos());
+    if (widget.topTabIndex == 4 && widget.bottomIndex == 0) {
+      unawaited(_loadAudioRooms());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant ZoonlCompleteBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.bottomIndex == 0 &&
+        widget.topTabIndex == 4 &&
+        (oldWidget.topTabIndex != 4 || oldWidget.bottomIndex != 0)) {
+      unawaited(_loadAudioRooms());
+    }
+  }
+
+  @override
   void dispose() {
     shortCaptionCtrl.dispose();
     payoutAccountCtrl.dispose();
@@ -1801,149 +1830,483 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     }
   }
 
+  Future<void> _loadShortVideos() async {
+    try {
+      final rows = await Backend.client
+          .from('short_videos')
+          .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,likes_count,created_at')
+          .eq('is_public', true)
+          .order('created_at', ascending: false)
+          .limit(30);
+      final videos = (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      final ids = videos
+          .map((row) => row['user_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      final profiles = <String, Map<String, dynamic>>{};
+      final publicProfiles = <String, Map<String, dynamic>>{};
+      if (ids.isNotEmpty) {
+        final profileRows = await Backend.client
+            .from('profiles')
+            .select('id,display_name,avatar_url')
+            .inFilter('id', ids);
+        for (final row in profileRows as List) {
+          final item = Map<String, dynamic>.from(row as Map);
+          profiles[item['id'].toString()] = item;
+        }
+        try {
+          final publicRows = await Backend.client
+              .from('user_public_profiles')
+              .select('user_id,zoonl_id')
+              .inFilter('user_id', ids);
+          for (final row in publicRows as List) {
+            final item = Map<String, dynamic>.from(row as Map);
+            publicProfiles[item['user_id'].toString()] = item;
+          }
+        } catch (_) {
+          // Public IDs are optional; video playback must not depend on them.
+        }
+      }
+      for (final video in videos) {
+        final id = video['user_id']?.toString() ?? '';
+        video['display_name'] = profiles[id]?['display_name'] ?? 'ZOONL User';
+        video['avatar_url'] = profiles[id]?['avatar_url'] ?? '';
+        video['zoonl_id'] = publicProfiles[id]?['zoonl_id'] ?? '';
+      }
+      if (!mounted) return;
+      setState(() {
+        _remoteShortVideos = videos;
+        _shortLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _shortLoading = false);
+      _showMessage('Short videos could not load: $error');
+    }
+  }
+
+  Future<void> _pickShortVideo(ImageSource source) async {
+    try {
+      final picked = await _shortPicker.pickVideo(
+        source: source,
+        maxDuration: const Duration(seconds: 60),
+      );
+      if (picked == null) return;
+      if (mounted) setState(() => _selectedShortVideo = picked);
+    } catch (error) {
+      _showMessage('Video could not be selected: $error');
+    }
+  }
+
+  Future<void> _uploadShortVideo() async {
+    final userId = Backend.currentUserId;
+    final picked = _selectedShortVideo;
+    if (userId == null) {
+      _showMessage('Sign in before uploading a Short.');
+      return;
+    }
+    if (picked == null) {
+      _showMessage('Choose or record a video first.');
+      return;
+    }
+
+    var stage = 'reading video';
+    var uploaded = false;
+    String? storagePath;
+    if (mounted) setState(() => _shortUploading = true);
+    try {
+      // XFile.readAsBytes also supports Android content:// picker sources.
+      final bytes = await picked.readAsBytes();
+      if (bytes.isEmpty) throw StateError('The selected video file is empty.');
+      if (bytes.length > 100 * 1024 * 1024) {
+        throw StateError('Video is larger than the 100 MB upload limit. Choose a smaller video.');
+      }
+
+      final fileName = picked.name.toLowerCase();
+      final pathName = picked.path.toLowerCase();
+      final extension = fileName.contains('.')
+          ? fileName.split('.').last
+          : pathName.contains('.')
+              ? pathName.split('.').last
+              : 'mp4';
+      final safeExtension = const ['mp4', 'mov', 'webm'].contains(extension)
+          ? extension
+          : 'mp4';
+      final contentType = safeExtension == 'mov'
+          ? 'video/quicktime'
+          : safeExtension == 'webm'
+              ? 'video/webm'
+              : 'video/mp4';
+      storagePath = '$userId/${DateTime.now().microsecondsSinceEpoch}.$safeExtension';
+
+      stage = 'uploading video to ZOONL Storage';
+      await Backend.client.storage.from('zoonl-shorts').uploadBinary(
+        storagePath,
+        bytes,
+        fileOptions: FileOptions(
+          cacheControl: '3600',
+          contentType: contentType,
+          upsert: false,
+        ),
+      );
+      uploaded = true;
+
+      final videoUrl = Backend.client.storage
+          .from('zoonl-shorts')
+          .getPublicUrl(storagePath);
+      stage = 'checking video duration';
+      final metadataController = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
+      int duration;
+      try {
+        await metadataController.initialize().timeout(const Duration(seconds: 25));
+        duration = metadataController.value.duration.inSeconds;
+      } finally {
+        await metadataController.dispose();
+      }
+      if (duration < 1 || duration > 60) {
+        throw StateError('Short videos must be between 1 and 60 seconds.');
+      }
+
+      stage = 'publishing Short to the feed';
+      await Backend.client.from('short_videos').insert({
+        'user_id': userId,
+        'storage_path': storagePath,
+        'video_url': videoUrl,
+        'caption': shortCaptionCtrl.text.trim(),
+        'filter_name': selectedVideoFilter,
+        'duration_seconds': duration,
+        'is_public': true,
+        'likes_count': 0,
+        'is_filter_baked': false,
+      });
+      shortCaptionCtrl.clear();
+      if (mounted) {
+        setState(() => _selectedShortVideo = null);
+      }
+      await _loadShortVideos();
+      _showMessage('Short uploaded successfully.');
+    } catch (error) {
+      if (uploaded && storagePath != null) {
+        try {
+          await Backend.client.storage.from('zoonl-shorts').remove([storagePath]);
+        } catch (_) {}
+      }
+      _showMessage('Short upload failed while $stage: $error');
+    } finally {
+      if (mounted) setState(() => _shortUploading = false);
+    }
+  }
+
+  Future<void> _toggleShortVideoLike(Map<String, dynamic> video) async {
+    final id = video['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    try {
+      final response = await Backend.client.rpc(
+        'toggle_short_video_like',
+        params: {'p_video_id': id},
+      );
+      if (response is Map) {
+        final result = Map<String, dynamic>.from(response);
+        if (!mounted) return;
+        setState(() {
+          video['likes_count'] = result['likes_count'] ?? video['likes_count'] ?? 0;
+          video['liked_by_me'] = result['liked'] == true;
+        });
+      }
+    } catch (error) {
+      _showMessage('Like could not be updated: $error');
+    }
+  }
+
+  Future<void> _loadAudioRooms() async {
+    if (_audioRoomsLoading) return;
+    if (mounted) setState(() => _audioRoomsLoading = true);
+    try {
+      final rows = await Backend.client
+          .from('live_rooms')
+          .select('id,owner_id,room_name,viewer_count,created_at,poster_url')
+          .eq('is_live', true)
+          .eq('room_type', 'audio')
+          .order('created_at', ascending: false)
+          .limit(30);
+      final rooms = (rows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      final ids = rooms
+          .map((row) => row['owner_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      if (ids.isNotEmpty) {
+        final profiles = await Backend.client
+            .from('profiles')
+            .select('id,display_name,avatar_url')
+            .inFilter('id', ids);
+        final byId = <String, Map<String, dynamic>>{};
+        for (final row in profiles as List) {
+          final item = Map<String, dynamic>.from(row as Map);
+          byId[item['id'].toString()] = item;
+        }
+        for (final room in rooms) {
+          final owner = byId[room['owner_id'].toString()];
+          room['host_name'] = owner?['display_name'] ?? 'ZOONL Host';
+          room['host_avatar'] = owner?['avatar_url'] ?? '';
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _remoteAudioRooms = rooms;
+        _audioRoomsLoading = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _audioRoomsLoading = false);
+      _showMessage('Audio broadcasts could not load: $error');
+    }
+  }
+
+  Future<void> _startAudioBroadcast() async {
+    if (!store.canStartLive()) {
+      _showMessage('Audio broadcast requires an approved Host account.');
+      return;
+    }
+    final userId = Backend.currentUserId;
+    if (userId == null) {
+      _showMessage('Sign in before starting an audio broadcast.');
+      return;
+    }
+    try {
+      final profile = await Backend.client
+          .from('profiles')
+          .select('display_name')
+          .eq('id', userId)
+          .maybeSingle();
+      final name = (profile?['display_name'] ??
+              store.currentUser['name'] ??
+              'ZOONL User')
+          .toString();
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => LiveScreen(
+            userName: name,
+            userId: userId,
+            roomType: 'audio',
+          ),
+        ),
+      );
+      await _loadAudioRooms();
+    } catch (error) {
+      _showMessage('Audio broadcast could not start: $error');
+    }
+  }
+
+  Future<void> _joinAudioRoom(Map<String, dynamic> room) async {
+    final userId = Backend.currentUserId;
+    if (userId == null) {
+      _showMessage('Sign in before joining an audio broadcast.');
+      return;
+    }
+    try {
+      final profile = await Backend.client
+          .from('profiles')
+          .select('display_name')
+          .eq('id', userId)
+          .maybeSingle();
+      final name = (profile?['display_name'] ??
+              store.currentUser['name'] ??
+              'ZOONL User')
+          .toString();
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => LiveScreen(
+            userName: name,
+            userId: userId,
+            joinRoomId: room['id'].toString(),
+            roomType: 'audio',
+          ),
+        ),
+      );
+      await _loadAudioRooms();
+    } catch (error) {
+      _showMessage('Audio broadcast could not be opened: $error');
+    }
+  }
+
   Widget _buildShortVideoSection() {
-    const List<String> filters = <String>[
+    const filters = <String>[
+      'Natural',
       'VIP Velvet Glow',
       'Golden Rose LUT',
       'Neon Cyber',
       'Soft Porcelain',
     ];
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title: 'Short Video Studio (Filter • Record • Post)',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Wrap(
-                spacing: 8,
-                children: filters.map((String filter) {
-                  return ChoiceChip(
+    return RefreshIndicator(
+      onRefresh: _loadShortVideos,
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: <Widget>[
+          _luxuryCard(
+            title: 'Short Video Studio • 60 seconds maximum',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 7,
+                  runSpacing: 7,
+                  children: filters.map((filter) => ChoiceChip(
                     label: Text(filter),
                     selected: selectedVideoFilter == filter,
-                    onSelected: (_) {
-                      setState(() {
-                        selectedVideoFilter = filter;
-                      });
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: shortCaptionCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'Video caption...',
-                  border: OutlineInputBorder(),
+                    onSelected: (_) => setState(() => selectedVideoFilter = filter),
+                  )).toList(),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        recordingShort = !recordingShort;
-                      });
-                      _showMessage(
-                        'Camera recording requires camera integration.',
-                      );
-                    },
-                    icon: Icon(
-                      recordingShort
-                          ? Icons.stop
-                          : Icons.fiber_manual_record,
-                    ),
-                    label: Text(
-                      recordingShort
-                          ? 'Stop Recording'
-                          : 'Record Video',
-                    ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: shortCaptionCtrl,
+                  maxLength: 180,
+                  decoration: const InputDecoration(
+                    hintText: 'Write a caption...',
+                    border: OutlineInputBorder(),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        if (store.isLiveMode) {
-                          _showMessage(
-                            'Short upload requires the production storage service.',
-                          );
-                          return;
-                        }
-
-                        final String caption =
-                            shortCaptionCtrl.text.trim();
-
-                        store.shortVideos.insert(
-                          0,
-                          <String, dynamic>{
-                            'id':
-                                'TEST-SV-${DateTime.now().millisecondsSinceEpoch}',
-                            'author':
-                                store.currentUser['name'] ?? 'Test User',
-                            'authorId':
-                                store.currentUser['id'] ?? '',
-                            'caption': caption.isEmpty
-                                ? 'Test short video'
-                                : caption,
-                            'filter': selectedVideoFilter,
-                            'likes': 0,
-                            'mode': 'TEST',
-                          },
-                        );
-
-                        shortCaptionCtrl.clear();
-                        store.refresh();
-                        _showMessage('Short added in TEST mode.');
-                      },
-                      icon: const Icon(Icons.cloud_upload),
-                      label: const Text('Post Short'),
-                    ),
+                ),
+                if (_selectedShortVideo != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    '${_selectedShortVideo!.name} • ready to upload',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFF8B5CF6), fontSize: 11),
                   ),
                 ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (store.shortVideos.isEmpty)
-          _emptyState(
-            'No short videos yet',
-            'Uploaded videos will appear here.',
-          ),
-        ...store.shortVideos.map((Map<String, dynamic> video) {
-          return _luxuryCard(
-            title:
-                '${video['author']} • Filter: ${video['filter']}',
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Expanded(child: Text('${video['caption']}')),
-                TextButton.icon(
-                  onPressed: () {
-                    if (store.isLiveMode) {
-                      _showMessage(
-                        'Likes require the production backend.',
-                      );
-                      return;
-                    }
-                    video['likes'] =
-                        ((video['likes'] as num?)?.toInt() ?? 0) + 1;
-                    store.refresh();
-                  },
-                  icon: const Icon(
-                    Icons.favorite,
-                    color: Colors.pinkAccent,
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _shortUploading ? null : () => _pickShortVideo(ImageSource.gallery),
+                      icon: const Icon(Icons.video_library_rounded),
+                      label: const Text('Choose video'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _shortUploading ? null : () => _pickShortVideo(ImageSource.camera),
+                      icon: const Icon(Icons.videocam_rounded),
+                      label: const Text('Record video'),
+                    ),
+                    if (_selectedShortVideo != null)
+                      TextButton(
+                        onPressed: _shortUploading ? null : () async {
+                          setState(() => _selectedShortVideo = null);
+                        },
+                        child: const Text('Remove'),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _shortUploading ? null : _uploadShortVideo,
+                    icon: _shortUploading
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.cloud_upload_rounded),
+                    label: Text(_shortUploading ? 'Uploading...' : 'Post Short'),
                   ),
-                  label: Text('${video['likes']}'),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Videos are uploaded to your own folder in ZOONL Storage. Public Shorts are shown in the feed.',
+                  style: TextStyle(fontSize: 10, color: Colors.black54),
                 ),
               ],
             ),
-          );
-        }),
-      ],
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            const Expanded(child: Text('SHORT VIDEO FEED', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8))),
+            IconButton(onPressed: _loadShortVideos, icon: const Icon(Icons.refresh_rounded)),
+          ]),
+          if (_shortLoading)
+            const Center(child: Padding(
+              padding: EdgeInsets.all(22),
+              child: CircularProgressIndicator(),
+            ))
+          else if (_remoteShortVideos.isEmpty)
+            _emptyState('No short videos yet', 'Uploaded public Shorts will appear here.')
+          else
+            ..._remoteShortVideos.map((video) => _ShortVideoFeedCard(
+              video: video,
+              onLike: () => _toggleShortVideoLike(video),
+            )),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAudioSection() {
+    return RefreshIndicator(
+      onRefresh: _loadAudioRooms,
+      child: ListView(
+        padding: const EdgeInsets.all(12),
+        children: [
+          _luxuryCard(
+            title: 'AUDIO BROADCAST',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Join a live audio room or start your own broadcast. Each room has one host seat and seven guest seats.'),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: _startAudioBroadcast,
+                    icon: const Icon(Icons.graphic_eq_rounded),
+                    label: const Text('Start Audio Broadcast'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (_audioRoomsLoading)
+            const Center(child: Padding(padding: EdgeInsets.all(22), child: CircularProgressIndicator()))
+          else if (_remoteAudioRooms.isEmpty)
+            _emptyState('No audio broadcasts live', 'Active audio rooms will appear here when hosts go live.')
+          else
+            ..._remoteAudioRooms.map((room) => _luxuryCard(
+              title: (room['room_name'] ?? 'Audio Broadcast').toString(),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 23,
+                    backgroundImage: (room['host_avatar'] ?? '').toString().startsWith('http')
+                        ? NetworkImage(room['host_avatar'].toString())
+                        : null,
+                    child: (room['host_avatar'] ?? '').toString().startsWith('http')
+                        ? null
+                        : const Icon(Icons.person),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((room['host_name'] ?? 'ZOONL Host').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      Text('LIVE • ${room['viewer_count'] ?? 0} viewers', style: const TextStyle(fontSize: 10, color: Colors.black54)),
+                    ],
+                  )),
+                  FilledButton(
+                    onPressed: () => _joinAudioRoom(room),
+                    child: const Text('JOIN'),
+                  ),
+                ],
+              ),
+            )),
+        ],
+      ),
     );
   }
 
@@ -2395,176 +2758,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     );
   }
 
-  Widget _buildAudioSection() {
-    final Map<String, dynamic>? audioRoom =
-        _findStreamer('AUDIO');
-
-    if (audioRoom == null) {
-      return _emptyState(
-        'No audio room available',
-        'Audio rooms will appear here when supplied by the server or added to a TEST session.',
-      );
-    }
-
-    final List<Map<String, dynamic>> seats =
-        (audioRoom['seats'] as List<dynamic>? ?? <dynamic>[])
-            .whereType<Map>()
-            .map(
-              (Map seat) => Map<String, dynamic>.from(seat),
-            )
-            .toList();
-
-    final List<dynamic> requests =
-        audioRoom['pendingCallRequests'] as List<dynamic>? ??
-            <dynamic>[];
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title:
-              '${audioRoom['name']} • Audio Room (${seats.length} Seats)',
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              IconButton(
-                icon: const Icon(
-                  Icons.add_circle,
-                  color: Color(0xFF8B5CF6),
-                ),
-                onPressed: () {
-                  if (store.isLiveMode) {
-                    _showMessage(
-                      'Audio seat changes require server authorization.',
-                    );
-                    return;
-                  }
-                  audioRoom['plusOpen'] =
-                      audioRoom['plusOpen'] != true;
-                  store.refresh();
-                },
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.phone_in_talk,
-                  color: Color(0xFF00E676),
-                ),
-                onPressed: () {
-                  if (store.isLiveMode) {
-                    _showMessage(
-                      'Call requests require the live-room service.',
-                    );
-                    return;
-                  }
-                  audioRoom['callRequestOpen'] =
-                      audioRoom['callRequestOpen'] != true;
-                  store.refresh();
-                },
-              ),
-            ],
-          ),
-          child: Column(
-            children: <Widget>[
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                ),
-                itemCount: seats.length,
-                itemBuilder: (_, int index) {
-                  final Map<String, dynamic> seat = seats[index];
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF5FF),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white24),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        const Icon(
-                          Icons.headset_mic,
-                          color: Color(0xFF8B5CF6),
-                        ),
-                        Text(
-                          'Seat ${seat['seat']}',
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        Text(
-                          '${seat['name']}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              ...requests.map((dynamic request) {
-                if (request is! Map) {
-                  return const SizedBox.shrink();
-                }
-
-                return ListTile(
-                  title: Text(
-                    'Call Join Request: ${request['name']}',
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      IconButton(
-                        icon: const Icon(
-                          Icons.check_circle,
-                          color: Colors.greenAccent,
-                        ),
-                        onPressed: () {
-                          if (store.isLiveMode) {
-                            _showMessage(
-                              'Accepting a call requires server verification.',
-                            );
-                            return;
-                          }
-                          final List<dynamic> current =
-                              audioRoom['pendingCallRequests']
-                                  as List<dynamic>;
-                          current.remove(request);
-                          _showMessage(
-                            'TEST request accepted locally.',
-                          );
-                          store.refresh();
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.cancel,
-                          color: Colors.redAccent,
-                        ),
-                        onPressed: () {
-                          if (store.isLiveMode) return;
-                          (audioRoom['pendingCallRequests']
-                                  as List<dynamic>)
-                              .remove(request);
-                          store.refresh();
-                        },
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildVipHubSection() {
+    Widget _buildVipHubSection() {
     return ListView(
       padding: const EdgeInsets.all(12),
       children: <Widget>[
@@ -3157,6 +3351,142 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           ),
           const SizedBox(height: 8),
           child,
+        ],
+      ),
+    );
+  }
+}
+
+class _ShortVideoFeedCard extends StatefulWidget {
+  final Map<String, dynamic> video;
+  final Future<void> Function() onLike;
+
+  const _ShortVideoFeedCard({
+    required this.video,
+    required this.onLike,
+  });
+
+  @override
+  State<_ShortVideoFeedCard> createState() => _ShortVideoFeedCardState();
+}
+
+class _ShortVideoFeedCardState extends State<_ShortVideoFeedCard> {
+  VideoPlayerController? _controller;
+  Future<void>? _initializing;
+
+  @override
+  void initState() {
+    super.initState();
+    final url = (widget.video['video_url'] ?? '').toString();
+    if (url.startsWith('http')) {
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      _controller = controller;
+      _initializing = controller.initialize().then((_) async {
+        await controller.setLooping(true);
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final video = widget.video;
+    final controller = _controller;
+    final avatar = (video['avatar_url'] ?? '').toString();
+    final name = (video['display_name'] ?? 'ZOONL User').toString();
+    final caption = (video['caption'] ?? '').toString();
+    final zoonlId = (video['zoonl_id'] ?? '').toString();
+    final likes = (video['likes_count'] as num?)?.toInt() ?? 0;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            leading: CircleAvatar(
+              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+              child: avatar.startsWith('http') ? null : const Icon(Icons.person),
+            ),
+            title: Text(name, style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Text(zoonlId.isEmpty ? 'ZOONL LIVE' : 'ZOONL ID $zoonlId'),
+          ),
+          if (controller != null)
+            FutureBuilder<void>(
+              future: _initializing,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done ||
+                    !controller.value.isInitialized) {
+                  return const AspectRatio(
+                    aspectRatio: 9 / 16,
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                return GestureDetector(
+                  onTap: () async {
+                    if (controller.value.isPlaying) {
+                      await controller.pause();
+                    } else {
+                      await controller.play();
+                    }
+                    if (mounted) setState(() {});
+                  },
+                  child: AspectRatio(
+                    aspectRatio: controller.value.aspectRatio,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        VideoPlayer(controller),
+                        if (!controller.value.isPlaying)
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: const BoxDecoration(
+                              color: Color(0x88000000),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 38),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            )
+          else
+            const AspectRatio(
+              aspectRatio: 9 / 16,
+              child: Center(child: Icon(Icons.video_library_outlined, size: 42)),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 9, 14, 2),
+            child: Text(caption, style: const TextStyle(fontSize: 13)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 10, 5),
+            child: Row(
+              children: [
+                Text(
+                  '${video['filter_name'] ?? 'Natural'} • ${video['duration_seconds'] ?? 0}s',
+                  style: const TextStyle(fontSize: 10, color: Colors.black54),
+                ),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: widget.onLike,
+                  icon: Icon(
+                    video['liked_by_me'] == true ? Icons.favorite : Icons.favorite_border,
+                    color: Colors.pinkAccent,
+                  ),
+                  label: Text('$likes'),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

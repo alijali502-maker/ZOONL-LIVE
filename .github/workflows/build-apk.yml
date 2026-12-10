@@ -17,6 +17,7 @@ on:
       - fix/nav-3d-on-1252-base
       - feature/earning-diamonds-system-20261209
       - fix/chat-call-agency-payment-ui-20261210
+      - feature/gifting-audio-shorts-20261210
 
 permissions:
   contents: read

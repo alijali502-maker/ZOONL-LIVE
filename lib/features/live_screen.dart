@@ -25,125 +25,111 @@ import '../widgets/zoonl_user_level_sticker.dart';
 
 
 class _AudioRoomThemeBackdrop extends StatefulWidget {
-  const _AudioRoomThemeBackdrop({required this.themeCode, required this.child});
+  const _AudioRoomThemeBackdrop({
+    required this.themeCode,
+    required this.backgroundUrl,
+    required this.mediaType,
+    required this.child,
+  });
+
   final String themeCode;
+  final String backgroundUrl;
+  final String mediaType;
   final Widget child;
 
   @override
   State<_AudioRoomThemeBackdrop> createState() => _AudioRoomThemeBackdropState();
 }
 
-class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _motion = AnimationController(
-    vsync: this,
-    duration: const Duration(seconds: 16),
-  )..repeat();
+class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop> {
+  VideoPlayerController? _videoController;
 
-  static const Map<String, List<Color>> _palettes = {
-    'aurora': [Color(0xFF103C55), Color(0xFF30245C), Color(0xFF071725)],
-    'rose_garden': [Color(0xFF762D58), Color(0xFF341C48), Color(0xFF130F2A)],
-    'moonlight': [Color(0xFF18365E), Color(0xFF17213F), Color(0xFF080F24)],
-    'golden_palace': [Color(0xFF77501E), Color(0xFF3B2549), Color(0xFF160F29)],
-    'waterfall': [Color(0xFF126A78), Color(0xFF174A68), Color(0xFF081C35)],
-    'ocean_dream': [Color(0xFF075B83), Color(0xFF142F69), Color(0xFF07182F)],
-    'sakura': [Color(0xFF8A426D), Color(0xFF57315F), Color(0xFF21162F)],
-    'starfall': [Color(0xFF253A73), Color(0xFF30245D), Color(0xFF090F2C)],
-    'rainy_window': [Color(0xFF31536D), Color(0xFF26334F), Color(0xFF0C1428)],
-    'butterfly': [Color(0xFF315B6D), Color(0xFF62406C), Color(0xFF16182F)],
-    'crystal_cave': [Color(0xFF3D5E8B), Color(0xFF563B7C), Color(0xFF101A38)],
-    'neon_city': [Color(0xFF3C1B68), Color(0xFF142C61), Color(0xFF090E27)],
-    'cloud_dream': [Color(0xFF6582A5), Color(0xFF725A8B), Color(0xFF29234C)],
-    'ember_glow': [Color(0xFF87401F), Color(0xFF4C243E), Color(0xFF170F27)],
-    'love_lights': [Color(0xFF87365F), Color(0xFF49275F), Color(0xFF180F2D)],
-  };
+  bool get _isVideo {
+    final path = widget.backgroundUrl.toLowerCase().split('?').first;
+    return widget.mediaType.toLowerCase() == 'video' ||
+        path.endsWith('.mp4') || path.endsWith('.webm');
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _prepareVideo();
+  }
+
+  @override
+  void didUpdateWidget(covariant _AudioRoomThemeBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.backgroundUrl != widget.backgroundUrl ||
+        oldWidget.mediaType != widget.mediaType) {
+      _prepareVideo();
+    }
+  }
+
+  Future<void> _prepareVideo() async {
+    final previous = _videoController;
+    _videoController = null;
+    await previous?.dispose();
+    if (!_isVideo || !widget.backgroundUrl.startsWith('http')) {
+      if (mounted) setState(() {});
+      return;
+    }
+    final next = VideoPlayerController.networkUrl(Uri.parse(widget.backgroundUrl));
+    try {
+      await next.initialize();
+      await next.setLooping(true);
+      await next.setVolume(0);
+      await next.play();
+      if (!mounted) {
+        await next.dispose();
+        return;
+      }
+      setState(() => _videoController = next);
+    } catch (_) {
+      await next.dispose();
+      if (mounted) setState(() {});
+    }
+  }
 
   @override
   void dispose() {
-    _motion.dispose();
+    _videoController?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = _palettes[widget.themeCode] ?? _palettes['aurora']!;
-    return AnimatedBuilder(
-      animation: _motion,
-      builder: (context, _) => Stack(
-        fit: StackFit.expand,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: colors,
-              ),
-            ),
-          ),
-          CustomPaint(
-            painter: _AudioThemePainter(
-              themeCode: widget.themeCode,
-              phase: _motion.value,
-            ),
-          ),
-          widget.child,
-        ],
-      ),
+    final video = _videoController;
+    final url = widget.backgroundUrl.trim();
+    Widget background;
+    if (_isVideo && video != null && video.value.isInitialized) {
+      background = SizedBox.expand(child: FittedBox(
+        fit: BoxFit.cover,
+        child: SizedBox(
+          width: video.value.size.width,
+          height: video.value.size.height,
+          child: VideoPlayer(video),
+        ),
+      ));
+    } else if (!_isVideo && url.startsWith('http')) {
+      background = Image.network(
+        url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF101522)),
+      );
+    } else {
+      background = const ColoredBox(color: Color(0xFF101522));
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        background,
+        const ColoredBox(color: Color(0x44000000)),
+        widget.child,
+      ],
     );
   }
-}
-
-class _AudioThemePainter extends CustomPainter {
-  const _AudioThemePainter({required this.themeCode, required this.phase});
-  final String themeCode;
-  final double phase;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..style = PaintingStyle.fill;
-    final isWater = themeCode == 'waterfall' || themeCode == 'ocean_dream' ||
-        themeCode == 'rainy_window';
-    final isWarm = themeCode == 'rose_garden' || themeCode == 'sakura' ||
-        themeCode == 'love_lights' || themeCode == 'ember_glow';
-    final particleColor = isWater
-        ? const Color(0x8878E9F2)
-        : isWarm ? const Color(0x99FFC1D9) : const Color(0x99FFE8A6);
-
-    for (var i = 0; i < 34; i++) {
-      final seed = i * 37.0;
-      final x = ((seed * 13.7) % 100) / 100 * size.width;
-      final travel = (phase + (i * 0.071)) % 1.0;
-      final y = isWater
-          ? ((travel * (size.height + 30)) - 15)
-          : (size.height * (1 - travel));
-      final drift = math.sin((phase * math.pi * 2) + i) * 13;
-      final radius = 1.5 + (i % 4) * 1.1;
-      paint.color = particleColor.withOpacity(0.25 + (i % 5) * 0.11);
-      canvas.drawCircle(Offset(x + drift, y), radius, paint);
-    }
-
-    if (isWater) {
-      final wavePaint = Paint()
-        ..color = const Color(0x447FE8F4)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2;
-      for (var row = 0; row < 5; row++) {
-        final path = Path();
-        final baseY = size.height * (0.58 + row * 0.075);
-        path.moveTo(0, baseY);
-        for (var x = 0.0; x <= size.width; x += 12) {
-          final y = baseY + math.sin((x / 42) + phase * math.pi * 2 + row) * 7;
-          path.lineTo(x, y);
-        }
-        canvas.drawPath(path, wavePaint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _AudioThemePainter oldDelegate) =>
-      oldDelegate.phase != phase || oldDelegate.themeCode != themeCode;
 }
 
 class _LiveGiftMedia extends StatefulWidget {
@@ -302,11 +288,19 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _guestAudioAllowed = true;
   bool _guestVideoAllowed = true;
   bool _guestInviteDialogShown = false;
+  bool _guestCallDialogShown = false;
+  bool _guestCallOpen = false;
+  bool _guestPlusOpen = false;
+  String? _myPendingGuestCallRequestId;
+  String? _lastHandledAcceptedCallRequestId;
+  int _selectedGuestSeatNumber = 2;
+  final Set<String> _seenGuestCallRequestIds = <String>{};
   String? _guestSeatId;
   List<Map<String, dynamic>> _guestSeats = <Map<String, dynamic>>[];
   bool _privateRoom = false;
   bool _lockedRoom = false;
   bool _giftLoading = false;
+  int _myCoinBalance = 0;
   List<Map<String, dynamic>> _giftCatalog = <Map<String, dynamic>>[];
   Map<String, dynamic>? _giftBanner;
   Timer? _giftBannerTimer;
@@ -321,8 +315,8 @@ class _LiveScreenState extends State<LiveScreen> {
   int _hostStarCount = 0;
   List<Map<String, dynamic>> _viewerPreviewProfiles = <Map<String, dynamic>>[];
   bool _loadingViewerPreview = false;
-  static const List<int> _starThresholds = <int>[10000, 50000, 300000, 600000, 1000000];
-  static const List<Color> _starColors = <Color>[Color(0xFF42C7FF), Color(0xFF56E39B), Color(0xFFB68AFF), Color(0xFFFF6F75), Color(0xFFFFD66E)];
+  static const List<int> _starThresholds = <int>[5000, 10000, 15000, 20000, 25000];
+  static const List<Color> _starColors = <Color>[Color(0xFF75849B), Color(0xFF42C7FF), Color(0xFF56E39B), Color(0xFFB68AFF), Color(0xFFFF6F75), Color(0xFFFFD66E)];
   String _hostDisplayName = '';
   String _hostZoonlId = '';
   String? _hostAvatarUrl;
@@ -375,7 +369,7 @@ class _LiveScreenState extends State<LiveScreen> {
       unawaited(_loadLastRoomPoster());
     }
     if (_isHost) unawaited(_loadMyLevel());
-    if (_isHost) unawaited(_loadAudioThemeCatalog());
+    if (_selectedRoomType == 'audio') unawaited(_loadAudioThemeCatalog());
     _guestPoller = Timer.periodic(
       const Duration(seconds: 3),
       (_) => _refreshGuestState(),
@@ -388,9 +382,24 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<void> _loadAudioThemeCatalog() async {
     try {
       final rows = await _supabase.from('audio_room_themes')
-          .select('theme_code,theme_name,description,coin_price,sort_order')
+          .select('theme_code,theme_name,description,coin_price,sort_order,background_url,preview_url,media_type,storage_path')
           .eq('is_active', true)
           .order('sort_order');
+      final catalog = (rows as List).map((row) {
+        final item = Map<String, dynamic>.from(row as Map);
+        final path = (item['storage_path'] ?? '').toString().trim();
+        var background = (item['background_url'] ?? '').toString().trim();
+        if (background.isEmpty && path.isNotEmpty) {
+          background = _supabase.storage
+              .from('zoonl-live-cosmetics')
+              .getPublicUrl(path);
+        }
+        item['background_url'] = background;
+        final preview = (item['preview_url'] ?? '').toString().trim();
+        item['preview_url'] = preview.isNotEmpty ? preview : background;
+        item['media_type'] = (item['media_type'] ?? 'image').toString();
+        return item;
+      }).toList();
       final userId = _myId;
       final owned = userId == null
           ? <dynamic>[]
@@ -398,13 +407,15 @@ class _LiveScreenState extends State<LiveScreen> {
               .select('theme_code').eq('user_id', userId);
       if (!mounted) return;
       setState(() {
-        _audioThemeCatalog = List<Map<String, dynamic>>.from(rows);
+        _audioThemeCatalog = catalog;
         for (final row in owned as List) {
           _audioThemeUnlocked.add(row['theme_code'].toString());
         }
       });
-    } catch (error) {      if (mounted) _showMessage('Audio themes could not load: ${_readable(error)}');
-    }  }
+    } catch (error) {
+      if (mounted) _showMessage('Audio themes could not load: ${_readable(error)}');
+    }
+  }
 
   Future<void> _chooseAudioTheme(String code) async {
     Map<String, dynamic>? theme;
@@ -517,17 +528,25 @@ class _LiveScreenState extends State<LiveScreen> {
                     final price = (item['coin_price'] as num?)?.toInt() ?? 0;
                     final owned = price == 0 || _audioThemeUnlocked.contains(code);
                     return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: const Color(0xFF49305E),
-                        child: Icon(
-                          code == 'waterfall' || code == 'ocean_dream'
-                              ? Icons.water
-                              : code == 'rose_garden' || code == 'sakura'
-                                  ? Icons.local_florist
-                                  : code == 'starfall' || code == 'moonlight'
-                                      ? Icons.nights_stay
-                                      : Icons.auto_awesome,
-                          color: const Color(0xFFE6C47A),
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 54,
+                          height: 54,
+                          child: (item['preview_url'] ?? '').toString().startsWith('http')
+                              ? Image.network(
+                                  item['preview_url'].toString(),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const ColoredBox(
+                                    color: Color(0xFF172033),
+                                    child: Icon(Icons.image_not_supported_outlined,
+                                      color: Colors.white54),
+                                  ),
+                                )
+                              : const ColoredBox(
+                                  color: Color(0xFF172033),
+                                  child: Icon(Icons.image_outlined, color: Colors.white54),
+                                ),
                         ),
                       ),
                       title: Text(item['theme_name'].toString(),
@@ -580,54 +599,38 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Widget _hostStarStrip() {
-    final stars = _hostStarCount.clamp(0, 5);
-    final next = stars >= 5 ? _starThresholds.last : _starThresholds[stars];
-    final previous = stars == 0 ? 0 : _starThresholds[stars - 1];
-    final progress = stars >= 5
-        ? 1.0
-        : ((_hostStarDailyCoins - previous) / (next - previous))
-            .clamp(0.0, 1.0)
-            .toDouble();
-    return SizedBox(
-      width: 92,
-      height: 7,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: Colors.white12),
-            Row(
-              children: List.generate(5, (index) {
-                final tierColor = _starColors[index];
-                final completed = index < stars;
-                final current = index == stars && stars < 5;
-                final fill = completed ? 1.0 : current ? progress : 0.0;
-                return Expanded(
-                  child: Container(
-                    margin: EdgeInsets.only(right: index == 4 ? 0 : 2),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          tierColor.withOpacity(completed || current ? .55 : .12),
-                          tierColor.withOpacity(completed || current ? 1 : .22),
-                          Colors.white.withOpacity(completed ? .85 : .08),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(5),
-                      boxShadow: completed || current
-                          ? [BoxShadow(color: tierColor.withOpacity(.65), blurRadius: 5)]
-                          : const [],
-                    ),
-                    foregroundDecoration: BoxDecoration(
-                      color: Colors.black.withOpacity((1 - fill) * .72),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                );
-              }),
+    final stars = _hostStarCount.clamp(0, 5).toInt();
+    final color = _starColors[stars];
+    return Padding(
+      padding: const EdgeInsets.only(top: 5, left: 3),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const StreamerProgressScreen(),
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [color, color.withOpacity(.72), const Color(0xFF1B2135)],
             ),
-          ],
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: color.withOpacity(.95), width: 1),
+            boxShadow: [BoxShadow(color: color.withOpacity(.38), blurRadius: 8, offset: const Offset(0, 2))],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.stars_rounded, color: Colors.white, size: 15),
+            const SizedBox(width: 4),
+            Text('$stars STAR',
+              style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+            const SizedBox(width: 5),
+            Text('${_hostStarDailyCoins.clamp(0, 25000)}/25000',
+              style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
+          ]),
         ),
       ),
     );
@@ -637,8 +640,13 @@ class _LiveScreenState extends State<LiveScreen> {
     try {
       final profile = await _supabase.from('profiles')
           .select('display_name,avatar_url').eq('id', userId).maybeSingle();
-      final publicProfile = await _supabase.from('user_public_profiles')
-          .select('zoonl_id').eq('user_id', userId).maybeSingle();
+      Map<String, dynamic>? publicProfile;
+      try {
+        publicProfile = await _supabase.from('user_public_profiles')
+            .select('zoonl_id').eq('user_id', userId).maybeSingle();
+      } catch (_) {
+        publicProfile = null;
+      }
       if (!mounted) return;
       setState(() {
         _hostDisplayName = (profile?['display_name'] ?? widget.userName).toString();
@@ -1395,42 +1403,148 @@ class _LiveScreenState extends State<LiveScreen> {
     if (!mounted || !_isLive || roomId == null || myId == null) return;
 
     try {
+      final roomSettings = await _supabase
+          .from('live_rooms')
+          .select('guest_call_open,guest_plus_open')
+          .eq('id', roomId)
+          .maybeSingle();
+      final seatRows = await _supabase
+          .from('room_guest_seats')
+          .select('id,seat_number,user_id,seat_status,is_video_enabled,is_audio_enabled')
+          .eq('room_id', roomId)
+          .order('seat_number', ascending: true);
+      final seats = (seatRows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      final memberIds = seats
+          .map((seat) => seat['user_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      final profilesById = <String, Map<String, dynamic>>{};
+      final publicById = <String, Map<String, dynamic>>{};
+      if (memberIds.isNotEmpty) {
+        final profiles = await _supabase
+            .from('profiles')
+            .select('id,display_name,avatar_url')
+            .inFilter('id', memberIds);
+        for (final row in profiles as List) {
+          final item = Map<String, dynamic>.from(row as Map);
+          profilesById[item['id'].toString()] = item;
+        }
+        try {
+          final publicProfiles = await _supabase
+              .from('user_public_profiles')
+              .select('user_id,zoonl_id')
+              .inFilter('user_id', memberIds);
+          for (final row in publicProfiles as List) {
+            final item = Map<String, dynamic>.from(row as Map);
+            publicById[item['user_id'].toString()] = item;
+          }
+        } catch (_) {
+          // Public IDs are optional; a policy failure must not hide occupied seats.
+        }
+      }
+      for (final seat in seats) {
+        final id = seat['user_id']?.toString() ?? '';
+        seat['display_name'] = profilesById[id]?['display_name'] ?? 'Guest';
+        seat['avatar_url'] = profilesById[id]?['avatar_url'] ?? '';
+        seat['zoonl_id'] = publicById[id]?['zoonl_id'] ?? '';
+      }
+      if (mounted) {
+        setState(() {
+          _guestSeats = seats;
+          _guestCallOpen = roomSettings?['guest_call_open'] == true;
+          _guestPlusOpen = roomSettings?['guest_plus_open'] == true;
+        });
+      }
+
       if (_isHost) {
-        final rows = await _supabase
-            .from('room_guest_seats')
-            .select('id, seat_number, user_id, seat_status, is_video_enabled, is_audio_enabled')
+        final requests = await _supabase
+            .from('room_guest_call_requests')
+            .select('id,requester_id,seat_number,created_at,expires_at')
             .eq('room_id', roomId)
-            .order('seat_number', ascending: true);
-        if (mounted) {
-          setState(() {
-            _guestSeats = (rows as List)
-                .map((row) => Map<String, dynamic>.from(row as Map))
-                .toList();
-          });
+            .eq('request_status', 'pending')
+            .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+            .order('created_at', ascending: true)
+            .limit(1);
+        if ((requests as List).isNotEmpty && !_guestCallDialogShown) {
+          final request = Map<String, dynamic>.from(requests.first as Map);
+          final requestId = request['id']?.toString() ?? '';
+          if (requestId.isNotEmpty && !_seenGuestCallRequestIds.contains(requestId)) {
+            _seenGuestCallRequestIds.add(requestId);
+            unawaited(_showIncomingGuestCallRequest(request));
+          }
         }
         return;
       }
 
       final invitations = await _supabase
           .from('room_guest_invitations')
-          .select('id, seat_number, inviter_id, invite_status, expires_at, is_video_enabled, is_audio_enabled')
+          .select('id,seat_number,inviter_id,invite_status,expires_at,is_video_enabled,is_audio_enabled')
           .eq('room_id', roomId)
           .eq('invitee_id', myId)
           .eq('invite_status', 'pending')
           .gt('expires_at', DateTime.now().toUtc().toIso8601String())
           .order('created_at', ascending: false)
           .limit(1);
-
       if ((invitations as List).isNotEmpty && !_guestInviteDialogShown) {
         unawaited(_showIncomingGuestInvite(
           Map<String, dynamic>.from(invitations.first as Map),
         ));
       }
 
+      final pendingRequests = await _supabase
+          .from('room_guest_call_requests')
+          .select('id')
+          .eq('room_id', roomId)
+          .eq('requester_id', myId)
+          .eq('request_status', 'pending')
+          .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+          .limit(1);
+      if (mounted) {
+        setState(() {
+          _myPendingGuestCallRequestId = (pendingRequests as List).isEmpty
+              ? null
+              : (pendingRequests.first as Map)['id']?.toString();
+        });
+      }
+
+      if (!_isGuest) {
+        final acceptedRequests = await _supabase
+            .from('room_guest_call_requests')
+            .select('id,seat_number')
+            .eq('room_id', roomId)
+            .eq('requester_id', myId)
+            .eq('request_status', 'accepted')
+            .gte('responded_at', DateTime.now().toUtc()
+                .subtract(const Duration(minutes: 2)).toIso8601String())
+            .order('responded_at', ascending: false)
+            .limit(1);
+        if ((acceptedRequests as List).isNotEmpty) {
+          final accepted = Map<String, dynamic>.from(acceptedRequests.first as Map);
+          final acceptedId = accepted['id']?.toString() ?? '';
+          if (acceptedId.isNotEmpty && acceptedId != _lastHandledAcceptedCallRequestId) {
+            _lastHandledAcceptedCallRequestId = acceptedId;
+            final acceptedSeat = await _supabase
+                .from('room_guest_seats')
+                .select('id')
+                .eq('room_id', roomId)
+                .eq('user_id', myId)
+                .eq('seat_status', 'occupied')
+                .maybeSingle();
+            final seatId = acceptedSeat?['id']?.toString();
+            if (seatId != null && seatId.isNotEmpty) {
+              unawaited(_joinApprovedAudioSeat(seatId));
+            }
+          }
+        }
+      }
+
       if (_isGuest) {
         final seat = await _supabase
             .from('room_guest_seats')
-            .select('id, seat_number, is_video_enabled, is_audio_enabled')
+            .select('id,seat_number,is_video_enabled,is_audio_enabled')
             .eq('room_id', roomId)
             .eq('user_id', myId)
             .eq('seat_status', 'occupied')
@@ -1440,7 +1554,216 @@ class _LiveScreenState extends State<LiveScreen> {
         }
       }
     } catch (error) {
-      // Guest polling is best-effort; the main live session stays connected.
+      // Guest polling is best-effort; the live session remains connected.
+    }
+  }
+
+  Future<void> _showIncomingGuestCallRequest(
+      Map<String, dynamic> request) async {
+    if (!mounted || _guestCallDialogShown || !_isHost) return;
+    _guestCallDialogShown = true;
+    final requesterId = request['requester_id']?.toString() ?? '';
+    Map<String, dynamic>? profile;
+    Map<String, dynamic>? publicProfile;
+    try {
+      profile = await _supabase.from('profiles')
+          .select('display_name,avatar_url')
+          .eq('id', requesterId)
+          .maybeSingle();
+      publicProfile = await _supabase.from('user_public_profiles')
+          .select('zoonl_id')
+          .eq('user_id', requesterId)
+          .maybeSingle();
+    } catch (_) {}
+    if (!mounted) {
+      _guestCallDialogShown = false;
+      return;
+    }
+    final name = (profile?['display_name'] ?? 'ZOONL User').toString();
+    final zoonlId = (publicProfile?['zoonl_id'] ?? 'Unknown').toString();
+    final avatar = (profile?['avatar_url'] ?? '').toString();
+    final accept = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF141E35),
+        title: const Text('JOIN CALL REQUEST',
+            style: TextStyle(color: Color(0xFFE6C47A), fontWeight: FontWeight.w900)),
+        content: Row(
+          children: [
+            CircleAvatar(
+              radius: 25,
+              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+              child: avatar.startsWith('http') ? null : const Icon(Icons.person),
+            ),
+            const SizedBox(width: 10),
+            Expanded(child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                Text('ZOONL ID $zoonlId', style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                Text('Requests seat ${request['seat_number']}', style: const TextStyle(color: Color(0xFFE6C47A), fontSize: 11)),
+              ],
+            )),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('REJECT'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('ACCEPT'),
+          ),
+        ],
+      ),
+    );
+    final requestId = request['id']?.toString() ?? '';
+    if (requestId.isEmpty) {
+      _guestCallDialogShown = false;
+      return;
+    }
+    try {
+      final seatId = await _supabase.rpc(
+        'room_respond_guest_call',
+        params: {'p_request_id': requestId, 'p_accept': accept == true},
+      );
+      if (accept == true && seatId != null) {
+        await _refreshGuestState();
+        _showMessage('$name accepted into seat ${request['seat_number']}.');
+      } else if (accept == true) {
+        _showMessage('The requested seat is no longer available.');
+      } else {
+        _showMessage('Join Call request rejected.');
+      }
+    } catch (error) {
+      _showMessage('Call request could not be processed: ${_readable(error)}');
+    } finally {
+      _guestCallDialogShown = false;
+    }
+  }
+
+  Future<void> _setAudioGuestJoinModes({
+    required bool callOpen,
+    required bool plusOpen,
+  }) async {
+    final roomId = _roomId;
+    if (!_isHost || roomId == null || _selectedRoomType != 'audio') return;
+    try {
+      await _supabase.rpc(
+        'room_set_guest_join_modes',
+        params: {
+          'p_room_id': roomId,
+          'p_call_open': callOpen,
+          'p_plus_open': plusOpen,
+        },
+      );
+      if (mounted) {
+        setState(() {
+          _guestCallOpen = callOpen;
+          _guestPlusOpen = plusOpen;
+        });
+      }
+      _showMessage(callOpen
+          ? 'Join Call is ON. Viewers must wait for your approval.'
+          : plusOpen
+              ? 'Open seats are ON. Viewers can choose an empty seat.'
+              : 'Guest joining is OFF.');
+    } catch (error) {
+      _showMessage('Guest join setting failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _requestAudioSeat(int seatNumber) async {
+    final roomId = _roomId;
+    if (_isHost || roomId == null || !_guestCallOpen) return;
+    if (_myPendingGuestCallRequestId != null) {
+      _showMessage('Your Join Call request is waiting for the host.');
+      return;
+    }
+    try {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        _showMessage('Microphone permission is required to request a seat.');
+        return;
+      }
+      final requestId = await _supabase.rpc(
+        'room_request_guest_call',
+        params: {'p_room_id': roomId, 'p_seat_number': seatNumber},
+      );
+      if (mounted) {
+        setState(() => _myPendingGuestCallRequestId = requestId?.toString());
+      }
+      _showMessage('Join Call request sent. Wait for the host to accept.');
+    } catch (error) {
+      _showMessage('Join Call request failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _joinApprovedAudioSeat(String seatId) async {
+    final roomId = _roomId;
+    if (roomId == null || _isHost || _isGuest) return;
+    try {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        await _supabase.rpc(
+          'room_leave_guest_seat',
+          params: {'p_seat_id': seatId},
+        );
+        _showMessage('Microphone permission is required to join the call.');
+        return;
+      }
+      await _disconnectLiveKit();
+      await _connectLiveKit(roomId);
+      if (mounted) {
+        setState(() {
+          _isGuest = true;
+          _guestSeatId = seatId;
+          _myPendingGuestCallRequestId = null;
+        });
+      }
+      _showMessage('Host accepted your Join Call request.');
+    } catch (error) {
+      try {
+        await _supabase.rpc(
+          'room_leave_guest_seat',
+          params: {'p_seat_id': seatId},
+        );
+      } catch (_) {}
+      _showMessage('Could not connect to the approved seat: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _joinOpenAudioSeat(int seatNumber) async {
+    final roomId = _roomId;
+    if (_isHost || roomId == null || !_guestPlusOpen || _guestCallOpen) return;
+    try {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        _showMessage('Microphone permission is required to join a seat.');
+        return;
+      }
+      final seatId = await _supabase.rpc(
+        'room_join_open_guest_seat',
+        params: {'p_room_id': roomId, 'p_seat_number': seatNumber},
+      );
+      if (seatId == null) {
+        _showMessage('This seat is no longer available.');
+        return;
+      }
+      await _disconnectLiveKit();
+      await _connectLiveKit(roomId);
+      if (mounted) {
+        setState(() {
+          _isGuest = true;
+          _guestSeatId = seatId.toString();
+        });
+      }
+      _showMessage('You joined audio seat $seatNumber.');
+    } catch (error) {
+      _showMessage('Could not join this seat: ${_readable(error)}');
     }
   }
 
@@ -1552,7 +1875,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final roomId = _roomId;
     if (roomId == null || !_isHost) return;
     final idController = TextEditingController();
-    int seatNumber = initialSeatNumber ?? 1;
+    int seatNumber = initialSeatNumber ?? 2;
     bool videoEnabled = _selectedRoomType == 'video';
     bool audioEnabled = true;
 
@@ -1580,9 +1903,9 @@ class _LiveScreenState extends State<LiveScreen> {
                 dropdownColor: const Color(0xFF141E35),
                 isExpanded: true,
                 items: List<DropdownMenuItem<int>>.generate(
-                  6,
+                  7,
                   (index) => DropdownMenuItem<int>(
-                    value: index + 1,
+                    value: index + 2,
                     child: Text('Guest Seat ${index + 1}'),
                   ),
                 ),
@@ -2590,23 +2913,51 @@ class _LiveScreenState extends State<LiveScreen> {
     return _supabase.storage.from('zoonl-assets').getPublicUrl(path);
   }
 
+  Future<void> _loadMyCoinBalance() async {
+    final userId = _myId;
+    if (userId == null) return;
+    try {
+      final wallet = await _supabase
+          .from('wallets')
+          .select('coins')
+          .eq('user_id', userId)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() => _myCoinBalance = (wallet?['coins'] as num?)?.toInt() ?? 0);
+    } catch (_) {
+      if (mounted) setState(() => _myCoinBalance = 0);
+    }
+  }
+
   Future<List<Map<String, dynamic>>> _loadLiveGifts() async {
-    // Use the existing ZOONL LIVE catalogue consumed by zoonl_send_live_gift.
+    // This is the live-send catalogue; asset URLs are optional metadata only.
     final rows = await _supabase.from('zoonl_live_gifts')
-      .select('id,zoonl_gift_code,zoonl_gift_name,category,animation_url,sound_url,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
+      .select('id,zoonl_gift_code,zoonl_gift_name,category,animation_url,sound_url,image_url,preview_url,animation_3d_url,asset_path,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
       .eq('is_active', true).order('sort_order', ascending: true);
     return (rows as List).map((row) {
       final source = Map<String, dynamic>.from(row as Map);
+      final assetPath = (source['asset_path'] ?? '').toString().trim();
+      final storedAsset = assetPath.isEmpty
+          ? ''
+          : (assetPath.startsWith('http')
+              ? assetPath
+              : _supabase.storage.from('zoonl-live-cosmetics').getPublicUrl(assetPath));
+      final image = _resolveGiftAssetUrl(
+        (source['image_url'] ?? source['preview_url'] ?? '').toString().trim().isNotEmpty
+            ? (source['image_url'] ?? source['preview_url'])
+            : storedAsset,
+      );
       final animation = _resolveGiftAssetUrl(source['animation_url']);
+      final animation3d = _resolveGiftAssetUrl(source['animation_3d_url']);
       return <String, dynamic>{
         'id': source['id'],
         'zoonl_gift_code': source['zoonl_gift_code'],
         'gift_name': source['zoonl_gift_name'],
         'category': source['category'] ?? 'General',
-        'image_url': animation,
-        'preview_url': animation,
-        'animation_url': animation,
-        'animation_3d_url': '',
+        'image_url': image.isNotEmpty ? image : animation,
+        'preview_url': image,
+        'animation_url': animation.isNotEmpty ? animation : image,
+        'animation_3d_url': animation3d,
         'sound_url': _resolveGiftAssetUrl(source['sound_url']),
         'coin_price': source['coin_price'],
         'diamond_value': source['creator_remuneration_coins'],
@@ -2628,6 +2979,7 @@ class _LiveScreenState extends State<LiveScreen> {
     }
     if (!mounted) return;
     setState(() => _giftLoading = false);
+    await _loadMyCoinBalance();
     var eventRows = <Map<String, dynamic>>[];
     try {
       final rows = await _supabase
@@ -2667,6 +3019,18 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                 IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white)),
               ])),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: Row(children: [
+                  const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD36A), size: 19),
+                  const SizedBox(width: 6),
+                  const Text('YOUR COINS', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
+                  const SizedBox(width: 7),
+                  Text('$_myCoinBalance', style: const TextStyle(color: Color(0xFFFFD36A), fontSize: 14, fontWeight: FontWeight.w900)),
+                  const Spacer(),
+                  const Text('Select a gift to send', style: TextStyle(color: Colors.white54, fontSize: 9)),
+                ]),
+              ),
               if (eventRows.isNotEmpty)
                 SizedBox(
                   height: 82,
@@ -2735,6 +3099,7 @@ class _LiveScreenState extends State<LiveScreen> {
                           }
                           var sentCount = 0;
                           var spentCoins = 0;
+                          var remainingCoins = _myCoinBalance;
                           for (var giftIndex = 0; giftIndex < quantity; giftIndex++) {
                             final response = await _supabase.rpc('zoonl_send_live_gift', params: {
                               'p_sender_id': senderId,
@@ -2751,7 +3116,9 @@ class _LiveScreenState extends State<LiveScreen> {
                             sentCount++;
                             spentCoins += ((result['coins_spent'] as num?)?.toInt() ??
                                 (gift['coin_price'] as num? ?? 0).toInt());
+                            remainingCoins = (result['sender_remaining_coins'] as num?)?.toInt() ?? remainingCoins;
                           }
+                          if (mounted) setState(() => _myCoinBalance = remainingCoins);
                           _setGiftBanner({
                             'gift_name': gift['gift_name'], 'image_url': imageUrl,
                             'media_url': mediaUrl, 'sound_url': gift['sound_url'],
@@ -2770,10 +3137,11 @@ class _LiveScreenState extends State<LiveScreen> {
                         decoration: BoxDecoration(color: const Color(0xFF141E35), borderRadius: BorderRadius.circular(13),
                           border: Border.all(color: const Color(0xFFB9AEFF).withOpacity(.28))),
                         child: Column(children: [
-                          Expanded(child: imageUrl.isEmpty
-                            ? const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF))
-                            : Image.network(imageUrl, fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF)))),
+                          Expanded(
+                            child: mediaUrl.isEmpty
+                                ? const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF))
+                                : Center(child: _LiveGiftMedia(url: mediaUrl, size: 88)),
+                          ),
                           Text((gift['gift_name'] ?? 'Gift').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white, fontSize: 11)),
                           const SizedBox(height: 3),
@@ -2794,6 +3162,10 @@ class _LiveScreenState extends State<LiveScreen> {
                   },
                 )),
               Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 12), child: Row(children: [
+                const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD36A), size: 16),
+                const SizedBox(width: 4),
+                Text('$_myCoinBalance', style: const TextStyle(color: Color(0xFFFFD36A), fontWeight: FontWeight.w900, fontSize: 11)),
+                const SizedBox(width: 10),
                 const Text('Quantity', style: TextStyle(color: Colors.white)),
                 IconButton(onPressed: quantity > 1 ? () => setSheetState(() => quantity--) : null, icon: const Icon(Icons.remove_circle_outline, color: Colors.white)),
                 Text('$quantity', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
@@ -3467,6 +3839,10 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Widget _buildStartScreen() {
     final camera = _previewCamera;
+    final activeAudioTheme = _audioThemeCatalog.firstWhere(
+      (item) => item['theme_code']?.toString() == _audioThemeCode,
+      orElse: () => <String, dynamic>{},
+    );
     return LayoutBuilder(builder: (context, constraints) => Stack(
       fit: StackFit.expand,
       children: [
@@ -3478,6 +3854,8 @@ class _LiveScreenState extends State<LiveScreen> {
         else if (_selectedRoomType == 'audio')
           _AudioRoomThemeBackdrop(
             themeCode: _audioThemeCode,
+            backgroundUrl: (activeAudioTheme['background_url'] ?? '').toString(),
+            mediaType: (activeAudioTheme['media_type'] ?? 'image').toString(),
             child: const Center(child: Icon(Icons.graphic_eq, size: 112, color: Colors.white70)),
           )
         else
@@ -3785,11 +4163,19 @@ class _LiveScreenState extends State<LiveScreen> {
   Widget _buildLiveRoom() {
     final liveParticipants = _lk?.remoteParticipants.values.where((p) => _isHost || p.identity != _roomOwnerId).toList() ?? [];
     final viewers = liveParticipants.length;
+    final activeAudioTheme = _audioThemeCatalog.firstWhere(
+      (item) => item['theme_code']?.toString() == _audioThemeCode,
+      orElse: () => <String, dynamic>{},
+    );
     return Column(children: [
       Expanded(child: Stack(fit: StackFit.expand, children: [
         Positioned.fill(child: ColoredBox(color: const Color(0xFF080A12),
           child: _selectedRoomType == 'audio'
-            ? _AudioRoomThemeBackdrop(themeCode: _audioThemeCode, child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ? _AudioRoomThemeBackdrop(
+                themeCode: _audioThemeCode,
+                backgroundUrl: (activeAudioTheme['background_url'] ?? '').toString(),
+                mediaType: (activeAudioTheme['media_type'] ?? 'image').toString(),
+                child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.headphones, size: 92, color: Colors.white), SizedBox(height: 10),
                 Text('AUDIO LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20))])))
             : SizedBox.expand(child: _videoLayer()))),
@@ -3836,35 +4222,179 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Widget _audioSeatStage() {
-    final seats = _guestSeats;
-    final shown = seats.take(8).toList();
+    final seatsByNumber = <int, Map<String, dynamic>>{};
+    for (final seat in _guestSeats) {
+      final number = (seat['seat_number'] as num?)?.toInt();
+      if (number != null) seatsByNumber[number] = seat;
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(color: const Color(0x99090C18), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x66E6C47A))),
+      decoration: BoxDecoration(
+        color: const Color(0x99090C18),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0x66E6C47A)),
+      ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('AUDIO BROADCAST • 8 GUEST SEATS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
-        const SizedBox(height: 9),
-        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 9, children: List.generate(8, (i) {
-          final seat = i < shown.length ? shown[i] : <String, dynamic>{};
-          final active = seat['seat_status'] == 'occupied';
-          final name = active ? (seat['display_name'] ?? seat['user_name'] ?? 'Guest').toString() : 'Open Seat';
-          final seatNumber = (seat['seat_number'] as num?)?.toInt() ?? (i + 1);
-          return SizedBox(width: 72, child: InkWell(
-            onTap: _isHost && !active ? () => _showGuestInviteDialog(initialSeatNumber: seatNumber) : null,
-            borderRadius: BorderRadius.circular(14),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 42, height: 42,
-                decoration: BoxDecoration(shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: active ? const [Color(0xFFFFD77C), Color(0xFF8A5524)] : const [Color(0xFF46516B), Color(0xFF151B2A)]),
-                  border: Border.all(color: active ? const Color(0xFFFFE7AE) : Colors.white30, width: 1.4),
-                  boxShadow: active ? const [BoxShadow(color: Color(0x66E6C47A), blurRadius: 10)] : null),
-                child: Icon(active ? Icons.mic : Icons.add, color: Colors.white, size: 20)),
-              const SizedBox(height: 3),
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
-              Text(active ? 'SEAT $seatNumber' : (_isHost ? 'INVITE' : 'TAP TO JOIN'), style: const TextStyle(color: Color(0xFFE6C47A), fontSize: 7, fontWeight: FontWeight.w900)),
-            ]),
-          ));
-        })),
+        Row(children: [
+          const Expanded(
+            child: Text('AUDIO BROADCAST • 8 SEATS',
+              style: TextStyle(color: Colors.white, fontSize: 10,
+                fontWeight: FontWeight.w900, letterSpacing: 1)),
+          ),
+          if (_isHost)
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: _guestPlusOpen ? 'Close open seats' : 'Open guest seats',
+              onPressed: () => _setAudioGuestJoinModes(
+                callOpen: false,
+                plusOpen: !_guestPlusOpen,
+              ),
+              icon: Icon(
+                _guestPlusOpen ? Icons.remove_circle_rounded : Icons.add_circle_rounded,
+                color: const Color(0xFFE6C47A),
+                size: 26,
+              ),
+            ),
+        ]),
+        const SizedBox(height: 5),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 9,
+          children: List.generate(8, (index) {
+            final seatNumber = index + 1;
+            final isHostSeat = seatNumber == 1;
+            final seat = isHostSeat
+                ? <String, dynamic>{
+                    'seat_status': 'occupied',
+                    'display_name': _hostDisplayName.isEmpty ? widget.userName : _hostDisplayName,
+                    'avatar_url': _hostAvatarUrl ?? '',
+                    'zoonl_id': _hostZoonlId,
+                  }
+                : (seatsByNumber[seatNumber] ?? <String, dynamic>{});
+            final status = seat['seat_status']?.toString() ?? 'available';
+            final active = status == 'occupied' || status == 'muted' || status == 'blocked';
+            final name = isHostSeat
+                ? (seat['display_name'] ?? 'Host').toString()
+                : active
+                    ? (seat['display_name'] ?? 'Guest').toString()
+                    : 'Open Seat';
+            final avatar = (seat['avatar_url'] ?? '').toString();
+            final canRequest = !_isHost && !_isGuest && !active && _guestCallOpen;
+            final canDirectJoin = !_isHost && !active && _guestPlusOpen && !_guestCallOpen;
+            final canHostInvite = _isHost && !isHostSeat && !active &&
+                _selectedRoomType == 'video';
+            final onTap = isHostSeat || active
+                ? (_isHost && !isHostSeat && active ? () => _removeGuestSeat(seat) : null)
+                : canRequest
+                    ? () => setState(() => _selectedGuestSeatNumber = seatNumber)
+                    : canDirectJoin
+                        ? () => _joinOpenAudioSeat(seatNumber)
+                        : canHostInvite
+                            ? () => _showGuestInviteDialog(initialSeatNumber: seatNumber)
+                            : null;
+            final label = isHostSeat
+                ? 'HOST'
+                : active
+                    ? 'SEAT $seatNumber'
+                    : _isHost
+                        ? 'OPEN'
+                        : _guestCallOpen
+                            ? 'REQUEST'
+                            : _guestPlusOpen
+                                ? 'JOIN'
+                                : 'CLOSED';
+            return SizedBox(
+              width: 72,
+              child: InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(14),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 43,
+                    height: 43,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: active
+                            ? const [Color(0xFFFFD77C), Color(0xFF8A5524)]
+                            : const [Color(0xFF46516B), Color(0xFF151B2A)],
+                      ),
+                      border: Border.all(
+                        color: active ? const Color(0xFFFFE7AE) : Colors.white30,
+                        width: 1.4,
+                      ),
+                      boxShadow: active
+                          ? const [BoxShadow(color: Color(0x66E6C47A), blurRadius: 10)]
+                          : null,
+                    ),
+                    child: ClipOval(
+                      child: avatar.startsWith('http')
+                          ? Image.network(avatar, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(
+                                isHostSeat ? Icons.workspace_premium_rounded : active ? Icons.mic : Icons.add,
+                                color: Colors.white, size: 20))
+                          : Icon(
+                              isHostSeat ? Icons.workspace_premium_rounded : active ? Icons.mic : Icons.add,
+                              color: Colors.white, size: 20),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+                  Text(label, style: TextStyle(
+                    color: isHostSeat ? const Color(0xFFFFD77C) : const Color(0xFFE6C47A),
+                    fontSize: 7, fontWeight: FontWeight.w900)),
+                ]),
+              ),
+            );
+          }),
+        ),
+        const SizedBox(height: 7),
+        if (_isHost)
+          Row(children: [
+            const Expanded(
+              child: Text('CALL JOIN',
+                style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+            ),
+            const Text('Host approval required',
+              style: TextStyle(color: Colors.white54, fontSize: 9)),
+            Switch(
+              value: _guestCallOpen,
+              activeColor: const Color(0xFFE6C47A),
+              onChanged: (value) => _setAudioGuestJoinModes(
+                callOpen: value,
+                plusOpen: false,
+              ),
+            ),
+          ])
+        else if (_myPendingGuestCallRequestId != null)
+          const Text('JOIN CALL REQUEST SENT • WAITING FOR HOST',
+            style: TextStyle(color: Color(0xFFE6C47A), fontSize: 9, fontWeight: FontWeight.w900))
+        else if (_guestCallOpen && !_isGuest)
+          Row(children: [
+            Expanded(
+              child: Text('SEAT $_selectedGuestSeatNumber SELECTED',
+                style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+            ),
+            FilledButton.icon(
+              onPressed: () => _requestAudioSeat(_selectedGuestSeatNumber),
+              icon: const Icon(Icons.call_rounded, size: 14),
+              label: const Text('JOIN CALL', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFE6C47A),
+                foregroundColor: const Color(0xFF21172B),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                minimumSize: Size.zero,
+              ),
+            ),
+          ])
+        else if (_guestPlusOpen)
+          const Text('Choose any empty seat to join directly.',
+            style: TextStyle(color: Colors.white70, fontSize: 9))
+        else
+          const Text('Guest seats are currently closed.',
+            style: TextStyle(color: Colors.white54, fontSize: 9)),
       ]),
     );
   }
@@ -3905,11 +4435,12 @@ class _LiveScreenState extends State<LiveScreen> {
         label: 'Chat',
         onTap: () => setState(() => _chatEnabled = !_chatEnabled),
       ),
-      _control(
-        icon: Icons.person_add_alt_1,
-        label: 'Guest',
-        onTap: _showGuestInviteDialog,
-      ),
+      if (_selectedRoomType == 'video')
+        _control(
+          icon: Icons.person_add_alt_1,
+          label: 'Guest',
+          onTap: _showGuestInviteDialog,
+        ),
       _control(
         icon: Icons.call_end,
         label: 'End Live',
