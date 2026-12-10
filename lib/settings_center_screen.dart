@@ -252,26 +252,42 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
             _tile(Icons.flag_outlined, 'Report a problem', 'Send a report to the ZOONL safety team', _reportProblem),
           ]),
           const SizedBox(height: 6),
-          OutlinedButton(
-            onPressed: _logout,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFFF8A9C),
-              side: const BorderSide(color: Color(0xFFFF8A9C)),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
-                  width: 48,
-                  height: 38,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.logout),
+          Semantics(
+            button: true,
+            label: 'Log out',
+            child: Container(
+              height: 62,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(19),
+                gradient: const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Color(0xFFFF8E9F), Color(0xFF9B65E8), Color(0xFF31C8C7)],
                 ),
-                const SizedBox(width: 8),
-                const Text('LOG OUT', style: TextStyle(fontWeight: FontWeight.w900)),
-              ],
+                boxShadow: const [
+                  BoxShadow(color: Color(0x66FF8E9F), blurRadius: 15, offset: Offset(-3, 5)),
+                  BoxShadow(color: Color(0x6631C8C7), blurRadius: 15, offset: Offset(3, 5)),
+                ],
+              ),
+              padding: const EdgeInsets.all(2),
+              child: Material(
+                color: const Color(0xFF241C3C),
+                borderRadius: BorderRadius.circular(17),
+                child: InkWell(
+                  onTap: _logout,
+                  borderRadius: BorderRadius.circular(17),
+                  child: Center(
+                    child: Image.network(
+                      'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
+                      width: 138,
+                      height: 48,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.logout, color: Colors.white),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ]),
