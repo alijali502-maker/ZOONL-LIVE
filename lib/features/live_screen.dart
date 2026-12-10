@@ -627,7 +627,7 @@ class _LiveScreenState extends State<LiveScreen> {
             Text('$stars STAR',
               style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
             const SizedBox(width: 5),
-            Text('${_hostStarDailyCoins % 5000}/5000',
+            Text('${_hostStarDailyCoins.clamp(0, 25000)}/25000',
               style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
           ]),
         ),
