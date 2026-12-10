@@ -314,7 +314,7 @@ class _LiveScreenState extends State<LiveScreen> {
   int _hostStarCount = 0;
   List<Map<String, dynamic>> _viewerPreviewProfiles = <Map<String, dynamic>>[];
   bool _loadingViewerPreview = false;
-  static const List<int> _starThresholds = <int>[10000, 50000, 300000, 600000, 1000000];
+  static const List<int> _starThresholds = <int>[5000, 10000, 15000, 20000, 25000];
   static const List<Color> _starColors = <Color>[Color(0xFF42C7FF), Color(0xFF56E39B), Color(0xFFB68AFF), Color(0xFFFF6F75), Color(0xFFFFD66E)];
   String _hostDisplayName = '';
   String _hostZoonlId = '';
@@ -599,53 +599,37 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Widget _hostStarStrip() {
     final stars = _hostStarCount.clamp(0, 5);
-    final next = stars >= 5 ? _starThresholds.last : _starThresholds[stars];
-    final previous = stars == 0 ? 0 : _starThresholds[stars - 1];
-    final progress = stars >= 5
-        ? 1.0
-        : ((_hostStarDailyCoins - previous) / (next - previous))
-            .clamp(0.0, 1.0)
-            .toDouble();
-    return SizedBox(
-      width: 92,
-      height: 7,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            const ColoredBox(color: Colors.white12),
-            Row(
-              children: List.generate(5, (index) {
-                final tierColor = _starColors[index];
-                final completed = index < stars;
-                final current = index == stars && stars < 5;
-                final fill = completed ? 1.0 : current ? progress : 0.0;
-                return Expanded(
-                  child: Container(
-                    margin: EdgeInsets.only(right: index == 4 ? 0 : 2),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          tierColor.withOpacity(completed || current ? .55 : .12),
-                          tierColor.withOpacity(completed || current ? 1 : .22),
-                          Colors.white.withOpacity(completed ? .85 : .08),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(5),
-                      boxShadow: completed || current
-                          ? [BoxShadow(color: tierColor.withOpacity(.65), blurRadius: 5)]
-                          : const [],
-                    ),
-                    foregroundDecoration: BoxDecoration(
-                      color: Colors.black.withOpacity((1 - fill) * .72),
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                );
-              }),
+    final color = _starColors[stars == 0 ? 0 : stars - 1];
+    return Padding(
+      padding: const EdgeInsets.only(top: 5, left: 3),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => Navigator.of(context).push<void>(
+          MaterialPageRoute<void>(
+            builder: (_) => const StreamerProgressScreen(),
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [color, color.withOpacity(.72), const Color(0xFF1B2135)],
             ),
-          ],
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: color.withOpacity(.95), width: 1),
+            boxShadow: [BoxShadow(color: color.withOpacity(.38), blurRadius: 8, offset: const Offset(0, 2))],
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.stars_rounded, color: Colors.white, size: 15),
+            const SizedBox(width: 4),
+            Text('$stars STAR',
+              style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+            const SizedBox(width: 5),
+            Text('${_hostStarDailyCoins % 5000}/5000',
+              style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
+          ]),
         ),
       ),
     );
