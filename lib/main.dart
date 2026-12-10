@@ -916,7 +916,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     const List<Map<String, String>> sections = <Map<String, String>>[
       <String, String>{'label': 'Home', 'image': '1796823230748.png'},
       <String, String>{'label': 'Short Video', 'image': '1796822898850.png'},
-      <String, String>{'label': 'Live', 'image': '3d_tab_live.jpeg.png'},
+      <String, String>{'label': 'Live', 'image': '1796890838897.png'},
       <String, String>{'label': 'PK', 'image': '1796822922687.png'},
       <String, String>{'label': 'Audio', 'image': '1796822822924.png'},
     ];
