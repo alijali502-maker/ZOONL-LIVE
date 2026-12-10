@@ -26,6 +26,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> profile = {};
   Map<String, dynamic> publicProfile = {};
   Map<String, dynamic> wallet = {};
+  Map<String, dynamic> dailyStar = {};
+  List<Map<String, dynamic>> dailyStarRecords = <Map<String, dynamic>>[];
   Map<String, dynamic> talentLevelData = {};
   List<Map<String, dynamic>> userLevelRows = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> talentLevelRows = <Map<String, dynamic>>[];
@@ -64,6 +66,24 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
       final activeLiveRoom = await db.from('live_rooms').select('id').eq('owner_id', uid).eq('is_live', true).limit(1).maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
+      Map<String, dynamic> loadedDailyStar = <String, dynamic>{};
+      List<Map<String, dynamic>> loadedDailyStarRecords = <Map<String, dynamic>>[];
+      try {
+        final starRows = await db.from('broadcaster_daily_stars')
+            .select('total_coins,current_star,day_utc')
+            .eq('broadcaster_id', uid)
+            .eq('day_utc', DateTime.now().toUtc().toIso8601String().substring(0, 10))
+            .maybeSingle();
+        loadedDailyStar = Map<String, dynamic>.from(starRows ?? {});
+        final historyRows = await db.from('daily_star_gift_records')
+            .select('gift_name,sender_name,coins_spent,total_coins_after,star_after,bonus_diamonds,day_utc,created_at')
+            .eq('broadcaster_id', uid)
+            .order('created_at', ascending: false)
+            .limit(100);
+        loadedDailyStarRecords = List<Map<String, dynamic>>.from(historyRows);
+      } catch (_) {
+        // Star history is optional presentation data and must not block Profile.
+      }
       final premiumRows = await db.from('user_prime_memberships')
           .select('id,prime_tier_id,started_at,expires_at,is_active')
           .eq('user_id', uid).inFilter('prime_tier_id', [4, 6, 7, 8, 9])
@@ -142,6 +162,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       publicProfile['is_live'] = activeLiveRoom != null;
       wallet = Map<String, dynamic>.from(walletRow ?? {});
+      dailyStar = loadedDailyStar;
+      dailyStarRecords = loadedDailyStarRecords;
       svipMembership = Map<String, dynamic>.from(svipRow ?? {});
       vvipMembership = Map<String, dynamic>.from(vvipRow ?? {});
       _scheduleSvipExpiry();
@@ -521,6 +543,184 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
+  static const List<int> _dailyStarThresholds = <int>[
+    10000, 50000, 200000, 1000000, 2000000,
+  ];
+
+  String _dailyStarBadgeFile(int star) => switch (star.clamp(0, 5)) {
+    0 => 'star_0_silver.jpg',
+    1 => 'star_1_emerald.jpg',
+    2 => 'star_2_cyan.jpg',
+    3 => 'star_3_sapphire_v2.jpg',
+    4 => 'star_4_amber_v2.jpg',
+    _ => 'star_5_royal_violet_v2.jpg',
+  };
+
+  String _dailyStarPattiFile(int star) => switch (star.clamp(1, 5)) {
+    1 => 'patti_1_star.jpg',
+    2 => 'patti_2_star.jpg',
+    3 => 'patti_3_star_rising.jpg',
+    4 => 'patti_4_star_big.jpg',
+    _ => 'patti_5_star_super.jpg',
+  };
+
+  String _dailyStarAssetUrl(String fileName) =>
+      db.storage.from('room-star').getPublicUrl(fileName);
+
+  Widget _dailyStarProfileCard() {
+    final star = ((dailyStar['current_star'] as num?)?.toInt() ?? 0).clamp(0, 5);
+    final coins = (dailyStar['total_coins'] as num?)?.toInt() ?? 0;
+    final target = star >= 5 ? _dailyStarThresholds.last : _dailyStarThresholds[star];
+    final previous = star == 0 ? 0 : _dailyStarThresholds[star - 1];
+    final progress = star >= 5
+        ? 1.0
+        : ((coins - previous) / (target - previous)).clamp(0.0, 1.0).toDouble();
+    final remaining = (target - coins).clamp(0, target);
+    return GestureDetector(
+      onTap: _showDailyStarProfileHistory,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF35233E), Color(0xFF1C2039), Color(0xFF30203B)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFFFD66E).withOpacity(.65)),
+          boxShadow: const [
+            BoxShadow(color: Color(0x33201032), blurRadius: 12, offset: Offset(0, 5)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('DAILY STAR • AUTO PROGRESS',
+                    style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: .6)),
+                ),
+                const Icon(Icons.history_rounded, color: Colors.white70, size: 18),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Image.network(
+                  _dailyStarAssetUrl(_dailyStarBadgeFile(star)),
+                  width: 58,
+                  height: 58,
+                  fit: BoxFit.cover,
+                  opacity: star == 0 ? const AlwaysStoppedAnimation(.58) : null,
+                  errorBuilder: (_, __, ___) => Icon(Icons.stars_rounded,
+                    color: star == 0 ? Colors.white38 : const Color(0xFFFFD66E), size: 48),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(star == 5 ? '5 STAR • SUPER STAR' : '$star STAR',
+                        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 3),
+                      Text(
+                        star == 5 ? '2,000,000 coins reached' : '${remaining.toString()} coins to ${star + 1} Star',
+                        style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      Text('${coins.toString()} / ${target.toString()} daily coins',
+                        style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+                if (star > 0)
+                  Image.network(
+                    _dailyStarAssetUrl(_dailyStarPattiFile(star)),
+                    width: 78,
+                    height: 38,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD66E), size: 30),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 7,
+                backgroundColor: Colors.white24,
+                valueColor: const AlwaysStoppedAnimation(Color(0xFFFFD66E)),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(star == 5 ? 'MAXIMUM STAR REACHED' : '${(progress * 100).round()}% COMPLETE',
+                  style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                if (star == 5)
+                  const Text('GENIE ENTRANCE UNLOCKED',
+                    style: TextStyle(color: Color(0xFFD7A8FF), fontSize: 9, fontWeight: FontWeight.w900)),
+                if (star < 5)
+                  const Text('VIEW GIFT HISTORY  ›',
+                    style: TextStyle(color: Color(0xFFFFD66E), fontSize: 9, fontWeight: FontWeight.w900)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showDailyStarProfileHistory() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF171321),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .78,
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('DAILY STAR • COMPLETE GIFT HISTORY',
+                  style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 14)),
+              ),
+              Expanded(
+                child: dailyStarRecords.isEmpty
+                    ? const Center(child: Text('No gift history yet.', style: TextStyle(color: Colors.white70)))
+                    : ListView.builder(
+                        itemCount: dailyStarRecords.length,
+                        itemBuilder: (_, index) {
+                          final row = dailyStarRecords[index];
+                          final time = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
+                          final bonus = (row['bonus_diamonds'] as num?)?.toInt() ?? 0;
+                          return ListTile(
+                            leading: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD66E)),
+                            title: Text('${row['gift_name']} • ${row['coins_spent']} Coins',
+                              style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                            subtitle: Text(
+                              '${row['sender_name']} • ${row['day_utc']} • ${time == null ? '' : time.toString().substring(11, 16)} • Total ${row['total_coins_after']} • ${row['star_after']} Star',
+                              style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                            trailing: Text(bonus > 0 ? '+${bonus} Diamonds' : 'Logged',
+                              style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
+                          );
+                        },
+                      ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
@@ -706,6 +906,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             ),
         ]),
       ),
+      const SizedBox(height: 14),
+      _dailyStarProfileCard(),
       const SizedBox(height: 14),
       _profileMoneyCard(
         title: 'TOP UP',
