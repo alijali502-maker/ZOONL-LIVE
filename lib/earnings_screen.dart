@@ -115,15 +115,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
     return grouped;
   }
 
-  Map<String, num> get _currencyTotals {
-    final totals = <String, num>{};
-    for (final row in earnings) {
-      final currency = (row['currency'] ?? 'UNKNOWN').toString().toUpperCase();
-      totals[currency] = (totals[currency] ?? 0) + _amount(row, 'streamer_amount');
-    }
-    return totals;
-  }
-
   Map<String, num> get _monthlyNetTotals {
     final totals = <String, num>{};
     final buckets = <String, Map<String, num>>{};
@@ -163,7 +154,6 @@ class _EarningsScreenState extends State<EarningsScreen> {
   @override
   Widget build(BuildContext context) {
     final categories = _byCategory;
-    final totals = _currencyTotals;
     final netTotals = _monthlyNetTotals;
     final liveMinutes = (dashboard['live_duration_minutes'] as num?)?.toInt() ?? 0;
     final validDays = (dashboard['valid_days'] as num?)?.toInt() ?? 0;
@@ -294,7 +284,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
             _sectionTitle('MONTHLY SUMMARY'),
             _summaryCard(
               'Actual Earning',
-              loading ? 'Loading…' : totals.isEmpty ? '0' : totals.entries.map((e) => '${_money(e.value)} ${e.key}').join('  •  '),
+              loading ? 'Loading…' : '${actualDiamonds} Diamonds',
               Icons.trending_up_rounded,
             ),
             const SizedBox(height: 9),
