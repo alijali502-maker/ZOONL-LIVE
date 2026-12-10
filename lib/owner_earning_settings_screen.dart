@@ -125,15 +125,15 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
     }
   }
 
-  Widget _field(String key, String label, {bool decimal = false, String? helper}) {
+  Widget _field(String key, String label, {bool decimal = false, bool numeric = true, String? helper}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
         controller: _fields[key],
-        keyboardType: TextInputType.numberWithOptions(decimal: decimal),
-        inputFormatters: [
-          FilteringTextInputFormatter.allow(decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]')),
-        ],
+        keyboardType: numeric ? TextInputType.numberWithOptions(decimal: decimal) : TextInputType.text,
+        inputFormatters: numeric
+            ? [FilteringTextInputFormatter.allow(decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]'))]
+            : [],
         decoration: InputDecoration(
           labelText: label,
           helperText: helper,
@@ -198,7 +198,7 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                 const SizedBox(height: 8),
                 _field('basic_salary_target_diamonds', 'Basic Salary earning target (Diamonds)'),
                 _field('basic_salary_amount', 'Basic Salary amount', decimal: true, helper: 'Keep 0 until the actual salary amount is approved.'),
-                _field('basic_salary_currency', 'Basic Salary currency'),
+                _field('basic_salary_currency', 'Basic Salary currency', numeric: false),
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: _saving ? null : _save,
