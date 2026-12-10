@@ -281,7 +281,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     _vvipExpiryTimer?.cancel();
     _dailyStarResetTimer?.cancel();
     final channel = _dailyStarChannel;
-    if (channel != null) unawaited(db.removeChannel(channel));
+    if (channel != null) unawaited(db.removeChannel(channel).then<void>((_) {}));
     super.dispose();
   }
 
