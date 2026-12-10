@@ -179,6 +179,37 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
     );
   }
 
+  Future<void> _processSalary() async {
+    final monthStart = DateTime(_reportMonth.year, _reportMonth.month).toIso8601String().split('T').first;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Process Basic Salary?'),
+        content: Text('Run the idempotent Basic Salary settlement for ' + monthStart + '. Eligible approved adult hosts will be credited once.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Process Month')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    setState(() => _saving = true);
+    try {
+      final raw = await Backend.client.rpc('process_zoonl_monthly_basic_salary', params: {'p_month_start': monthStart});
+      final result = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      if (mounted) {
+        final message = result['reason'] != null
+            ? result['reason'].toString().replaceAll('_', ' ')
+            : 'Processed: ' + (result['processed'] ?? 0).toString() + ' • Skipped: ' + (result['skipped'] ?? 0).toString();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Salary settlement failed: ' + e.toString())));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
   int _int(String key) => int.parse(_fields[key]!.text.trim());
   double _double(String key) => double.parse(_fields[key]!.text.trim());
   Future<void> _save() async {
@@ -260,6 +291,8 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final isCurrentReportMonth = _reportMonth.year == now.year && _reportMonth.month == now.month;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Owner Earning Controls'),
@@ -312,6 +345,13 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                 _field('basic_salary_target_diamonds', 'Basic Salary earning target (Diamonds)'),
                 _field('basic_salary_amount', 'Basic Salary amount', decimal: true, helper: 'Keep 0 until the actual salary amount is approved.'),
                 _field('basic_salary_currency', 'Basic Salary currency', numeric: false),
+                const SizedBox(height: 8),
+                const Text('Monthly Basic Salary is settled automatically on the first day of each month. Owner can safely run a completed month again; duplicate credits are blocked.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                OutlinedButton.icon(
+                  onPressed: _saving || isCurrentReportMonth ? null : _processSalary,
+                  icon: const Icon(Icons.payments_outlined),
+                  label: const Text('Process Selected Month Basic Salary'),
+                ),
                 const SizedBox(height: 18),
                 const Text('OWNER MONTHLY HOST & AGENCY REPORT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                 Row(children: [
@@ -323,6 +363,11 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                   Card(child: ListTile(title: const Text('Gross Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['gross_diamonds'] ?? 0).toString()))),
                   Card(child: ListTile(title: const Text('Agency Commission Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['agency_commission_diamonds'] ?? 0).toString()))),
                   Card(child: ListTile(title: const Text('Host Earnings Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['host_earning_diamonds'] ?? 0).toString()))),
+                ],
+                if (((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).isNotEmpty) ...[
+                  const Text('BASIC SALARY PAID', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  for (final salary in ((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).whereType<Map>())
+                    Card(child: ListTile(title: Text((salary['currency'] ?? '').toString()), trailing: Text((salary['amount'] ?? 0).toString()))),
                 ],
                 const Text('BRANCH TOTALS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                 for (final branch in ((_ownerReport['branches'] as List?) ?? const <dynamic>[]).whereType<Map>())
