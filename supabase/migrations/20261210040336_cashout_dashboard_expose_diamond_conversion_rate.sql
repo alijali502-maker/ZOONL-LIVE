@@ -3,7 +3,7 @@ CREATE OR REPLACE FUNCTION public.get_my_cashout_dashboard()
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare
   uid uuid:=auth.uid();
   dash jsonb;
@@ -51,4 +51,4 @@ begin
     'conversions',conversions,'withdrawal_history',withdrawals,'agency',agency
   );
 end;
-$function$
+$function$;
