@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FileOptions;
 import 'package:video_player/video_player.dart';
 
 import 'app_entry.dart' as entry;
@@ -1691,7 +1692,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   bool _shortLoading = true;
   List<Map<String, dynamic>> _remoteShortVideos = <Map<String, dynamic>>[];
   bool _audioRoomsLoading = false;
-  bool _audioRoomsLoaded = false;
   List<Map<String, dynamic>> _remoteAudioRooms = <Map<String, dynamic>>[];
 
   double skinSmooth = 0.75;
@@ -2057,7 +2057,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       if (!mounted) return;
       setState(() {
         _remoteAudioRooms = rooms;
-        _audioRoomsLoaded = true;
         _audioRoomsLoading = false;
       });
     } catch (error) {
