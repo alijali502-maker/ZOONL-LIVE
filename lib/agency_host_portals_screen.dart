@@ -310,7 +310,7 @@ class _OfficialAgencyPortalScreenState
                   const _AgencyPortalBanner(),
                   const SizedBox(height: 14),
                   if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
-                  if (agencies.isEmpty) ...[
+                  if (agencies.isEmpty && !_applications.any((app) => ['inquiry','upload_requested','documents_submitted','pending'].contains(app['application_status']))) ...[
                     _AgencyInfoCard(
                       title: _kycApproved ? 'Your agency portal is not activated yet' : 'Adult ID verification required',
                       detail: _kycApproved
