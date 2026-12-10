@@ -103,7 +103,7 @@ class _CallIncomingOverlayState extends State<CallIncomingOverlay>
 
     final createdAt = DateTime.tryParse(call['created_at']?.toString() ?? '');
     if (createdAt == null ||
-        DateTime.now().toUtc().difference(createdAt.toUtc()).inSeconds > 45) {
+        DateTime.now().toUtc().difference(createdAt.toUtc()).inSeconds > 5) {
       try {
         await _db.rpc('zoonl_respond_private_call', params: {
           'p_call_id': callId,
