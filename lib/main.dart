@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -1687,7 +1686,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       TextEditingController();
   final ImagePicker _shortPicker = ImagePicker();
   XFile? _selectedShortVideo;
-  VideoPlayerController? _shortPreviewController;
   bool _shortUploading = false;
   bool _shortLoading = true;
   List<Map<String, dynamic>> _remoteShortVideos = <Map<String, dynamic>>[];
@@ -1785,7 +1783,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
   @override
   void dispose() {
-    _shortPreviewController?.dispose();
     shortCaptionCtrl.dispose();
     payoutAccountCtrl.dispose();
     agencyTrackCtrl.dispose();
@@ -1898,24 +1895,11 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         maxDuration: const Duration(seconds: 60),
       );
       if (picked == null) return;
-      final controller = VideoPlayerController.file(File(picked.path));
-      await controller.initialize();
-      final seconds = controller.value.duration.inSeconds;
-      if (seconds < 1 || seconds > 60) {
-        await controller.dispose();
-        _showMessage('Choose a video between 1 and 60 seconds.');
-        return;
+      final previous = _selectedShortVideo;
+      if (mounted) setState(() => _selectedShortVideo = picked);
+      if (previous != null && previous.path != picked.path) {
+        // XFile handles Android content:// picker sources; no local File path is assumed.
       }
-      final previous = _shortPreviewController;
-      if (mounted) {
-        setState(() {
-          _selectedShortVideo = picked;
-          _shortPreviewController = controller;
-        });
-      } else {
-        await controller.dispose();
-      }
-      await previous?.dispose();
     } catch (error) {
       _showMessage('Video could not be selected: $error');
     }
@@ -1924,18 +1908,12 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   Future<void> _uploadShortVideo() async {
     final userId = Backend.currentUserId;
     final picked = _selectedShortVideo;
-    final controller = _shortPreviewController;
     if (userId == null) {
       _showMessage('Sign in before uploading a Short.');
       return;
     }
-    if (picked == null || controller == null || !controller.value.isInitialized) {
+    if (picked == null) {
       _showMessage('Choose or record a video first.');
-      return;
-    }
-    final duration = controller.value.duration.inSeconds;
-    if (duration < 1 || duration > 60) {
-      _showMessage('Short videos must be between 1 and 60 seconds.');
       return;
     }
 
@@ -1983,6 +1961,19 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       final videoUrl = Backend.client.storage
           .from('zoonl-shorts')
           .getPublicUrl(storagePath);
+      stage = 'checking video duration';
+      final metadataController = VideoPlayerController.networkUrl(Uri.parse(videoUrl));
+      int duration;
+      try {
+        await metadataController.initialize().timeout(const Duration(seconds: 25));
+        duration = metadataController.value.duration.inSeconds;
+      } finally {
+        await metadataController.dispose();
+      }
+      if (duration < 1 || duration > 60) {
+        throw StateError('Short videos must be between 1 and 60 seconds.');
+      }
+
       stage = 'publishing Short to the feed';
       await Backend.client.from('short_videos').insert({
         'user_id': userId,
@@ -1996,14 +1987,9 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         'is_filter_baked': false,
       });
       shortCaptionCtrl.clear();
-      final old = _shortPreviewController;
       if (mounted) {
-        setState(() {
-          _selectedShortVideo = null;
-          _shortPreviewController = null;
-        });
+        setState(() => _selectedShortVideo = null);
       }
-      await old?.dispose();
       await _loadShortVideos();
       _showMessage('Short uploaded successfully.');
     } catch (error) {
@@ -2163,7 +2149,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       'Neon Cyber',
       'Soft Porcelain',
     ];
-    final preview = _shortPreviewController;
     return RefreshIndicator(
       onRefresh: _loadShortVideos,
       child: ListView(
@@ -2195,19 +2180,11 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 if (_selectedShortVideo != null) ...[
                   const SizedBox(height: 8),
                   Text(
-                    '${_selectedShortVideo!.name} • ${preview?.value.duration.inSeconds ?? 0}s',
+                    '${_selectedShortVideo!.name} • ready to upload',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: Color(0xFF8B5CF6), fontSize: 11),
                   ),
-                  if (preview != null && preview.value.isInitialized)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(14),
-                      child: AspectRatio(
-                        aspectRatio: preview.value.aspectRatio,
-                        child: VideoPlayer(preview),
-                      ),
-                    ),
                 ],
                 const SizedBox(height: 10),
                 Wrap(
@@ -2227,12 +2204,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                     if (_selectedShortVideo != null)
                       TextButton(
                         onPressed: _shortUploading ? null : () async {
-                          final old = _shortPreviewController;
-                          setState(() {
-                            _selectedShortVideo = null;
-                            _shortPreviewController = null;
-                          });
-                          await old?.dispose();
+                          setState(() => _selectedShortVideo = null);
                         },
                         child: const Text('Remove'),
                       ),
