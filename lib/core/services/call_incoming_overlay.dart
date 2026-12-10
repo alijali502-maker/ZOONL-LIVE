@@ -163,7 +163,7 @@ class _CallIncomingOverlayState extends State<CallIncomingOverlay>
           callback: (payload) {
             final status = payload.newRecord['call_status']?.toString() ?? '';
             if (status == 'missed' || status == 'cancelled' || status == 'ended') {
-              unawaited(CallIncomingOverlay.navigatorKey.currentState?.maybePop());
+              unawaited(CallIncomingOverlay.navigatorKey.currentState?.maybePop<void>().then<void>((_) {}));
             }
           },
         )
