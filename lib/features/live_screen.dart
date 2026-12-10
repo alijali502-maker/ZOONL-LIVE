@@ -568,6 +568,13 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
+  String _starTierTitle(int star) => switch (star) {
+    3 => 'Rising Star',
+    4 => 'Big Star',
+    5 => 'Super Star',
+    _ => '$star Star',
+  };
+
   String _starBadgeFile(int star) => switch (star.clamp(0, 5).toInt()) {
     0 => 'star_0_silver.jpg',
     1 => 'star_1_emerald.jpg',
@@ -624,7 +631,7 @@ class _LiveScreenState extends State<LiveScreen> {
             .clamp(0.0, 1.0)
             .toDouble();
     final remaining = math.max(0, next - _hostStarDailyCoins);
-    final starLabel = star == 5 ? '5 STAR • SUPER STAR' : '$star STAR';
+    final starLabel = star >= 3 ? '$star STAR • ${_starTierTitle(star).toUpperCase()}' : '$star STAR';
     final hint = star == 5
         ? '2M reached • Genie Entrance unlocked'
         : '${remaining.toString()} coins to ${star + 1} Star';
@@ -766,7 +773,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text('$tier Star • ${milestone.toString()} Coins',
+                                      Text('${_starTierTitle(tier)} • ${milestone.toString()} Coins',
                                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
                                       Text(completed ? 'Completed today' : '${left.toString()} coins remaining',
                                         style: const TextStyle(color: Colors.white60, fontSize: 10)),
