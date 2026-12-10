@@ -115,6 +115,27 @@ class _EarningsScreenState extends State<EarningsScreen> {
     return grouped;
   }
 
+  Map<String, Map<String, num>> get _walletDeductionTotals {
+    final result = <String, Map<String, num>>{};
+    for (final tx in transactions) {
+      final type = (tx['transaction_type'] ?? '').toString().toLowerCase();
+      final currency = (tx['currency'] ?? 'UNKNOWN').toString().toUpperCase();
+      final amount = _amount(tx, 'amount').abs();
+      String? label;
+      if (type.contains('cashout_conversion') || type.contains('exchange')) {
+        label = 'EXCHANGED';
+      } else if (type.contains('refund') && (type.contains('gem') || type.contains('diamond'))) {
+        label = 'GEMS REFUNDING';
+      } else if (type == 'other' || type == 'others') {
+        label = 'OTHERS';
+      }
+      if (label == null) continue;
+      final bucket = result.putIfAbsent(label, () => <String, num>{});
+      bucket[currency] = (bucket[currency] ?? 0) + amount;
+    }
+    return result;
+  }
+
   Map<String, num> get _monthlyNetTotals {
     final totals = <String, num>{};
     final buckets = <String, Map<String, num>>{};
@@ -138,6 +159,19 @@ class _EarningsScreenState extends State<EarningsScreen> {
         category = 'others';
       }
       bucket[category] = (bucket[category] ?? 0) + amount;
+    }
+    for (final tx in transactions) {
+      final currency = (tx['currency'] ?? 'UNKNOWN').toString().toUpperCase();
+      final type = (tx['transaction_type'] ?? '').toString().toLowerCase();
+      final amount = _amount(tx, 'amount').abs();
+      final bucket = buckets.putIfAbsent(currency, () => <String, num>{});
+      if (type.contains('cashout_conversion') || type.contains('exchange')) {
+        bucket['exchanged'] = (bucket['exchanged'] ?? 0) + amount;
+      } else if (type.contains('refund') && (type.contains('gem') || type.contains('diamond'))) {
+        bucket['refund'] = (bucket['refund'] ?? 0) + amount;
+      } else if (type == 'other' || type == 'others') {
+        bucket['others'] = (bucket['others'] ?? 0) + amount;
+      }
     }
     for (final entry in buckets.entries) {
       final values = entry.value;
@@ -378,6 +412,12 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   Icons.receipt_long_rounded,
                 );
               }),
+            for (final entry in _walletDeductionTotals.entries)
+              _summaryCard(
+                entry.key,
+                entry.value.entries.map((e) => '${_money(e.value)} ${e.key}').join('  •  '),
+                Icons.remove_circle_outline,
+              ),
             const SizedBox(height: 18),
             _sectionTitle('DAILY EARNING RECORDS'),
             if (!loading && earnings.isEmpty)
