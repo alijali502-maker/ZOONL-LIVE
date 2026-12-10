@@ -13,14 +13,18 @@ class CallTonePlayer {
   static final CallTonePlayer instance = CallTonePlayer._();
 
   final AudioPlayer _player = AudioPlayer();
-  Future<void>? _prepareFuture;
+  Future<void>? _incomingPrepareFuture;
+  Future<void>? _ringbackPrepareFuture;
 
-  Future<void> playIncoming() => _play(480, 620);
-  Future<void> playRingback() => _play(440, 480);
+  Future<void> playIncoming() => _play(480, 620, incoming: true);
+  Future<void> playRingback() => _play(440, 480, incoming: false);
 
-  Future<void> _play(double firstHz, double secondHz) async {
+  Future<void> _play(double firstHz, double secondHz, {required bool incoming}) async {
     try {
-      await (_prepareFuture ??= _prepare(firstHz, secondHz));
+      final prepare = incoming
+          ? (_incomingPrepareFuture ??= _prepare(firstHz, secondHz, 'incoming'))
+          : (_ringbackPrepareFuture ??= _prepare(firstHz, secondHz, 'ringback'));
+      await prepare;
       await _player.setLoopMode(LoopMode.one);
       await _player.seek(Duration.zero);
       unawaited(_player.play());
@@ -29,9 +33,9 @@ class CallTonePlayer {
     }
   }
 
-  Future<void> _prepare(double firstHz, double secondHz) async {
+  Future<void> _prepare(double firstHz, double secondHz, String toneName) async {
     final directory = await getTemporaryDirectory();
-    final file = File('${directory.path}/zoonl_call_tone.wav');
+    final file = File('${directory.path}/zoonl_call_tone_$toneName.wav');
     final sampleRate = 22050;
     const seconds = 2;
     final sampleCount = sampleRate * seconds;
