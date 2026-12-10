@@ -20,6 +20,7 @@ class _EarningsScreenState extends State<EarningsScreen> {
   DateTime selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
   List<Map<String, dynamic>> earnings = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> transactions = <Map<String, dynamic>>[];
+  Map<String, dynamic> dashboard = <String, dynamic>{};
 
   @override
   void initState() {
@@ -55,9 +56,17 @@ class _EarningsScreenState extends State<EarningsScreen> {
             .lt('created_at', end)
             .order('created_at', ascending: false)
             .limit(100),
+        db.rpc('get_my_earning_dashboard', params: {
+          'p_month_start': selectedMonth.toIso8601String().split('T').first,
+        }),
       ]);
       final wallet = results[0] as Map<String, dynamic>?;
-      diamonds = (wallet?['diamonds'] as num?)?.toInt() ?? 0;
+      dashboard = results[3] is Map
+          ? Map<String, dynamic>.from(results[3] as Map)
+          : <String, dynamic>{};
+      diamonds = (dashboard['diamonds_balance'] as num?)?.toInt()
+          ?? (wallet?['diamonds'] as num?)?.toInt()
+          ?? 0;
       earnings = (results[1] as List<dynamic>)
           .map((row) => Map<String, dynamic>.from(row as Map)).toList();
       transactions = (results[2] as List<dynamic>)
@@ -74,6 +83,12 @@ class _EarningsScreenState extends State<EarningsScreen> {
   String _money(num value) => value == value.roundToDouble()
       ? value.toInt().toString()
       : value.toStringAsFixed(2);
+
+  String _durationLabel(int minutes) {
+    final hours = minutes ~/ 60;
+    final remaining = minutes % 60;
+    return hours > 0 ? '${hours}h ${remaining}m' : '${remaining}m';
+  }
 
   String _monthLabel() {
     const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -112,6 +127,22 @@ class _EarningsScreenState extends State<EarningsScreen> {
   Widget build(BuildContext context) {
     final categories = _byCategory;
     final totals = _currencyTotals;
+    final liveMinutes = (dashboard['live_duration_minutes'] as num?)?.toInt() ?? 0;
+    final validDays = (dashboard['valid_days'] as num?)?.toInt() ?? 0;
+    final validDaysRequired = (dashboard['valid_days_required'] as num?)?.toInt() ?? 15;
+    final graceActive = dashboard['grace_period_active'] == true;
+    final rulesEnforced = dashboard['rules_enforced'] == true;
+    final actualDiamonds = (dashboard['actual_earning_diamonds'] as num?)?.toInt() ?? 0;
+    final salaryTarget = (dashboard['basic_salary_target_diamonds'] as num?)?.toInt() ?? 500000;
+    final salaryAmount = (dashboard['basic_salary_amount'] as num?) ?? 0;
+    final salaryCurrency = (dashboard['basic_salary_currency'] ?? 'USD').toString();
+    final salaryLabel = salaryAmount > 0
+        ? '${_money(salaryAmount)} $salaryCurrency • Target: $salaryTarget Diamonds'
+        : 'Target: $salaryTarget Diamonds • Salary amount awaits Owner setup';
+    final dailyLive = (dashboard['daily_live'] as List?)
+        ?.whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList() ?? <Map<String, dynamic>>[];
     return Scaffold(
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Earnings')),
@@ -226,12 +257,39 @@ class _EarningsScreenState extends State<EarningsScreen> {
             ),
             const SizedBox(height: 9),
             Row(children: [
-              Expanded(child: _metricCard('Live Duration', 'Not recorded', Icons.timer_outlined)),
+              Expanded(child: _metricCard(
+                'Live Duration',
+                loading ? 'Loading…' : _durationLabel(liveMinutes),
+                Icons.timer_outlined,
+              )),
               const SizedBox(width: 9),
-              Expanded(child: _metricCard('Valid Days', 'Not recorded', Icons.calendar_month_outlined)),
+              Expanded(child: _metricCard(
+                'Valid Days',
+                loading ? 'Loading…' : rulesEnforced
+                    ? '${validDays} / ${validDaysRequired}'
+                    : graceActive ? '${validDays} recorded • Grace period' : '${validDays} recorded',
+                Icons.calendar_month_outlined,
+              )),
             ]),
             const SizedBox(height: 9),
-            _summaryCard('Estimated Basic Salary', 'Not calculated yet', Icons.workspace_premium_outlined),
+            _summaryCard('Estimated Basic Salary', salaryLabel, Icons.workspace_premium_outlined),
+            _summaryCard(
+              'Basic Salary Progress',
+              '${actualDiamonds} / ${salaryTarget} Diamonds earned',
+              Icons.show_chart_rounded,
+            ),
+            if (graceActive)
+              _summaryCard(
+                'Grace Period',
+                'Your individual grace period is active. Earnings and Gifts are recorded while Valid Day rules are not used to block Cash Out.',
+                Icons.hourglass_bottom_rounded,
+              )
+            else if (rulesEnforced)
+              _summaryCard(
+                'Monthly Earning Rules',
+                '${validDaysRequired} Valid Days are required. Each Valid Day needs one continuous ${dashboard['minimum_continuous_live_minutes'] ?? 60}-minute Live session.',
+                Icons.rule_rounded,
+              ),
             const SizedBox(height: 18),
             _sectionTitle('EARNING BREAKDOWN'),
             if (loading)
@@ -267,6 +325,16 @@ class _EarningsScreenState extends State<EarningsScreen> {
                   trailing: Text('${_money(_amount(row, 'streamer_amount'))} ${(row['currency'] ?? '').toString().toUpperCase()}',
                     style: const TextStyle(color: Color(0xFF168653), fontWeight: FontWeight.w900)),
                 ),
+              )),
+            const SizedBox(height: 18),
+            _sectionTitle('LIVE TIME & VALID DAYS'),
+            if (!loading && dailyLive.isEmpty)
+              _emptyCard('Live session duration will appear here after a session is recorded.')
+            else
+              ...dailyLive.map((row) => _summaryCard(
+                (row['date'] ?? 'Live day').toString(),
+                '${row['total_minutes'] ?? 0} minutes total • ${row['longest_continuous_minutes'] ?? 0} minutes continuous • ${row['valid_day'] == true ? 'Valid Day' : 'Not a Valid Day'}',
+                Icons.timer_outlined,
               )),
             const SizedBox(height: 18),
             _sectionTitle('WALLET ACTIVITY'),
