@@ -182,6 +182,29 @@ class _OfficialAgencyPortalScreenState
     }
   }
 
+  Future<void> _sendAgencyMessage(Map<String, dynamic> app) async {
+    final controller = TextEditingController();
+    final result = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Message the Owner'),
+      content: TextField(controller: controller,minLines:3,maxLines:5,decoration:const InputDecoration(labelText:'Your message')),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('Cancel')),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,controller.text.trim().isNotEmpty),child:const Text('Send')),
+      ],
+    ));
+    if(result==true) {
+      try {
+        await Backend.client.rpc('send_agency_application_message',params:{
+          'p_application_id':app['id'].toString(),
+          'p_message':controller.text.trim(),
+        });
+        _message('Message sent to Owner.');
+        await _load();
+      } catch(e) { _message('Message could not be sent: $e'); }
+    }
+    controller.dispose();
+  }
+
   Future<void> _uploadAgencyDocuments(Map<String, dynamic> application) async {
     final holder = TextEditingController();
     final bank = TextEditingController();
@@ -361,13 +384,38 @@ class _OfficialAgencyPortalScreenState
                     const Text('APPLICATION HISTORY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                     for (final app in _applications)
                       Card(
-                        child: ListTile(
-                          leading: const Icon(Icons.business_outlined),
-                          title: Text((app['proposed_name'] ?? 'Agency application').toString()),
-                          subtitle: Text('Status: ${app['application_status']} • Agreed deposit: ${app['negotiated_deposit_amount'] ?? 300} USD • ${app['review_note'] ?? 'Waiting for Owner reply'}'),
-                          trailing: app['application_status'] == 'upload_requested'
-                            ? TextButton(onPressed: _submitting ? null : () => _uploadAgencyDocuments(app), child: const Text('UPLOAD DOCS'))
-                            : null,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(Icons.business_outlined),
+                              title: Text((app['proposed_name'] ?? 'Agency application').toString()),
+                              subtitle: Text('Status: ${app['application_status']} • Agreed deposit: ${app['negotiated_deposit_amount'] ?? 300} USD\\n${app['owner_upload_request'] ?? app['review_note'] ?? 'Waiting for Owner reply'}'),
+                            ),
+                            FutureBuilder<List<dynamic>>(
+                              future: Backend.client.from('agency_application_messages').select('sender_role,message,created_at').eq('application_id',app['id'].toString()).order('created_at'),
+                              builder:(context,snapshot) {
+                                final msgs=snapshot.data ?? const [];
+                                if(msgs.isEmpty) return const SizedBox.shrink();
+                                return Container(
+                                  width:double.infinity,padding:const EdgeInsets.all(10),
+                                  decoration:BoxDecoration(color:_agencyLilac,borderRadius:BorderRadius.circular(10)),
+                                  child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                                    const Text('OWNER / APPLICANT MESSAGES',style:TextStyle(fontWeight:FontWeight.w900,fontSize:11,color:_agencyPurple)),
+                                    for(final m in msgs)
+                                      Padding(padding:const EdgeInsets.only(top:5),child:Text('${m['sender_role']=='owner'?'OWNER':'YOU'}: ${m['message']}',style:const TextStyle(color:_agencyInk,fontSize:12))),
+                                  ]),
+                                );
+                              },
+                            ),
+                            Wrap(spacing:8,children:[
+                              if (!['approved','rejected'].contains(app['application_status']))
+                                TextButton.icon(onPressed:()=>_sendAgencyMessage(app),icon:const Icon(Icons.chat),label:const Text('MESSAGE OWNER')),
+                              if (app['application_status']=='upload_requested')
+                                FilledButton.icon(onPressed:_submitting?null:()=>_uploadAgencyDocuments(app),icon:const Icon(Icons.upload_file),label:const Text('UPLOAD REQUIRED DOCUMENTS')),
+                            ]),
+                          ]),
                         ),
                       ),
                   ],
