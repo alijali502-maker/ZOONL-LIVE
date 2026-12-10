@@ -1934,16 +1934,92 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     );
   }
 
-  Widget _buildLiveSection() {
-    final Map<String, dynamic>? activeStreamer =
-        _findStreamer('VIDEO');
+  Future<List<Map<String, dynamic>>> _loadActiveRooms(String roomType) async {
+    final cutoff = DateTime.now().toUtc()
+        .subtract(const Duration(seconds: 90)).toIso8601String();
+    final sessions = await Backend.client
+        .from('room_live_sessions')
+        .select('room_id')
+        .eq('session_status', 'live')
+        .gte('last_heartbeat_at', cutoff);
+    final ids = (sessions as List)
+        .map((row) => (row as Map)['room_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ids.isEmpty) return <Map<String, dynamic>>[];
+    final rows = await Backend.client
+        .from('live_rooms')
+        .select('id,owner_id,room_name,room_type,viewer_count,is_private,is_locked')
+        .eq('is_live', true)
+        .eq('room_type', roomType)
+        .eq('is_private', false)
+        .eq('is_locked', false)
+        .inFilter('id', ids)
+        .order('created_at', ascending: false)
+        .limit(30);
+    return (rows as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
 
-    if (activeStreamer == null) {
-      return _emptyState(
-        'No video streamer available',
-        'Live streamers will appear here when supplied by the server or added to the TEST session.',
-      );
-    }
+  Widget _activeRoomList(String roomType) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _loadActiveRooms(roomType),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _emptyState('Live rooms unavailable', 'Please refresh and try again.');
+        }
+        final rooms = snapshot.data ?? <Map<String, dynamic>>[];
+        if (rooms.isEmpty) {
+          return _emptyState(
+            roomType == 'audio' ? 'No active audio rooms' : 'No one is live right now',
+            'Only currently active rooms appear here.',
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: rooms.map((room) {
+            final roomId = room['id'].toString();
+            final title = (room['room_name'] ?? 'ZOONL LIVE').toString();
+            final count = (room['viewer_count'] as num?)?.toInt() ?? 0;
+            return InkWell(
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => LiveScreen(
+                    userName: (store.currentUser['name'] ?? 'ZOONL User').toString(),
+                    userId: (store.currentUser['id'] ?? '').toString(),
+                    joinRoomId: roomId,
+                    roomType: roomType,
+                  ),
+                ),
+              ),
+              borderRadius: BorderRadius.circular(16),
+              child: _luxuryCard(
+                title: title,
+                child: Row(
+                  children: [
+                    Icon(roomType == 'audio' ? Icons.headphones_rounded : Icons.videocam_rounded,
+                      color: const Color(0xFF8B5CF6), size: 30),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text('$count viewers', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    const Icon(Icons.circle, color: Colors.redAccent, size: 9),
+                    const SizedBox(width: 5),
+                    const Text('LIVE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        );
+      },
+    );
+  }
+
+  Widget _buildLiveSection() => _activeRoomList('video');
 
     final Map<String, dynamic> crownInfo =
         store.resolveStreamerCrownOrDemon(
@@ -2368,16 +2444,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     );
   }
 
-  Widget _buildAudioSection() {
-    final Map<String, dynamic>? audioRoom =
-        _findStreamer('AUDIO');
-
-    if (audioRoom == null) {
-      return _emptyState(
-        'No audio room available',
-        'Audio rooms will appear here when supplied by the server or added to a TEST session.',
-      );
-    }
+  Widget _buildAudioSection() => _activeRoomList('audio');
 
     final List<Map<String, dynamic>> seats =
         (audioRoom['seats'] as List<dynamic>? ?? <dynamic>[])
