@@ -959,23 +959,52 @@ class _PrivateCallScreenState extends State<PrivateCallScreen> {
 
   Future<void> _connect() async {
     try {
-      final response = await _db.functions.invoke('private-call-token', body: {'call_id': widget.callId});
-      if (response.status < 200 || response.status >= 300) throw Exception('Call authorization failed');
-      final data = Map<String,dynamic>.from(response.data as Map);
+      final microphonePermission = await Permission.microphone.request();
+      if (!microphonePermission.isGranted) {
+        throw Exception('Microphone permission is required for calls.');
+      }
+      if (widget.callType == 'video') {
+        final cameraPermission = await Permission.camera.request();
+        if (!cameraPermission.isGranted) {
+          throw Exception('Camera permission is required for video calls.');
+        }
+      }
+
+      final response = await _db.functions.invoke(
+        'private-call-token',
+        body: {'call_id': widget.callId},
+      );
+      if (response.status < 200 || response.status >= 300) {
+        throw Exception('Call authorization failed.');
+      }
+      final data = Map<String, dynamic>.from(response.data as Map);
       final room = Room();
       _room = room;
       room.addListener(_changed);
-      await room.connect(data['url'] as String, data['token'] as String,
-        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true));
+      await room.connect(
+        data['url'] as String,
+        data['token'] as String,
+        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
+      );
       await room.localParticipant?.setMicrophoneEnabled(true);
       if (widget.callType == 'video') {
-        final permission = await Permission.camera.request();
-        if (!permission.isGranted) throw Exception('Camera permission is required for video calls');
         await room.localParticipant?.setCameraEnabled(true);
       }
       if (mounted) setState(() { _connecting = false; _error = null; });
     } catch (_) {
-      if (mounted) setState(() { _connecting = false; _error = 'Could not connect to the private call. Check network and call permissions.'; });
+      try {
+        await _db.rpc('zoonl_finish_private_call', params: {
+          'p_call_id': widget.callId,
+          'p_final_status': 'ended',
+        });
+      } catch (_) {}
+      await _room?.disconnect();
+      if (mounted) {
+        setState(() {
+          _connecting = false;
+          _error = 'Could not connect. Check internet and microphone/camera permissions.';
+        });
+      }
     }
   }
 
@@ -1035,9 +1064,14 @@ class _PrivateCallScreenState extends State<PrivateCallScreen> {
   Widget build(BuildContext context) {
     final remote = _remoteVideo();
     final local = _localVideo();
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
       backgroundColor: const Color(0xFF101820),
-      appBar: AppBar(title: Text(widget.callType == 'video' ? 'Video call' : 'Audio call')),
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        title: Text(widget.callType == 'video' ? 'Video call' : 'Audio call'),
+      ),
       body: Stack(children: [
         Positioned.fill(child: Container(
           color: const Color(0xFF182A38),
@@ -1069,6 +1103,7 @@ class _PrivateCallScreenState extends State<PrivateCallScreen> {
           IconButton.filled(onPressed:_end,style:IconButton.styleFrom(backgroundColor:Colors.red),icon:const Icon(Icons.call_end)),
         ])),
       ]),
+      ),
     );
   }
 }
