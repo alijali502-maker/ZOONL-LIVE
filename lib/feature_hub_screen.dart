@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/backend.dart';
 import 'features/live_screen.dart';
@@ -33,12 +34,28 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   List<Map<String, dynamic>> _rooms = [];
   List<Map<String, dynamic>> _gifts = [];
   Timer? _dailyStarResetTimer;
+  RealtimeChannel? _dailyStarChannel;
 
   @override
   void initState() {
     super.initState();
     _loadDashboard();
     _scheduleDailyStarReset();
+    _dailyStarChannel = Backend.client
+        .channel('home-daily-star-${DateTime.now().microsecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'broadcaster_daily_stars',
+          callback: (_) => unawaited(_refreshDailyStarRows()),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'broadcaster_daily_stars',
+          callback: (_) => unawaited(_refreshDailyStarRows()),
+        )
+        .subscribe();
   }
 
   void _scheduleDailyStarReset() {
@@ -86,6 +103,8 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   @override
   void dispose() {
     _dailyStarResetTimer?.cancel();
+    final channel = _dailyStarChannel;
+    if (channel != null) unawaited(Backend.client.removeChannel(channel));
     super.dispose();
   }
 
