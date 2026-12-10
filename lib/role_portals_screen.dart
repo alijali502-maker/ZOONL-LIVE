@@ -615,6 +615,12 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     final note = TextEditingController();
     final reference = TextEditingController();
     final needsReference = decision == 'paid';
+    final payoutDetails = request['payout_details'] is Map
+        ? Map<String, dynamic>.from(request['payout_details'] as Map)
+        : <String, dynamic>{};
+    final payoutSummary = payoutDetails.entries
+        .map((entry) => '${entry.key}: ${entry.value}')
+        .join('\n');
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -625,6 +631,18 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Text(
+                'Requested: ${request['amount'] ?? 0} ${request['currency'] ?? ''} • Method: ${request['payout_method'] ?? ''}',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              if (payoutSummary.isNotEmpty)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(top: 10, bottom: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: _raised, borderRadius: BorderRadius.circular(10)),
+                  child: SelectableText(payoutSummary, style: const TextStyle(fontSize: 11, color: _portalText)),
+                ),
               if (needsReference)
                 TextField(
                   controller: reference,
