@@ -124,10 +124,47 @@ class _EarningsScreenState extends State<EarningsScreen> {
     return totals;
   }
 
+  Map<String, num> get _monthlyNetTotals {
+    final totals = <String, num>{};
+    final buckets = <String, Map<String, num>>{};
+    for (final row in earnings) {
+      final currency = (row['currency'] ?? 'UNKNOWN').toString().toUpperCase();
+      final type = (row['source_type'] ?? 'other').toString().toLowerCase();
+      final amount = _amount(row, 'streamer_amount').abs();
+      final bucket = buckets.putIfAbsent(currency, () => <String, num>{});
+      String category;
+      if (['gift', 'gift_earning', 'gift_earning_legacy', 'actual_earning'].contains(type)) {
+        category = 'actual';
+      } else if (['basic_salary', 'salary'].contains(type)) {
+        category = 'salary';
+      } else if (['bonus', 'daily_sending_bonus'].contains(type)) {
+        category = 'bonus';
+      } else if (['exchange', 'exchanged'].contains(type)) {
+        category = 'exchanged';
+      } else if (['gem_refund', 'gems_refund', 'gem_refunding', 'gems_refunding'].contains(type)) {
+        category = 'refund';
+      } else {
+        category = 'others';
+      }
+      bucket[category] = (bucket[category] ?? 0) + amount;
+    }
+    for (final entry in buckets.entries) {
+      final values = entry.value;
+      totals[entry.key] = (values['actual'] ?? 0) +
+          (values['salary'] ?? 0) +
+          (values['bonus'] ?? 0) -
+          (values['exchanged'] ?? 0) -
+          (values['refund'] ?? 0) -
+          (values['others'] ?? 0);
+    }
+    return totals;
+  }
+
   @override
   Widget build(BuildContext context) {
     final categories = _byCategory;
     final totals = _currencyTotals;
+    final netTotals = _monthlyNetTotals;
     final liveMinutes = (dashboard['live_duration_minutes'] as num?)?.toInt() ?? 0;
     final validDays = (dashboard['valid_days'] as num?)?.toInt() ?? 0;
     final validDaysRequired = (dashboard['valid_days_required'] as num?)?.toInt() ?? 15;
@@ -282,6 +319,17 @@ class _EarningsScreenState extends State<EarningsScreen> {
               'Basic Salary Progress',
               '${actualDiamonds} / ${salaryTarget} Diamonds earned',
               Icons.show_chart_rounded,
+            ),
+            _summaryCard(
+              'Monthly Net Earnings',
+              netTotals.isEmpty
+                  ? 'No monthly settlement records yet.'
+                  : netTotals.entries.map((e) => '${_money(e.value)} ${e.key}').join('  •  '),
+              Icons.account_balance_wallet_rounded,
+            ),
+            const Text(
+              'Formula: Actual Earning + Basic Salary + Bonuses − Exchanged − Gems Refunding − Others',
+              style: TextStyle(fontSize: 10, color: ZoonlTheme.textSecondary),
             ),
             Card(
               color: Colors.white.withOpacity(.95),
