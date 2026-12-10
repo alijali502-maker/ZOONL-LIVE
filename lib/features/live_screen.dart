@@ -633,77 +633,74 @@ class _LiveScreenState extends State<LiveScreen> {
             .clamp(0.0, 1.0)
             .toDouble();
     final remaining = math.max(0, next - _hostStarDailyCoins);
-    final starLabel = star >= 3 ? '$star STAR • ${_starTierTitle(star).toUpperCase()}' : '$star STAR';
+    final tierColor = star == 0 ? const Color(0xFF242424) : _starColors[star - 1];
+    final patti = _starAssetUrl(_starPattiFile(star == 0 ? 1 : star));
     final hint = star == 5
         ? '2M reached • Genie Entrance unlocked'
         : '${remaining.toString()} coins to ${star + 1} Star';
     return InkWell(
       onTap: _showDailyStarHistory,
-      borderRadius: BorderRadius.circular(13),
+      borderRadius: BorderRadius.circular(10),
       child: Container(
-        margin: const EdgeInsets.only(top: 7),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+        constraints: const BoxConstraints(maxWidth: 190),
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
         decoration: BoxDecoration(
-          color: const Color(0xBB090A15),
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: const Color(0x77F4C96A)),
+          color: const Color(0xB9090A12),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: tierColor.withOpacity(star == 0 ? .8 : .9)),
         ),
-        child: Row(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Image.network(
-              _starAssetUrl(_starBadgeFile(star)),
-              width: 31,
-              height: 31,
-              fit: BoxFit.cover,
-              opacity: star == 0 ? const AlwaysStoppedAnimation(.58) : null,
-              errorBuilder: (_, __, ___) => Icon(
-                Icons.stars_rounded,
-                color: star == 0 ? Colors.white38 : const Color(0xFFFFD66E),
-                size: 28,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  star == 0 ? '0 STAR' : '${star.toString()} STAR • ${_starTierTitle(star).toUpperCase()}',
+                  style: TextStyle(color: star == 0 ? Colors.white70 : tierColor,
+                    fontSize: 9, fontWeight: FontWeight.w900),
+                ),
+                const Spacer(),
+                Text(_hostStarDailyCoins.toString(),
+                  style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800)),
+              ],
             ),
-            const SizedBox(width: 7),
-            Flexible(
-              child: SizedBox(
-                width: 145,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(starLabel,
-                      style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 2),
-                    Text(hint,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
-                    const SizedBox(height: 5),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(5),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 4,
-                        backgroundColor: Colors.white24,
-                        valueColor: const AlwaysStoppedAnimation(Color(0xFFFFD66E)),
-                      ),
-                    ),
-                  ],
+            const SizedBox(height: 2),
+            SizedBox(
+              width: 174,
+              height: 34,
+              child: ColorFiltered(
+                colorFilter: star == 0
+                    ? const ColorFilter.matrix(<double>[
+                        .2126,.7152,.0722,0,0,
+                        .2126,.7152,.0722,0,0,
+                        .2126,.7152,.0722,0,0,
+                        0,0,0,1,0,
+                      ])
+                    : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+                child: Image.network(
+                  patti,
+                  fit: BoxFit.contain,
+                  alignment: Alignment.centerLeft,
+                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                 ),
               ),
             ),
-            if (star > 0) ...[
-              const SizedBox(width: 7),
-              Image.network(
-                _starAssetUrl(_starPattiFile(star)),
-                width: 54,
-                height: 25,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD66E), size: 22),
+            const SizedBox(height: 2),
+            Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 3,
+                backgroundColor: Colors.white24,
+                valueColor: AlwaysStoppedAnimation<Color>(tierColor),
               ),
-            ],
-            const SizedBox(width: 3),
-            const Icon(Icons.history_rounded, color: Colors.white70, size: 16),
+            ),
           ],
         ),
       ),
@@ -764,10 +761,23 @@ class _LiveScreenState extends State<LiveScreen> {
                             ),
                             child: Row(
                               children: [
-                                Image.network(
-                                  _starAssetUrl(_starBadgeFile(tier)),
-                                  width: 30, height: 30, fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => const Icon(Icons.stars_rounded, color: Color(0xFFFFD66E)),
+                                SizedBox(
+                                  width: 82, height: 28,
+                                  child: ColorFiltered(
+                                    colorFilter: completed
+                                        ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
+                                        : const ColorFilter.matrix(<double>[
+                                            .2126,.7152,.0722,0,0,
+                                            .2126,.7152,.0722,0,0,
+                                            .2126,.7152,.0722,0,0,
+                                            0,0,0,1,0,
+                                          ]),
+                                    child: Image.network(
+                                      _starAssetUrl(_starPattiFile(tier)),
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                    ),
+                                  ),
                                 ),
                                 const SizedBox(width: 8),
                                 Expanded(
@@ -2978,7 +2988,9 @@ class _LiveScreenState extends State<LiveScreen> {
                           _setGiftBanner({
                             'gift_name': gift['gift_name'], 'image_url': imageUrl,
                             'media_url': mediaUrl, 'sound_url': gift['sound_url'],
-                            'sender_name': widget.userName, 'quantity': sentCount,
+                            'sender_name': widget.userName,
+                            'receiver_name': _hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host',
+                            'quantity': sentCount,
                             'total_coins': spentCoins,
                           });
                           if (mounted) _showMessage('Gift sent: ${gift['gift_name']} ×$sentCount');
@@ -3054,6 +3066,10 @@ class _LiveScreenState extends State<LiveScreen> {
           .select('display_name')
           .eq('id', row['sender_id'])
           .maybeSingle();
+      final receiver = await _supabase.from('profiles')
+          .select('display_name')
+          .eq('id', row['receiver_id'])
+          .maybeSingle();
       if (!mounted) return;
       final animationUrl = _resolveGiftAssetUrl(gift?['animation_url']);
       final soundUrl = _resolveGiftAssetUrl(gift?['sound_url']);
@@ -3064,6 +3080,7 @@ class _LiveScreenState extends State<LiveScreen> {
         'media_url': animationUrl,
         'sound_url': soundUrl,
         'sender_name': sender?['display_name'] ?? 'Viewer',
+        'receiver_name': receiver?['display_name'] ?? _hostDisplayName,
         'quantity': 1,
         'total_coins': row['coins_spent'] ?? 0,
       });
@@ -3130,7 +3147,7 @@ class _LiveScreenState extends State<LiveScreen> {
                             style: const TextStyle(color: Colors.white,
                               fontSize: 17, fontWeight: FontWeight.w900)),
                           const SizedBox(height: 3),
-                          Text('${gift['sender_name'] ?? 'Viewer'}  •  ×${gift['quantity'] ?? 1}',
+                          Text('${gift['sender_name'] ?? 'Viewer'}  →  ${gift['receiver_name'] ?? 'Host'}  •  ×${gift['quantity'] ?? 1}',
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white70,
                               fontSize: 12, fontWeight: FontWeight.w700)),
@@ -4025,31 +4042,64 @@ class _LiveScreenState extends State<LiveScreen> {
           Positioned(right:12,top:165,child:_guestMiniOverlay()),
         if (_giftBanner != null) Positioned.fill(child:_liveGiftBanner()),
         if (_chatEnabled) Positioned(left:10,right:10,bottom:8,
-          child: ConstrainedBox(constraints:BoxConstraints(maxHeight:math.min(138,MediaQuery.of(context).size.height*.20)),
-            child:Container(padding:const EdgeInsets.fromLTRB(10,7,10,8),
-              decoration:BoxDecoration(gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,
-                colors:[Color(0xB8181424),Color(0xD9080A12)]),borderRadius:BorderRadius.circular(16),
-                border:Border.all(color:const Color(0x55FFFFFF)),boxShadow:const[BoxShadow(color:Colors.black54,blurRadius:14,offset:Offset(0,5))]),
-              child:Column(mainAxisSize:MainAxisSize.min,children:[
-                Row(children:[const Icon(Icons.chat_bubble,color:Color(0xFFE6C47A),size:13),const SizedBox(width:6),
-                  const Text('LIVE CHAT',style:TextStyle(color:Colors.white70,fontSize:9,fontWeight:FontWeight.w900,letterSpacing:1)),
-                  const Spacer(),Text('${_messages.length} messages',style:const TextStyle(color:Colors.white38,fontSize:8))]),
-                const SizedBox(height:4),
-                SizedBox(height:102,child:ListView.builder(reverse:true,itemCount:_messages.length.clamp(0,3),itemBuilder:(context,index){
-                  final item=_messages[_messages.length-1-index];final senderId=item['sender_id']??'';return Padding(padding:const EdgeInsets.symmetric(vertical:2),child:GestureDetector(onLongPress:_canModerateChat && senderId.isNotEmpty && senderId!=_myId ? ()=>_moderateChatUser(senderId) : null,child:_buildChatLine(item)));})),
-                const SizedBox(height:5),
-                Row(children:[
-                  Expanded(child:TextField(controller:_messageController,maxLength:300,style:const TextStyle(color:Colors.white,fontSize:12),
-                    decoration:InputDecoration(hintText:'Write a message...',hintStyle:const TextStyle(color:Colors.white54,fontSize:11),
-                      counterText:'',isDense:true,filled:true,fillColor:const Color(0x88000000),
-                      contentPadding:const EdgeInsets.symmetric(horizontal:11,vertical:9),
-                      border:OutlineInputBorder(borderRadius:BorderRadius.circular(18),borderSide:BorderSide.none)),
-                    onSubmitted:(_)=>_sendMessage())),
-                  const SizedBox(width:5),
-                  IconButton.filled(onPressed:_sendMessage,style:IconButton.styleFrom(backgroundColor:const Color(0xFFE6C47A),foregroundColor:Colors.black,
-                    minimumSize:const Size(36,36),padding:EdgeInsets.zero),icon:const Icon(Icons.send,size:17)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: math.min(88, MediaQuery.of(context).size.height * .14)),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              if (_messages.isNotEmpty)
+                SizedBox(
+                  height: 52,
+                  child: ListView.builder(
+                    reverse: true,
+                    itemCount: _messages.length.clamp(0, 2),
+                    itemBuilder: (context, index) {
+                      final item = _messages[_messages.length - 1 - index];
+                      final senderId = item['sender_id'] ?? '';
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 1),
+                        child: GestureDetector(
+                          onLongPress: _canModerateChat && senderId.isNotEmpty && senderId != _myId
+                              ? () => _moderateChatUser(senderId) : null,
+                          child: _buildChatLine(item),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xA9080A12),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Row(children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _messageController,
+                      maxLength: 300,
+                      style: const TextStyle(color: Colors.white, fontSize: 11),
+                      decoration: const InputDecoration(
+                        hintText: 'Write a message...',
+                        hintStyle: TextStyle(color: Colors.white60, fontSize: 10),
+                        counterText: '',
+                        isDense: true,
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                      ),
+                      onSubmitted: (_) => _sendMessage(),
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                    padding: EdgeInsets.zero,
+                    onPressed: _sendMessage,
+                    icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFFFFD36A)),
+                  ),
                 ]),
-              ])))),
+              ),
+            ]),
+          )),
       ])),
       Container(padding:const EdgeInsets.fromLTRB(8,7,8,8),
         decoration:const BoxDecoration(color:Color(0xFF100C18),border:Border(top:BorderSide(color:Color(0x33FFFFFF)))),
