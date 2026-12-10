@@ -615,6 +615,36 @@ class _AgencyControlPopup extends StatelessWidget {
             textAlign: TextAlign.end,
             style: const TextStyle(color: _agencyPurple, fontWeight: FontWeight.w900),
           ),
+          onTap: () {
+            final raw = host['daily_records'];
+            final records = raw is List ? raw.whereType<Map>().toList() : <Map>[];
+            showDialog<void>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: Text((host['display_name'] ?? 'ZOONL Host').toString() + ' • Daily Ledger'),
+                content: SizedBox(
+                  width: 440,
+                  child: records.isEmpty
+                      ? const Text('No daily earning records for this month.')
+                      : SingleChildScrollView(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              for (final record in records)
+                                ListTile(
+                                  title: Text((record['date'] ?? '').toString()),
+                                  subtitle: Text('Gross: ' + (record['gross_diamonds'] ?? 0).toString() +
+                                      ' • Agency: ' + (record['agency_commission_diamonds'] ?? 0).toString()),
+                                  trailing: Text((record['host_earning_diamonds'] ?? 0).toString()),
+                                ),
+                            ],
+                          ),
+                        ),
+                ),
+                actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+              ),
+            );
+          },
         )),
       const SizedBox(height: 12),
       const _AgencyInfoCard(title: 'Agency rules', detail: 'Host earnings and agency commission are attributed from approved server-side earning records. Agency-specific rates are controlled by Owner settings. The portal does not invent or locally calculate commission.', icon: Icons.rule_folder),
