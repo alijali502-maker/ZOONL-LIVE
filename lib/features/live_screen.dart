@@ -2380,6 +2380,8 @@ class _LiveScreenState extends State<LiveScreen> {
     _liveSessionHeartbeatTimer?.cancel();
     _liveSessionHeartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!mounted || _roomId != roomId || !_isLive) return;
+      final connection = _lk?.connectionState.toString().toLowerCase() ?? '';
+      if (!connection.contains('connected') || connection.contains('reconnecting')) return;
       unawaited(
         _supabase.rpc(
           'zoonl_live_session_heartbeat',
