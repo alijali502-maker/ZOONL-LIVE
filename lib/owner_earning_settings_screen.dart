@@ -33,6 +33,8 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
   final TextEditingController _usdPerUnit = TextEditingController();
   List<Map<String, dynamic>> _currencyRates = [];
   List<Map<String, dynamic>> _resetRequests = [];
+  Map<String, dynamic> _ownerReport = <String, dynamic>{};
+  DateTime _reportMonth = DateTime.now();
   String? _error;
 
   @override
@@ -69,6 +71,13 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
       _resetRequests = resetsRaw is List
           ? resetsRaw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
           : <Map<String, dynamic>>[];
+      final monthStart = DateTime(_reportMonth.year, _reportMonth.month).toIso8601String().split('T').first;
+      final reportRaw = await Backend.client.rpc('get_owner_zoonl_earning_report', params: {
+        'p_month_start': monthStart,
+      });
+      _ownerReport = reportRaw is Map
+          ? Map<String, dynamic>.from(reportRaw)
+          : <String, dynamic>{};
       for (final entry in _fields.entries) {
         final value = data[entry.key];
         if (value != null) entry.value.text = value.toString();
@@ -127,6 +136,47 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Password reset failed: ' + e.toString())));
     }
+  }
+
+  Future<void> _shiftReportMonth(int amount) async {
+    final next = DateTime(_reportMonth.year, _reportMonth.month + amount);
+    final current = DateTime.now();
+    if (next.year > current.year || (next.year == current.year && next.month > current.month)) return;
+    setState(() => _reportMonth = next);
+    await _load();
+  }
+
+  Future<void> _showHostDailyReport(Map<String, dynamic> host) async {
+    final raw = host['daily_records'];
+    final records = raw is List
+        ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+        : <Map<String, dynamic>>[];
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text((host['display_name'] ?? 'ZOONL Host').toString() + ' • Daily Ledger'),
+        content: SizedBox(
+          width: 460,
+          child: records.isEmpty
+              ? const Text('No daily earning records for this month.')
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (final row in records)
+                        ListTile(
+                          title: Text((row['date'] ?? '').toString()),
+                          subtitle: Text('Gross: ' + (row['gross_diamonds'] ?? 0).toString() +
+                              ' • Agency: ' + (row['agency_commission_diamonds'] ?? 0).toString()),
+                          trailing: Text((row['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
+                        ),
+                    ],
+                  ),
+                ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+      ),
+    );
   }
 
   int _int(String key) => int.parse(_fields[key]!.text.trim());
@@ -262,6 +312,33 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                 _field('basic_salary_target_diamonds', 'Basic Salary earning target (Diamonds)'),
                 _field('basic_salary_amount', 'Basic Salary amount', decimal: true, helper: 'Keep 0 until the actual salary amount is approved.'),
                 _field('basic_salary_currency', 'Basic Salary currency', numeric: false),
+                const SizedBox(height: 18),
+                const Text('OWNER MONTHLY HOST & AGENCY REPORT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                Row(children: [
+                  IconButton(onPressed: () => _shiftReportMonth(-1), icon: const Icon(Icons.chevron_left)),
+                  Expanded(child: Center(child: Text(_reportMonth.year.toString() + '-' + _reportMonth.month.toString().padLeft(2, '0'), style: const TextStyle(fontWeight: FontWeight.w900)))),
+                  IconButton(onPressed: (_reportMonth.year == DateTime.now().year && _reportMonth.month == DateTime.now().month) ? null : () => _shiftReportMonth(1), icon: const Icon(Icons.chevron_right)),
+                ]),
+                if (_ownerReport['totals'] is Map) ...[
+                  Card(child: ListTile(title: const Text('Gross Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['gross_diamonds'] ?? 0).toString()))),
+                  Card(child: ListTile(title: const Text('Agency Commission Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['agency_commission_diamonds'] ?? 0).toString()))),
+                  Card(child: ListTile(title: const Text('Host Earnings Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['host_earning_diamonds'] ?? 0).toString()))),
+                ],
+                const Text('BRANCH TOTALS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                for (final branch in ((_ownerReport['branches'] as List?) ?? const <dynamic>[]).whereType<Map>())
+                  Card(child: ListTile(
+                    title: Text((branch['branch_name'] ?? 'Main Branch').toString()),
+                    subtitle: Text('ID: ' + (branch['branch_code'] ?? 'DIRECT').toString() + ' • Hosts: ' + (branch['host_count'] ?? 0).toString() + ' • Agency commission: ' + (branch['agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: Text((branch['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
+                  )),
+                const Text('HOST-BY-HOST MONTHLY RECORDS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                for (final host in ((_ownerReport['hosts'] as List?) ?? const <dynamic>[]).whereType<Map>())
+                  Card(child: ListTile(
+                    title: Text((host['display_name'] ?? 'ZOONL Host').toString()),
+                    subtitle: Text('ZOONL ID: ' + (host['zoonl_id'] ?? '—').toString() + ' • ' + (host['agency_name'] ?? 'Main Branch').toString() + ' • Today: ' + (host['daily_diamonds'] ?? 0).toString() + ' Diamonds\nMonth gross: ' + (host['monthly_gross_diamonds'] ?? 0).toString() + ' • Agency: ' + (host['monthly_agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: Text((host['monthly_host_earning_diamonds'] ?? 0).toString() + '\nDiamonds', textAlign: TextAlign.end),
+                    onTap: () => _showHostDailyReport(Map<String, dynamic>.from(host)),
+                  )),
                 const SizedBox(height: 16),
                 const Text('PAYOUT CURRENCY RATES', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                 const SizedBox(height: 6),
