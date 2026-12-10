@@ -27,6 +27,10 @@ class _CashOutScreenState extends State<CashOutScreen> {
   String _convertCurrency = 'USD';
   String _withdrawCurrency = 'USD';
   String _payoutMethod = 'Bank Transfer';
+  String _selectedPayoutCountry = 'United Arab Emirates';
+  static const List<String> _payoutCountries = [
+    'Afghanistan','Australia','Bahrain','Bangladesh','Canada','China','Egypt','France','Germany','India','Indonesia','Iraq','Italy','Japan','Jordan','Kenya','Kuwait','Malaysia','Nepal','Netherlands','New Zealand','Nigeria','Oman','Pakistan','Philippines','Qatar','Saudi Arabia','Singapore','South Africa','Sri Lanka','Switzerland','Thailand','Turkey','United Arab Emirates','United Kingdom','United States'
+  ];
   Map<String, dynamic> _dashboard = {};
   List<Map<String, dynamic>> _rates = [];
   List<Map<String, dynamic>> _wallets = [];
@@ -60,6 +64,13 @@ class _CashOutScreenState extends State<CashOutScreen> {
       final raw = await _db.rpc('get_my_cashout_dashboard');
       if (raw is! Map) throw StateError('Cash Out dashboard response is invalid.');
       final data = Map<String, dynamic>.from(raw);
+      final verifiedRows = await _db.from('host_verification_submissions')
+          .select('country')
+          .eq('user_id', _db.auth.currentUser!.id)
+          .eq('verification_status', 'approved')
+          .order('reviewed_at', ascending: false)
+          .limit(1);
+      final verifiedCountry = verifiedRows.isEmpty ? null : verifiedRows.first['country']?.toString();
       final ratesRaw = data['currency_rates'];
       final walletsRaw = data['currency_wallets'];
       final historyRaw = data['withdrawal_history'];
@@ -79,6 +90,10 @@ class _CashOutScreenState extends State<CashOutScreen> {
       if (!mounted) return;
       setState(() {
         _dashboard = data;
+        if (verifiedCountry != null && _payoutCountries.contains(verifiedCountry)) {
+          _selectedPayoutCountry = verifiedCountry;
+          _country.text = verifiedCountry;
+        }
         _rates = rates;
         _wallets = wallets;
         _history = history;
@@ -415,7 +430,25 @@ class _CashOutScreenState extends State<CashOutScreen> {
                     _field(_accountHolder, 'Account holder name'),
                     _field(_accountNumber, 'Account number / wallet ID'),
                     _field(_provider, 'Bank / wallet provider'),
-                    _field(_country, 'Country'),
+                    DropdownButtonFormField<String>(
+                      value: _payoutCountries.contains(_selectedPayoutCountry) ? _selectedPayoutCountry : null,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Payout country',
+                        helperText: 'Preselected from your approved ID country. You may choose another supported country.',
+                        border: OutlineInputBorder(),
+                        filled: true,
+                        fillColor: Colors.white,
+                      ),
+                      items: _payoutCountries.map((country) => DropdownMenuItem(value: country, child: Text(country))).toList(),
+                      onChanged: _busy ? null : (value) {
+                        if (value == null) return;
+                        setState(() {
+                          _selectedPayoutCountry = value;
+                          _country.text = value;
+                        });
+                      },
+                    ),
                     _field(_phone, 'Contact phone (optional)', keyboard: TextInputType.phone),
                     _field(_password, 'Cash Out password', secret: true),
                     FilledButton.icon(
