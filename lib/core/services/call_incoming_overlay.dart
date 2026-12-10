@@ -319,6 +319,20 @@ class _CallIncomingOverlayState extends State<CallIncomingOverlay>
           ),
         );
         _callScreenOpen = false;
+      } else if (answer && status == 'busy_hosting') {
+        final context = CallIncomingOverlay.navigatorKey.currentContext;
+        if (context != null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Call not connected because you are hosting live.')),
+          );
+        }
+      } else if (answer && status == 'missed') {
+        final context = CallIncomingOverlay.navigatorKey.currentContext;
+        if (context != null && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Caller is no longer reachable.')),
+          );
+        }
       }
     } catch (_) {
       final context = CallIncomingOverlay.navigatorKey.currentContext;
