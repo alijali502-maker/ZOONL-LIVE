@@ -2309,76 +2309,62 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   }
 
   Widget _buildPkSection() {
-    final int slots = pkModeSelected == '6P'
-        ? 6
-        : pkModeSelected == '4GRID'
-            ? 4
-            : pkModeSelected == '3P'
-                ? 3
-                : 2;
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title: 'PK Battle Arena',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Wrap(
-                spacing: 8,
-                children: <String>[
-                  '6P',
-                  '3P',
-                  '2P',
-                  'TRAIN',
-                  '4GRID',
-                ].map((String mode) {
-                  return ChoiceChip(
-                    label: Text(mode),
-                    selected: pkModeSelected == mode,
-                    onSelected: (_) {
-                      setState(() => pkModeSelected = mode);
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              Text('Selected PK Mode: $pkModeSelected'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: List<Widget>.generate(slots, (int index) {
-                  return Container(
-                    width: 140,
-                    height: 80,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF5FF),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFF8B5CF6),
-                      ),
-                    ),
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: Backend.client
+          .from('pk_battles')
+          .select('id,battle_type,battle_status,duration_minutes,max_participants,started_at')
+          .inFilter('battle_status', ['active', 'live', 'started'])
+          .order('started_at', ascending: false)
+          .limit(20)
+          .then((rows) => (rows as List)
+              .map((row) => Map<String, dynamic>.from(row as Map))
+              .toList()),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _emptyState(
+            'PK status unavailable',
+            'Active PK battles could not be checked. Please refresh.',
+          );
+        }
+        final battles = snapshot.data ?? <Map<String, dynamic>>[];
+        if (battles.isEmpty) {
+          return _emptyState(
+            'No active PK battle',
+            'PK will appear here only after a real battle has started.',
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: battles.map((battle) {
+            final type = (battle['battle_type'] ?? 'PK').toString();
+            final duration = (battle['duration_minutes'] as num?)?.toInt() ?? 0;
+            final participants = (battle['max_participants'] as num?)?.toInt() ?? 0;
+            return _luxuryCard(
+              title: 'LIVE PK BATTLE • $type',
+              child: Row(
+                children: [
+                  const Icon(Icons.swords_rounded, color: Color(0xFFE6C47A), size: 30),
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Text(
-                      'Slot ${index + 1} ($pkModeSelected)',
+                      duration > 0
+                          ? '$duration min • $participants participants'
+                          : '$participants participants',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                  );
-                }),
+                  ),
+                  const Icon(Icons.circle, color: Colors.redAccent, size: 9),
+                  const SizedBox(width: 5),
+                  const Text('LIVE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+                ],
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'PK invitations, live score sync and participant connections require the live-room service.',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+            );
+          }).toList(),
+        );
+      },
     );
   }
 
