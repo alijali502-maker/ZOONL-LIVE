@@ -1280,6 +1280,19 @@ class _LiveScreenState extends State<LiveScreen> {
         _showMessage('यह Live खत्म हो चुका है।');
         return;
       }
+      final heartbeatCutoff = DateTime.now().toUtc()
+          .subtract(const Duration(seconds: 90)).toIso8601String();
+      final activeSession = await _supabase
+          .from('room_live_sessions')
+          .select('id')
+          .eq('room_id', roomId)
+          .eq('session_status', 'live')
+          .gte('last_heartbeat_at', heartbeatCutoff)
+          .limit(1);
+      if (activeSession is! List || activeSession.isEmpty) {
+        _showMessage('यह Live खत्म हो चुका है।');
+        return;
+      }
 
       _roomOwnerId = room['owner_id'] as String?;
       if (_roomOwnerId != null) unawaited(_loadHostIdentity(_roomOwnerId!));
