@@ -232,8 +232,14 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
                   status == 'approved' ? Icons.verified : Icons.hourglass_top,
                   color: status == 'approved' ? Colors.green : Colors.orange,
                 ),
-                title: Text('Verification: ${status.toUpperCase()}'),
-                subtitle: Text((_submission?['review_note'] ?? 'Your application status is shown here.').toString()),
+                title: Text(status == 'pending'
+                    ? 'Verification: UNDER PROCESS'
+                    : status == 'approved' ? 'Verification: VERIFIED' : 'Verification: ${status.toUpperCase()}'),
+                subtitle: Text(status == 'pending'
+                    ? 'Your ID verification is under process. Please wait for Owner review. You will be notified when a decision is made.'
+                    : status == 'approved'
+                        ? 'Your adult identity verification is approved.'
+                        : (_submission?['review_note'] ?? 'Please review the information and submit again.').toString()),
               ),
             ),
           const Text('Adult host verification',
