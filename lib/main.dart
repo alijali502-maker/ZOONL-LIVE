@@ -14,6 +14,7 @@ import 'settings_center_screen.dart';
 import 'user_search_screen.dart';
 import 'svip_store_screen.dart';
 import 'features/live_screen.dart';
+import 'private_inbox_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -2633,34 +2634,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   }
 
   Widget _buildInboxScreen() {
-    if (store.inboxMessages.isEmpty) {
-      return _emptyState(
-        'Inbox is empty',
-        'New messages and room invitations will appear here.',
-      );
-    }
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: store.inboxMessages.map(
-        (Map<String, dynamic> message) {
-          return _luxuryCard(
-            title:
-                'From: ${message['from']} (ID: ${message['fromId']})',
-            child: Row(
-              children: <Widget>[
-                Expanded(child: Text('${message['text']}')),
-                if (message['privateKey'] != null)
-                  ElevatedButton(
-                    onPressed: widget.onSwitchToLive,
-                    child: const Text('Open Room'),
-                  ),
-              ],
-            ),
-          );
-        },
-      ).toList(),
-    );
+    return InboxScreen(onOpenLive: widget.onSwitchToLive);
   }
 
   Widget _buildWalletAndEarningScreen() {
