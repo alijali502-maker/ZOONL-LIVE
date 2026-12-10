@@ -342,7 +342,7 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
             children: [
               const Expanded(
                 child: Text(
-                  'AGENCY APPLICATION REVIEWS',
+                  'AGENCY REGISTRY OVERVIEW',
                   style: TextStyle(
                     color: _sectionAccent,
                     fontWeight: FontWeight.w900,
@@ -371,17 +371,17 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
             children: [
               const Text('OFFICIAL AGENCY DIRECTORY',
-                  style: TextStyle(color: _gold, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                  style: TextStyle(color: _sectionAccent, fontWeight: FontWeight.w900, letterSpacing: .8)),
               const SizedBox(height: 8),
               if (_agencies.isEmpty && !_loading)
-                const Text('No approved agencies are registered yet.', style: TextStyle(color: _muted)),
+                const Text('No approved agencies are registered yet.', style: TextStyle(color: Color(0xFF51465F))),
               for (final agency in _agencies) _agencyCard(agency),
               const SizedBox(height: 14),
-              const Text('AGENCY APPLICATION REVIEWS',
-                  style: TextStyle(color: _gold, fontWeight: FontWeight.w900, letterSpacing: .8)),
+              const Text('AGENCY APPLICATION REVIEW QUEUE',
+                  style: TextStyle(color: _sectionAccent, fontWeight: FontWeight.w900, letterSpacing: .8)),
               const SizedBox(height: 8),
               if (_rows.isEmpty && !_loading)
-                const Text('No pending or previous agency applications.', style: TextStyle(color: _muted)),
+                const Text('No agency applications have reached the server yet. Ask the applicant to check the submission status and any validation message.', style: TextStyle(color: Color(0xFF51465F))),
               for (final row in _rows) _applicationCard(row),
             ],
           ),
