@@ -306,6 +306,7 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _guestCallOpen = false;
   bool _guestPlusOpen = false;
   String? _myPendingGuestCallRequestId;
+  String? _lastHandledAcceptedCallRequestId;
   final Set<String> _seenGuestCallRequestIds = <String>{};
   String? _guestSeatId;
   List<Map<String, dynamic>> _guestSeats = <Map<String, dynamic>>[];
@@ -1503,6 +1504,37 @@ class _LiveScreenState extends State<LiveScreen> {
         });
       }
 
+      if (!_isGuest) {
+        final acceptedRequests = await _supabase
+            .from('room_guest_call_requests')
+            .select('id,seat_number')
+            .eq('room_id', roomId)
+            .eq('requester_id', myId)
+            .eq('request_status', 'accepted')
+            .gte('responded_at', DateTime.now().toUtc()
+                .subtract(const Duration(minutes: 2)).toIso8601String())
+            .order('responded_at', ascending: false)
+            .limit(1);
+        if ((acceptedRequests as List).isNotEmpty) {
+          final accepted = Map<String, dynamic>.from(acceptedRequests.first as Map);
+          final acceptedId = accepted['id']?.toString() ?? '';
+          if (acceptedId.isNotEmpty && acceptedId != _lastHandledAcceptedCallRequestId) {
+            _lastHandledAcceptedCallRequestId = acceptedId;
+            final acceptedSeat = await _supabase
+                .from('room_guest_seats')
+                .select('id')
+                .eq('room_id', roomId)
+                .eq('user_id', myId)
+                .eq('seat_status', 'occupied')
+                .maybeSingle();
+            final seatId = acceptedSeat?['id']?.toString();
+            if (seatId != null && seatId.isNotEmpty) {
+              unawaited(_joinApprovedAudioSeat(seatId));
+            }
+          }
+        }
+      }
+
       if (_isGuest) {
         final seat = await _supabase
             .from('room_guest_seats')
@@ -1661,6 +1693,40 @@ class _LiveScreenState extends State<LiveScreen> {
       _showMessage('Join Call request sent. Wait for the host to accept.');
     } catch (error) {
       _showMessage('Join Call request failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _joinApprovedAudioSeat(String seatId) async {
+    final roomId = _roomId;
+    if (roomId == null || _isHost || _isGuest) return;
+    try {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        await _supabase.rpc(
+          'room_leave_guest_seat',
+          params: {'p_seat_id': seatId},
+        );
+        _showMessage('Microphone permission is required to join the call.');
+        return;
+      }
+      await _disconnectLiveKit();
+      await _connectLiveKit(roomId);
+      if (mounted) {
+        setState(() {
+          _isGuest = true;
+          _guestSeatId = seatId;
+          _myPendingGuestCallRequestId = null;
+        });
+      }
+      _showMessage('Host accepted your Join Call request.');
+    } catch (error) {
+      try {
+        await _supabase.rpc(
+          'room_leave_guest_seat',
+          params: {'p_seat_id': seatId},
+        );
+      } catch (_) {}
+      _showMessage('Could not connect to the approved seat: ${_readable(error)}');
     }
   }
 
@@ -4137,7 +4203,8 @@ class _LiveScreenState extends State<LiveScreen> {
                     'zoonl_id': _hostZoonlId,
                   }
                 : (seatsByNumber[seatNumber] ?? <String, dynamic>{});
-            final active = seat['seat_status'] == 'occupied';
+            final status = seat['seat_status']?.toString() ?? 'available';
+            final active = status == 'occupied' || status == 'muted' || status == 'blocked';
             final name = isHostSeat
                 ? (seat['display_name'] ?? 'Host').toString()
                 : active
