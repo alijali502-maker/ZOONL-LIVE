@@ -38,7 +38,7 @@ begin
     v_definition := replace(
       v_definition,
       'if not found then raise exception ''APPLICATION_NOT_FOUND''; end if;',
-      'if not found then raise exception ''APPLICATION_NOT_FOUND''; end if;' || E'\\n if not exists(select 1 from public.host_verification_submissions h where h.user_id=v_app.applicant_id and h.verification_status=''approved'' and h.date_of_birth <= (current_date - interval ''18 years'')::date) then raise exception ''APPLICANT_ADULT_IDENTITY_VERIFICATION_REQUIRED''; end if;'
+      'if not found then raise exception ''APPLICATION_NOT_FOUND''; end if;' || E'\n if not exists(select 1 from public.host_verification_submissions h where h.user_id=v_app.applicant_id and h.verification_status=''approved'' and h.date_of_birth <= (current_date - interval ''18 years'')::date) then raise exception ''APPLICANT_ADULT_IDENTITY_VERIFICATION_REQUIRED''; end if;'
     );
     execute v_definition;
   end if;
