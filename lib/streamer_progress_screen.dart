@@ -59,17 +59,17 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
   Future<void> _loadGiftHistory(String userId, String period) async {
     if (mounted) setState(() => _giftHistoryLoading = true);
     try {
-      final now = DateTime.now();
+      final now = DateTime.now().toUtc();
       final start = period == 'DAILY'
-          ? DateTime(now.year, now.month, now.day)
+          ? DateTime.utc(now.year, now.month, now.day)
           : period == 'WEEKLY'
-              ? DateTime(now.year, now.month, now.day - (now.weekday - 1))
-              : DateTime(now.year, now.month, 1);
+              ? DateTime.utc(now.year, now.month, now.day - (now.weekday - 1))
+              : DateTime.utc(now.year, now.month, 1);
       final rows = await _client
           .from('streamer_gifting_history')
           .select('sender_id,sender_name,coins_sent,sent_at')
           .eq('streamer_id', userId)
-          .gte('sent_at', start.toUtc().toIso8601String())
+          .gte('sent_at', start.toIso8601String())
           .order('sent_at', ascending: false)
           .limit(500);
       final grouped = <String, Map<String, dynamic>>{};
