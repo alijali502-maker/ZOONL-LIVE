@@ -13,7 +13,7 @@ import 'owner_earning_settings_screen.dart';
 const Color _bg = Color(0xFFFFFBF7);
 const Color _panel = Color(0xFFFFFFFF);
 const Color _raised = Color(0xFFECE3F5);
-const Color _gold = Color(0xFFE8D4AE);
+const Color _gold = Color(0xFF67D7D0);
 const Color _teal = Color(0xFFF0C9DA);
 const Color _muted = Color(0xFF8A8191);
 const Color _portalText = Color(0xFF51465A);
