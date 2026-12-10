@@ -675,14 +675,24 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             const SizedBox(height: 10),
             Row(
               children: [
-                Image.network(
-                  _dailyStarAssetUrl(_dailyStarBadgeFile(star)),
-                  width: 58,
-                  height: 58,
-                  fit: BoxFit.cover,
-                  opacity: star == 0 ? const AlwaysStoppedAnimation(.58) : null,
-                  errorBuilder: (_, __, ___) => Icon(Icons.stars_rounded,
-                    color: star == 0 ? Colors.white38 : const Color(0xFFFFD66E), size: 48),
+                SizedBox(
+                  width: 112,
+                  height: 42,
+                  child: ColorFiltered(
+                    colorFilter: star == 0
+                        ? const ColorFilter.matrix(<double>[
+                            .2126,.7152,.0722,0,0,
+                            .2126,.7152,.0722,0,0,
+                            .2126,.7152,.0722,0,0,
+                            0,0,0,1,0,
+                          ])
+                        : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+                    child: Image.network(
+                      _dailyStarAssetUrl(_dailyStarPattiFile(star == 0 ? 1 : star)),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -702,14 +712,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                     ],
                   ),
                 ),
-                if (star > 0)
-                  Image.network(
-                    _dailyStarAssetUrl(_dailyStarPattiFile(star)),
-                    width: 78,
-                    height: 38,
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD66E), size: 30),
-                  ),
+
               ],
             ),
             const SizedBox(height: 10),
@@ -784,10 +787,23 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                           ),
                           child: Row(
                             children: [
-                              Image.network(
-                                _dailyStarAssetUrl(_dailyStarBadgeFile(tier)),
-                                width: 30, height: 30, fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.stars_rounded, color: Color(0xFFFFD66E)),
+                              SizedBox(
+                                width: 82, height: 28,
+                                child: ColorFiltered(
+                                  colorFilter: completed
+                                      ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
+                                      : const ColorFilter.matrix(<double>[
+                                          .2126,.7152,.0722,0,0,
+                                          .2126,.7152,.0722,0,0,
+                                          .2126,.7152,.0722,0,0,
+                                          0,0,0,1,0,
+                                        ]),
+                                  child: Image.network(
+                                    _dailyStarAssetUrl(_dailyStarPattiFile(tier)),
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
@@ -801,12 +817,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                                   ],
                                 ),
                               ),
-                              if (completed)
-                                Image.network(
-                                  _dailyStarAssetUrl(_dailyStarPattiFile(tier)),
-                                  width: 62, height: 24, fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD66E)),
-                                ),
+
                             ],
                           ),
                         );
@@ -829,7 +840,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                           title: Text('${row['gift_name']} • ${row['coins_spent']} Coins',
                             style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
                           subtitle: Text(
-                            '${row['sender_name']} • ${row['day_utc']} • ${time == null ? '' : time.toString().substring(11, 16)} • Total ${row['total_coins_after']} • ${row['star_after']} Star',
+                            '${row['sender_name']} → ${profile['display_name'] ?? 'Host'} • ${row['day_utc']} • ${time == null ? '' : time.toString().substring(11, 16)} • Total ${row['total_coins_after']} • ${row['star_after']} Star',
                             style: const TextStyle(color: Colors.white60, fontSize: 10)),
                           trailing: Text(bonus > 0 ? '+${bonus} Diamonds' : 'Logged',
                             style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
@@ -1030,9 +1041,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             ),
         ]),
       ),
-      const SizedBox(height: 14),
-      _dailyStarProfileCard(),
-      const SizedBox(height: 14),
       _profileMoneyCard(
         title: 'TOP UP',
         subtitle: 'Add ZOONL Coins',
@@ -1137,6 +1145,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             .then((_) => _load()),
         ),
       ),
+      const SizedBox(height: 14),
+      _dailyStarProfileCard(),
     ])));
   }
 
