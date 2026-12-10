@@ -453,7 +453,7 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                   items: _countryCurrencies.entries.map((entry) =>
                     DropdownMenuItem<String>(
                       value: entry.key,
-                      child: Text('\${entry.key} (\${entry.value})'),
+                      child: Text('${entry.key} (${entry.value})'),
                     )).toList(),
                   onChanged: (country) {
                     if (country == null) return;
