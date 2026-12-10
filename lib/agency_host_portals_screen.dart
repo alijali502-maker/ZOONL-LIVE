@@ -23,6 +23,8 @@ class _OfficialAgencyPortalScreenState
     extends State<OfficialAgencyPortalScreen> {
   bool _loading = true;
   bool _submitting = false;
+  String? _uploadStatus;
+  double _uploadProgress = 0;
   String? _error;
   Map<String, dynamic> _dashboard = {};
   List<Map<String, dynamic>> _applications = [];
@@ -227,13 +229,17 @@ class _OfficialAgencyPortalScreenState
     );
     try {
       if (form != true) return;
-      setState(() => _submitting = true);
+      setState(() { _submitting = true; _uploadProgress = 0; _uploadStatus = 'Preparing secure document upload…'; });
       final uid = Backend.currentUserId!;
+      var completedUploads = 0;
       Future<String> upload(XFile file, String label) async {
         final ext = file.name.toLowerCase().endsWith('.png') ? 'png' : 'jpg';
         final path = '$uid/agency_${application['id']}_${label}_${DateTime.now().microsecondsSinceEpoch}.$ext';
+        if (mounted) setState(() => _uploadStatus = 'Uploading $label…');
         await Backend.client.storage.from('agency-documents-private').uploadBinary(path, await file.readAsBytes(),
           fileOptions: FileOptions(contentType: ext == 'png' ? 'image/png' : 'image/jpeg', upsert: false));
+        completedUploads++;
+        if (mounted) setState(() { _uploadProgress = completedUploads / 4; _uploadStatus = '$label uploaded successfully'; });
         return path;
       }
       final frontPath = await upload(front!, 'id_front');
@@ -249,9 +255,11 @@ class _OfficialAgencyPortalScreenState
         'p_bank_proof_path': bankPath, 'p_deposit_reference': reference.text.trim().isEmpty ? 'Receipt uploaded' : reference.text.trim(),
         'p_deposit_receipt_path': receiptPath,
       });
-      _message('Agency documents submitted. Owner verification is pending.');
+      if (mounted) setState(() { _uploadProgress = 1; _uploadStatus = 'All documents uploaded and submitted successfully. Owner review is pending.'; });
+      _message('Agency documents uploaded successfully. Owner verification is pending.');
       await _load();
     } catch (e) {
+      if (mounted) setState(() => _uploadStatus = 'Upload failed. No successful submission was recorded.');
       _message('Document submission failed: $e');
     } finally {
       holder.dispose(); bank.dispose(); iban.dispose(); reference.dispose();
@@ -354,6 +362,18 @@ class _OfficialAgencyPortalScreenState
                       ),
                       icon: const Icon(Icons.open_in_new),
                       label: const Text('Open Agency Control Popup'),
+                    ),
+                  ],
+                  if (_uploadStatus != null) ...[
+                    Container(
+                      margin: const EdgeInsets.only(top: 8, bottom: 12),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFE2F8F3), Color(0xFFEDE5FF)]), borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFF9ADFD4))),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Row(children: [const Icon(Icons.cloud_done_rounded, color: Color(0xFF398B7D)), const SizedBox(width: 8), Expanded(child: Text(_uploadStatus!, style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w700)))]),
+                        const SizedBox(height: 9),
+                        ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(value: _uploadProgress, minHeight: 7, backgroundColor: Colors.white, color: const Color(0xFF43BDAE))),
+                      ]),
                     ),
                   ],
                   if (_applications.isNotEmpty) ...[
