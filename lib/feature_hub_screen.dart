@@ -104,7 +104,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   void dispose() {
     _dailyStarResetTimer?.cancel();
     final channel = _dailyStarChannel;
-    if (channel != null) unawaited(Backend.client.removeChannel(channel));
+    if (channel != null) unawaited(Backend.client.removeChannel(channel).then<void>((_) {}));
     super.dispose();
   }
 
