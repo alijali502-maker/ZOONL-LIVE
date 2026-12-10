@@ -12,6 +12,7 @@ import 'package:video_player/video_player.dart';
 import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/services/call_tone_player.dart';
 import 'agency_host_portals_screen.dart';
 import 'host_verification_screen.dart';
 
@@ -393,13 +394,13 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
 
   void _startRingtone() {
     _ringTimer?.cancel();
-    SystemSound.play(SystemSoundType.alert);
-    _ringTimer = Timer.periodic(const Duration(seconds: 2), (_) => SystemSound.play(SystemSoundType.alert));
+    unawaited(CallTonePlayer.instance.playRingback());
   }
 
   void _stopRingtone() {
     _ringTimer?.cancel();
     _ringTimer = null;
+    unawaited(CallTonePlayer.instance.stop());
   }
 
   Future<void> _loadPresence() async {
@@ -456,92 +457,128 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
     }
   }
 
-  Future<void> _incomingCall(Map<String, dynamic> call) async {
-    final id = call['id']?.toString() ?? '';
-    if (id.isEmpty || !_handledCallIds.add(id) || !mounted) return;
-    final video = call['call_type'] == 'video';
-    _startRingtone();
-    final accepted = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(video ? 'Incoming video call' : 'Incoming audio call'),
-        content: Text('${widget.peerName} is calling you.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Decline')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Answer')),
-        ],
-      ),
-    );
-    _stopRingtone();
-    if (!mounted) return;
-    try {
-      await _db.from('private_call_requests').update({
-        'call_status': accepted == true ? 'accepted' : 'rejected',
-        if (accepted == true) 'answered_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', id).eq('callee_id', _db.auth.currentUser!.id);
-      if (accepted == true && mounted) {
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
-          callId: id, peerName: widget.peerName, callType: video ? 'video' : 'audio')));
-      }
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not answer this call.')));
-    }
-  }
-
   Future<void> _startCall(String type) async {
     final uid = _db.auth.currentUser?.id;
-    if (uid == null) return;
+    if (uid == null || _callInProgress) return;
     try {
-      final call = await _db.from('private_call_requests').insert({
-        'caller_id': uid,
-        'callee_id': widget.peerId,
-        'call_status': 'ringing',
-        'call_type': type,
-        'livekit_room': 'zoonl-private-${DateTime.now().microsecondsSinceEpoch}',
-      }).select('id').single();
-      final callId = call['id'].toString();
-      if (mounted) setState(() { _callInProgress = true; _activeCallId = callId; _callLabel = _online ? 'Ringing ${widget.peerName}…' : 'User offline • Call notification saved'; });
+      final response = await _db.rpc('zoonl_start_private_call', params: {
+        'p_callee_id': widget.peerId,
+        'p_call_type': type,
+      });
+      final started = Map<String, dynamic>.from(response as Map);
+      final callId = started['call_id']?.toString() ?? '';
+      final initialStatus = started['call_status']?.toString() ?? '';
+
+      if (initialStatus != 'ringing' || callId.isEmpty) {
+        final message = switch (initialStatus) {
+          'unreachable' => 'User unreachable. Your friend is offline or not reachable.',
+          'busy_hosting' => 'Your friend is already hosting.',
+          'busy' => 'Your friend or you are already in another call.',
+          _ => 'Call could not start. Please try again.',
+        };
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        return;
+      }
+
+      if (mounted) {
+        setState(() {
+          _callInProgress = true;
+          _activeCallId = callId;
+          _callLabel = 'Calling ${widget.peerName}…';
+        });
+      }
       _startRingtone();
+
       final completer = Completer<String>();
       final channel = _db.channel('private-call-wait-$callId')
-        ..onPostgresChanges(event: PostgresChangeEvent.update, schema: 'public', table: 'private_call_requests',
-          filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: callId),
+        ..onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'private_call_requests',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: callId,
+          ),
           callback: (payload) {
             final status = payload.newRecord['call_status']?.toString() ?? '';
-            if (!completer.isCompleted && status != 'ringing') completer.complete(status);
-          })
+            if (!completer.isCompleted && status != 'ringing') {
+              completer.complete(status);
+            }
+          },
+        )
         ..subscribe();
+
       try {
-        final initial = await _db.from('private_call_requests').select('call_status').eq('id', callId).single();
-        final initialStatus = initial['call_status']?.toString() ?? '';
-        if (initialStatus != 'ringing' && !completer.isCompleted) completer.complete(initialStatus);
+        final initial = await _db
+            .from('private_call_requests')
+            .select('call_status')
+            .eq('id', callId)
+            .single();
+        final status = initial['call_status']?.toString() ?? '';
+        if (status != 'ringing' && !completer.isCompleted) {
+          completer.complete(status);
+        }
       } catch (_) {}
+
       String status;
       try {
-        status = await completer.future.timeout(const Duration(seconds: 45), onTimeout: () => 'missed');
+        status = await completer.future.timeout(
+          const Duration(seconds: 45),
+          onTimeout: () => 'timeout',
+        );
       } finally {
         await _db.removeChannel(channel);
       }
+
       _stopRingtone();
       if (mounted) setState(() { _callInProgress = false; _activeCallId = null; });
+
       if (status == 'accepted' && mounted) {
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
-          callId: callId, peerName: widget.peerName, callType: type)));
-      } else {
-        if (status != 'cancelled') {
-          await _db.from('private_call_requests').update({'call_status': status == 'rejected' ? 'cancelled' : 'missed', 'ended_at': DateTime.now().toUtc().toIso8601String()}).eq('id', callId);
-        }
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : status == 'cancelled' ? 'Call cancelled.' : 'No answer.')));
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => PrivateCallScreen(
+            callId: callId,
+            peerName: widget.peerName,
+            peerAvatar: widget.peerAvatar,
+            callType: type,
+          ),
+        ));
+      } else if (status == 'timeout') {
+        try {
+          await _db.rpc('zoonl_finish_private_call', params: {
+            'p_call_id': callId,
+            'p_final_status': 'missed',
+          });
+        } catch (_) {}
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No answer. Call marked as missed.')),
+        );
+      } else if (status == 'rejected') {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Call declined.')),
+        );
+      } else if (status == 'cancelled') {
+        // The caller cancelled the outgoing request.
+      } else if (status == 'missed') {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Call missed. The other user is unreachable.')),
+        );
       }
     } on PostgrestException catch (e) {
       _stopRingtone();
       if (mounted) setState(() { _callInProgress = false; _activeCallId = null; });
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message.contains('friends') ? 'Audio and video calls are available to friends only.' : 'Call could not start.')));
+      final message = e.message.contains('FRIENDS_ONLY')
+          ? 'Audio and video calls are available to friends only.'
+          : e.message.contains('CALL_BLOCKED')
+              ? 'Calls are unavailable for this account.'
+              : 'Call could not start. Check your connection and try again.';
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
     } catch (_) {
       _stopRingtone();
       if (mounted) setState(() { _callInProgress = false; _activeCallId = null; });
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Call could not start.')));
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Call could not start. Check your connection and try again.')),
+      );
     }
   }
 
@@ -549,7 +586,10 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
     final id = _activeCallId;
     if (id == null) return;
     try {
-      await _db.from('private_call_requests').update({'call_status': 'cancelled', 'ended_at': DateTime.now().toUtc().toIso8601String()}).eq('id', id).eq('caller_id', _db.auth.currentUser!.id);
+      await _db.rpc('zoonl_finish_private_call', params: {
+        'p_call_id': id,
+        'p_final_status': 'cancelled',
+      });
     } catch (_) {}
     _stopRingtone();
     if (mounted) setState(() { _callInProgress = false; _activeCallId = null; });
@@ -857,11 +897,12 @@ class _ChatVideoState extends State<_ChatVideo> {
 }
 
 
-class _PrivateCallScreen extends StatefulWidget {
+class PrivateCallScreen extends StatefulWidget {
   final String callId;
   final String peerName;
   final String callType;
-  const _PrivateCallScreen({required this.callId, required this.peerName, required this.callType});
+  final String? peerAvatar;
+  const PrivateCallScreen({required this.callId, required this.peerName, required this.callType, this.peerAvatar});
   @override
   State<_PrivateCallScreen> createState() => _PrivateCallScreenState();
 }
@@ -935,10 +976,10 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
 
   Future<void> _end() async {
     try {
-      await _db.from('private_call_requests').update({
-        'call_status': 'ended',
-        'ended_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', widget.callId);
+      await _db.rpc('zoonl_finish_private_call', params: {
+        'p_call_id': widget.callId,
+        'p_final_status': 'ended',
+      });
     } catch (_) {}
     await _room?.disconnect();
     if (mounted) Navigator.of(context).pop();
@@ -964,7 +1005,11 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
           child: widget.callType == 'video' && remote != null
             ? VideoTrackRenderer(remote)
             : Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52)),
+                CircleAvatar(
+                  radius: 48,
+                  backgroundImage: widget.peerAvatar != null && widget.peerAvatar!.startsWith('http') ? NetworkImage(widget.peerAvatar!) : null,
+                  child: widget.peerAvatar == null || !widget.peerAvatar!.startsWith('http') ? const Icon(Icons.person, size: 52) : null,
+                ),
                 const SizedBox(height: 12),
                 Text(widget.peerName, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
                 Text(_connecting ? 'Connecting…' : _error ?? 'Connected', style: const TextStyle(color: Colors.white70)),
