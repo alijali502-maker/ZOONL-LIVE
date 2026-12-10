@@ -3,6 +3,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/backend.dart';
 import 'owner_agency_review_screen.dart';
+import 'agency_host_portals_screen.dart';
+import 'host_verification_screen.dart';
 import 'admin_actions_panel.dart';
 import 'profile_social_wallet_screen.dart';
 import 'svip_store_screen.dart';
@@ -1023,9 +1025,9 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
       const SizedBox(height: 14),
       _portalCard('AGENCY APPLICATIONS', 'Application records below are loaded from the connected agency_applications table. Approval and official agency ID issuance remain Owner-authorized server operations.', Icons.assignment),
       const SizedBox(height: 10),
-      FilledButton.icon(onPressed: _submitHostVerification, icon: const Icon(Icons.verified_user), label: const Text('HOST ID VERIFICATION (18+)')),
+      FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HostVerificationScreen())), icon: const Icon(Icons.verified_user), label: const Text('HOST ID VERIFICATION (18+)')),
       const SizedBox(height: 8),
-      FilledButton.icon(onPressed: () => _agencyApplicationInfo(context), icon: const Icon(Icons.add_business), label: const Text('START AGENCY APPLICATION')),
+      FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OfficialAgencyPortalScreen())), icon: const Icon(Icons.add_business), label: const Text('START OFFICIAL AGENCY REQUEST')),
       const SizedBox(height: 14),
       if (loading) const Center(child: CircularProgressIndicator(color: _gold)),
       if (error != null) Text('Agency records could not be loaded: $error', style: const TextStyle(color: Color(0xFFE47777))),
