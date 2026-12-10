@@ -600,7 +600,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                 children: [
                   Text(widget.peerName, style: const TextStyle(fontSize: 15)),
                   Text(
-                    'ID: ${widget.peerZoonlId} • ${_online ? 'Online' : 'Offline'}',
+                    'ID: ${widget.peerZoonlId} • ${_online ? "Online" : "Offline"}',
                     style: const TextStyle(fontSize: 10, color: Colors.white70),
                   ),
                 ],
