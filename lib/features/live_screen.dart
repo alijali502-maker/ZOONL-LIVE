@@ -3828,6 +3828,10 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Widget _buildStartScreen() {
     final camera = _previewCamera;
+    final activeAudioTheme = _audioThemeCatalog.firstWhere(
+      (item) => item['theme_code']?.toString() == _audioThemeCode,
+      orElse: () => <String, dynamic>{},
+    );
     return LayoutBuilder(builder: (context, constraints) => Stack(
       fit: StackFit.expand,
       children: [
@@ -3839,6 +3843,8 @@ class _LiveScreenState extends State<LiveScreen> {
         else if (_selectedRoomType == 'audio')
           _AudioRoomThemeBackdrop(
             themeCode: _audioThemeCode,
+            backgroundUrl: (activeAudioTheme['background_url'] ?? '').toString(),
+            mediaType: (activeAudioTheme['media_type'] ?? 'image').toString(),
             child: const Center(child: Icon(Icons.graphic_eq, size: 112, color: Colors.white70)),
           )
         else
