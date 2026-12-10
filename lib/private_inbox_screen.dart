@@ -230,7 +230,14 @@ class _InboxScreenState extends State<InboxScreen> {
               const Expanded(child: Text('INBOX', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white))),
               IconButton(onPressed: _load, icon: const Icon(Icons.refresh, color: Colors.white)),
               IconButton(onPressed: () => setState(() => _showNotifications = !_showNotifications),
-                icon: Badge(isLabelVisible: unread > 0, label: Text('$unread'), child: const Icon(Icons.notifications_active_outlined, color: Colors.white))),
+                icon: Stack(clipBehavior: Clip.none, children: [
+                  const Icon(Icons.notifications_active_outlined, color: Colors.white),
+                  if (unread > 0) Positioned(right: -7, top: -6, child: Container(
+                    padding: const EdgeInsets.all(3),
+                    decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
+                    child: Text('$unread', style: const TextStyle(color: Colors.white, fontSize: 9)),
+                  )),
+                ])),
             ]),
             TextField(
               controller: _search,
