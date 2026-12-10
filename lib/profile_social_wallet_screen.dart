@@ -614,25 +614,26 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     _ => '$star Star',
   };
 
+  // Use the exact Star artwork uploaded to the existing public bucket.
   String _dailyStarBadgeFile(int star) => switch (star.clamp(0, 5).toInt()) {
-    0 => 'star_0_silver.jpg',
-    1 => 'star_1_emerald.jpg',
-    2 => 'star_2_cyan.jpg',
-    3 => 'star_3_sapphire_v2.jpg',
-    4 => 'star_4_amber_v2.jpg',
-    _ => 'star_5_royal_violet_v2.jpg',
+    0 => '1796937204433.png',
+    1 => '1796936987508.png',
+    2 => '1796936991702.png',
+    3 => '1796936999923.png',
+    4 => '1796937232074.png',
+    _ => '1796937003763.png',
   };
 
   String _dailyStarPattiFile(int star) => switch (star.clamp(1, 5).toInt()) {
-    1 => 'patti_1_star.jpg',
-    2 => 'patti_2_star.jpg',
-    3 => 'patti_3_star_rising.jpg',
-    4 => 'patti_4_star_big.jpg',
-    _ => 'patti_5_star_super.jpg',
+    1 => '1796936898729.png',
+    2 => '1796936974459.png',
+    3 => '1796936979709.png',
+    4 => '1796936982770.png',
+    _ => '1796936970545.png',
   };
 
   String _dailyStarAssetUrl(String fileName) =>
-      db.storage.from('room-star').getPublicUrl(fileName);
+      db.storage.from('zoonl-live-cosmetics').getPublicUrl('Room star/$fileName');
 
   Widget _dailyStarProfileCard() {
     final star = ((dailyStar['current_star'] as num?)?.toInt() ?? 0).clamp(0, 5).toInt();
