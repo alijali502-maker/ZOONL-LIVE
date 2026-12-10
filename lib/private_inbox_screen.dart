@@ -93,6 +93,11 @@ class _InboxScreenState extends State<InboxScreen> {
           .or('sender_id.eq.$uid,receiver_id.eq.$uid')
           .order('created_at', ascending: false)
           .limit(250);
+      final callRows = await _db.from('private_call_requests')
+          .select('id,caller_id,callee_id,call_status,call_type,created_at')
+          .or('and(caller_id.eq.$uid,callee_id.eq.${widget.peerId}),and(caller_id.eq.${widget.peerId},callee_id.eq.$uid)')
+          .order('created_at', ascending: false)
+          .limit(50);
       final notifications = await _db.from('user_notifications')
           .select('id,title,body,notification_type,related_id,is_read,created_at')
           .eq('user_id', uid)
@@ -363,6 +368,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
         callback: (_) => _load(silent: true))
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'user_presence',
         callback: (_) => _loadPresence())
+      ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_call_requests',
+        callback: (_) => _load(silent: true))
       ..subscribe();
   }
 
@@ -413,6 +420,22 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
         .order('created_at');
       if (!mounted) return;
       final loaded = (rows as List).map((e) => Map<String,dynamic>.from(e)).toList();
+      for (final rawCall in callRows as List) {
+        final call = Map<String, dynamic>.from(rawCall);
+        final callType = call['call_type']?.toString() == 'video' ? 'Video' : 'Audio';
+        loaded.add({
+          'id': 'call-${call['id']}',
+          'sender_id': call['caller_id'],
+          'receiver_id': call['callee_id'],
+          'message': '${callType} call',
+          'message_type': 'call',
+          'call_status': call['call_status'],
+          'call_type': call['call_type'],
+          'created_at': call['created_at'],
+        });
+      }
+      loaded.sort((a, b) => DateTime.parse(a['created_at'].toString())
+          .compareTo(DateTime.parse(b['created_at'].toString())));
       for (final m in loaded) {
         final path = m['media_path']?.toString();
         final id = m['id']?.toString();
@@ -662,6 +685,28 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
   Widget _mediaContent(Map<String, dynamic> message) {
     final type = (message['message_type'] ?? 'text').toString();
     final url = _mediaUrls[message['id']?.toString()];
+    if (type == 'call') {
+      final status = (message['call_status'] ?? '').toString();
+      final callType = message['call_type'] == 'video' ? 'Video' : 'Audio';
+      final mine = message['sender_id'] == _db.auth.currentUser?.id;
+      final label = switch (status) {
+        'ringing' => mine ? 'Outgoing call' : 'Incoming call',
+        'accepted' => 'Connected',
+        'ended' => 'Call ended',
+        'rejected' => 'Call declined',
+        'missed' => 'Missed call',
+        'cancelled' => 'Call cancelled',
+        'unreachable' => 'User unreachable',
+        'busy_hosting' => 'Friend was hosting',
+        'busy' => 'User busy',
+        _ => 'Call',
+      };
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(message['call_type'] == 'video' ? Icons.videocam : Icons.call, color: const Color(0xFF7254A4)),
+        const SizedBox(width: 8),
+        Flexible(child: Text('$callType call • $label', style: const TextStyle(color: Color(0xFF403652), fontWeight: FontWeight.w700))),
+      ]);
+    }
     if (url == null) return Text(type == 'audio' ? 'Voice note' : type == 'video' ? 'Video' : type == 'image' ? 'Photo' : (message['message'] ?? '').toString(), style: const TextStyle(color: Color(0xFF403652)));
     if (type == 'image') return ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 220, fit: BoxFit.cover));
     if (type == 'video') return SizedBox(width: 230, child: _ChatVideo(url: url));
