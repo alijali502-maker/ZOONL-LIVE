@@ -27,6 +27,7 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
   bool _consent = false;
   bool _busy = false;
   bool _loadingStatus = true;
+  String? _statusLoadError;
   Map<String, dynamic>? _submission;
 
   @override
@@ -69,8 +70,13 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
           _loadingStatus = false;
         });
       }
-    } catch (_) {
-      if (mounted) setState(() => _loadingStatus = false);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _loadingStatus = false;
+          _statusLoadError = 'Could not load your verification status. Check your connection and tap Refresh.';
+        });
+      }
     }
   }
 
@@ -234,7 +240,20 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
         padding: const EdgeInsets.all(16),
         children: [
           if (_loadingStatus)
-            const LinearProgressIndicator()
+            const LinearProgressIndicator(),
+          if (_statusLoadError != null)
+            Card(
+              color: const Color(0xFFFFF1E8),
+              child: ListTile(
+                leading: const Icon(Icons.sync_problem, color: Colors.deepOrange),
+                title: Text(_statusLoadError!),
+                trailing: IconButton(
+                  tooltip: 'Refresh status',
+                  onPressed: _loadStatus,
+                  icon: const Icon(Icons.refresh),
+                ),
+              ),
+            ),
           else if (status.isNotEmpty)
             Card(
               child: ListTile(
@@ -249,8 +268,16 @@ class _HostVerificationScreenState extends State<HostVerificationScreen> {
                   if ((_submission?['legal_name'] ?? '').toString().isNotEmpty) 'Name: ${_submission!['legal_name']}',
                   if ((_submission?['date_of_birth'] ?? '').toString().isNotEmpty) 'Date of birth: ${_submission!['date_of_birth']}',
                   if ((_submission?['country'] ?? '').toString().isNotEmpty) 'ID country: ${_submission!['country']}',
-                  status == 'pending' ? 'Your ID verification is under process. Please wait for Owner review. You will be notified when a decision is made.' : status == 'approved' ? 'Your adult identity verification is approved.' : (_submission?['review_note'] ?? 'Please review the information and submit again.').toString(),
+                  status == 'pending' ? 'Your request has already been received and is waiting in the Owner review queue. To avoid duplicate submissions, editing and uploads stay locked until the Owner approves or rejects it. Please wait for the decision.' : status == 'approved' ? 'Your adult identity verification is approved. Your verification details are locked.' : (_submission?['review_note'] ?? 'The previous request was not approved. You can correct the details and submit again.').toString(),
                 ].join('\n')),
+              ),
+            ),
+          if (status == 'pending')
+            const Card(
+              color: Color(0xFFEAF5FF),
+              child: Padding(
+                padding: EdgeInsets.all(12),
+                child: Text('UNDER PROCESS: Your submitted request is stored. Do not submit it again. The Owner reviews it in Owner Master Control → Host Verification. You will receive an in-app notification after a decision.'),
               ),
             ),
           const Text('Before you begin: ZOONL LIVE Host Verification',
