@@ -15,7 +15,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   bool _loading = false;
   String? _error;
   final Set<String> _busy = {};
-  final Map<String, String> _membershipByUser = <String, String>{};
+  final Map<String, List<String>> _membershipCodesByUser = <String, List<String>>{};
 
   @override
   void dispose() {
@@ -41,24 +41,28 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
       final rows = raw is List ? raw.map(_map).toList() : <Map<String, dynamic>>[];
       final ids = rows.map((p) => (p['user_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
       final badgeRows = ids.isEmpty ? const [] : await Backend.client.rpc(
-        'get_public_chat_badges', params: <String, dynamic>{'p_user_ids': ids});
-      final membershipByUser = <String, String>{};
+        'get_public_membership_badges', params: <String, dynamic>{'p_user_ids': ids});
+      final membershipCodesByUser = <String, List<String>>{};
       if (badgeRows is List) {
         for (final row in badgeRows) {
           if (row is Map) {
             final code = (row['badge_code'] ?? '').toString().toUpperCase();
             if (code == 'VIP' || code == 'SVIP' || code == 'VVIP') {
-              membershipByUser[row['user_id'].toString()] = code;
+              final list = membershipCodesByUser.putIfAbsent(row['user_id'].toString(), () => <String>[]);
+              if (!list.contains(code)) list.add(code);
             }
           }
         }
       }
+      for (final list in membershipCodesByUser.values) {
+        list.sort((a, b) => const {'VVIP': 3, 'SVIP': 2, 'VIP': 1}[b]!.compareTo(const {'VVIP': 3, 'SVIP': 2, 'VIP': 1}[a]!));
+      }
       if (!mounted) return;
       setState(() {
         _results = rows;
-        _membershipByUser
+        _membershipCodesByUser
           ..clear()
-          ..addAll(membershipByUser);
+          ..addAll(membershipCodesByUser);
         _loading = false;
       });
     } catch (e) {
@@ -70,7 +74,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   Future<void> _openUserProfile(Map<String, dynamic> person, String membership) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => PublicUserProfileScreen(person: person, membership: membership),
+        builder: (_) => PublicUserProfileScreen(person: <String, dynamic>{...person, 'membership_codes': _membershipCodesByUser[(person['user_id'] ?? '').toString()] ?? <String>[membership]}, membership: membership),
       ),
     );
   }
@@ -171,8 +175,9 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                     final live = p['is_live'] == true;
                     final following = p['is_following'] == true;
                     final mutual = p['is_friend'] == true;
-                    final membership = _membershipByUser[uid] ?? 'NONE';
-                    final membershipColor = membership == 'VVIP' ? const Color(0xFFFF8B76) : membership == 'SVIP' ? const Color(0xFFC9A0FF) : const Color(0xFFE9B9E5);
+                    final membershipCodes = _membershipCodesByUser[uid] ?? const <String>[];
+                    final membership = membershipCodes.contains('VVIP') ? 'VVIP' : membershipCodes.contains('SVIP') ? 'SVIP' : membershipCodes.contains('VIP') ? 'VIP' : 'NONE';
+                    final membershipColor = membership == 'VVIP' ? const Color(0xFF9BCBFF) : membership == 'SVIP' ? const Color(0xFFFF3154) : const Color(0xFFE5A83D);
                     return Card(
                       color: Colors.white,
                       elevation: 1,
@@ -211,13 +216,10 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                 if (membership != 'NONE') Padding(
                                   padding: const EdgeInsets.only(top: 3),
                                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                    if (membership == 'SVIP')
-                                      Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/file_000000008bcc8211be76c4ed05e8cf0c.png',
-                                        width: 25, height: 25, fit: BoxFit.contain),
-                                    if (membership == 'VVIP')
-                                      Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/svip_3d_diamond_v_emblem.jpeg.png',
-                                        width: 29, height: 29, fit: BoxFit.contain),
-                                    Text(' $membership MEMBER', style: TextStyle(color: membershipColor, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                                    if (membershipCodes.contains('VVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 29, height: 29, fit: BoxFit.contain),
+                                    if (membershipCodes.contains('SVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 27, height: 27, fit: BoxFit.contain),
+                                    if (membershipCodes.contains('VIP')) const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5A83D), size: 24),
+                                    Text(' ${membershipCodes.join(' + ')} MEMBER', style: TextStyle(color: membershipColor, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
                                   ]),
                                 ),
                                 TextButton(
