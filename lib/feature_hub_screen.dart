@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'core/backend.dart';
@@ -30,11 +32,61 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   Map<String, dynamic> _profile = {};
   List<Map<String, dynamic>> _rooms = [];
   List<Map<String, dynamic>> _gifts = [];
+  Timer? _dailyStarResetTimer;
 
   @override
   void initState() {
     super.initState();
     _loadDashboard();
+    _scheduleDailyStarReset();
+  }
+
+  void _scheduleDailyStarReset() {
+    _dailyStarResetTimer?.cancel();
+    final now = DateTime.now().toUtc();
+    final nextMidnight = DateTime.utc(now.year, now.month, now.day + 1);
+    _dailyStarResetTimer = Timer(nextMidnight.difference(now) + const Duration(seconds: 1), () async {
+      if (!mounted) return;
+      await _refreshDailyStarRows();
+      _scheduleDailyStarReset();
+    });
+  }
+
+  Future<void> _refreshDailyStarRows() async {
+    final ownerIds = _rooms
+        .map((room) => room['owner_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ownerIds.isEmpty) return;
+    try {
+      final todayUtc = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+      final rows = await Backend.client
+          .from('broadcaster_daily_stars')
+          .select('broadcaster_id,total_coins,current_star')
+          .eq('day_utc', todayUtc)
+          .inFilter('broadcaster_id', ownerIds);
+      final byHost = <String, Map<String, dynamic>>{};
+      for (final row in _rows(rows)) {
+        byHost[row['broadcaster_id'].toString()] = row;
+      }
+      if (!mounted) return;
+      setState(() {
+        for (final room in _rooms) {
+          final star = byHost[room['owner_id']?.toString()] ?? <String, dynamic>{};
+          room['daily_star'] = (star['current_star'] as num?)?.toInt() ?? 0;
+          room['daily_star_coins'] = (star['total_coins'] as num?)?.toInt() ?? 0;
+        }
+      });
+    } catch (_) {
+      // Home discovery remains usable if the daily rollover read is unavailable.
+    }
+  }
+
+  @override
+  void dispose() {
+    _dailyStarResetTimer?.cancel();
+    super.dispose();
   }
 
   Map<String, dynamic> _map(dynamic value) {
