@@ -238,16 +238,56 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
     Map<String, dynamic> row,
     String decision,
   ) async {
-    if (decision == 'approved' && row['deposit_status'] != 'verified') {
-      _message('The deposit receipt must be verified before approval.');
-      return;
-    }
     final note = await _askNote(
       decision == 'approved' ? 'Approve agency application' : 'Reject agency application',
-      'Applicant review note (optional)',
+      'Internal review note (optional)',
     );
     if (note == null) return;
+
     try {
+      if (decision == 'approved') {
+        if (row['application_status'] != 'documents_submitted') {
+          _message('The applicant must submit the requested documents before approval.');
+          return;
+        }
+        final receiptPath = (row['deposit_receipt_path'] ?? '').toString().trim();
+        if (receiptPath.isEmpty) {
+          _message('The agreed deposit receipt must be uploaded before approval.');
+          return;
+        }
+        if (row['deposit_status'] != 'verified') {
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              backgroundColor: _panel,
+              title: const Text('Verify receipt and approve?', style: TextStyle(color: _gold)),
+              content: Text(
+                'Confirm that you personally checked the uploaded deposit receipt and the agreed amount of USD ${row['negotiated_deposit_amount'] ?? row['deposit_amount']}. The deposit will be marked verified first, then the agency application will be approved.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('CANCEL'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('VERIFY & APPROVE'),
+                ),
+              ],
+            ),
+          );
+          if (confirmed != true) return;
+          await Backend.client.rpc(
+            'owner_set_agency_deposit_status',
+            params: {
+              'p_application_id': row['id'].toString(),
+              'p_deposit_status': 'verified',
+              'p_review_note': note,
+            },
+          );
+        }
+      }
+
       final result = await Backend.client.rpc(
         'owner_review_agency_application',
         params: {
@@ -268,6 +308,7 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
       await _load();
     } catch (error) {
       _message('Agency review failed: ' + error.toString());
+      await _load();
     }
   }
 
@@ -516,9 +557,11 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
                   TextButton(onPressed:()=>_setDepositStatus(row,'rejected'),child:const Text('REJECT DEPOSIT')),
                 if (status != 'approved' && status != 'rejected') ...[
                   FilledButton.icon(
-                    onPressed: pendingDocs && depositVerified ? () => _reviewApplication(row,'approved') : null,
+                    onPressed: pendingDocs && row['deposit_receipt_path'] != null
+                        ? () => _reviewApplication(row, 'approved')
+                        : null,
                     icon: const Icon(Icons.verified_rounded),
-                    label: const Text('APPROVE AGENCY'),
+                    label: Text(depositVerified ? 'APPROVE AGENCY' : 'VERIFY & APPROVE AGENCY'),
                   ),
                   if (!pendingDocs)
                     const Text('Approval unlocks after the applicant uploads the requested documents.',
