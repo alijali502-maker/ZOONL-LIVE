@@ -719,8 +719,7 @@ class _LiveScreenState extends State<LiveScreen> {
           .from('daily_star_gift_records')
           .select('gift_name,sender_name,coins_spent,total_coins_after,star_after,bonus_diamonds,day_utc,created_at')
           .eq('broadcaster_id', broadcasterId)
-          .order('created_at', ascending: false)
-          .limit(100);
+          .order('created_at', ascending: false);
       final records = List<Map<String, dynamic>>.from(rows);
       if (!mounted) return;
       await showModalBottomSheet<void>(
