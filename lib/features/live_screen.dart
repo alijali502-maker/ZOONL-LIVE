@@ -4263,7 +4263,7 @@ class _LiveScreenState extends State<LiveScreen> {
                     ? (seat['display_name'] ?? 'Guest').toString()
                     : 'Open Seat';
             final avatar = (seat['avatar_url'] ?? '').toString();
-            final canRequest = !_isHost && !active && _guestCallOpen;
+            final canRequest = !_isHost && !_isGuest && !active && _guestCallOpen;
             final canDirectJoin = !_isHost && !active && _guestPlusOpen && !_guestCallOpen;
             final canHostInvite = _isHost && !isHostSeat && !active &&
                 _selectedRoomType == 'video';
