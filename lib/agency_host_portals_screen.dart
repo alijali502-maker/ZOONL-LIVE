@@ -26,8 +26,8 @@ const _agencyCountryDialCodes = <String, String>{
 };
 
 String _agencyE164(String dialCode, String rawNumber) {
-  final digits = rawNumber.replaceAll(RegExp(r'\\D'), '');
-  final codeDigits = dialCode.replaceAll(RegExp(r'\\D'), '');
+  final digits = rawNumber.replaceAll(RegExp(r'[^0-9]'), '');
+  final codeDigits = dialCode.replaceAll(RegExp(r'[^0-9]'), '');
   final national = digits.startsWith(codeDigits)
       ? digits.substring(codeDigits.length)
       : digits;
@@ -35,8 +35,8 @@ String _agencyE164(String dialCode, String rawNumber) {
 }
 
 String _agencyNationalNumber(String rawNumber, String dialCode) {
-  final digits = rawNumber.replaceAll(RegExp(r'\\D'), '');
-  final codeDigits = dialCode.replaceAll(RegExp(r'\\D'), '');
+  final digits = rawNumber.replaceAll(RegExp(r'[^0-9]'), '');
+  final codeDigits = dialCode.replaceAll(RegExp(r'[^0-9]'), '');
   return digits.startsWith(codeDigits) ? digits.substring(codeDigits.length) : digits;
 }
 
@@ -52,7 +52,8 @@ class OfficialAgencyPortalScreen extends StatefulWidget {
 class _OfficialAgencyPortalScreenState
     extends State<OfficialAgencyPortalScreen> {
   bool _loading = true;
-  bool _submitting = false;\n  bool _hostAndAdultVerified = false;
+  bool _submitting = false;
+  bool _hostAndAdultVerified = false;
   String? _uploadStatus;
   double _uploadProgress = 0;
   String? _error;
