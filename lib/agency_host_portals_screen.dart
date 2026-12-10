@@ -11,6 +11,35 @@ const _agencyPurple = Color(0xFF8061A8);
 const _agencyGold = Color(0xFF67D7D0);
 const _agencyLilac = Color(0xFFF2ECF8);
 const _agencyMuted = Color(0xFF766B80);
+const _agencyCountryDialCodes = <String, String>{
+  'Afghanistan': '+93', 'Australia': '+61', 'Bahrain': '+973',
+  'Bangladesh': '+880', 'Canada': '+1', 'China': '+86', 'Egypt': '+20',
+  'France': '+33', 'Germany': '+49', 'India': '+91', 'Indonesia': '+62',
+  'Iraq': '+964', 'Italy': '+39', 'Japan': '+81', 'Jordan': '+962',
+  'Kenya': '+254', 'Kuwait': '+965', 'Malaysia': '+60', 'Nepal': '+977',
+  'Netherlands': '+31', 'New Zealand': '+64', 'Nigeria': '+234',
+  'Oman': '+968', 'Pakistan': '+92', 'Philippines': '+63', 'Qatar': '+974',
+  'Saudi Arabia': '+966', 'Singapore': '+65', 'South Africa': '+27',
+  'Sri Lanka': '+94', 'Switzerland': '+41', 'Thailand': '+66',
+  'Turkey': '+90', 'United Arab Emirates': '+971',
+  'United Kingdom': '+44', 'United States': '+1',
+};
+
+String _agencyE164(String dialCode, String rawNumber) {
+  final digits = rawNumber.replaceAll(RegExp(r'\\D'), '');
+  final codeDigits = dialCode.replaceAll(RegExp(r'\\D'), '');
+  final national = digits.startsWith(codeDigits)
+      ? digits.substring(codeDigits.length)
+      : digits;
+  return '$dialCode$national';
+}
+
+String _agencyNationalNumber(String rawNumber, String dialCode) {
+  final digits = rawNumber.replaceAll(RegExp(r'\\D'), '');
+  final codeDigits = dialCode.replaceAll(RegExp(r'\\D'), '');
+  return digits.startsWith(codeDigits) ? digits.substring(codeDigits.length) : digits;
+}
+
 
 class OfficialAgencyPortalScreen extends StatefulWidget {
   const OfficialAgencyPortalScreen({super.key});
@@ -23,7 +52,7 @@ class OfficialAgencyPortalScreen extends StatefulWidget {
 class _OfficialAgencyPortalScreenState
     extends State<OfficialAgencyPortalScreen> {
   bool _loading = true;
-  bool _submitting = false;
+  bool _submitting = false;\n  bool _hostAndAdultVerified = false;
   String? _uploadStatus;
   double _uploadProgress = 0;
   String? _error;
@@ -46,6 +75,17 @@ class _OfficialAgencyPortalScreenState
     try {
       final uid = Backend.currentUserId;
       if (uid == null) throw StateError('Sign in is required.');
+      final verificationRows = await Backend.client
+          .from('host_verification_submissions')
+          .select('date_of_birth')
+          .eq('user_id', uid)
+          .eq('verification_status', 'approved')
+          .limit(1);
+      final verificationRow = verificationRows.isEmpty ? null : verificationRows.first;
+      final verifiedDob = DateTime.tryParse((verificationRow?['date_of_birth'] ?? '').toString());
+      final today = DateTime.now();
+      final adultCutoff = DateTime(today.year - 18, today.month, today.day);
+      final hostAndAdultVerified = verifiedDob != null && !verifiedDob.isAfter(adultCutoff);
       final dynamic result =
           await Backend.client.rpc('get_my_agency_dashboard');
       final dashboard = result is Map
@@ -84,6 +124,7 @@ class _OfficialAgencyPortalScreenState
         _dashboard = dashboard;
         _applications = appsRaw.map((e) => Map<String, dynamic>.from(e)).toList();
         _agencyReports = reports;
+        _hostAndAdultVerified = hostAndAdultVerified;
         _loading = false;
       });
     } catch (e) {
@@ -96,11 +137,16 @@ class _OfficialAgencyPortalScreenState
   }
 
   Future<void> _startApplication() async {
+    if (!_hostAndAdultVerified) {
+      _message('Approved Host ID verification and verified adult identity (18+) are required before an agency request can be sent.');
+      return;
+    }
     final name = TextEditingController();
     final phone = TextEditingController();
     final whatsapp = TextEditingController();
     final message = TextEditingController();
     String country = 'United Arab Emirates';
+    String dialCode = _agencyCountryDialCodes[country] ?? '+971';
     String type = 'streamer';
     final form = await showDialog<bool>(
       context: context,
@@ -112,14 +158,17 @@ class _OfficialAgencyPortalScreenState
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const _AgencySeal(size: 66),
-                const Text('Step 1 of 2 • Send your request first. Do not pay or upload documents yet. The Owner will reply here with the next step and any approved discount.'),
+                const Text('Step 1 of 2 • Approved Host ID verification and adult verification (18+) are required. Send your agency name and contact details first. Do not pay or upload documents until the Owner replies.'),
                 TextField(controller: name, decoration: const InputDecoration(labelText: 'Proposed agency name')),
                 DropdownButtonFormField<String>(
                   value: country, isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Agency country'),
                   items: const ['Afghanistan','Australia','Bahrain','Bangladesh','Canada','China','Egypt','France','Germany','India','Indonesia','Iraq','Italy','Japan','Jordan','Kenya','Kuwait','Malaysia','Nepal','Netherlands','New Zealand','Nigeria','Oman','Pakistan','Philippines','Qatar','Saudi Arabia','Singapore','South Africa','Sri Lanka','Switzerland','Thailand','Turkey','United Arab Emirates','United Kingdom','United States']
                     .map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
-                  onChanged: (v) => setDialogState(() => country = v ?? country),
+                  onChanged: (v) => setDialogState(() {
+                    country = v ?? country;
+                    dialCode = _agencyCountryDialCodes[country] ?? '+971';
+                  }),
                 ),
                 DropdownButtonFormField<String>(
                   value: type, decoration: const InputDecoration(labelText: 'Agency category'),
@@ -130,8 +179,8 @@ class _OfficialAgencyPortalScreenState
                   ],
                   onChanged: (v) => setDialogState(() => type = v ?? 'streamer'),
                 ),
-                TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number with country code')),
-                TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp number')),
+                TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'Mobile number', prefixText: '$dialCode ')),
+                TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'WhatsApp number', prefixText: '$dialCode ')),
                 TextField(controller: message, minLines: 3, maxLines: 5, decoration: const InputDecoration(labelText: 'Message to Owner • request, question or discount request')),
               ]),
             ),
@@ -155,7 +204,12 @@ class _OfficialAgencyPortalScreenState
       await Backend.client.rpc('submit_agency_inquiry', params: {
         'p_proposed_name': name.text.trim(),
         'p_agency_type': type,
-        'p_contact_details': {'country': country, 'phone': phone.text.trim(), 'whatsapp': whatsapp.text.trim()},
+        'p_contact_details': {
+          'country': country,
+          'calling_code': dialCode,
+          'phone': _agencyE164(dialCode, phone.text),
+          'whatsapp': _agencyE164(dialCode, whatsapp.text),
+        },
         'p_message': message.text.trim(),
       });
       _message('Agency request sent to Owner. Track the reply in this portal.');
@@ -173,8 +227,9 @@ class _OfficialAgencyPortalScreenState
 
   Future<void> _editOwnAgencyDetails(Map<String, dynamic> app) async {
     final contact = app['contact_details'] is Map ? Map<String, dynamic>.from(app['contact_details'] as Map) : <String, dynamic>{};
-    final phone = TextEditingController(text: (contact['phone'] ?? '').toString());
-    final whatsapp = TextEditingController(text: (contact['whatsapp'] ?? '').toString());
+    final dialCode = _agencyCountryDialCodes[(contact['country'] ?? '').toString()] ?? '+971';
+    final phone = TextEditingController(text: _agencyNationalNumber((contact['phone'] ?? '').toString(), dialCode));
+    final whatsapp = TextEditingController(text: _agencyNationalNumber((contact['whatsapp'] ?? '').toString(), dialCode));
     final holder = TextEditingController(text: (app['bank_account_holder'] ?? '').toString());
     final bank = TextEditingController(text: (app['bank_name'] ?? '').toString());
     final iban = TextEditingController(text: (app['bank_iban'] ?? '').toString());
@@ -183,8 +238,8 @@ class _OfficialAgencyPortalScreenState
     final saved = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Update Agency Contact and Bank Details'),
       content: SizedBox(width: 460, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number')),
-        TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp number')),
+        TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'Mobile number', prefixText: '$dialCode ')),
+        TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'WhatsApp number', prefixText: '$dialCode ')),
         TextField(controller: holder, decoration: const InputDecoration(labelText: 'Account holder name')),
         TextField(controller: bank, decoration: const InputDecoration(labelText: 'Bank name')),
         TextField(controller: iban, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'IBAN / account number')),
@@ -207,7 +262,9 @@ class _OfficialAgencyPortalScreenState
     if (saved == true) {
       try {
         await Backend.client.rpc('agency_update_own_payment_details', params: {
-          'p_application_id': app['id'].toString(), 'p_phone': phone.text.trim(), 'p_whatsapp': whatsapp.text.trim(),
+          'p_application_id': app['id'].toString(),
+          'p_phone': _agencyE164(dialCode, phone.text),
+          'p_whatsapp': _agencyE164(dialCode, whatsapp.text),
           'p_account_holder': holder.text.trim(), 'p_bank_name': bank.text.trim(), 'p_iban': iban.text.trim(),
           'p_bank_country': country, 'p_bank_currency': currency.text.trim().toUpperCase(),
         });
@@ -301,6 +358,8 @@ class _OfficialAgencyPortalScreenState
           TextField(controller: holder, decoration: const InputDecoration(labelText: 'Bank account holder name')),
           TextField(controller: bank, decoration: const InputDecoration(labelText: 'Bank name')),
           TextField(controller: iban, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'IBAN / account number')),
+          Align(alignment: Alignment.centerLeft, child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('Bank country: $country • Currency: selected from country', style: const TextStyle(fontWeight: FontWeight.w700)))),
+          TextField(controller: reference, decoration: const InputDecoration(labelText: 'Deposit transaction reference (optional)')),
           _pickAgencyFile('ID card front', front, (v) => setDialogState(() => front = v)),
           _pickAgencyFile('ID card back', back, (v) => setDialogState(() => back = v)),
           _pickAgencyFile('Bank proof / account confirmation', bankProof, (v) => setDialogState(() => bankProof = v)),
@@ -398,15 +457,21 @@ class _OfficialAgencyPortalScreenState
                   if (agencies.isEmpty && !_applications.any((app) => ['inquiry','upload_requested','documents_submitted','pending'].contains(app['application_status']))) ...[
                     const _AgencyInfoCard(
                       title: 'Apply for an Official Agency',
-                      detail: 'Agency registration is separate from Host registration. You can request a Streamer, Top-up or Combined Agency without first becoming a Host or completing Host ID Verification. The Owner will reply with the next steps.',
+                      detail: 'An agency request can be sent only after approved Host ID verification and verified adult identity (18+). Choose the agency country first so the mobile and WhatsApp country code is filled automatically. The Owner will reply with the next step.',
                       icon: Icons.business_center,
                     ),
                     const SizedBox(height: 10),
                     FilledButton.icon(
-                      onPressed: _submitting ? null : _startApplication,
+                      onPressed: _submitting || !_hostAndAdultVerified ? null : _startApplication,
                       icon: const Icon(Icons.add_business),
                       label: Text(_submitting ? 'Submitting…' : 'Apply for Official Agency'),
                     ),
+                    if (!_hostAndAdultVerified)
+                      const Padding(
+                        padding: EdgeInsets.only(top: 8),
+                        child: Text('Host ID verification must be approved and the applicant must be 18+ before an agency request is enabled.',
+                          style: TextStyle(color: _agencyMuted, fontSize: 12)),
+                      ),
                   ],
                   for (final agency in agencies) ...[
                     _OfficialAgencyIdCard(agency: agency),
