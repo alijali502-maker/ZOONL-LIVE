@@ -587,39 +587,125 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     final uid = _db.auth.currentUser?.id;
     return Scaffold(
       appBar: AppBar(
-        title: Row(children: [
-          CircleAvatar(backgroundImage: widget.peerAvatar != null ? NetworkImage(widget.peerAvatar!) : null,child: widget.peerAvatar == null ? const Icon(Icons.person) : null),
-          const SizedBox(width: 9),
-          Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(widget.peerName,style:const TextStyle(fontSize:15)),
-            Text('ID: ${widget.peerZoonlId} • ${_online ? 'Online' : 'Offline'}',style:const TextStyle(fontSize:10,color:Colors.white70)),
-          ])),
-        ]),
+        title: Row(
+          children: [
+            CircleAvatar(
+              backgroundImage: widget.peerAvatar == null ? null : NetworkImage(widget.peerAvatar!),
+              child: widget.peerAvatar == null ? const Icon(Icons.person) : null,
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.peerName, style: const TextStyle(fontSize: 15)),
+                  Text(
+                    'ID: ${widget.peerZoonlId} • ${_online ? 'Online' : 'Offline'}',
+                    style: const TextStyle(fontSize: 10, color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
         actions: [
-          IconButton(tooltip:'Audio call',onPressed:null,icon:const Icon(Icons.call)),
-          IconButton(tooltip:'Video call',onPressed:null,icon:const Icon(Icons.videocam)),
+          IconButton(
+            tooltip: 'Audio call (friends only)',
+            onPressed: () => _startCall('audio'),
+            icon: const Icon(Icons.call),
+          ),
+          IconButton(
+            tooltip: 'Video call (friends only)',
+            onPressed: () => _startCall('video'),
+            icon: const Icon(Icons.videocam),
+          ),
         ],
       ),
-      body: Column(children:[
-        Expanded(child: ListView.builder(controller:_scroll,padding:const EdgeInsets.all(12),itemCount:_messages.length,itemBuilder:(context,index){
-          final m=_messages[index]; final mine=m['sender_id']==uid;
-          return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
-            margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.symmetric(horizontal:13,vertical:9),
-            constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
-            decoration:BoxDecoration(color:mine?const Color(0xFF476B82):const Color(0xFF293B4A),borderRadius:BorderRadius.circular(17)),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-              Text((m['message']??'').toString(),style:const TextStyle(color:Colors.white)),
-              if(mine) Text(m['read_at']!=null?'Read':m['delivered_at']!=null?'Delivered':'Sent',style:const TextStyle(color:Colors.white60,fontSize:9)),
-            ]),
-          );
-        })),
-        SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(8,6,8,8),child:Row(children:[
-          IconButton(onPressed:null,tooltip:'Attach photo or video',icon:const Icon(Icons.attach_file)),
-          Expanded(child:TextField(controller:_text,minLines:1,maxLines:4,textInputAction:TextInputAction.send,onSubmitted:(_)=>_send(),decoration:InputDecoration(hintText:'Message...',filled:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide.none)))),
-          IconButton(onPressed:null,tooltip:'Record voice note',icon:const Icon(Icons.mic_none)),
-          IconButton(onPressed:_sending?null:_send,icon:_sending?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send)),
-        ]))),
-      ]),
+      body: Column(
+        children: [
+          Expanded(
+            child: ListView.builder(
+              controller: _scroll,
+              padding: const EdgeInsets.all(12),
+              itemCount: _messages.length,
+              itemBuilder: (context, index) {
+                final message = _messages[index];
+                final mine = message['sender_id'] == uid;
+                return Align(
+                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
+                    decoration: BoxDecoration(
+                      color: mine ? const Color(0xFF476B82) : const Color(0xFF293B4A),
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        _mediaContent(message),
+                        if (mine)
+                          Text(
+                            message['read_at'] != null
+                                ? 'Read'
+                                : message['delivered_at'] != null
+                                    ? 'Delivered'
+                                    : 'Sent',
+                            style: const TextStyle(color: Colors.white60, fontSize: 9),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: _sending ? null : _showAttachmentOptions,
+                    tooltip: 'Attach photo or video',
+                    icon: const Icon(Icons.attach_file),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: _text,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      decoration: InputDecoration(
+                        hintText: 'Message...',
+                        filled: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _sending ? null : _toggleVoiceNote,
+                    tooltip: _recording ? 'Stop and send voice note' : 'Record voice note',
+                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic_none),
+                  ),
+                  IconButton(
+                    onPressed: _sending ? null : _send,
+                    icon: _sending
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.send),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
