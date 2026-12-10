@@ -41,27 +41,39 @@ String _agencyNationalNumber(String rawNumber, String dialCode) {
 }
 
 String _agencyCurrencyForCountry(String country) => switch (country) {
-  'United Arab Emirates' => 'AED',
-  'Pakistan' => 'PKR',
-  'Saudi Arabia' => 'SAR',
-  'United States' => 'USD',
-  'United Kingdom' => 'GBP',
-  'India' => 'INR',
-  'Qatar' => 'QAR',
-  'Kuwait' => 'KWD',
-  'Bahrain' => 'BHD',
-  'Oman' => 'OMR',
-  'Canada' => 'CAD',
+  'Afghanistan' => 'AFN',
   'Australia' => 'AUD',
+  'Bahrain' => 'BHD',
+  'Bangladesh' => 'BDT',
+  'Canada' => 'CAD',
   'China' => 'CNY',
-  'Japan' => 'JPY',
-  'Turkey' => 'TRY',
-  'Malaysia' => 'MYR',
-  'Singapore' => 'SGD',
-  'Thailand' => 'THB',
-  'South Africa' => 'ZAR',
-  'Switzerland' => 'CHF',
+  'Egypt' => 'EGP',
   'France' || 'Germany' || 'Italy' || 'Netherlands' => 'EUR',
+  'India' => 'INR',
+  'Indonesia' => 'IDR',
+  'Iraq' => 'IQD',
+  'Japan' => 'JPY',
+  'Jordan' => 'JOD',
+  'Kenya' => 'KES',
+  'Kuwait' => 'KWD',
+  'Malaysia' => 'MYR',
+  'Nepal' => 'NPR',
+  'New Zealand' => 'NZD',
+  'Nigeria' => 'NGN',
+  'Oman' => 'OMR',
+  'Pakistan' => 'PKR',
+  'Philippines' => 'PHP',
+  'Qatar' => 'QAR',
+  'Saudi Arabia' => 'SAR',
+  'Singapore' => 'SGD',
+  'South Africa' => 'ZAR',
+  'Sri Lanka' => 'LKR',
+  'Switzerland' => 'CHF',
+  'Thailand' => 'THB',
+  'Turkey' => 'TRY',
+  'United Arab Emirates' => 'AED',
+  'United Kingdom' => 'GBP',
+  'United States' => 'USD',
   _ => 'USD',
 };
 
@@ -386,7 +398,7 @@ class _OfficialAgencyPortalScreenState
     final reference = TextEditingController();
     final country = (application['contact_details'] is Map
       ? (application['contact_details']['country'] ?? '').toString() : '').toString();
-    String bankCountry = country;
+    String bankCountry = country.isEmpty ? 'United Arab Emirates' : country;
     XFile? front; XFile? back; XFile? bankProof; XFile? receipt;
     final form = await showDialog<bool>(
       context: context,
