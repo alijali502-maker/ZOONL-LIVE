@@ -516,6 +516,38 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                 _field('basic_salary_target_diamonds', 'Basic Salary earning target (Diamonds)'),
                 _field('basic_salary_amount', 'Basic Salary amount', decimal: true, helper: 'Keep 0 until the actual salary amount is approved.'),
                 _field('basic_salary_currency', 'Basic Salary currency', numeric: false),
+                const SizedBox(height: 16),
+                const Text('PAYOUT CURRENCY RATES', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                const SizedBox(height: 6),
+                const Text('Only Owner-entered verified rates can be used for Cash Out. 1 currency unit equals the USD value entered here.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                const SizedBox(height: 8),
+                for (final rate in _currencyRates)
+                  Card(child: ListTile(
+                    title: Text((rate['currency_code'] ?? '').toString()),
+                    subtitle: Text('1 ' + (rate['currency_code'] ?? '').toString() + ' = ' + (rate['usd_per_unit'] ?? 0).toString() + ' USD'),
+                    trailing: Text(rate['enabled'] == true ? 'ENABLED' : 'DISABLED'),
+                    onTap: () {
+                      _currencyCode.text = (rate['currency_code'] ?? '').toString();
+                      _usdPerUnit.text = (rate['usd_per_unit'] ?? '').toString();
+                      setState(() => _rateEnabled = rate['enabled'] == true);
+                    },
+                  )),
+                TextField(controller: _currencyCode, textCapitalization: TextCapitalization.characters, maxLength: 3, decoration: const InputDecoration(labelText: 'Currency code (e.g. AED, PKR, SAR)')),
+                TextField(controller: _usdPerUnit, keyboardType: const TextInputType.numberWithOptions(decimal: true), inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))], decoration: const InputDecoration(labelText: 'USD value of 1 currency unit')),
+                SwitchListTile(value: _rateEnabled, onChanged: (value) => setState(() => _rateEnabled = value), title: const Text('Enable this payout currency'), contentPadding: EdgeInsets.zero),
+                OutlinedButton.icon(onPressed: _saving ? null : _saveRate, icon: const Icon(Icons.currency_exchange), label: const Text('Add / Update Currency Rate')),
+                const SizedBox(height: 16),
+                const Text('CASH OUT PASSWORD RESET REQUESTS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                const Text('Verify the account holder before clearing an old password.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                if (_resetRequests.isEmpty)
+                  const ListTile(title: Text('No password reset requests.'))
+                else
+                  for (final request in _resetRequests)
+                    Card(child: ListTile(
+                      title: Text((request['display_name'] ?? 'ZOONL User').toString()),
+                      subtitle: Text('ZOONL ID: ' + (request['zoonl_id'] ?? '—').toString() + ' • ' + (request['reset_requested_at'] ?? '').toString()),
+                      trailing: TextButton(onPressed: () => _clearPassword(request), child: const Text('Clear after verification')),
+                    )),
                 const SizedBox(height: 8),
                 FilledButton.icon(
                   onPressed: _saving ? null : _save,
