@@ -3,7 +3,7 @@ CREATE OR REPLACE FUNCTION public.owner_upsert_zoonl_payout_currency_rate(p_curr
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 declare code text:=upper(trim(coalesce(p_currency_code,'')));
 begin
  if auth.uid() is null then raise exception 'LOGIN_REQUIRED'; end if;
@@ -21,14 +21,14 @@ begin
    enabled=excluded.enabled,updated_by=auth.uid(),updated_at=now();
  return jsonb_build_object('currency_code',code,'usd_per_unit',p_usd_per_unit,'enabled',coalesce(p_enabled,true));
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.request_zoonl_withdrawal(p_currency_code text, p_amount numeric, p_payout_method text, p_payout_details jsonb, p_password text)
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth', 'extensions'
-AS $function$
+AS $function$;
 declare
  uid uuid:=auth.uid();
  c public.zoonl_cashout_credentials%rowtype;
@@ -95,14 +95,14 @@ begin
 
  return jsonb_build_object('success',true,'request_id',req_id,'amount',p_amount,'currency',code,'usd_equivalent',usd,'request_status','pending');
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.get_owner_cashout_password_reset_requests()
  RETURNS jsonb
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'pg_catalog', 'public', 'auth'
-AS $function$
+AS $function$;
 begin
  if auth.uid() is null then raise exception 'LOGIN_REQUIRED'; end if;
  if not public.is_zoonl_owner() then raise exception 'OWNER_ONLY'; end if;
@@ -117,7 +117,7 @@ begin
   where c.reset_requested_at is not null
  ),'[]'::jsonb);
 end;
-$function$
+$function$;
 
 revoke all on function public.owner_upsert_zoonl_payout_currency_rate(text,numeric,boolean) from public,anon,authenticated;
 revoke all on function public.request_zoonl_withdrawal(text,numeric,text,jsonb,text) from public,anon,authenticated;
