@@ -729,6 +729,15 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     }
   }
 
+  Future<void> _markPresenceOffline() async {
+    if (Backend.currentUserId == null) return;
+    try {
+      await Backend.client.rpc('set_zoonl_presence_offline');
+    } catch (_) {
+      // Call availability fails closed if the heartbeat becomes stale.
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -739,6 +748,10 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
         state == AppLifecycleState.detached) {
       _presenceTimer?.cancel();
       _presenceTimer = null;
+      if (state == AppLifecycleState.paused ||
+          state == AppLifecycleState.detached) {
+        unawaited(_markPresenceOffline());
+      }
     }
   }
 
