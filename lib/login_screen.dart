@@ -655,7 +655,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       button: true,
       label: label,
       child: Container(
-        height: 62,
+        height: 74,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(19),
           gradient: const LinearGradient(
@@ -670,12 +670,21 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         ),
         padding: const EdgeInsets.all(2),
         child: Material(
-          color: const Color(0xFF241C3C),
+          color: Colors.transparent,
           borderRadius: BorderRadius.circular(17),
           child: InkWell(
             onTap: _loading ? null : action,
             borderRadius: BorderRadius.circular(17),
-            child: Center(
+            child: Ink(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(17),
+                gradient: const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Color(0xFF25C7C9), Color(0xFF9B65E8), Color(0xFFFF79A9)],
+                ),
+              ),
+              child: Center(
               child: _loading
                   ? const SizedBox(
                       height: 22,
@@ -684,8 +693,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                     )
                   : Image.network(
                       'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
-                      width: 138,
-                      height: 48,
+                      width: 164,
+                      height: 58,
                       fit: BoxFit.contain,
                       filterQuality: FilterQuality.high,
                       errorBuilder: (_, __, ___) => Text(label, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
