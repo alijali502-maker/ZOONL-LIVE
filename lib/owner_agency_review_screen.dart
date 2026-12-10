@@ -288,6 +288,137 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
     );
   }
 
+
+  Future<void> _editAgencyPaymentAccount([Map<String, dynamic>? account]) async {
+    final label = TextEditingController(text: (account?['label'] ?? '').toString());
+    final country = TextEditingController(text: (account?['country'] ?? 'Pakistan').toString());
+    final currency = TextEditingController(text: (account?['currency'] ?? 'PKR').toString());
+    final holder = TextEditingController(text: (account?['account_holder'] ?? '').toString());
+    final bank = TextEditingController(text: (account?['bank_name'] ?? '').toString());
+    final number = TextEditingController(text: (account?['account_number'] ?? '').toString());
+    final iban = TextEditingController(text: (account?['iban'] ?? '').toString());
+    final provider = TextEditingController(text: (account?['wallet_provider'] ?? '').toString());
+    final wallet = TextEditingController(text: (account?['wallet_number'] ?? '').toString());
+    final instructions = TextEditingController(text: (account?['instructions'] ?? '').toString());
+    var method = (account?['method_type'] ?? 'bank').toString();
+    final active = account?['is_active'] != false;
+    final saved = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setDialogState) => AlertDialog(
+      backgroundColor: _panel,
+      title: Text(account == null ? 'Add Owner Payment Account' : 'Edit Owner Payment Account', style: const TextStyle(color: _gold)),
+      content: SizedBox(width: 480, child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: label, decoration: const InputDecoration(labelText: 'Card label (e.g. Pakistan Bank)')),
+        TextField(controller: country, decoration: const InputDecoration(labelText: 'Country')),
+        TextField(controller: currency, textCapitalization: TextCapitalization.characters, decoration: const InputDecoration(labelText: 'Currency code (PKR / AED / SAR / USD)')),
+        DropdownButtonFormField<String>(value: method, decoration: const InputDecoration(labelText: 'Payment method'),
+          items: const [DropdownMenuItem(value:'bank',child:Text('Bank account')),DropdownMenuItem(value:'wallet',child:Text('Mobile wallet')),DropdownMenuItem(value:'other',child:Text('Other'))],
+          onChanged: (v) => setDialogState(() => method = v ?? 'bank')),
+        TextField(controller: holder, decoration: const InputDecoration(labelText: 'Account holder name')),
+        TextField(controller: bank, decoration: const InputDecoration(labelText: 'Bank name')),
+        TextField(controller: number, decoration: const InputDecoration(labelText: 'Account number')),
+        TextField(controller: iban, decoration: const InputDecoration(labelText: 'IBAN')),
+        TextField(controller: provider, decoration: const InputDecoration(labelText: 'Wallet provider (if applicable)')),
+        TextField(controller: wallet, decoration: const InputDecoration(labelText: 'Wallet / mobile number')),
+        TextField(controller: instructions, minLines: 2, maxLines: 3, decoration: const InputDecoration(labelText: 'Payment instructions')),
+        const SizedBox(height: 8),
+        const Text('This card is private. It is only shown to an agency after you explicitly share it in that agency conversation.', style: TextStyle(color: _muted, fontSize: 11)),
+      ]))),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCEL')),
+        FilledButton(onPressed: () {
+          if (label.text.trim().isEmpty || country.text.trim().isEmpty || currency.text.trim().isEmpty || holder.text.trim().isEmpty ||
+              (number.text.trim().isEmpty && iban.text.trim().isEmpty && wallet.text.trim().isEmpty)) {
+            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter label, country, currency, account holder and at least one account identifier.')));
+            return;
+          }
+          Navigator.pop(ctx, true);
+        }, child: const Text('SAVE ACCOUNT')),
+      ],
+    )));
+    if (saved == true) {
+      try {
+        final values = {
+          'label': label.text.trim(), 'country': country.text.trim(), 'currency': currency.text.trim().toUpperCase(),
+          'method_type': method, 'account_holder': holder.text.trim(), 'bank_name': bank.text.trim(),
+          'account_number': number.text.trim(), 'iban': iban.text.trim().toUpperCase(),
+          'wallet_provider': provider.text.trim(), 'wallet_number': wallet.text.trim(),
+          'instructions': instructions.text.trim(), 'is_active': active,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        };
+        if (account == null) {
+          values['created_by'] = Backend.currentUserId!;
+          await Backend.client.from('owner_agency_payment_accounts').insert(values);
+        } else {
+          await Backend.client.from('owner_agency_payment_accounts').update(values).eq('id', account['id'].toString());
+        }
+        _message('Payment account saved privately.');
+        if (mounted) setState(() {});
+      } catch (e) { _message('Payment account could not be saved: $e'); }
+    }
+    label.dispose(); country.dispose(); currency.dispose(); holder.dispose(); bank.dispose();
+    number.dispose(); iban.dispose(); provider.dispose(); wallet.dispose(); instructions.dispose();
+  }
+
+  Future<void> _manageAgencyPaymentAccounts() async {
+    await showDialog<void>(context: context, builder: (ctx) => Dialog(
+      backgroundColor: _panel,
+      child: SizedBox(width: 560, height: 520, child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('OWNER PAYMENT ACCOUNTS', style: TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 16)),
+          const SizedBox(height: 6),
+          const Text('Saved accounts stay private until you share one with a specific agency.', style: TextStyle(color: _muted, fontSize: 11)),
+          const SizedBox(height: 10),
+          Align(alignment: Alignment.centerRight, child: FilledButton.icon(onPressed: () async { await _editAgencyPaymentAccount(); if (ctx.mounted) Navigator.pop(ctx); }, icon: const Icon(Icons.add), label: const Text('ADD ACCOUNT'))),
+          const Divider(color: _muted),
+          Expanded(child: FutureBuilder<List<dynamic>>(
+            future: Backend.client.from('owner_agency_payment_accounts').select('*').order('created_at', ascending: false),
+            builder: (context, snapshot) {
+              final accounts = snapshot.data ?? const [];
+              if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+              if (accounts.isEmpty) return const Center(child: Text('No payment accounts saved yet.', style: TextStyle(color: _muted)));
+              return ListView(children: [for (final raw in accounts) Builder(builder: (context) {
+                final a = Map<String, dynamic>.from(raw as Map);
+                return Card(color: const Color(0xFF243442), child: ListTile(
+                  title: Text('${a['label']} • ${a['country']} (${a['currency']})', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                  subtitle: Text('${a['method_type']} • ${a['account_holder']} • ${a['is_active'] == true ? 'Active' : 'Inactive'}', style: const TextStyle(color: _muted)),
+                  trailing: IconButton(icon: const Icon(Icons.edit, color: _gold), onPressed: () async { await _editAgencyPaymentAccount(a); if (ctx.mounted) Navigator.pop(ctx); }),
+                ));
+              })]);
+            },
+          )),
+          Align(alignment: Alignment.centerRight, child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))),
+        ]),
+      )),
+    ));
+  }
+
+  Future<void> _shareAgencyPaymentAccount(Map<String, dynamic> application) async {
+    try {
+      final accounts = await Backend.client.from('owner_agency_payment_accounts')
+          .select('id,label,country,currency,method_type,account_holder,is_active')
+          .eq('is_active', true).order('country');
+      if (accounts.isEmpty) { _message('Save an active Owner payment account first.'); return; }
+      final selected = await showDialog<String>(context: context, builder: (ctx) => SimpleDialog(
+        backgroundColor: _panel,
+        title: const Text('Share payment card with this agency', style: TextStyle(color: _gold)),
+        children: [for (final raw in accounts) Builder(builder: (context) {
+          final a = Map<String, dynamic>.from(raw as Map);
+          return SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, a['id'].toString()),
+            child: ListTile(
+              leading: const Icon(Icons.account_balance_wallet, color: _gold),
+              title: Text(a['label'].toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+              subtitle: Text('${a['country']} • ${a['currency']} • ${a['method_type']}', style: const TextStyle(color: _muted)),
+            ),
+          );
+        })],
+      ));
+      if (selected == null) return;
+      await Backend.client.rpc('owner_share_agency_payment_account', params: {'p_application_id': application['id'].toString(), 'p_account_id': selected});
+      _message('Payment card shared only with ${application['proposed_name'] ?? 'this agency'}. It will hide after the deposit receipt is submitted.');
+    } catch (e) { _message('Could not share payment card: $e'); }
+  }
+
   Widget _applicationCard(Map<String, dynamic> row) {
     final status = (row['application_status'] ?? '').toString();
     final pendingDocs = status == 'documents_submitted';
@@ -348,6 +479,8 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
             Wrap(spacing:8,runSpacing:8,children:[
               if (canReply)
                 FilledButton.icon(onPressed:()=>_replyToInquiry(row),icon:const Icon(Icons.chat),label:const Text('REPLY / REQUEST DOCUMENTS')),
+              if (canReply || status == 'upload_requested')
+                OutlinedButton.icon(onPressed:()=>_shareAgencyPaymentAccount(row),icon:const Icon(Icons.account_balance_wallet),label:const Text('SEND PAYMENT CARD')),
               if (pendingDocs || status=='pending') ...[
                 OutlinedButton.icon(onPressed:()=>_viewPrivateAgencyFile(row['id_front_path']?.toString(),'ID front'),icon:const Icon(Icons.badge),label:const Text('ID FRONT')),
                 OutlinedButton.icon(onPressed:()=>_viewPrivateAgencyFile(row['id_back_path']?.toString(),'ID back'),icon:const Icon(Icons.badge_outlined),label:const Text('ID BACK')),
@@ -441,6 +574,7 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
                   ),
                 ),
               ),
+              OutlinedButton.icon(onPressed: _manageAgencyPaymentAccounts, icon: const Icon(Icons.account_balance_wallet_outlined, size: 16), label: const Text('PAYMENT ACCOUNTS')),
               IconButton(
                 onPressed: _loading ? null : _load,
                 icon: const Icon(Icons.refresh, color: _sectionAccent),
