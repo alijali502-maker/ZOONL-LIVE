@@ -3127,10 +3127,11 @@ class _LiveScreenState extends State<LiveScreen> {
                         decoration: BoxDecoration(color: const Color(0xFF141E35), borderRadius: BorderRadius.circular(13),
                           border: Border.all(color: const Color(0xFFB9AEFF).withOpacity(.28))),
                         child: Column(children: [
-                          Expanded(child: imageUrl.isEmpty
-                            ? const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF))
-                            : Image.network(imageUrl, fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF)))),
+                          Expanded(
+                            child: mediaUrl.isEmpty
+                                ? const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF))
+                                : Center(child: _LiveGiftMedia(url: mediaUrl, size: 88)),
+                          ),
                           Text((gift['gift_name'] ?? 'Gift').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white, fontSize: 11)),
                           const SizedBox(height: 3),
