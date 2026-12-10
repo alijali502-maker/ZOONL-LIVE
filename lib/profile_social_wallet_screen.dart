@@ -122,7 +122,26 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     try {
       final profileRow = await db.from('profiles').select().eq('id', uid).maybeSingle();
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
-      final activeLiveRoom = await db.from('live_rooms').select('id').eq('owner_id', uid).eq('is_live', true).limit(1).maybeSingle();
+      final liveHeartbeatCutoff = DateTime.now().toUtc()
+          .subtract(const Duration(seconds: 90)).toIso8601String();
+      final activeSessions = await db.from('room_live_sessions')
+          .select('room_id')
+          .eq('session_status', 'live')
+          .gte('last_heartbeat_at', liveHeartbeatCutoff);
+      final activeRoomIds = (activeSessions as List)
+          .map((row) => (row as Map)['room_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      final activeLiveRoom = activeRoomIds.isEmpty
+          ? null
+          : await db.from('live_rooms')
+              .select('id')
+              .eq('owner_id', uid)
+              .eq('is_live', true)
+              .inFilter('id', activeRoomIds)
+              .limit(1)
+              .maybeSingle();
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
       Map<String, dynamic> loadedDailyStar = <String, dynamic>{};
       List<Map<String, dynamic>> loadedDailyStarRecords = <Map<String, dynamic>>[];
