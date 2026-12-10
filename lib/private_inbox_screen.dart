@@ -573,7 +573,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
           if (lateId != null && lateId.isNotEmpty) {
             await _db.rpc('zoonl_finish_private_call', params: {
               'p_call_id': lateId,
-              'p_final_status': 'missed',
+              'p_final_status': cancelRequested ? 'cancelled' : 'missed',
             });
           }
         }).catchError((_) {}));
