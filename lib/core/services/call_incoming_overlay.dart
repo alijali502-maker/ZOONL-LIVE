@@ -88,11 +88,16 @@ class _CallIncomingOverlayState extends State<CallIncomingOverlay>
 
   Future<void> _handleIncoming(Map<String, dynamic> call) async {
     final callId = call['id']?.toString() ?? '';
-    if (callId.isEmpty ||
-        !_handledCallIds.add(callId) ||
-        _showingIncoming ||
-        _callScreenOpen ||
-        !mounted) {
+    if (callId.isEmpty || !_handledCallIds.add(callId) || !mounted) {
+      return;
+    }
+    if (_showingIncoming || _callScreenOpen) {
+      try {
+        await _db.rpc('zoonl_respond_private_call', params: {
+          'p_call_id': callId,
+          'p_accept': false,
+        });
+      } catch (_) {}
       return;
     }
 
@@ -126,8 +131,16 @@ class _CallIncomingOverlayState extends State<CallIncomingOverlay>
       callerZoonlId = (profile?['username'] ?? '').toString();
     } catch (_) {}
 
-    final navContext = CallIncomingOverlay.navigatorKey.currentContext;
-    if (!mounted || navContext == null) {
+    var navContext = CallIncomingOverlay.navigatorKey.currentContext;
+    if (navContext == null) {
+      _handledCallIds.remove(callId);
+      _showingIncoming = false;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_handleIncoming(call));
+      });
+      return;
+    }
+    if (!mounted) {
       _showingIncoming = false;
       return;
     }
