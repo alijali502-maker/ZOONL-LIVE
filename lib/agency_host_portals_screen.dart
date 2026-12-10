@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/backend.dart';
+import 'host_verification_screen.dart';
 
 const _agencyInk = Color(0xFF2E2140);
 const _agencyPurple = Color(0xFF8061A8);
@@ -22,6 +23,8 @@ class _OfficialAgencyPortalScreenState
     extends State<OfficialAgencyPortalScreen> {
   bool _loading = true;
   bool _submitting = false;
+  bool _kycApproved = false;
+  String _kycStatus = 'not submitted';
   String? _error;
   Map<String, dynamic> _dashboard = {};
   List<Map<String, dynamic>> _applications = [];
@@ -40,6 +43,17 @@ class _OfficialAgencyPortalScreenState
       _error = null;
     });
     try {
+      final uid = Backend.currentUserId;
+      if (uid == null) throw StateError('Sign in is required.');
+      final kycRows = await Backend.client
+          .from('host_verification_submissions')
+          .select('verification_status')
+          .eq('user_id', uid)
+          .order('created_at', ascending: false)
+          .limit(1);
+      final kycStatus = kycRows.isEmpty
+          ? 'not submitted'
+          : (kycRows.first['verification_status'] ?? 'not submitted').toString();
       final dynamic result =
           await Backend.client.rpc('get_my_agency_dashboard');
       final dashboard = result is Map
@@ -76,6 +90,8 @@ class _OfficialAgencyPortalScreenState
       if (!mounted) return;
       setState(() {
         _dashboard = dashboard;
+        _kycStatus = kycStatus;
+        _kycApproved = kycStatus == 'approved';
         _applications = appsRaw.map((e) => Map<String, dynamic>.from(e)).toList();
         _agencyReports = reports;
         _loading = false;
@@ -238,14 +254,22 @@ class _OfficialAgencyPortalScreenState
                   const SizedBox(height: 14),
                   if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
                   if (agencies.isEmpty) ...[
-                    const _AgencyInfoCard(
-                      title: 'Your agency portal is not activated yet',
-                      detail: 'Submit the agency application. After the Owner verifies the deposit and approves it, the system issues your official ZAG Agency ID and activates this portal.',
-                      icon: Icons.lock_clock,
+                    _AgencyInfoCard(
+                      title: _kycApproved ? 'Your agency portal is not activated yet' : 'Adult ID verification required',
+                      detail: _kycApproved
+                          ? 'Submit the agency application with the required deposit receipt. The Owner verifies the deposit and approves the application before issuing your official ZAG Agency ID.'
+                          : 'Your latest ID verification status is: $_kycStatus. Agency applications are accepted only after approved adult ID verification. Open Verify Your ID, complete the steps and wait for Owner review.',
+                      icon: _kycApproved ? Icons.lock_clock : Icons.verified_user_outlined,
                     ),
                     const SizedBox(height: 10),
+                    if (!_kycApproved)
+                      OutlinedButton.icon(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HostVerificationScreen())).then((_) => _load()),
+                        icon: const Icon(Icons.badge_outlined),
+                        label: const Text('Open ID Verification'),
+                      ),
                     FilledButton.icon(
-                      onPressed: _submitting ? null : _startApplication,
+                      onPressed: !_kycApproved || _submitting ? null : _startApplication,
                       icon: const Icon(Icons.add_business),
                       label: Text(_submitting ? 'Submitting…' : 'Apply for Official Agency'),
                     ),
