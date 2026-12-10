@@ -486,6 +486,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
     );
     final cancelSignal = Completer<void>();
     var cancelRequested = false;
+    var completedNormally = false;
     var outgoingRouteOpen = true;
     RealtimeChannel? callChannel;
     String? callId;
@@ -521,9 +522,16 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
       ),
     ).then((_) {
       outgoingRouteOpen = false;
-      if (!cancelRequested) {
+      if (!cancelRequested && !completedNormally) {
         cancelRequested = true;
         if (!cancelSignal.isCompleted) cancelSignal.complete();
+        final activeId = callId;
+        if (activeId != null) {
+          unawaited(_db.rpc('zoonl_finish_private_call', params: {
+            'p_call_id': activeId,
+            'p_final_status': 'cancelled',
+          }));
+        }
       }
     });
 
@@ -652,6 +660,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> with SingleTicker
       }
 
       if (status == 'accepted' && mounted && !cancelRequested) {
+        completedNormally = true;
         setCallStatus('Connected. Opening call…');
         await closeOutgoingRoute();
         if (mounted) {
