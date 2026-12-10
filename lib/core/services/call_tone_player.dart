@@ -12,7 +12,6 @@ class CallTonePlayer {
   static final CallTonePlayer instance = CallTonePlayer._();
 
   final AudioPlayer _player = AudioPlayer();
-  String? _tonePath;
   Future<void>? _prepareFuture;
 
   Future<void> playIncoming() => _play(480, 620);
@@ -20,7 +19,7 @@ class CallTonePlayer {
 
   Future<void> _play(double firstHz, double secondHz) async {
     try {
-      await _prepareFuture ??= _prepare(firstHz, secondHz);
+      await (_prepareFuture ??= _prepare(firstHz, secondHz));
       await _player.setLoopMode(LoopMode.one);
       await _player.seek(Duration.zero);
       await _player.play();
@@ -64,8 +63,7 @@ class CallTonePlayer {
     }
 
     await file.writeAsBytes(bytes, flush: true);
-    _tonePath = file.path;
-    await _player.setFilePath(_tonePath!);
+    await _player.setFilePath(file.path);
   }
 
   Future<void> stop() async {
