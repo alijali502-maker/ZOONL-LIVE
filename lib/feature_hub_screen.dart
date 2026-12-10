@@ -196,14 +196,31 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         }
       } catch (_) {}
 
-      final roomRows = await Backend.client
-          .from('live_rooms')
-          .select('id, owner_id, room_name, room_type, viewer_count, is_private, is_locked')
-          .eq('is_live', true)
-          .eq('is_private', false)
-          .eq('is_locked', false)
-          .order('created_at', ascending: false)
-          .limit(30);
+      // A room is discoverable only while its server heartbeat is fresh.
+      // This prevents an old is_live=true row from keeping a closed room online.
+      final heartbeatCutoff = DateTime.now().toUtc()
+          .subtract(const Duration(seconds: 90)).toIso8601String();
+      final sessionRows = await Backend.client
+          .from('room_live_sessions')
+          .select('room_id')
+          .eq('session_status', 'live')
+          .gte('last_heartbeat_at', heartbeatCutoff);
+      final activeRoomIds = _rows(sessionRows)
+          .map((row) => row['room_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      final roomRows = activeRoomIds.isEmpty
+          ? <dynamic>[]
+          : await Backend.client
+              .from('live_rooms')
+              .select('id, owner_id, room_name, room_type, viewer_count, is_private, is_locked')
+              .eq('is_live', true)
+              .eq('is_private', false)
+              .eq('is_locked', false)
+              .inFilter('id', activeRoomIds)
+              .order('created_at', ascending: false)
+              .limit(30);
       final rooms = _rows(roomRows);
       final ownerIds = rooms
           .map((room) => room['owner_id']?.toString() ?? '')
@@ -302,6 +319,37 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   }
 
 Future<void> _joinRoom(Map<String, dynamic> room) async {
+    final roomId = room['id']?.toString() ?? '';
+    if (roomId.isEmpty) return;
+    final cutoff = DateTime.now().toUtc()
+        .subtract(const Duration(seconds: 90)).toIso8601String();
+    try {
+      final session = await Backend.client
+          .from('room_live_sessions')
+          .select('id')
+          .eq('room_id', roomId)
+          .eq('session_status', 'live')
+          .gte('last_heartbeat_at', cutoff)
+          .limit(1);
+      final currentRoom = await Backend.client
+          .from('live_rooms')
+          .select('id')
+          .eq('id', roomId)
+          .eq('is_live', true)
+          .maybeSingle();
+      if (session is! List || session.isEmpty || currentRoom == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This live room has ended.')),
+        );
+        await _loadDashboard();
+        return;
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Live status could not be verified. Try again.')),
+      );
+      return;
+    }
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => LiveScreen(
