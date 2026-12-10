@@ -725,7 +725,7 @@ class _LiveScreenState extends State<LiveScreen> {
         ),
         builder: (sheetContext) => SafeArea(
           child: SizedBox(
-            height: MediaQuery.of(sheetContext).size.height * .78,
+            height: MediaQuery.of(sheetContext).size.height * .82,
             child: Column(
               children: [
                 const Padding(
@@ -734,26 +734,81 @@ class _LiveScreenState extends State<LiveScreen> {
                     style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 15)),
                 ),
                 Expanded(
-                  child: records.isEmpty
-                      ? const Center(child: Text('No gifts recorded yet.', style: TextStyle(color: Colors.white70)))
-                      : ListView.builder(
-                          itemCount: records.length,
-                          itemBuilder: (_, index) {
-                            final record = records[index];
-                            final date = DateTime.tryParse(record['created_at']?.toString() ?? '')?.toLocal();
-                            final bonus = (record['bonus_diamonds'] as num?)?.toInt() ?? 0;
-                            return ListTile(
-                              leading: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD66E)),
-                              title: Text('${record['gift_name']} • ${record['coins_spent']} coins',
-                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
-                              subtitle: Text(
-                                '${record['sender_name']} • ${date == null ? record['day_utc'] : date.toString().substring(0, 16)} • ${record['total_coins_after']} daily coins • ${record['star_after']} Star',
-                                style: const TextStyle(color: Colors.white60, fontSize: 10)),
-                              trailing: Text(bonus > 0 ? '+${bonus} D' : 'Logged',
-                                style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
-                            );
-                          },
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    children: [
+                      const Text('STAR MILESTONES',
+                        style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11)),
+                      const SizedBox(height: 7),
+                      for (var index = 0; index < _starThresholds.length; index++)
+                        Builder(builder: (context) {
+                          final milestone = _starThresholds[index];
+                          final completed = _hostStarDailyCoins >= milestone;
+                          final left = (milestone - _hostStarDailyCoins).clamp(0, milestone);
+                          final tier = index + 1;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF272036),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: completed ? const Color(0xFFFFD66E) : Colors.white12),
+                            ),
+                            child: Row(
+                              children: [
+                                Image.network(
+                                  _starAssetUrl(_starBadgeFile(tier)),
+                                  width: 30, height: 30, fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.stars_rounded, color: Color(0xFFFFD66E)),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('$tier Star • ${milestone.toString()} Coins',
+                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                                      Text(completed ? 'Completed today' : '${left.toString()} coins remaining',
+                                        style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                                    ],
+                                  ),
+                                ),
+                                if (completed)
+                                  Image.network(
+                                    _starAssetUrl(_starPattiFile(tier)),
+                                    width: 62, height: 24, fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD66E)),
+                                  ),
+                              ],
+                            ),
+                          );
+                        }),
+                      const SizedBox(height: 12),
+                      const Text('GIFT RECORDS',
+                        style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11)),
+                      if (records.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.all(20),
+                          child: Center(child: Text('No gifts recorded yet.', style: TextStyle(color: Colors.white70))),
                         ),
+                      for (final record in records)
+                        Builder(builder: (context) {
+                          final date = DateTime.tryParse(record['created_at']?.toString() ?? '')?.toLocal();
+                          final bonus = (record['bonus_diamonds'] as num?)?.toInt() ?? 0;
+                          return ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD66E)),
+                            title: Text('${record['gift_name']} • ${record['coins_spent']} coins',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+                            subtitle: Text(
+                              '${record['sender_name']} • ${date == null ? record['day_utc'] : date.toString().substring(0, 16)} • ${record['total_coins_after']} daily coins • ${record['star_after']} Star',
+                              style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                            trailing: Text(bonus > 0 ? '+${bonus} Diamonds' : 'Logged',
+                              style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
+                          );
+                        }),
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -838,7 +893,6 @@ class _LiveScreenState extends State<LiveScreen> {
                   SizedBox(width: 4),
                   Text('LIVE NOW', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
                 ]),
-                _hostStarStrip(),
               ],
             )),
           ]),
