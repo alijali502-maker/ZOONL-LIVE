@@ -299,6 +299,7 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _privateRoom = false;
   bool _lockedRoom = false;
   bool _giftLoading = false;
+  int _myCoinBalance = 0;
   List<Map<String, dynamic>> _giftCatalog = <Map<String, dynamic>>[];
   Map<String, dynamic>? _giftBanner;
   Timer? _giftBannerTimer;
@@ -2918,23 +2919,51 @@ class _LiveScreenState extends State<LiveScreen> {
     return _supabase.storage.from('zoonl-assets').getPublicUrl(path);
   }
 
+  Future<void> _loadMyCoinBalance() async {
+    final userId = _myId;
+    if (userId == null) return;
+    try {
+      final wallet = await _supabase
+          .from('wallets')
+          .select('coins')
+          .eq('user_id', userId)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() => _myCoinBalance = (wallet?['coins'] as num?)?.toInt() ?? 0);
+    } catch (_) {
+      if (mounted) setState(() => _myCoinBalance = 0);
+    }
+  }
+
   Future<List<Map<String, dynamic>>> _loadLiveGifts() async {
-    // Use the existing ZOONL LIVE catalogue consumed by zoonl_send_live_gift.
+    // This is the live-send catalogue; asset URLs are optional metadata only.
     final rows = await _supabase.from('zoonl_live_gifts')
-      .select('id,zoonl_gift_code,zoonl_gift_name,category,animation_url,sound_url,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
+      .select('id,zoonl_gift_code,zoonl_gift_name,category,animation_url,sound_url,image_url,preview_url,animation_3d_url,asset_path,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
       .eq('is_active', true).order('sort_order', ascending: true);
     return (rows as List).map((row) {
       final source = Map<String, dynamic>.from(row as Map);
+      final assetPath = (source['asset_path'] ?? '').toString().trim();
+      final storedAsset = assetPath.isEmpty
+          ? ''
+          : (assetPath.startsWith('http')
+              ? assetPath
+              : _supabase.storage.from('zoonl-live-cosmetics').getPublicUrl(assetPath));
+      final image = _resolveGiftAssetUrl(
+        (source['image_url'] ?? source['preview_url'] ?? '').toString().trim().isNotEmpty
+            ? (source['image_url'] ?? source['preview_url'])
+            : storedAsset,
+      );
       final animation = _resolveGiftAssetUrl(source['animation_url']);
+      final animation3d = _resolveGiftAssetUrl(source['animation_3d_url']);
       return <String, dynamic>{
         'id': source['id'],
         'zoonl_gift_code': source['zoonl_gift_code'],
         'gift_name': source['zoonl_gift_name'],
         'category': source['category'] ?? 'General',
-        'image_url': animation,
-        'preview_url': animation,
-        'animation_url': animation,
-        'animation_3d_url': '',
+        'image_url': image.isNotEmpty ? image : animation,
+        'preview_url': image,
+        'animation_url': animation.isNotEmpty ? animation : image,
+        'animation_3d_url': animation3d,
         'sound_url': _resolveGiftAssetUrl(source['sound_url']),
         'coin_price': source['coin_price'],
         'diamond_value': source['creator_remuneration_coins'],
@@ -2956,6 +2985,7 @@ class _LiveScreenState extends State<LiveScreen> {
     }
     if (!mounted) return;
     setState(() => _giftLoading = false);
+    await _loadMyCoinBalance();
     var eventRows = <Map<String, dynamic>>[];
     try {
       final rows = await _supabase
@@ -2995,6 +3025,18 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                 IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white)),
               ])),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                child: Row(children: [
+                  const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD36A), size: 19),
+                  const SizedBox(width: 6),
+                  const Text('YOUR COINS', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
+                  const SizedBox(width: 7),
+                  Text('$_myCoinBalance', style: const TextStyle(color: Color(0xFFFFD36A), fontSize: 14, fontWeight: FontWeight.w900)),
+                  const Spacer(),
+                  const Text('Select a gift to send', style: TextStyle(color: Colors.white54, fontSize: 9)),
+                ]),
+              ),
               if (eventRows.isNotEmpty)
                 SizedBox(
                   height: 82,
@@ -3063,6 +3105,7 @@ class _LiveScreenState extends State<LiveScreen> {
                           }
                           var sentCount = 0;
                           var spentCoins = 0;
+                          var remainingCoins = _myCoinBalance;
                           for (var giftIndex = 0; giftIndex < quantity; giftIndex++) {
                             final response = await _supabase.rpc('zoonl_send_live_gift', params: {
                               'p_sender_id': senderId,
@@ -3079,7 +3122,9 @@ class _LiveScreenState extends State<LiveScreen> {
                             sentCount++;
                             spentCoins += ((result['coins_spent'] as num?)?.toInt() ??
                                 (gift['coin_price'] as num? ?? 0).toInt());
+                            remainingCoins = (result['sender_remaining_coins'] as num?)?.toInt() ?? remainingCoins;
                           }
+                          if (mounted) setState(() => _myCoinBalance = remainingCoins);
                           _setGiftBanner({
                             'gift_name': gift['gift_name'], 'image_url': imageUrl,
                             'media_url': mediaUrl, 'sound_url': gift['sound_url'],
@@ -3122,6 +3167,10 @@ class _LiveScreenState extends State<LiveScreen> {
                   },
                 )),
               Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 12), child: Row(children: [
+                const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD36A), size: 16),
+                const SizedBox(width: 4),
+                Text('$_myCoinBalance', style: const TextStyle(color: Color(0xFFFFD36A), fontWeight: FontWeight.w900, fontSize: 11)),
+                const SizedBox(width: 10),
                 const Text('Quantity', style: TextStyle(color: Colors.white)),
                 IconButton(onPressed: quantity > 1 ? () => setSheetState(() => quantity--) : null, icon: const Icon(Icons.remove_circle_outline, color: Colors.white)),
                 Text('$quantity', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
