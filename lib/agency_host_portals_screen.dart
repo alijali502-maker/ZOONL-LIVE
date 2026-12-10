@@ -189,8 +189,13 @@ class _OfficialAgencyPortalScreenState
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
             FilledButton(onPressed: () {
-              if (name.text.trim().isEmpty || phone.text.trim().isEmpty || whatsapp.text.trim().isEmpty || message.text.trim().isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Complete the agency name, contact numbers and message.')));
+              final mobileDigits = phone.text.replaceAll(RegExp(r'[^0-9]'), '');
+              final whatsappDigits = whatsapp.text.replaceAll(RegExp(r'[^0-9]'), '');
+              if (name.text.trim().isEmpty ||
+                  mobileDigits.length < 6 || mobileDigits.length > 15 ||
+                  whatsappDigits.length < 6 || whatsappDigits.length > 15 ||
+                  message.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter the agency name, valid mobile and WhatsApp numbers, and a message.')));
                 return;
               }
               Navigator.pop(dialogContext, true);
@@ -467,12 +472,23 @@ class _OfficialAgencyPortalScreenState
                       icon: const Icon(Icons.add_business),
                       label: Text(_submitting ? 'Submitting…' : 'Apply for Official Agency'),
                     ),
-                    if (!_hostAndAdultVerified)
+                    if (!_hostAndAdultVerified) ...[
                       const Padding(
                         padding: EdgeInsets.only(top: 8),
                         child: Text('Host ID verification must be approved and the applicant must be 18+ before an agency request is enabled.',
                           style: TextStyle(color: _agencyMuted, fontSize: 12)),
                       ),
+                      OutlinedButton.icon(
+                        onPressed: () async {
+                          await Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => const HostVerificationScreen(),
+                          ));
+                          if (mounted) await _load();
+                        },
+                        icon: const Icon(Icons.verified_user_outlined),
+                        label: const Text('OPEN HOST VERIFICATION'),
+                      ),
+                    ],
                   ],
                   for (final agency in agencies) ...[
                     _OfficialAgencyIdCard(agency: agency),
