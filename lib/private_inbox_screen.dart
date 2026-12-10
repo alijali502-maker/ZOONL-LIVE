@@ -518,46 +518,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     String? path;
     try {
       final ext = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : (type == 'video' ? 'mp4' : 'jpg');
-      final safeExt = RegExp(r'^[a-z0-9]{2,5}
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(children: [
-          CircleAvatar(backgroundImage: widget.peerAvatar != null ? NetworkImage(widget.peerAvatar!) : null,child: widget.peerAvatar == null ? const Icon(Icons.person) : null),
-          const SizedBox(width: 9),
-          Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-            Text(widget.peerName,style:const TextStyle(fontSize:15)),
-            Text('ID: ${widget.peerZoonlId} • ${_online ? 'Online' : 'Offline'}',style:const TextStyle(fontSize:10,color:Colors.white70)),
-          ])),
-        ]),
-        actions: [
-          IconButton(tooltip:'Audio call (friends only)',onPressed:()=>_startCall('audio'),icon:const Icon(Icons.call)),
-          IconButton(tooltip:'Video call (friends only)',onPressed:()=>_startCall('video'),icon:const Icon(Icons.videocam)),
-        ],
-      ),
-      body: Column(children:[
-        Expanded(child: ListView.builder(controller:_scroll,padding:const EdgeInsets.all(12),itemCount:_messages.length,itemBuilder:(context,index){
-          final m=_messages[index]; final mine=m['sender_id']==uid;
-          return Align(alignment:mine?Alignment.centerRight:Alignment.centerLeft,child:Container(
-            margin:const EdgeInsets.symmetric(vertical:4),padding:const EdgeInsets.symmetric(horizontal:13,vertical:9),
-            constraints:BoxConstraints(maxWidth:MediaQuery.of(context).size.width*.78),
-            decoration:BoxDecoration(color:mine?const Color(0xFF476B82):const Color(0xFF293B4A),borderRadius:BorderRadius.circular(17)),
-            child:Column(crossAxisAlignment:CrossAxisAlignment.end,children:[
-              _mediaContent(m),
-              if(mine) Text(m['read_at']!=null?'Read':m['delivered_at']!=null?'Delivered':'Sent',style:const TextStyle(color:Colors.white60,fontSize:9)),
-            ]),
-          );
-        })),
-        SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(8,6,8,8),child:Row(children:[
-          IconButton(onPressed:_sending?null:_showAttachmentOptions,tooltip:'Attach photo or video',icon:const Icon(Icons.attach_file)),
-          Expanded(child:TextField(controller:_text,minLines:1,maxLines:4,textInputAction:TextInputAction.send,onSubmitted:(_)=>_send(),decoration:InputDecoration(hintText:'Message...',filled:true,border:OutlineInputBorder(borderRadius:BorderRadius.circular(24),borderSide:BorderSide.none)))),
-          IconButton(onPressed:_sending?null:_toggleVoiceNote,tooltip:_recording?'Stop and send voice note':'Record voice note',icon:Icon(_recording?Icons.stop_circle:Icons.mic_none,color:_recording?Colors.red:null)),
-          IconButton(onPressed:_sending?null:_send,icon:_sending?const SizedBox(width:18,height:18,child:CircularProgressIndicator(strokeWidth:2)):const Icon(Icons.send)),
-        ]))),
-      ]),
-    );
-  }
-}
-).hasMatch(ext) ? ext : (type == 'video' ? 'mp4' : 'jpg');
+      final safeExt = RegExp(r'^[a-z0-9]{2,5}$').hasMatch(ext) ? ext : (type == 'video' ? 'mp4' : type == 'audio' ? 'm4a' : 'jpg');
       final mime = type == 'video' ? 'video/mp4' : type == 'audio' ? 'audio/mp4' : safeExt == 'png' ? 'image/png' : safeExt == 'webp' ? 'image/webp' : 'image/jpeg';
       path = '$uid/${widget.peerId}/${DateTime.now().microsecondsSinceEpoch}.$safeExt';
       await _db.storage.from('private-chat-media').uploadBinary(path, await file.readAsBytes(),
@@ -759,7 +720,9 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   void _changed() { if (mounted) setState(() {}); }
 
   VideoTrack? _remoteVideo() {
-    for (final participant in _room?.remoteParticipants.values ?? const []) {
+    final participants = _room?.remoteParticipants.values;
+    if (participants == null) return null;
+    for (final participant in participants) {
       for (final publication in participant.videoTrackPublications) {
         final track = publication.track;
         if (track is VideoTrack && publication.subscribed) return track;
