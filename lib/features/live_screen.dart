@@ -2666,15 +2666,21 @@ class _LiveScreenState extends State<LiveScreen> {
       throw StateError('Live room could not be marked offline. Please retry ending the live.');
     }
 
-    await _supabase
-        .from('room_live_sessions')
-        .update({
-          'session_status': 'ended',
-          'ended_at': now,
-          'last_heartbeat_at': now,
-        })
-        .eq('room_id', roomId)
-        .eq('session_status', 'live');
+    try {
+      await _supabase
+          .from('room_live_sessions')
+          .update({
+            'session_status': 'ended',
+            'ended_at': now,
+            'last_heartbeat_at': now,
+          })
+          .eq('room_id', roomId)
+          .eq('session_status', 'live');
+    } catch (error) {
+      // The room's is_live flag is the public join gate. Session history is
+      // secondary and must not prevent the host from leaving an offline room.
+      debugPrint('Live session history close failed: $error');
+    }
   }
 
   Future<void> _endLive() async {
@@ -2710,7 +2716,15 @@ class _LiveScreenState extends State<LiveScreen> {
             params: <String, dynamic>{'p_seat_id': seatId},
           );        } catch (_) {}
       }
-      await _markRoomEnded(roomId);
+      try {
+        await _markRoomEnded(roomId);
+      } catch (error) {
+        if (mounted) {
+          setState(() => _busy = false);
+          _showMessage('Live could not be closed on the server: ${_readable(error)}');
+        }
+        return;
+      }
     }
 
     await _closeChannel();
