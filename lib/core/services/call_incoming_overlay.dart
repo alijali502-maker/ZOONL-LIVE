@@ -146,8 +146,31 @@ class _CallIncomingOverlayState extends State<CallIncomingOverlay>
     }
 
     var answer = false;
+    RealtimeChannel? incomingChannel;
+    Timer? ringTimeout;
     await CallTonePlayer.instance.playIncoming();
     try {
+      incomingChannel = _db.channel('private-call-incoming-$callId')
+        ..onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'private_call_requests',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'id',
+            value: callId,
+          ),
+          callback: (payload) {
+            final status = payload.newRecord['call_status']?.toString() ?? '';
+            if (status == 'missed' || status == 'cancelled' || status == 'ended') {
+              unawaited(CallIncomingOverlay.navigatorKey.currentState?.maybePop());
+            }
+          },
+        )
+        ..subscribe();
+      ringTimeout = Timer(const Duration(seconds: 45), () {
+        unawaited(CallIncomingOverlay.navigatorKey.currentState?.maybePop());
+      });
       answer = await showDialog<bool>(
             context: navContext,
             barrierDismissible: false,
@@ -266,6 +289,8 @@ class _CallIncomingOverlayState extends State<CallIncomingOverlay>
           ) ??
           false;
     } finally {
+      ringTimeout?.cancel();
+      if (incomingChannel != null) await _db.removeChannel(incomingChannel);
       await CallTonePlayer.instance.stop();
     }
 
