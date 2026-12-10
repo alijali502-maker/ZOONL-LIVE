@@ -171,9 +171,7 @@ class _OfficialAgencyPortalScreenState
       _message('Agency request sent to Owner. Track the reply in this portal.');
       await _load();
     } on PostgrestException catch (e) {
-      _message(e.message.contains('APPROVED_ADULT_KYC_REQUIRED')
-        ? 'Approved adult identity verification is required before an agency request can be accepted.'
-        : 'Agency request failed: ${e.message}');
+      _message('Agency request failed: ${e.message}');
     } catch (e) {
       _message('Agency request failed: $e');
     } finally {
@@ -311,22 +309,14 @@ class _OfficialAgencyPortalScreenState
                   const SizedBox(height: 14),
                   if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
                   if (agencies.isEmpty && !_applications.any((app) => ['inquiry','upload_requested','documents_submitted','pending'].contains(app['application_status']))) ...[
-                    _AgencyInfoCard(
-                      title: _kycApproved ? 'Your agency portal is not activated yet' : 'Adult ID verification required',
-                      detail: _kycApproved
-                          ? 'Submit the agency application with the required deposit receipt. The Owner verifies the deposit and approves the application before issuing your official ZAG Agency ID.'
-                          : 'Your latest ID verification status is: $_kycStatus. Agency applications are accepted only after approved adult ID verification. Open Verify Your ID, complete the steps and wait for Owner review.',
-                      icon: _kycApproved ? Icons.lock_clock : Icons.verified_user_outlined,
+                    const _AgencyInfoCard(
+                      title: 'Apply for an Official Agency',
+                      detail: 'Agency registration is separate from Host registration. You can request a Streamer, Top-up or Combined Agency without first becoming a Host or completing Host ID Verification. The Owner will reply with the next steps.',
+                      icon: Icons.business_center,
                     ),
                     const SizedBox(height: 10),
-                    if (!_kycApproved)
-                      OutlinedButton.icon(
-                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HostVerificationScreen())).then((_) => _load()),
-                        icon: const Icon(Icons.badge_outlined),
-                        label: const Text('Open ID Verification'),
-                      ),
                     FilledButton.icon(
-                      onPressed: !_kycApproved || _submitting ? null : _startApplication,
+                      onPressed: _submitting ? null : _startApplication,
                       icon: const Icon(Icons.add_business),
                       label: Text(_submitting ? 'Submitting…' : 'Apply for Official Agency'),
                     ),
@@ -636,16 +626,29 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
                 if (appStatus == 'approved' && _source == 'agency')
                   _AgencyIdMiniCard(code: _officialAgencyCode ?? _agencyCode.text, agencyName: _agencyName ?? 'Registered Agency'),
                 const SizedBox(height: 14),
-                const Text('CHOOSE HOST REGISTRATION TYPE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
-                const SizedBox(height: 8),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'direct', label: Text('Self / Direct'), icon: Icon(Icons.person_outline)),
-                    ButtonSegment(value: 'agency', label: Text('Agency'), icon: Icon(Icons.business_outlined)),
-                  ],
-                  selected: {_source},
-                  onSelectionChanged: locked || !kycApproved ? null : (values) => setState(() => _source = values.first),
-                ),
+                if (appStatus == 'approved') ...[
+                  const SizedBox(height: 12),
+                  Card(
+                    child: ListTile(
+                      leading: const Icon(Icons.verified, color: Colors.green, size: 32),
+                      title: const Text('YOU ARE AN APPROVED HOST'),
+                      subtitle: Text(
+                        'Your Host registration is already approved. No further Host application is required. '
+                        '${_application?['registration_source'] == 'agency' ? 'Agency: ${_agencyName ?? _officialAgencyCode ?? _application?['agency_code'] ?? 'Registered Agency'}' : 'Registration: Self / Direct'}',
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  const Text('CHOOSE HOST REGISTRATION TYPE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
+                  const SizedBox(height: 8),
+                  SegmentedButton<String>(
+                    segments: const [
+                      ButtonSegment(value: 'direct', label: Text('Self / Direct'), icon: Icon(Icons.person_outline)),
+                      ButtonSegment(value: 'agency', label: Text('Agency'), icon: Icon(Icons.business_outlined)),
+                    ],
+                    selected: {_source},
+                    onSelectionChanged: locked || !kycApproved ? null : (values) => setState(() => _source = values.first),
+                  ),
                 if (_source == 'direct')
                   const _AgencyInfoCard(
                     title: 'Main Branch / Direct Host',
@@ -684,11 +687,12 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
                       style: TextStyle(fontSize: 11, color: _agencyMuted)),
                 ],
                 const SizedBox(height: 14),
-                FilledButton.icon(
-                  onPressed: locked || !kycApproved || _submitting ? null : _submit,
-                  icon: const Icon(Icons.send),
-                  label: Text(_submitting ? 'Submitting…' : 'Submit Host Registration'),
-                ),
+                if (appStatus != 'approved')
+                  FilledButton.icon(
+                    onPressed: locked || !kycApproved || _submitting ? null : _submit,
+                    icon: const Icon(Icons.send),
+                    label: Text(_submitting ? 'Submitting…' : 'Submit Host Registration'),
+                  ),
                 const SizedBox(height: 8),
                 const Text('Applications require approved adult ID verification and Owner review. No agency ID or verified badge is issued by typing an arbitrary number.',
                     style: TextStyle(fontSize: 11, color: _agencyMuted)),
