@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/zoonl_theme.dart';
 
 const Color _svipRed = Color(0xFFFF173D);
 const Color _svipGold = Color(0xFFFFD47A);
@@ -145,7 +146,7 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
     body: loading ? const Center(child: CircularProgressIndicator())
       : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
-          const Icon(Icons.account_balance_wallet, color: Color(0xFFFFD779)),
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 28),
           const SizedBox(width: 8),
           Text('Wallet: $coins Coins', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
         ]),
