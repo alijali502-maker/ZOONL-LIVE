@@ -3207,11 +3207,6 @@ class _LiveScreenState extends State<LiveScreen> {
                   itemBuilder: (context, index) {
                     final gift = visible[index];
                     final imageUrl = (gift['image_url'] ?? gift['preview_url'] ?? '').toString();
-                    final animation3d = (gift['animation_3d_url'] ?? '').toString().trim();
-                    final animation = (gift['animation_url'] ?? '').toString().trim();
-                    // GLB is model data, not a playable video/image. Use the
-                    // transparent animation when available, otherwise the thumbnail.
-                    final mediaUrl = animation.isNotEmpty ? animation : imageUrl;
                     return InkWell(
                       onTap: sending || _isHost ? null : () => setSheetState(() => selectedGift = gift),
                       child: Container(
