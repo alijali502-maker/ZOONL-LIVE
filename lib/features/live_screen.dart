@@ -1993,11 +1993,29 @@ class _LiveScreenState extends State<LiveScreen> {
         child: SizedBox(
           height: MediaQuery.of(sheetContext).size.height * .62,
           child: Column(children: [
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('AUDIO ROOM EMOJIS',
-                  style: TextStyle(color: Color(0xFFFFE0A0),
-                      fontWeight: FontWeight.w900)),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text('SEAT EMOJIS',
+                        style: TextStyle(color: Colors.white,
+                            fontSize: 15, fontWeight: FontWeight.w900,
+                            letterSpacing: .8)),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF6D28D9),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFFFC94A)),
+                    ),
+                    child: Text('${_seatEmojis.length} • 3D',
+                        style: const TextStyle(color: Colors.white,
+                            fontSize: 10, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
             ),
             Expanded(child: GridView.builder(
               padding: const EdgeInsets.all(12),
@@ -2028,9 +2046,26 @@ class _LiveScreenState extends State<LiveScreen> {
                   },
                   child: Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFF765B91),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF263243), Color(0xFF111923)],
+                      ),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0x66FFE0A0)),
+                      border: Border.all(
+                        color: tier == 'VVIP'
+                            ? const Color(0xFFFFD36A)
+                            : tier == 'SVIP'
+                                ? const Color(0xFFC39BFF)
+                                : tier == 'VIP'
+                                    ? const Color(0xFF63C9FF)
+                                    : const Color(0x667F91A8),
+                        width: 1.2,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x44000000), blurRadius: 8,
+                            offset: Offset(0, 3)),
+                      ],
                     ),
                     padding: const EdgeInsets.all(6),
                     child: Column(children: [
@@ -5052,6 +5087,19 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Widget> _viewerControls() {
     if (_isGuest) {
       return [
+        if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
+            row['user_id']?.toString() == _myId &&
+            row['seat_status'] == 'occupied'))
+          _control(
+            icon: Icons.emoji_emotions_rounded,
+            label: 'Emoji Folder',
+            onTap: () {
+              final ownSeat = _guestSeats.firstWhere((row) =>
+                  row['user_id']?.toString() == _myId &&
+                  row['seat_status'] == 'occupied');
+              _openSeatEmojiPicker((ownSeat['seat_number'] as num).toInt());
+            },
+          ),
         _imageControl(
           label: 'Gifts',
           assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
