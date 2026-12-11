@@ -231,6 +231,66 @@ class _LiveGiftMediaState extends State<_LiveGiftMedia> {
   }
 }
 
+class _SeatEmojiPlayback extends StatefulWidget {
+  const _SeatEmojiPlayback({
+    super.key,
+    required this.imageUrl,
+    required this.size,
+  });
+
+  final String imageUrl;
+  final double size;
+
+  @override
+  State<_SeatEmojiPlayback> createState() => _SeatEmojiPlaybackState();
+}
+
+class _SeatEmojiPlaybackState extends State<_SeatEmojiPlayback>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat();
+
+  late final Animation<double> _scale = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.12), weight: 25),
+    TweenSequenceItem(tween: Tween(begin: 1.12, end: 0.96), weight: 25),
+    TweenSequenceItem(tween: Tween(begin: 0.96, end: 1.08), weight: 25),
+    TweenSequenceItem(tween: Tween(begin: 1.08, end: 1.0), weight: 25),
+  ]).animate(_controller);
+
+  late final Animation<double> _rotation = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 0.0, end: -6.0), weight: 25),
+    TweenSequenceItem(tween: Tween(begin: -6.0, end: 5.0), weight: 25),
+    TweenSequenceItem(tween: Tween(begin: 5.0, end: -3.0), weight: 25),
+    TweenSequenceItem(tween: Tween(begin: -3.0, end: 0.0), weight: 25),
+  ]).animate(_controller);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, child) => Transform.rotate(
+        angle: _rotation.value * math.pi / 180,
+        child: Transform.scale(scale: _scale.value, child: child),
+      ),
+      child: Image.network(
+        widget.imageUrl,
+        width: widget.size,
+        height: widget.size,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+      ),
+    );
+  }
+}
+
 class LiveScreen extends StatefulWidget {
   final String userName;
   final String userId;
@@ -307,6 +367,9 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Map<String, dynamic>> _guestSeats = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _seatEmojis = <Map<String, dynamic>>[];
   bool _seatEmojiLoading = false;
+  final Map<int, int> _activeSeatEmojiIds = <int, int>{};
+  final Map<int, int> _lastSeatEmojiIds = <int, int>{};
+  final Map<int, Timer> _seatEmojiTimers = <int, Timer>{};
   bool _callRequestDialogShown = false;
   bool _audioSeatConnecting = false;
   bool _privateRoom = false;
@@ -1652,6 +1715,7 @@ class _LiveScreenState extends State<LiveScreen> {
         final rows = (snapshot as List)
             .map((row) => Map<String, dynamic>.from(row as Map))
             .toList();
+        _syncSeatEmojiPlayback(rows);
         if (mounted) {
           setState(() => _guestSeats = rows);
         }
@@ -1740,6 +1804,42 @@ class _LiveScreenState extends State<LiveScreen> {
     } catch (error) {
       // Polling is best-effort; the LiveKit session remains connected.
     }
+  }
+
+  void _syncSeatEmojiPlayback(List<Map<String, dynamic>> rows) {
+    final presentSeats = <int>{};
+    for (final seat in rows) {
+      final seatNumber = (seat['seat_number'] as num?)?.toInt();
+      if (seatNumber == null) continue;
+      presentSeats.add(seatNumber);
+      final emojiId = int.tryParse(seat['seat_emoji_id']?.toString() ?? '');
+      if (emojiId == null) {
+        _lastSeatEmojiIds.remove(seatNumber);
+        _activeSeatEmojiIds.remove(seatNumber);
+        _seatEmojiTimers.remove(seatNumber)?.cancel();
+      } else if (_lastSeatEmojiIds[seatNumber] != emojiId) {
+        _startSeatEmojiPlayback(seatNumber, emojiId);
+      }
+    }
+    for (final seatNumber in _lastSeatEmojiIds.keys.toList()) {
+      if (!presentSeats.contains(seatNumber)) {
+        _lastSeatEmojiIds.remove(seatNumber);
+        _activeSeatEmojiIds.remove(seatNumber);
+        _seatEmojiTimers.remove(seatNumber)?.cancel();
+      }
+    }
+  }
+
+  void _startSeatEmojiPlayback(int seatNumber, int emojiId) {
+    _lastSeatEmojiIds[seatNumber] = emojiId;
+    _activeSeatEmojiIds[seatNumber] = emojiId;
+    _seatEmojiTimers.remove(seatNumber)?.cancel();
+    if (mounted) setState(() {});
+    _seatEmojiTimers[seatNumber] = Timer(const Duration(milliseconds: 5500), () {
+      if (!mounted || _activeSeatEmojiIds[seatNumber] != emojiId) return;
+      setState(() => _activeSeatEmojiIds.remove(seatNumber));
+      _seatEmojiTimers.remove(seatNumber);
+    });
   }
 
   Future<void> _loadSeatEmojis() async {
@@ -1916,6 +2016,10 @@ class _LiveScreenState extends State<LiveScreen> {
                             'p_seat_number': seatNumber,
                             'p_emoji_id': emoji['id'],
                           });
+                      _startSeatEmojiPlayback(
+                        seatNumber,
+                        (emoji['id'] as num).toInt(),
+                      );
                       if (sheetContext.mounted) Navigator.pop(sheetContext);
                       await _refreshGuestState();
                     } catch (error) {
@@ -4122,6 +4226,10 @@ class _LiveScreenState extends State<LiveScreen> {
     unawaited(_disconnectLiveKit());
 
     _guestPoller?.cancel();
+    for (final timer in _seatEmojiTimers.values) {
+      timer.cancel();
+    }
+    _seatEmojiTimers.clear();
     _chatSvipRefreshTimer?.cancel();
     _giftBannerTimer?.cancel();
     final giftAudio = _giftAudioPlayer;
@@ -4750,6 +4858,12 @@ class _LiveScreenState extends State<LiveScreen> {
 
   // Audio-room seat UI is backed by the room seat snapshot RPC.
   Widget _audioSeatStage() {
+    final ownSeatMatches = _guestSeats.where((seat) =>
+        seat['user_id']?.toString() == _myId &&
+        seat['seat_status'] == 'occupied').toList();
+    final ownSeatNumber = ownSeatMatches.isEmpty
+        ? null
+        : (ownSeatMatches.first['seat_number'] as num?)?.toInt();
     final seats = List<Map<String, dynamic>>.generate(8, (index) {
       return _guestSeats.firstWhere(
         (row) => (row['seat_number'] as num?)?.toInt() == index + 1,
@@ -4787,10 +4901,6 @@ class _LiveScreenState extends State<LiveScreen> {
             }
             return SizedBox(width: 73, child: Column(mainAxisSize: MainAxisSize.min,
               children: [
-                if (emoji != null)
-                  SizedBox(height: 31, child: Image.network(_seatEmojiUrl(emoji),
-                    fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                 InkWell(
                   onTap: active
                       ? (_isGuest && seat['user_id']?.toString() == _myId
@@ -4810,6 +4920,17 @@ class _LiveScreenState extends State<LiveScreen> {
                                   color: Colors.white, size: 21))
                           : Icon(active ? Icons.mic : Icons.person_add,
                               color: Colors.white, size: 21))),
+                    if (active && emoji != null &&
+                        _activeSeatEmojiIds[number] == int.tryParse(emoji['id'].toString()))
+                      Positioned.fill(
+                        child: ClipOval(
+                          child: _SeatEmojiPlayback(
+                            key: ValueKey('seat-$number-emoji-${emoji['id']}'),
+                            imageUrl: _seatEmojiUrl(emoji),
+                            size: 48,
+                          ),
+                        ),
+                      ),
                     if (frame.startsWith('http'))
                       IgnorePointer(child: Image.network(frame, width: 56, height: 56,
                           fit: BoxFit.contain,
@@ -4832,13 +4953,6 @@ class _LiveScreenState extends State<LiveScreen> {
                     : locked ? 'LOCKED' : enabled ? '＋ JOIN' : 'JOIN CALL',
                     style: const TextStyle(color: Color(0xFFFFE0A0),
                         fontSize: 7, fontWeight: FontWeight.w900)),
-                if (active && seat['user_id']?.toString() == _myId)
-                  TextButton(
-                    onPressed: () => _openSeatEmojiPicker(number),
-                    style: TextButton.styleFrom(
-                        padding: EdgeInsets.zero, minimumSize: const Size(42, 18)),
-                    child: const Text('EMOJI', style: TextStyle(
-                        color: Colors.white, fontSize: 7, fontWeight: FontWeight.bold))),
                 if (_isHost && !hostSeat && !active)
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(
@@ -4862,6 +4976,21 @@ class _LiveScreenState extends State<LiveScreen> {
             ));
           }).toList(),
         ),
+        if (ownSeatNumber != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: OutlinedButton.icon(
+              onPressed: () => _openSeatEmojiPicker(ownSeatNumber),
+              icon: const Icon(Icons.emoji_emotions_rounded, size: 18),
+              label: const Text('EMOJI FOLDER'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFFFFE7AE),
+                side: const BorderSide(color: Color(0xFFFFE7AE)),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                textStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ),
       ]),
     );
   }
