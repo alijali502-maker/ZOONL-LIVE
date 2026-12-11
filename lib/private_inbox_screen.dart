@@ -635,6 +635,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       backgroundColor: ZoonlTheme.background,
       appBar: AppBar(
         backgroundColor: const Color(0xFFEFE5FF),
+        foregroundColor: const Color(0xFF50366F),
         title: Row(
           children: [
             CircleAvatar(
@@ -649,7 +650,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                   Text(widget.peerName, style: const TextStyle(fontSize: 15)),
                   Text(
                     'ID: ${widget.peerZoonlId} • ${_online ? "Online" : "Offline"}',
-                    style: const TextStyle(fontSize: 10, color: Colors.white70),
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF8C78A5)),
                   ),
                 ],
               ),
@@ -854,7 +855,9 @@ class _ChatAudioState extends State<_ChatAudio> {
   }
 
   Future<void> _prepare() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
     try {
+      await _player.stop();
       final duration = await _player.setUrl(widget.url);
       if (!mounted) return;
       setState(() {
