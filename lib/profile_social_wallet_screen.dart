@@ -594,8 +594,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 child: Image.network(
                   imageUrl,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.account_balance_wallet_rounded,
-                    size: 38, color: Color(0xFF8B5CF6)),
+                  errorBuilder: (_, __, ___) => const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 40),
                 ),
               ),
               const SizedBox(width: 13),
@@ -1158,7 +1157,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             width: 30,
             height: 30,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFC94A), size: 22),
+            errorBuilder: (_, __, ___) => const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 26),
           ),
           SizedBox(width: 7),
           Text('COIN TOP UP',
@@ -1850,7 +1849,7 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
                                     )
                                   : FilledButton.icon(
                                       onPressed: busy || mediaMissing ? null : () => _itemAction(item),
-                                      icon: const Icon(Icons.monetization_on_rounded),
+                                      icon: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 24),
                                       label: Text(mediaMissing
                                           ? 'Design pending'
                                           : (item['coin_price'] as num? ?? 0) <= 0
