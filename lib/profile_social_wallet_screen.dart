@@ -1139,11 +1139,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       ),
       if (channels.isEmpty) const Text('No active top-up channels are configured.', style: TextStyle(color: Colors.white70))
       else ...channels.map((c) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: Color(0xFFFFE7A1),
-          child: Icon(Icons.monetization_on_rounded,
-              color: Color(0xFF9A6410)),
-        ),
+        leading: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 34),
         title: Text(c['label'].toString(), style: const TextStyle(color: ZoonlTheme.textPrimary)),
         subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
         trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne), onTap: () => _topUp(c)))),
