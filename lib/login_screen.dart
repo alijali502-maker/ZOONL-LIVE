@@ -455,45 +455,6 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _logoBanner() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 310),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xAA493466), Color(0x886C4D91), Color(0xAA302044)],
-              ),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: const Color(0x77F2D5FF), width: 1.2),
-              boxShadow: const [
-                BoxShadow(color: Color(0x667B55A8), blurRadius: 20, spreadRadius: 1, offset: Offset(0, 7)),
-                BoxShadow(color: Color(0x44F3C9FF), blurRadius: 8, offset: Offset(0, -2)),
-              ],
-            ),
-            child: AspectRatio(
-              aspectRatio: 1.65,
-              child: Image.network(
-                'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg',
-                fit: BoxFit.contain,
-                alignment: Alignment.center,
-                filterQuality: FilterQuality.high,
-                errorBuilder: (context, error, stackTrace) => const Center(
-                  child: Icon(Icons.live_tv_rounded,
-                      color: Color(0xFF8B5CF6), size: 76),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _tag(String text, Color color) {
     return Container(
@@ -669,9 +630,9 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   Widget _primaryButton(String label, VoidCallback action) {
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 286),
+        constraints: const BoxConstraints(maxWidth: 228),
         child: SizedBox(
-          height: 64,
+          height: 54,
           width: double.infinity,
           child: ElevatedButton(
             onPressed: _loading ? null : action,
@@ -680,7 +641,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(19),
+                borderRadius: BorderRadius.circular(16),
                 side: const BorderSide(color: Color(0xFFF0C5FF), width: 1.5),
               ),
               elevation: 7,
@@ -700,8 +661,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                     children: [
                       Image.network(
                         'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
-                        width: 270,
-                        height: 56,
+                        width: 214,
+                        height: 48,
                         fit: BoxFit.contain,
                         filterQuality: FilterQuality.high,
                         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
