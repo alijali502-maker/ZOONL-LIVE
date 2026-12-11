@@ -30,6 +30,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   bool _refreshing = false;
   bool _waitingRandom = false;
   bool _finishing = false;
+  bool _ignoreLatestBattle = false;
   PkMode _mode = PkMode.friend;
   int _duration = 5;
   int? _battleId;
@@ -80,7 +81,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       final mine = mineRaw.map((e) => Map<String,dynamic>.from(e)).toList();
       Map<String,dynamic>? battle;
       List<Map<String,dynamic>> participants = [];
-      final id = _battleId ?? (mine.isEmpty ? null : (mine.first['battle_id'] as num).toInt());
+      final id = _ignoreLatestBattle ? null : (_battleId ?? (mine.isEmpty ? null : (mine.first['battle_id'] as num).toInt()));
       if (id != null) {
         final battleRaw = await _db.from('pk_battles').select('*').eq('id', id).maybeSingle();
         if (battleRaw != null) {
@@ -165,7 +166,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         'p_brand_name': brand.isEmpty ? null : brand,
       });
       final id = raw is num ? raw.toInt() : int.parse(raw.toString());
-      setState(() { _battleId = id; _waitingRandom = false; });
+      setState(() { _battleId = id; _waitingRandom = false; _ignoreLatestBattle = false; });
       _message(brand.isEmpty ? 'PK room created. Invite your opponents.' : 'Brand PK room created. Invite your opponents.');
       await _load();
     } catch (e) {
@@ -181,11 +182,11 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     try {
       final raw = await _db.rpc('pk_join_random_queue');
       if (raw == null) {
-        setState(() { _waitingRandom = true; _battleId = null; _battle = null; });
+        setState(() { _waitingRandom = true; _battleId = null; _battle = null; _ignoreLatestBattle = false; });
         _message('Searching for a random PK opponent. You can leave the queue at any time.');
       } else {
         final id = raw is num ? raw.toInt() : int.parse(raw.toString());
-        setState(() { _battleId = id; _waitingRandom = false; });
+        setState(() { _battleId = id; _waitingRandom = false; _ignoreLatestBattle = false; });
         await _load();
       }
     } catch (e) {
@@ -310,7 +311,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         'p_invitation_id': invitationId, 'p_accept': accept,
       });
       final id = raw is num ? raw.toInt() : int.tryParse(raw.toString());
-      if (accept && id != null) setState(() => _battleId = id);
+      if (accept && id != null) setState(() { _battleId = id; _ignoreLatestBattle = false; });
       _message(accept ? 'PK invitation accepted.' : 'PK invitation declined.');
       await _load();
     } catch (e) { _message('Invitation response failed: $e'); }
@@ -377,6 +378,11 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final canInvite = status == 'waiting' && creator;
     final canStart = canInvite && _participants.length == max;
     final remaining = _remainingSeconds;
+    final teamOneScore = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 1)
+        .fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
+    final teamTwoScore = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 2)
+        .fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
+    final winningTeam = (settings['winner_team_number'] as num?)?.toInt();
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -404,8 +410,24 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           child: Center(child: Text(_countdown, style: const TextStyle(color: Color(0xFF684A92), fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 2))),
         ),
         const SizedBox(height: 10),
-        const Text('GIFT SCORE', style: TextStyle(color: Color(0xFF72548F), fontWeight: FontWeight.w900, letterSpacing: 1)),
+        const Text('TEAM GIFT SCORE', style: TextStyle(color: Color(0xFF72548F), fontWeight: FontWeight.w900, letterSpacing: 1)),
         const SizedBox(height: 7),
+        Row(children: [
+          Expanded(child: Container(padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(color: const Color(0xFFE9E0FA), borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              const Text('TEAM 1', style: TextStyle(color: Color(0xFF71518E), fontSize: 10, fontWeight: FontWeight.w900)),
+              Text(teamOneScore.toString(), style: const TextStyle(color: Color(0xFF4E3A6B), fontSize: 20, fontWeight: FontWeight.w900)),
+            ]))),
+          const SizedBox(width: 8),
+          Expanded(child: Container(padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(color: const Color(0xFFDDF4F0), borderRadius: BorderRadius.circular(14)),
+            child: Column(children: [
+              const Text('TEAM 2', style: TextStyle(color: Color(0xFF438F86), fontSize: 10, fontWeight: FontWeight.w900)),
+              Text(teamTwoScore.toString(), style: const TextStyle(color: Color(0xFF347C75), fontSize: 20, fontWeight: FontWeight.w900)),
+            ]))),
+        ]),
+        const SizedBox(height: 8),
         for (final participant in _participants) _participantCard(participant),
         if (status == 'completed')
           Container(
@@ -419,7 +441,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
             child: Text(
               (battle['winner_user_id'] == null || (battle['winner_user_id'] ?? '').toString().isEmpty)
                   ? 'MATCH RESULT: TIE'
-                  : 'WINNER: ' + _displayName(battle['winner_user_id'].toString()),
+                  : 'TEAM ' + (winningTeam ?? 0).toString() + ' WINS • MVP: ' + _displayName(battle['winner_user_id'].toString()),
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xFF4E4163), fontWeight: FontWeight.w900),
             ),
@@ -442,6 +464,18 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         if (status == 'active' && remaining == 0)
           SizedBox(width: double.infinity, child: FilledButton.icon(
             onPressed: _finishBattle, icon: const Icon(Icons.flag_rounded), label: const Text('FINISH MATCH & SAVE RESULT'))),
+        if (status == 'completed')
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: () => setState(() {
+              _ignoreLatestBattle = true;
+              _battleId = null;
+              _battle = null;
+              _participants = [];
+            }),
+            icon: const Icon(Icons.add_circle_outline_rounded),
+            label: const Text('CREATE ANOTHER PK MATCH'),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8058A8), foregroundColor: Colors.white),
+          )),
         const SizedBox(height: 7),
         const Text('Only normal gifts count toward the score. Gift earnings follow the normal gift system. No bets, stakes or extra PK bonus.',
           style: TextStyle(color: Color(0xFF7C718B), fontSize: 10)),
