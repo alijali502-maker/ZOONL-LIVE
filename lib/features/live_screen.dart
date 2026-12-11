@@ -432,8 +432,7 @@ class _LiveScreenState extends State<LiveScreen> {
           content: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.monetization_on_rounded,
-                  color: Color(0xFFFFD36A), size: 25),
+              const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 28),
               const SizedBox(width: 8),
               Flexible(
                 child: Text('Unlock this animated audio background for $price coins?',
@@ -545,8 +544,7 @@ class _LiveScreenState extends State<LiveScreen> {
                           : Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(Icons.monetization_on_rounded,
-                                    color: Color(0xFFFFD36A), size: 18),
+                                const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 22),
                                 const SizedBox(width: 4),
                                 Text('$price',
                                     style: const TextStyle(
@@ -3293,7 +3291,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
                   const Text('YOUR COINS', style: TextStyle(color: Colors.white60, fontSize: 8, fontWeight: FontWeight.w800)),
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD36A), size: 14),
+                    const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 17),
                     const SizedBox(width: 3),
                     Text(_formatCompactGiftCoins(availableCoins),
                       style: const TextStyle(color: Color(0xFFFFE39A), fontWeight: FontWeight.w900, fontSize: 12)),
