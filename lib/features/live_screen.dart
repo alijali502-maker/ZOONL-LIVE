@@ -3224,10 +3224,13 @@ class _LiveScreenState extends State<LiveScreen> {
                   itemCount: visible.length,
                   itemBuilder: (context, index) {
                     final gift = visible[index];
-                    final imageUrl = (gift['image_url'] ?? gift['preview_url'] ?? '').toString();
-                    final animationReady = (gift['animation_url'] ?? '').toString().isNotEmpty || imageUrl.isNotEmpty;
-                    final soundReady = (gift['sound_url'] ?? '').toString().isNotEmpty;
-                    final fxDefined = (gift['original_sound_fx'] ?? '').toString().trim().isNotEmpty;
+                    final imageUrl = (gift['image_url'] ?? gift['preview_url'] ?? '').toString().trim();
+                    final animationUrl = (gift['animation_url'] ?? '').toString().trim();
+                    final hasVisual = imageUrl.isNotEmpty || animationUrl.isNotEmpty;
+                    final animationIsVideo = animationUrl.toLowerCase().split('?').first.endsWith('.mp4') ||
+                        animationUrl.toLowerCase().split('?').first.endsWith('.webm') ||
+                        animationUrl.toLowerCase().split('?').first.endsWith('.mov') ||
+                        animationUrl.toLowerCase().split('?').first.endsWith('.m4v');
                     return InkWell(
                       onTap: sending || _isHost ? null : () => setSheetState(() => selectedGift = gift),
                       child: Container(
@@ -3240,16 +3243,40 @@ class _LiveScreenState extends State<LiveScreen> {
                           border: Border.all(color: selectedGift?['id'] == gift['id']
                               ? const Color(0xFFFFD98A) : const Color(0xFFB9AEFF).withOpacity(.28), width: selectedGift?['id'] == gift['id'] ? 1.5 : .8)),
                         child: Column(children: [
-                          Expanded(child: imageUrl.isEmpty
-                            ? const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF))
-                            : Image.network(imageUrl, fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF)))),
+                          Expanded(child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              if (imageUrl.isNotEmpty)
+                                Image.network(imageUrl, fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF)))
+                              else
+                                Container(
+                                  width: double.infinity,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(9),
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFF49366F), Color(0xFF243D63)],
+                                      begin: Alignment.topLeft,
+                                      end: Alignment.bottomRight,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    animationIsVideo ? Icons.play_circle_fill_rounded : Icons.auto_awesome_rounded,
+                                    size: 42,
+                                    color: const Color(0xFFFFD98A),
+                                  ),
+                                ),
+                              if (animationUrl.isNotEmpty)
+                                const Positioned(
+                                  right: 2,
+                                  bottom: 2,
+                                  child: Icon(Icons.play_circle_fill_rounded, size: 18, color: Color(0xFFFFE39A)),
+                                ),
+                            ],
+                          )),
                           Text((gift['gift_name'] ?? 'Gift').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white, fontSize: 11)),
                           const SizedBox(height: 3),
-                          Text(!animationReady ? 'ANIMATION MISSING' : (!soundReady ? (fxDefined ? 'SOUND FILE MISSING' : 'SOUND MISSING') : 'MEDIA READY'),
-                            maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: !animationReady || !soundReady ? const Color(0xFFFFD98A) : const Color(0xFF8FF0B4), fontSize: 7, fontWeight: FontWeight.w900)),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
