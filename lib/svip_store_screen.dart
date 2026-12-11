@@ -111,7 +111,14 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(isSvip ? 'SVIP' : 'VVIP', style: TextStyle(color: accent, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1)),
           Text('$days days membership', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-          Text('$price Coins', style: const TextStyle(color: Color(0xFFFFD779), fontSize: 16, fontWeight: FontWeight.w900)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 22),
+              const SizedBox(width: 5),
+              Text('$price Coins', style: const TextStyle(color: Color(0xFFFFD779), fontSize: 16, fontWeight: FontWeight.w900)),
+            ],
+          ),
           if (activeMembership.isNotEmpty)
             Text('ACTIVE • Expiry: ${_date(activeMembership['expires_at'])}',
               style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w800)),
