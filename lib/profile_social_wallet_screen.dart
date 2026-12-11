@@ -527,7 +527,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   }
 
   Future<void> _openTopUpOptions() async {
-    if (channels.isEmpty) {
+    if (channels.isEmpty && topupBadge.isEmpty) {
       _message('No active top-up channels are configured.');
       return;
     }
@@ -557,6 +557,31 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 },
               ),
             )),
+
+            if (topupBadge.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF6D4BA1), Color(0xFF9B70C8), Color(0xFF54BFC2)]),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFFFE8C5), width: 1.2),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.verified_user_rounded, color: Color(0xFFFFE8B0), size: 30),
+                  title: const Text('OFFICIAL TOP-UP AGENT PORTAL',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                  subtitle: Text('Official Agent ID #' + (topupBadge['official_topup_id'] ?? '').toString() + ' • View stock, WhatsApp and full history',
+                    style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                  trailing: const Icon(Icons.chevron_right, color: Colors.white),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const OfficialTopupAgentPortalScreen(),
+                    ));
+                  },
+                ),
+              ),
+            ],
           ],
         ),
       ),
