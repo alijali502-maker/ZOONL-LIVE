@@ -747,10 +747,17 @@ class _AgencyControlPopup extends StatelessWidget {
             'ZOONL ID: ${host['zoonl_id'] ?? '—'} • ${host['member_status']}\n'
             'Today: ${host['daily_diamonds'] ?? 0} Diamonds • Month gross: ${host['monthly_gross_diamonds'] ?? 0} • Agency share: ${host['monthly_agency_commission_diamonds'] ?? 0}',
           ),
-          trailing: Text(
-            '${host['monthly_host_earning_diamonds'] ?? 0}\nDiamonds',
-            textAlign: TextAlign.end,
-            style: const TextStyle(color: _agencyPurple, fontWeight: FontWeight.w900),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.diamonds, size: 26),
+              const SizedBox(width: 4),
+              Text(
+                '${host['monthly_host_earning_diamonds'] ?? 0}\nDiamonds',
+                textAlign: TextAlign.end,
+                style: const TextStyle(color: _agencyPurple, fontWeight: FontWeight.w900),
+              ),
+            ],
           ),
           onTap: () {
             final raw = host['daily_records'];
