@@ -427,6 +427,7 @@ class _OfficialAgencyPortalScreenState
                             label: 'GROSS ${entry.key}',
                             value: (entry.value['gross_earnings'] ?? 0).toString(),
                             icon: Icons.account_balance_wallet_outlined,
+                            currencyKind: entry.key.toLowerCase().contains('diamond') ? ZoonlCurrencyKind.diamonds : null,
                           )),
                           const SizedBox(width: 8),
                           Expanded(child: _MetricCard(
