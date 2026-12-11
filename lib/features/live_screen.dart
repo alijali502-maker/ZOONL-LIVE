@@ -2910,6 +2910,89 @@ class _LiveScreenState extends State<LiveScreen> {
     }).toList();
   }
 
+  String _formatCompactGiftCoins(int value) {
+    if (value >= 1000000) {
+      final millions = value / 1000000;
+      return '${millions == millions.roundToDouble() ? millions.toStringAsFixed(0) : millions.toStringAsFixed(1)}M';
+    }
+    if (value >= 1000) {
+      final thousands = value / 1000;
+      return '${thousands == thousands.roundToDouble() ? thousands.toStringAsFixed(0) : thousands.toStringAsFixed(1)}K';
+    }
+    return value.toString();
+  }
+
+  Future<void> _previewGift(Map<String, dynamic> gift) async {
+    final animation = (gift['animation_url'] ?? '').toString().trim();
+    final preview = (gift['preview_url'] ?? gift['image_url'] ?? '').toString().trim();
+    final media = animation.isNotEmpty ? animation : preview;
+    if (media.isEmpty) {
+      _showMessage('इस Gift का preview media अभी उपलब्ध नहीं है।');
+      return;
+    }
+    VideoPlayerController? video;
+    AudioPlayer? audio;
+    final path = media.toLowerCase().split('?').first;
+    final isVideo = path.endsWith('.mp4') || path.endsWith('.webm') ||
+        path.endsWith('.mov') || path.endsWith('.m4v');
+    try {
+      if (isVideo) {
+        video = VideoPlayerController.networkUrl(Uri.parse(media));
+        await video.initialize();
+        await video.setLooping(false);
+        await video.play();
+      }
+      final sound = (gift['sound_url'] ?? '').toString().trim();
+      if (sound.isNotEmpty) {
+        audio = AudioPlayer();
+        await audio.setUrl(sound);
+        await audio.play();
+      }
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierColor: const Color(0xCC101020),
+        builder: (dialogContext) => Dialog(
+          backgroundColor: const Color(0xFFF8F4FF),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text((gift['gift_name'] ?? 'Gift Preview').toString(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF49336F), fontSize: 18, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 12),
+                if (video != null)
+                  AspectRatio(
+                    aspectRatio: video.value.aspectRatio > 0 ? video.value.aspectRatio : 1,
+                    child: ClipRRect(borderRadius: BorderRadius.circular(14), child: VideoPlayer(video)),
+                  )
+                else
+                  SizedBox(height: 230, child: Image.network(media, fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 72, color: Color(0xFF8B64C7)))),
+                const SizedBox(height: 10),
+                Text('${_formatCompactGiftCoins((gift['coin_price'] as num?)?.toInt() ?? 0)} coins',
+                  style: const TextStyle(color: Color(0xFF7955A8), fontWeight: FontWeight.w800)),
+                const SizedBox(height: 10),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('CLOSE PREVIEW'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (mounted) _showMessage('Gift preview could not play: ${_readable(error)}');
+    } finally {
+      await video?.dispose();
+      await audio?.dispose();
+    }
+  }
+
   Future<void> _openGiftPanel() async {
     final roomId = _roomId;
     if (roomId == null || !_isLive || _giftLoading) return;
@@ -2940,12 +3023,87 @@ class _LiveScreenState extends State<LiveScreen> {
     var category = 'ALL';
     var quantity = 1;
     var sending = false;
+    Map<String, dynamic>? selectedGift = _giftCatalog.isEmpty ? null : _giftCatalog.first;
+    var availableCoins = 0;
+    final senderIdForBalance = _myId;
+    if (senderIdForBalance != null) {
+      try {
+        final wallet = await _supabase.from('wallets').select('coins')
+            .eq('user_id', senderIdForBalance).maybeSingle();
+        availableCoins = (wallet?['coins'] as num?)?.toInt() ?? 0;
+      } catch (_) {
+        availableCoins = 0;
+      }
+    }
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true, backgroundColor: const Color(0xFF0D1426),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
           final categories = <String>{'ALL', ..._giftCatalog.map((g) => (g['category'] ?? 'General').toString().trim()).where((v) => v.isNotEmpty)};
           final visible = category == 'ALL' ? _giftCatalog : _giftCatalog.where((g) => (g['category'] ?? 'General').toString() == category).toList();
+          Future<void> sendSelectedGift() async {
+            final gift = selectedGift;
+            if (gift == null || sending || _isHost) return;
+            setSheetState(() => sending = true);
+            try {
+              final senderId = _myId;
+              final receiverId = _roomOwnerId;
+              if (senderId == null || receiverId == null) {
+                throw StateError('Sender or live host account is unavailable.');
+              }
+              var sentCount = 0;
+              var spentCoins = 0;
+              for (var giftIndex = 0; giftIndex < quantity; giftIndex++) {
+                final response = await _supabase.rpc('zoonl_send_live_gift', params: {
+                  'p_sender_id': senderId,
+                  'p_receiver_id': receiverId,
+                  'p_zoonl_gift_code': gift['zoonl_gift_code'],
+                  'p_room_id': roomId,
+                });
+                final result = response is Map
+                    ? Map<String, dynamic>.from(response)
+                    : <String, dynamic>{};
+                if (result['success'] != true) {
+                  throw StateError((result['message'] ?? 'Gift transaction was rejected.').toString());
+                }
+                sentCount++;
+                spentCoins += ((result['coins_spent'] as num?)?.toInt() ??
+                    (gift['coin_price'] as num? ?? 0).toInt());
+              }
+              _setGiftBanner({
+                'gift_name': gift['gift_name'],
+                'image_url': gift['image_url'],
+                'media_url': (gift['animation_url'] ?? '').toString().isNotEmpty
+                    ? gift['animation_url'] : (gift['preview_url'] ?? gift['image_url']),
+                'sound_url': gift['sound_url'],
+                'broadcast_duration_sec': gift['broadcast_duration_sec'],
+                'sender_name': widget.userName,
+                'receiver_name': _hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host',
+                'quantity': sentCount,
+                'total_coins': spentCoins,
+              });
+              _playGiftSound((gift['sound_url'] ?? '').toString());
+              _addGiftAnnouncement(
+                senderId: senderId,
+                senderName: widget.userName,
+                receiverName: _hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host',
+                giftName: (gift['gift_name'] ?? 'Gift').toString(),
+                quantity: sentCount,
+              );
+              try {
+                final wallet = await _supabase.from('wallets').select('coins')
+                    .eq('user_id', senderId).maybeSingle();
+                availableCoins = (wallet?['coins'] as num?)?.toInt() ?? availableCoins;
+              } catch (_) {
+                availableCoins = math.max(0, availableCoins - spentCoins);
+              }
+              if (mounted) _showMessage('Gift sent: ${gift['gift_name']} ×$sentCount');
+              if (sheetContext.mounted) Navigator.pop(sheetContext);
+            } catch (error) {
+              if (mounted) _showMessage('Gift not sent: ${_readable(error)}');
+              setSheetState(() => sending = false);
+            }
+          }
           return SafeArea(child: SizedBox(
             height: MediaQuery.of(context).size.height * .78,
             child: Column(children: [
@@ -3004,6 +3162,42 @@ class _LiveScreenState extends State<LiveScreen> {
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(
                   label: Text(c), selected: category == c, onSelected: (_) => setSheetState(() => category = c),
                 ))).toList())),
+              if (selectedGift != null)
+                Container(
+                  height: 104,
+                  margin: const EdgeInsets.fromLTRB(12, 2, 12, 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF4B367B), Color(0xFF8D5FB4), Color(0xFFB77B9F)]),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFFFD98A), width: 1.2),
+                  ),
+                  child: Row(children: [
+                    SizedBox(width: 76, height: 82,
+                      child: ((selectedGift!['preview_url'] ?? selectedGift!['image_url'] ?? '').toString().isEmpty)
+                        ? const Icon(Icons.card_giftcard, color: Colors.white, size: 44)
+                        : Image.network((selectedGift!['preview_url'] ?? selectedGift!['image_url']).toString(),
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Colors.white, size: 42))),
+                    const SizedBox(width: 10),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text((selectedGift!['gift_name'] ?? 'Gift').toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
+                        const SizedBox(height: 4),
+                        Text('${_formatCompactGiftCoins((selectedGift!['coin_price'] as num?)?.toInt() ?? 0)} coins',
+                          style: const TextStyle(color: Color(0xFFFFE39A), fontWeight: FontWeight.w800, fontSize: 11)),
+                      ],
+                    )),
+                    IconButton(
+                      tooltip: 'Play gift preview',
+                      onPressed: () => _previewGift(selectedGift!),
+                      icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFFE39A), size: 34),
+                    ),
+                  ]),
+                ),
               Expanded(child: visible.isEmpty
                 ? const Center(child: Text('No active gifts in this category.', style: TextStyle(color: Colors.white70)))
                 : GridView.builder(
@@ -3019,59 +3213,16 @@ class _LiveScreenState extends State<LiveScreen> {
                     // transparent animation when available, otherwise the thumbnail.
                     final mediaUrl = animation.isNotEmpty ? animation : imageUrl;
                     return InkWell(
-                      onTap: sending || _isHost ? null : () async {
-                        setSheetState(() => sending = true);
-                        try {
-                          final senderId = _myId;
-                          final receiverId = _roomOwnerId;
-                          if (senderId == null || receiverId == null) {
-                            throw StateError('Sender or live host account is unavailable.');
-                          }
-                          var sentCount = 0;
-                          var spentCoins = 0;
-                          for (var giftIndex = 0; giftIndex < quantity; giftIndex++) {
-                            final response = await _supabase.rpc('zoonl_send_live_gift', params: {
-                              'p_sender_id': senderId,
-                              'p_receiver_id': receiverId,
-                              'p_zoonl_gift_code': gift['zoonl_gift_code'],
-                              'p_room_id': roomId,
-                            });
-                            final result = response is Map
-                                ? Map<String, dynamic>.from(response)
-                                : <String, dynamic>{};
-                            if (result['success'] != true) {
-                              throw StateError((result['message'] ?? 'Gift transaction was rejected.').toString());
-                            }
-                            sentCount++;
-                            spentCoins += ((result['coins_spent'] as num?)?.toInt() ??
-                                (gift['coin_price'] as num? ?? 0).toInt());
-                          }
-                          _setGiftBanner({
-                            'gift_name': gift['gift_name'], 'image_url': imageUrl,
-                            'media_url': mediaUrl, 'sound_url': gift['sound_url'],
-                            'sender_name': widget.userName,
-                            'receiver_name': _hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host',
-                            'quantity': sentCount,
-                            'total_coins': spentCoins,
-                          });
-                          _addGiftAnnouncement(
-                            senderId: senderId,
-                            senderName: widget.userName,
-                            receiverName: _hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host',
-                            giftName: (gift['gift_name'] ?? 'Gift').toString(),
-                            quantity: sentCount,
-                          );
-                          if (mounted) _showMessage('Gift sent: ${gift['gift_name']} ×$sentCount');
-                          if (sheetContext.mounted) Navigator.pop(sheetContext);
-                        } catch (error) {
-                          if (mounted) _showMessage('Gift not sent: ${_readable(error)}');
-                          setSheetState(() => sending = false);
-                        }
-                      },
+                      onTap: sending || _isHost ? null : () => setSheetState(() => selectedGift = gift),
                       child: Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(color: const Color(0xFF141E35), borderRadius: BorderRadius.circular(13),
-                          border: Border.all(color: const Color(0xFFB9AEFF).withOpacity(.28))),
+                        decoration: BoxDecoration(
+                          gradient: selectedGift?['id'] == gift['id']
+                              ? const LinearGradient(colors: [Color(0xFF7555A6), Color(0xFF3F6D83)])
+                              : const LinearGradient(colors: [Color(0xFF342A54), Color(0xFF202C4C)]),
+                          borderRadius: BorderRadius.circular(13),
+                          border: Border.all(color: selectedGift?['id'] == gift['id']
+                              ? const Color(0xFFFFD98A) : const Color(0xFFB9AEFF).withOpacity(.28), width: selectedGift?['id'] == gift['id'] ? 1.5 : .8)),
                         child: Column(children: [
                           Expanded(child: imageUrl.isEmpty
                             ? const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF))
@@ -3097,11 +3248,28 @@ class _LiveScreenState extends State<LiveScreen> {
                   },
                 )),
               Padding(padding: const EdgeInsets.fromLTRB(14, 4, 14, 12), child: Row(children: [
-                const Text('Quantity', style: TextStyle(color: Colors.white)),
-                IconButton(onPressed: quantity > 1 ? () => setSheetState(() => quantity--) : null, icon: const Icon(Icons.remove_circle_outline, color: Colors.white)),
+                const Text('Qty', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                IconButton(onPressed: quantity > 1 && !sending ? () => setSheetState(() => quantity--) : null, icon: const Icon(Icons.remove_circle_outline, color: Colors.white)),
                 Text('$quantity', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-                IconButton(onPressed: quantity < 99 ? () => setSheetState(() => quantity++) : null, icon: const Icon(Icons.add_circle_outline, color: Colors.white)),
-                const Spacer(), if (sending) const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                IconButton(onPressed: quantity < 99 && !sending ? () => setSheetState(() => quantity++) : null, icon: const Icon(Icons.add_circle_outline, color: Colors.white)),
+                const Spacer(),
+                Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
+                  const Text('YOUR COINS', style: TextStyle(color: Colors.white60, fontSize: 8, fontWeight: FontWeight.w800)),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFD36A), size: 14),
+                    const SizedBox(width: 3),
+                    Text(_formatCompactGiftCoins(availableCoins),
+                      style: const TextStyle(color: Color(0xFFFFE39A), fontWeight: FontWeight.w900, fontSize: 12)),
+                  ]),
+                ]),
+                const SizedBox(width: 10),
+                FilledButton.icon(
+                  onPressed: sending || _isHost || selectedGift == null ? null : sendSelectedGift,
+                  icon: sending
+                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.card_giftcard, size: 16),
+                  label: Text(sending ? 'SENDING' : 'SEND'),
+                ),
               ])),
             ]),
           ));
@@ -3115,7 +3283,9 @@ class _LiveScreenState extends State<LiveScreen> {
     _entryBannerTimer?.cancel();
     if (!mounted) return;
     setState(() => _giftBanner = data);
-    _giftBannerTimer = Timer(const Duration(seconds: 6), () {
+    final requestedDuration = (data['broadcast_duration_sec'] as num?)?.toInt() ?? 6;
+    final displayDuration = Duration(seconds: requestedDuration.clamp(3, 60));
+    _giftBannerTimer = Timer(displayDuration, () {
       if (mounted) setState(() => _giftBanner = null);
     });
   }
@@ -3127,7 +3297,7 @@ class _LiveScreenState extends State<LiveScreen> {
       final gift = giftId == null
           ? null
           : await _supabase.from('zoonl_live_gifts')
-              .select('zoonl_gift_name,animation_url,sound_url')
+              .select('zoonl_gift_name,image_url,preview_url,animation_url,sound_url,broadcast_duration_sec')
               .eq('id', giftId)
               .maybeSingle();
       final sender = await _supabase.from('profiles')
@@ -3140,12 +3310,15 @@ class _LiveScreenState extends State<LiveScreen> {
           .maybeSingle();
       if (!mounted) return;
       final animationUrl = _resolveGiftAssetUrl(gift?['animation_url']);
+      final imageUrl = _resolveGiftAssetUrl(gift?['preview_url'] ?? gift?['image_url']);
+      final displayMediaUrl = animationUrl.isNotEmpty ? animationUrl : imageUrl;
       final soundUrl = _resolveGiftAssetUrl(gift?['sound_url']);
       _playGiftSound(soundUrl);
       _setGiftBanner({
         'gift_name': row['zoonl_gift_name'] ?? gift?['zoonl_gift_name'] ?? 'ZOONL LIVE Gift',
-        'image_url': animationUrl,
-        'media_url': animationUrl,
+        'image_url': imageUrl,
+        'media_url': displayMediaUrl,
+        'broadcast_duration_sec': gift?['broadcast_duration_sec'],
         'sound_url': soundUrl,
         'sender_name': sender?['display_name'] ?? 'Viewer',
         'receiver_name': receiver?['display_name'] ?? _hostDisplayName,
