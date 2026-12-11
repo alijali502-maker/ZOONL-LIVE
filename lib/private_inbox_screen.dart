@@ -77,6 +77,25 @@ class _InboxScreenState extends State<InboxScreen> {
     super.dispose();
   }
 
+  Future<void> _loadPendingIncomingCall() async {
+    final myId = _db.auth.currentUser?.id;
+    if (myId == null || !mounted) return;
+    try {
+      final rows = await _db.from('private_call_requests')
+          .select('id,caller_id,callee_id,call_status,call_type')
+          .eq('callee_id', myId)
+          .eq('caller_id', widget.peerId)
+          .eq('call_status', 'ringing')
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (rows.isNotEmpty && mounted) {
+        await _incomingCall(Map<String, dynamic>.from(rows.first));
+      }
+    } catch (_) {
+      // Realtime remains active if the initial pending-call lookup is unavailable.
+    }
+  }
+
   Future<void> _load({bool silent = false}) async {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) {
@@ -348,6 +367,9 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     _load();
     _loadPresence();
     _loadFriendStatus();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_loadPendingIncomingCall());
+    });
     final myId = _db.auth.currentUser?.id;
     _channel = _db.channel('chat-$myId-${widget.peerId}')
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_messages',
@@ -507,11 +529,17 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
           callId: callId, peerName: widget.peerName, callType: type)));
       } else {
-        await _db.from('private_call_requests').update({
-          'call_status': status == 'rejected' ? 'cancelled' : 'missed',
-          'ended_at': DateTime.now().toUtc().toIso8601String(),
-        }).eq('id', callId);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : 'No answer.')));
+        if (status == 'missed') {
+          await _db.from('private_call_requests').update({
+            'call_status': 'missed',
+            'ended_at': DateTime.now().toUtc().toIso8601String(),
+          }).eq('id', callId);
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : status == 'missed' ? 'No answer.' : 'Call ended.')),
+          );
+        }
       }
     } on PostgrestException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message.contains('friends') ? 'Audio and video calls are available to friends only.' : 'Call could not start.')));
@@ -594,7 +622,12 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     if (url == null) return Text(type == 'audio' ? 'Voice note' : type == 'video' ? 'Video' : type == 'image' ? 'Photo' : (message['message'] ?? '').toString(), style: const TextStyle(color: Colors.white));
     if (type == 'image') return ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 220, fit: BoxFit.cover));
     if (type == 'video') return SizedBox(width: 230, child: _ChatVideo(url: url));
-    if (type == 'audio') return _ChatAudio(url: url);
+    if (type == 'audio') {
+      return _ChatAudio(
+        url: url,
+        durationMs: (message['media_duration_ms'] as num?)?.toInt(),
+      );
+    }
     return Text((message['message'] ?? '').toString(), style: const TextStyle(color: Colors.white));
   }
 
@@ -731,28 +764,185 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
 
 class _ChatAudio extends StatefulWidget {
   final String url;
-  const _ChatAudio({required this.url});
+  final int? durationMs;
+  const _ChatAudio({required this.url, this.durationMs});
   @override
   State<_ChatAudio> createState() => _ChatAudioState();
 }
+
 class _ChatAudioState extends State<_ChatAudio> {
   late final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<PlayerState>? _stateSubscription;
+  StreamSubscription<Duration?>? _durationSubscription;
+  StreamSubscription<Duration>? _positionSubscription;
   bool _playing = false;
+  bool _loading = true;
+  String? _error;
+  Duration _position = Duration.zero;
+  Duration? _duration;
+
   @override
-  void initState() { super.initState(); _player.playerStateStream.listen((s) { if (mounted) setState(() => _playing = s.playing); }); }
-  @override
-  void dispose() { _player.dispose(); super.dispose(); }
-  Future<void> _toggle() async {
-    try {
-      if (_playing) { await _player.pause(); }
-      else { await _player.setUrl(widget.url); await _player.play(); }
-    } catch (_) {}
+  void initState() {
+    super.initState();
+    _stateSubscription = _player.playerStateStream.listen((state) {
+      if (!mounted) return;
+      setState(() {
+        _playing = state.playing;
+        if (state.processingState == ProcessingState.completed) {
+          _position = Duration.zero;
+        }
+      });
+    });
+    _durationSubscription = _player.durationStream.listen((value) {
+      if (mounted && value != null) setState(() => _duration = value);
+    });
+    _positionSubscription = _player.positionStream.listen((value) {
+      if (mounted) setState(() => _position = value);
+    });
+    _prepare();
   }
+
+  Future<void> _prepare() async {
+    try {
+      final duration = await _player.setUrl(widget.url);
+      if (!mounted) return;
+      setState(() {
+        _duration = duration ?? (widget.durationMs == null
+            ? null
+            : Duration(milliseconds: widget.durationMs!));
+        _loading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _loading = false;
+        _error = 'Voice note unavailable';
+      });
+    }
+  }
+
+  String _time(Duration value) {
+    final seconds = value.inSeconds;
+    final minutes = seconds ~/ 60;
+    final remainder = seconds % 60;
+    final padded = remainder < 10 ? '0$remainder' : '$remainder';
+    return '$minutes:$padded';
+  }
+
+  Future<void> _toggle() async {
+    if (_loading || _error != null) return;
+    try {
+      if (_playing) {
+        await _player.pause();
+      } else {
+        if (_player.processingState == ProcessingState.completed) {
+          await _player.seek(Duration.zero);
+        }
+        await _player.play();
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not play voice note');
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    IconButton(onPressed: _toggle, icon: Icon(_playing ? Icons.pause_circle : Icons.play_circle, color: Colors.white)),
-    const Text('Voice note', style: TextStyle(color: Colors.white)),
-  ]);
+  void dispose() {
+    _stateSubscription?.cancel();
+    _durationSubscription?.cancel();
+    _positionSubscription?.cancel();
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _duration ??
+        (widget.durationMs == null ? Duration.zero : Duration(milliseconds: widget.durationMs!));
+    final totalMs = total.inMilliseconds;
+    final progress = totalMs <= 0
+        ? 0.0
+        : (_position.inMilliseconds / totalMs).clamp(0.0, 1.0);
+    final bars = <double>[8, 14, 10, 20, 13, 24, 16, 11, 21, 15, 25, 12, 18, 9, 22, 14, 19, 10, 23, 13];
+    return SizedBox(
+      width: 250,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: _loading || _error != null ? null : _toggle,
+            icon: _loading
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                : Icon(_playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                    size: 34, color: const Color(0xFFFFD98A)),
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _error ?? 'Voice note',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < bars.length; i++)
+                      Container(
+                        width: 3,
+                        height: bars[i],
+                        decoration: BoxDecoration(
+                          color: i / bars.length <= progress
+                              ? const Color(0xFFFFD98A)
+                              : Colors.white54,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(_time(_position),
+                        style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                    Text(_time(total),
+                        style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                  ],
+                ),
+                if (totalMs > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 2,
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                        overlayShape: SliderComponentShape.noOverlay,
+                        activeTrackColor: const Color(0xFFFFD98A),
+                        inactiveTrackColor: Colors.white24,
+                        thumbColor: const Color(0xFFFFD98A),
+                      ),
+                      child: Slider(
+                        min: 0,
+                        max: totalMs.toDouble(),
+                        value: _position.inMilliseconds.clamp(0, totalMs).toDouble(),
+                        onChanged: _loading || _error != null
+                            ? null
+                            : (value) => _player.seek(Duration(milliseconds: value.round())),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ChatVideo extends StatefulWidget {
