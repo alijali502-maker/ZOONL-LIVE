@@ -994,6 +994,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _messages.clear();
         _seenMessageIds.clear();
       });
+      if (_selectedRoomType == 'audio') unawaited(_refreshGuestState());
 
       _showMessage('आप Live हैं।');
     } catch (error) {
@@ -1063,6 +1064,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _roomId = roomId;
         _isLive = true;
       });
+      if (_selectedRoomType == 'audio') unawaited(_refreshGuestState());
       joined = true;
       // Announce this authenticated viewer using their server-owned equipped entry.
       unawaited(_supabase.rpc('zoonl_emit_room_entry', params: <String, dynamic>{'p_room_id': roomId})
@@ -1536,7 +1538,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final roomId = _roomId;
     if (roomId == null || !_isHost) return;
     final idController = TextEditingController();
-    int seatNumber = initialSeatNumber ?? 1;
+    int seatNumber = initialSeatNumber ?? 2;
     bool videoEnabled = _selectedRoomType == 'video';
     bool audioEnabled = true;
 
@@ -3609,6 +3611,7 @@ class _LiveScreenState extends State<LiveScreen> {
             final name = active ? (seat['display_name'] ?? 'Guest').toString()
                 : (seatNumber == 1 ? 'Streamer' : locked ? 'Locked' : enabled ? 'Open Seat' : 'Call Only');
             final avatar = seat['avatar_url']?.toString() ?? '';
+            final frameUrl = seat['frame_url']?.toString() ?? '';
             final emojiId = (seat['seat_emoji_id'] as num?)?.toInt();
             final matchingEmojis = emojiId == null ? <Map<String, dynamic>>[] :
                 _seatEmojiCatalog.where((e) => (e['id'] as num?)?.toInt() == emojiId).toList();
@@ -3646,6 +3649,9 @@ class _LiveScreenState extends State<LiveScreen> {
                             color: Colors.white, size: 19))),
                   ),
                 ),
+                if (frameUrl.isNotEmpty) Positioned.fill(child: IgnorePointer(
+                  child: Image.network(frameUrl, fit: BoxFit.fill,
+                    errorBuilder: (_,__,___) => const SizedBox.shrink()))),
                 if (emojiUrl != null) Positioned(top: -15, child: IgnorePointer(
                   child: Image.network(emojiUrl, width: 37, height: 37, fit: BoxFit.contain,
                     errorBuilder: (_,__,___) => const SizedBox.shrink()))),
