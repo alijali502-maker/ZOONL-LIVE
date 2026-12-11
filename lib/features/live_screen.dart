@@ -2809,7 +2809,7 @@ class _LiveScreenState extends State<LiveScreen> {
   // ---------- Controls ----------
 
   Future<void> _openPkBattle() async {
-    if (!_isHost || !_isLive) return;
+    if (!_isHost || !_isLive || _roomId == null) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => PkBattleScreen(
