@@ -1966,7 +1966,7 @@ class _LiveScreenState extends State<LiveScreen> {
             bottom: 4,
             child: Container(
               padding: const EdgeInsets.all(4),
-              color: Colors.black54,
+              color: const Color(0xCC70558E),
               child: Text(
                 'Guest ${participant.identity.substring(0, participant.identity.length > 6 ? 6 : participant.identity.length)}',
                 style: const TextStyle(color: Colors.white, fontSize: 10),
@@ -2426,7 +2426,7 @@ class _LiveScreenState extends State<LiveScreen> {
         Icon(marker, size: 8, color: Colors.white),
         const SizedBox(width: 2),
         Text('$prefix$level', style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900,
-            shadows: [Shadow(color: Colors.black54, blurRadius: 2)])),
+            shadows: [Shadow(color: Color(0x99503C70), blurRadius: 2)])),
       ]),
     );
   }
@@ -3423,7 +3423,7 @@ class _LiveScreenState extends State<LiveScreen> {
     return IgnorePointer(
       child: SizedBox.expand(
         child: ColoredBox(
-          color: const Color(0x33000000),
+          color: const Color(0x66705B92),
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -3681,9 +3681,9 @@ class _LiveScreenState extends State<LiveScreen> {
                                   if (camera != null && camera.value.isInitialized)
                                     ColorFiltered(colorFilter: _filterThumbnailEffect(filter), child: CameraPreview(camera))
                                   else
-                                    DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [tint, const Color(0xFF241638), ZoonlTheme.background])),
+                                    DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [tint, const Color(0xFFA28AC6), const Color(0xFF6A9CAD)])),
                                       child: const Center(child: Icon(Icons.face_retouching_natural, color: Colors.white, size: 32))),
-                                  if (active) const Positioned(right: 5, top: 5, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFFE6C47A), child: Icon(Icons.check, size: 13, color: Colors.black))),
+                                  if (active) const Positioned(right: 5, top: 5, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFFE6C47A), child: Icon(Icons.check, size: 13, color: Color(0xFF50366F)))),
                                 ]))),
                               Padding(padding: const EdgeInsets.all(6), child: Text(filter, maxLines: 1, overflow: TextOverflow.ellipsis,
                                 style: TextStyle(color: active ? const Color(0xFFFFD98B) : Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
@@ -3928,13 +3928,13 @@ class _LiveScreenState extends State<LiveScreen> {
                           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Color(0xEE171126), Color(0xF02E1C4B), Color(0xEE101A2D)],
+                              colors: [Color(0xEE7B5AA2), Color(0xF09A6FAD), Color(0xEE548CA0)],
                             ),
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(color: const Color(0xFFFFD98B), width: 1.5),
                             boxShadow: const [
                               BoxShadow(color: Color(0x88D8A84E), blurRadius: 30, spreadRadius: 4),
-                              BoxShadow(color: Color(0xAA000000), blurRadius: 24, offset: Offset(0, 12)),
+                              BoxShadow(color: Color(0x667B55A8), blurRadius: 24, offset: Offset(0, 12)),
                             ],
                           ),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
