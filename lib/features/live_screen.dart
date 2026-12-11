@@ -235,10 +235,12 @@ class _SeatEmojiPlayback extends StatefulWidget {
   const _SeatEmojiPlayback({
     super.key,
     required this.imageUrl,
+    required this.displayName,
     required this.size,
   });
 
   final String imageUrl;
+  final String displayName;
   final double size;
 
   @override
@@ -247,50 +249,149 @@ class _SeatEmojiPlayback extends StatefulWidget {
 
 class _SeatEmojiPlaybackState extends State<_SeatEmojiPlayback>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
+  late final AnimationController _motion = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 900),
+    duration: const Duration(milliseconds: 1500),
   )..repeat();
 
-  late final Animation<double> _scale = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 1.0, end: 1.12), weight: 25),
-    TweenSequenceItem(tween: Tween(begin: 1.12, end: 0.96), weight: 25),
-    TweenSequenceItem(tween: Tween(begin: 0.96, end: 1.08), weight: 25),
-    TweenSequenceItem(tween: Tween(begin: 1.08, end: 1.0), weight: 25),
-  ]).animate(_controller);
-
-  late final Animation<double> _rotation = TweenSequence<double>([
-    TweenSequenceItem(tween: Tween(begin: 0.0, end: -6.0), weight: 25),
-    TweenSequenceItem(tween: Tween(begin: -6.0, end: 5.0), weight: 25),
-    TweenSequenceItem(tween: Tween(begin: 5.0, end: -3.0), weight: 25),
-    TweenSequenceItem(tween: Tween(begin: -3.0, end: 0.0), weight: 25),
-  ]).animate(_controller);
+  String get _kind {
+    final name = widget.displayName.toLowerCase();
+    if (RegExp(r'cry|tear|sad|sob').hasMatch(name)) return 'cry';
+    if (RegExp(r'laugh|lol|funny|happy|smile').hasMatch(name)) return 'laugh';
+    if (RegExp(r'clap|applause|bravo').hasMatch(name)) return 'clap';
+    if (RegExp(r'heart|love|kiss|rose').hasMatch(name)) return 'love';
+    if (RegExp(r'crown|king|queen|royal|prime|svip|vvip').hasMatch(name)) return 'royal';
+    if (RegExp(r'dragon|phoenix|fire|flame').hasMatch(name)) return 'fire';
+    return 'sparkle';
+  }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final kind = _kind;
     return AnimatedBuilder(
-      animation: _controller,
-      builder: (context, child) => Transform.rotate(
-        angle: _rotation.value * math.pi / 180,
-        child: Transform.scale(scale: _scale.value, child: child),
-      ),
-      child: Image.network(
-        widget.imageUrl,
-        width: widget.size,
-        height: widget.size,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-      ),
+      animation: _motion,
+      builder: (context, _) {
+        final t = _motion.value;
+        final wave = math.sin(t * math.pi * 2);
+        double dx = 0;
+        double dy = 0;
+        double scale = 1;
+        double angle = 0;
+        switch (kind) {
+          case 'cry':
+            dy = math.sin(t * math.pi * 2) * 1.5;
+            scale = 1 + (math.sin(t * math.pi * 4).abs() * .035);
+            break;
+          case 'laugh':
+            dy = -math.sin(t * math.pi * 4).abs() * 4;
+            angle = wave * .035;
+            scale = 1 + math.sin(t * math.pi * 4).abs() * .07;
+            break;
+          case 'clap':
+            scale = 1 + math.sin(t * math.pi * 4).abs() * .10;
+            angle = wave * .045;
+            break;
+          case 'love':
+            dy = -math.sin(t * math.pi * 2) * 3;
+            scale = 1 + math.sin(t * math.pi * 2).abs() * .045;
+            break;
+          case 'royal':
+            scale = 1 + math.sin(t * math.pi * 2).abs() * .055;
+            break;
+          case 'fire':
+            dy = -math.sin(t * math.pi * 4).abs() * 2.5;
+            scale = 1 + math.sin(t * math.pi * 4).abs() * .075;
+            angle = wave * .025;
+            break;
+          default:
+            dy = -math.sin(t * math.pi * 2) * 2;
+            scale = 1 + math.sin(t * math.pi * 2).abs() * .04;
+        }
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(
+              painter: _SeatEmojiEffectPainter(kind: kind, phase: t),
+            ),
+            Center(
+              child: Transform.translate(
+                offset: Offset(dx, dy),
+                child: Transform.rotate(
+                  angle: angle,
+                  child: Transform.scale(
+                    scale: scale,
+                    child: Image.network(
+                      widget.imageUrl,
+                      width: widget.size,
+                      height: widget.size,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 }
 
+class _SeatEmojiEffectPainter extends CustomPainter {
+  const _SeatEmojiEffectPainter({required this.kind, required this.phase});
+
+  final String kind;
+  final double phase;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final symbols = switch (kind) {
+      'cry' => const ['💧', '💦', '💧'],
+      'laugh' => const ['✨', '😂', '✨'],
+      'clap' => const ['👏', '✦', '👏'],
+      'love' => const ['♥', '♥', '♥'],
+      'royal' => const ['✦', '♛', '✧'],
+      'fire' => const ['🔥', '✦', '🔥'],
+      _ => const ['✦', '✨', '✧'],
+    };
+    for (var i = 0; i < symbols.length; i++) {
+      final progress = (phase + i * .34) % 1.0;
+      final x = size.width * (.12 + i * .36) +
+          math.sin((phase + i) * math.pi * 2) * 3;
+      final y = size.height * (kind == 'cry' ? (.12 + progress * .78) : (.72 - progress * .58));
+      final opacity = (math.sin(progress * math.pi) * .9).clamp(.12, .9);
+      final fontSize = kind == 'love' || kind == 'fire' ? 10.0 : 9.0;
+      final painter = TextPainter(
+        text: TextSpan(
+          text: symbols[i],
+          style: TextStyle(fontSize: fontSize, color: Colors.white.withOpacity(opacity)),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      painter.paint(canvas, Offset(x - painter.width / 2, y - painter.height / 2));
+    }
+
+    if (kind == 'royal' || kind == 'sparkle') {
+      final glow = Paint()
+        ..color = const Color(0xFFFFE5A3).withOpacity(.18 + .18 * math.sin(phase * math.pi * 2).abs())
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2;
+      canvas.drawCircle(Offset(size.width / 2, size.height / 2),
+          size.shortestSide * (.39 + .035 * math.sin(phase * math.pi * 2)), glow);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SeatEmojiEffectPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.kind != kind;
+}
 class LiveScreen extends StatefulWidget {
   final String userName;
   final String userId;
@@ -4976,6 +5077,7 @@ class _LiveScreenState extends State<LiveScreen> {
                           child: _SeatEmojiPlayback(
                             key: ValueKey('seat-$number-emoji-${emoji['id']}'),
                             imageUrl: _seatEmojiUrl(emoji),
+                            displayName: (emoji['display_name'] ?? '').toString(),
                             size: 48,
                           ),
                         ),
