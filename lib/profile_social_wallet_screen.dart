@@ -454,8 +454,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: Row(
         children: [
-          const Icon(Icons.monetization_on_rounded,
-              color: Color(0xFFE3A92F), size: 27),
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 30),
           const SizedBox(width: 8),
           Expanded(
             child: Text('COIN TOP UP • ${channel['label'] ?? 'Payment'}'),
@@ -1154,7 +1153,25 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         color: const Color(0xFF321C46),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF9D5CBF))),
         child: ListTile(
-          leading: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFC9A0FF), size: 34),
+          leading: SizedBox(
+            width: 66,
+            height: 48,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned(left: 0, child: Image.network(
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png',
+                  width: 44, height: 44, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFC9A0FF)),
+                )),
+                Positioned(right: 0, child: Image.network(
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
+                  width: 44, height: 44, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.diamond_rounded, color: Color(0xFFFF8B76)),
+                )),
+              ],
+            ),
+          ),
           title: const Text('SVIP & VVIP Store',
             style: TextStyle(color: Color(0xFFFFD7E2), fontWeight: FontWeight.w900)),
           subtitle: Text('SVIP: ${svipMembership.isEmpty ? 'Not active' : 'Active'} • VVIP: ${vvipMembership.isEmpty ? 'Not active' : 'Active'}',
