@@ -5358,30 +5358,40 @@ class _LiveScreenState extends State<LiveScreen> {
         ),
       ),
       if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma, label: 'PK Battle', onTap: _openPkBattle),
-      _control(icon: _privateRoom || _lockedRoom ? Icons.lock : Icons.lock_open,
-          label: 'Privacy', onTap: _showPrivacySettings),
-      _control(icon: Icons.person_add_alt_1, label: 'Invite', onTap: _showPrivateRoomInvite),
-      _control(
-        icon: _microphoneEnabled ? Icons.mic : Icons.mic_off,
-        label: 'Microphone',
-        onTap: _toggleMicrophone,
-      ),
-      if (_selectedRoomType == 'video') _control(icon: Icons.flip_camera_android, label: 'Flip Camera', onTap: _flipLiveCamera),
-      if (_selectedRoomType == 'video') _control(
-        icon: _cameraEnabled ? Icons.videocam : Icons.videocam_off,
-        label: 'Camera',
-        onTap: _toggleCamera,
-      ),
-      _control(
-        icon: Icons.chat,
-        label: 'Chat',
-        onTap: () => _liveChatFocus.requestFocus(),
-      ),
-      _control(
-        icon: Icons.person_add_alt_1,
-        label: 'Guest',
-        onTap: _showGuestInviteDialog,
-      ),
+      if (_selectedRoomType == 'video') ...[
+        _control(icon: _privateRoom || _lockedRoom ? Icons.lock : Icons.lock_open,
+            label: 'Privacy', onTap: _showPrivacySettings),
+        _control(icon: Icons.person_add_alt_1, label: 'Invite', onTap: _showPrivateRoomInvite),
+        _control(icon: _microphoneEnabled ? Icons.mic : Icons.mic_off,
+            label: 'Microphone', onTap: _toggleMicrophone),
+        _control(icon: Icons.flip_camera_android, label: 'Flip Camera', onTap: _flipLiveCamera),
+        _control(icon: _cameraEnabled ? Icons.videocam : Icons.videocam_off,
+            label: 'Camera', onTap: _toggleCamera),
+        _control(icon: Icons.chat, label: 'Chat', onTap: () => _liveChatFocus.requestFocus()),
+        _control(icon: Icons.person_add_alt_1, label: 'Guest', onTap: _showGuestInviteDialog),
+      ],
+      if (_selectedRoomType == 'audio')
+        PopupMenuButton<String>(
+          tooltip: 'Tools',
+          color: const Color(0xFF302044),
+          icon: const Icon(Icons.more_horiz_rounded, color: Color(0xFF6A4A82), size: 28),
+          onSelected: (value) {
+            switch (value) {
+              case 'privacy': _showPrivacySettings(); break;
+              case 'invite': _showPrivateRoomInvite(); break;
+              case 'mic': _toggleMicrophone(); break;
+              case 'messages': _liveChatFocus.requestFocus(); break;
+              case 'guest': _showGuestInviteDialog(); break;
+            }
+          },
+          itemBuilder: (context) => const [
+            PopupMenuItem(value: 'privacy', child: Text('Room Privacy')),
+            PopupMenuItem(value: 'invite', child: Text('Invite User')),
+            PopupMenuItem(value: 'mic', child: Text('Microphone')),
+            PopupMenuItem(value: 'messages', child: Text('Messages')),
+            PopupMenuItem(value: 'guest', child: Text('Guest Invitations')),
+          ],
+        ),
       _control(
         icon: Icons.call_end,
         label: 'End Live',
