@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/backend.dart';
+import 'core/zoonl_theme.dart';
 import 'host_verification_screen.dart';
 
 const _agencyInk = Color(0xFF2E2140);
@@ -707,9 +708,9 @@ class _AgencyControlPopup extends StatelessWidget {
       const SizedBox(height: 12),
       const Text('MONTHLY AGENCY ACCOUNT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
       if (report['totals'] is Map) ...[
-        _MetricCard(label: 'GROSS DIAMONDS', value: '${(report['totals'] as Map)['gross_diamonds'] ?? 0}', icon: Icons.diamond_outlined),
-        _MetricCard(label: 'AGENCY COMMISSION • DIAMONDS', value: '${(report['totals'] as Map)['agency_commission_diamonds'] ?? 0}', icon: Icons.account_balance_wallet_outlined),
-        _MetricCard(label: 'HOST EARNINGS • DIAMONDS', value: '${(report['totals'] as Map)['host_earning_diamonds'] ?? 0}', icon: Icons.groups_2),
+        _MetricCard(label: 'GROSS DIAMONDS', value: '${(report['totals'] as Map)['gross_diamonds'] ?? 0}', icon: Icons.diamond_outlined, currencyKind: ZoonlCurrencyKind.diamonds),
+        _MetricCard(label: 'AGENCY COMMISSION • DIAMONDS', value: '${(report['totals'] as Map)['agency_commission_diamonds'] ?? 0}', icon: Icons.account_balance_wallet_outlined, currencyKind: ZoonlCurrencyKind.diamonds),
+        _MetricCard(label: 'HOST EARNINGS • DIAMONDS', value: '${(report['totals'] as Map)['host_earning_diamonds'] ?? 0}', icon: Icons.groups_2, currencyKind: ZoonlCurrencyKind.diamonds),
       ] else
         const _AgencyInfoCard(title: 'Monthly ledger', detail: 'No monthly earning records are available yet.', icon: Icons.receipt_long),
       const SizedBox(height: 12),
@@ -905,13 +906,17 @@ class _MetricCard extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
-  const _MetricCard({required this.label, required this.value, required this.icon});
+  final ZoonlCurrencyKind? currencyKind;
+  const _MetricCard({required this.label, required this.value, required this.icon, this.currencyKind});
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
       padding: const EdgeInsets.all(13),
       child: Row(children: [
-        Icon(icon, color: _agencyPurple),
+        if (currencyKind != null)
+          ZoonlCurrencyIcon(kind: currencyKind!, size: 30)
+        else
+          Icon(icon, color: _agencyPurple),
         const SizedBox(width: 8),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: const TextStyle(fontSize: 9, color: _agencyMuted, fontWeight: FontWeight.w800)),
