@@ -1133,7 +1133,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: FilledButton.icon(
             onPressed: loading ? null : () => _editTopupChannel(),
-            icon: const Icon(Icons.add_card),
+            icon: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 24),
             label: const Text('ADD PAYMENT CHANNEL'),
           ),
         ),
