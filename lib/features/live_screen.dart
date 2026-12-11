@@ -463,6 +463,7 @@ class _LiveScreenState extends State<LiveScreen> {
   Timer? _guestPoller;
   Timer? _chatSvipRefreshTimer;
   bool _isGuest = false;
+  bool _leavingGuest = false;
   bool _guestAudioAllowed = true;
   bool _guestVideoAllowed = true;
   bool _guestInviteDialogShown = false;
@@ -1862,6 +1863,15 @@ class _LiveScreenState extends State<LiveScreen> {
               } finally {
                 _audioSeatConnecting = false;
               }
+            }
+          } else if (mySeat.isEmpty && _isGuest && !_leavingGuest) {
+            await _disconnectLiveKit();
+            if (mounted) {
+              setState(() {
+                _isGuest = false;
+                _guestSeatId = null;
+              });
+              _showMessage('The host removed you from the Audio Room seat.');
             }
           }
         }
@@ -3300,6 +3310,7 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<void> _leaveViewer() async {
+    _leavingGuest = true;
     final seatId = _guestSeatId;
     if (_isGuest && seatId != null) {
       try {
@@ -3310,6 +3321,7 @@ class _LiveScreenState extends State<LiveScreen> {
     }
     _isGuest = false;
     _guestSeatId = null;
+    _leavingGuest = false;
     await _closeChannel();
     await _disconnectLiveKit();
 
