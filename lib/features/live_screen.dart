@@ -2881,7 +2881,7 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<List<Map<String, dynamic>>> _loadLiveGifts() async {
     // Use the existing ZOONL LIVE catalogue consumed by zoonl_send_live_gift.
     final rows = await _supabase.from('zoonl_live_gifts')
-      .select('id,zoonl_gift_code,zoonl_gift_name,category,image_url,preview_url,animation_url,animation_3d_url,asset_path,sound_url,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
+      .select('id,zoonl_gift_code,zoonl_gift_name,category,original_sound_fx,image_url,preview_url,animation_url,animation_3d_url,asset_path,sound_url,coin_price,creator_remuneration_coins,reward_points,broadcast_duration_sec')
       .eq('is_active', true).order('sort_order', ascending: true);
     return (rows as List).map((row) {
       final source = Map<String, dynamic>.from(row as Map);
@@ -2895,6 +2895,10 @@ class _LiveScreenState extends State<LiveScreen> {
         'zoonl_gift_code': source['zoonl_gift_code'],
         'gift_name': source['zoonl_gift_name'],
         'category': source['category'] ?? 'General',
+        'catalog_section': (source['zoonl_gift_code'] ?? '').toString().startsWith('CATALOG_')
+            ? ((source['category'] ?? '').toString() == '3D Premium' ? '3D PREMIUM' : 'GENERAL')
+            : 'CLASSIC 25',
+        'original_sound_fx': source['original_sound_fx'] ?? '',
         // Keep thumbnail, preview, room animation and 3D model distinct.
         'image_url': displayImage,
         'preview_url': preview.isNotEmpty ? preview : displayImage,
@@ -2926,10 +2930,6 @@ class _LiveScreenState extends State<LiveScreen> {
     final animation = (gift['animation_url'] ?? '').toString().trim();
     final preview = (gift['preview_url'] ?? gift['image_url'] ?? '').toString().trim();
     final media = animation.isNotEmpty ? animation : preview;
-    if (media.isEmpty) {
-      _showMessage('इस Gift का preview media अभी उपलब्ध नहीं है।');
-      return;
-    }
     VideoPlayerController? video;
     AudioPlayer? audio;
     final path = media.toLowerCase().split('?').first;
@@ -2969,12 +2969,23 @@ class _LiveScreenState extends State<LiveScreen> {
                     aspectRatio: video.value.aspectRatio > 0 ? video.value.aspectRatio : 1,
                     child: ClipRRect(borderRadius: BorderRadius.circular(14), child: VideoPlayer(video)),
                   )
-                else
+                else if (media.isNotEmpty)
                   SizedBox(height: 230, child: Image.network(media, fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 72, color: Color(0xFF8B64C7)))),
+                    errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 72, color: Color(0xFF8B64C7))))
+                else
+                  const SizedBox(height: 180, child: Center(child: Icon(Icons.card_giftcard, size: 72, color: Color(0xFF8B64C7)))),
                 const SizedBox(height: 10),
                 Text('${_formatCompactGiftCoins((gift['coin_price'] as num?)?.toInt() ?? 0)} coins',
                   style: const TextStyle(color: Color(0xFF7955A8), fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                Text('Animation: ${((gift['animation_url'] ?? gift['preview_url'] ?? gift['image_url'] ?? '').toString().isNotEmpty) ? 'Available' : 'Missing'}  •  Sound: ${((gift['sound_url'] ?? '').toString().isNotEmpty) ? 'File linked' : ((gift['original_sound_fx'] ?? '').toString().isNotEmpty ? 'FX described, audio file missing' : 'Missing')}  •  3D: ${((gift['animation_3d_url'] ?? '').toString().isNotEmpty) ? 'Model linked' : 'Missing'}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF7955A8), fontSize: 11, fontWeight: FontWeight.w700)),
+                if ((gift['original_sound_fx'] ?? '').toString().trim().isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text('Sound FX: ${gift['original_sound_fx']}', textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFF7955A8), fontSize: 11)),
+                ],
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: () => Navigator.pop(dialogContext),
@@ -3039,8 +3050,8 @@ class _LiveScreenState extends State<LiveScreen> {
       context: context, isScrollControlled: true, backgroundColor: const Color(0xFF0D1426),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
-          final categories = <String>{'ALL', ..._giftCatalog.map((g) => (g['category'] ?? 'General').toString().trim()).where((v) => v.isNotEmpty)};
-          final visible = category == 'ALL' ? _giftCatalog : _giftCatalog.where((g) => (g['category'] ?? 'General').toString() == category).toList();
+          const categories = <String>['ALL', 'GENERAL', '3D PREMIUM', 'CLASSIC 25'];
+          final visible = category == 'ALL' ? _giftCatalog : _giftCatalog.where((g) => (g['catalog_section'] ?? 'GENERAL').toString() == category).toList();
           Future<void> sendSelectedGift() async {
             final gift = selectedGift;
             if (gift == null || sending || _isHost) return;
@@ -3158,13 +3169,15 @@ class _LiveScreenState extends State<LiveScreen> {
                   child: Text('Host view: catalogue preview only. Viewers send gifts to the host.',
                     style: TextStyle(color: Colors.white60, fontSize: 11)),
                 ),
+              Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 5), child: Align(alignment: Alignment.centerLeft,
+                child: Text('$category GIFTS • ${visible.length}', style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 11, fontWeight: FontWeight.w900)))),
               SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: categories.map((c) =>
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(
                   label: Text(c), selected: category == c, onSelected: (_) => setSheetState(() => category = c),
                 ))).toList())),
               if (selectedGift != null)
                 Container(
-                  height: 104,
+                  height: 124,
                   margin: const EdgeInsets.fromLTRB(12, 2, 12, 6),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
@@ -3173,12 +3186,10 @@ class _LiveScreenState extends State<LiveScreen> {
                     border: Border.all(color: const Color(0xFFFFD98A), width: 1.2),
                   ),
                   child: Row(children: [
-                    SizedBox(width: 76, height: 82,
-                      child: ((selectedGift!['preview_url'] ?? selectedGift!['image_url'] ?? '').toString().isEmpty)
+                    SizedBox(width: 76, height: 100,
+                      child: ((selectedGift!['animation_url'] ?? selectedGift!['preview_url'] ?? selectedGift!['image_url'] ?? '').toString().isEmpty)
                         ? const Icon(Icons.card_giftcard, color: Colors.white, size: 44)
-                        : Image.network((selectedGift!['preview_url'] ?? selectedGift!['image_url']).toString(),
-                            fit: BoxFit.contain,
-                            errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Colors.white, size: 42))),
+                        : _LiveGiftMedia(url: (selectedGift!['animation_url'] ?? selectedGift!['preview_url'] ?? selectedGift!['image_url']).toString(), size: 76)),
                     const SizedBox(width: 10),
                     Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3189,6 +3200,13 @@ class _LiveScreenState extends State<LiveScreen> {
                         const SizedBox(height: 4),
                         Text('${_formatCompactGiftCoins((selectedGift!['coin_price'] as num?)?.toInt() ?? 0)} coins',
                           style: const TextStyle(color: Color(0xFFFFE39A), fontWeight: FontWeight.w800, fontSize: 11)),
+                        const SizedBox(height: 3),
+                        Text('Anim ${((selectedGift!['animation_url'] ?? selectedGift!['preview_url'] ?? selectedGift!['image_url'] ?? '').toString().isNotEmpty) ? 'OK' : 'MISSING'} • Sound ${((selectedGift!['sound_url'] ?? '').toString().isNotEmpty) ? 'OK' : 'MISSING'} • 3D ${((selectedGift!['animation_3d_url'] ?? '').toString().isNotEmpty) ? 'OK' : 'MISSING'}',
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w700)),
+                        if ((selectedGift!['original_sound_fx'] ?? '').toString().trim().isNotEmpty)
+                          Text('FX: ${selectedGift!['original_sound_fx']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, fontSize: 8)),
                       ],
                     )),
                     IconButton(
@@ -3207,6 +3225,9 @@ class _LiveScreenState extends State<LiveScreen> {
                   itemBuilder: (context, index) {
                     final gift = visible[index];
                     final imageUrl = (gift['image_url'] ?? gift['preview_url'] ?? '').toString();
+                    final animationReady = (gift['animation_url'] ?? '').toString().isNotEmpty || imageUrl.isNotEmpty;
+                    final soundReady = (gift['sound_url'] ?? '').toString().isNotEmpty;
+                    final fxDefined = (gift['original_sound_fx'] ?? '').toString().trim().isNotEmpty;
                     return InkWell(
                       onTap: sending || _isHost ? null : () => setSheetState(() => selectedGift = gift),
                       child: Container(
@@ -3219,13 +3240,15 @@ class _LiveScreenState extends State<LiveScreen> {
                           border: Border.all(color: selectedGift?['id'] == gift['id']
                               ? const Color(0xFFFFD98A) : const Color(0xFFB9AEFF).withOpacity(.28), width: selectedGift?['id'] == gift['id'] ? 1.5 : .8)),
                         child: Column(children: [
-                          Expanded(child: imageUrl.isEmpty
+                          Expanded(child: imageUrl.isEmpty && (gift['animation_url'] ?? '').toString().isEmpty
                             ? const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF))
-                            : Image.network(imageUrl, fit: BoxFit.contain,
-                                errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF)))),
+                            : _LiveGiftMedia(url: (gift['animation_url'] ?? imageUrl).toString(), size: 62)),
                           Text((gift['gift_name'] ?? 'Gift').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white, fontSize: 11)),
                           const SizedBox(height: 3),
+                          Text(!animationReady ? 'ANIMATION MISSING' : (!soundReady ? (fxDefined ? 'SOUND FILE MISSING' : 'SOUND MISSING') : 'MEDIA READY'),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: !animationReady || !soundReady ? const Color(0xFFFFD98A) : const Color(0xFF8FF0B4), fontSize: 7, fontWeight: FontWeight.w900)),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
