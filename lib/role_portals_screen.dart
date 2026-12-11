@@ -959,6 +959,29 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+
+  Future<void> _showTopupAgentHistory(Map<String,dynamic> agent) async {
+    try {
+      final raw=await Backend.client.rpc('owner_list_topup_agent_transactions',params:{
+        'p_member_id':agent['member_id'],'p_limit':200,
+      });
+      final rows=raw is List?raw.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList():<Map<String,dynamic>>[];
+      if(!mounted)return;
+      await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+        backgroundColor:const Color(0xFFF8F3FC),
+        title:Text('Top-up History • Agent #${agent['official_topup_id']}',style:const TextStyle(color:Color(0xFF5A3B7B),fontWeight:FontWeight.w900)),
+        content:SizedBox(width:520,height:460,child:rows.isEmpty?const Center(child:Text('No top-up transactions recorded yet.')):
+          ListView.separated(itemCount:rows.length,separatorBuilder:(_,__)=>const Divider(height:1),itemBuilder:(_,i){
+            final row=rows[i];final dt=DateTime.tryParse((row['created_at']??'').toString())?.toLocal();
+            return ListTile(leading:const Icon(Icons.receipt_long,color:Color(0xFF8C64B4)),
+              title:Text('${row['coins']??0} coins • ${row['receiver_name']??'User'}'),
+              subtitle:Text('To ZOONL ID ${row['receiver_zoonl_id']??'N/A'} • ${dt??''}'));
+          })),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('CLOSE'))],
+      ));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Top-up history could not load: $e')));}
+  }
+
   Future<void> _loadRecords() async {
     if (selected == 0 || selected == 14 || selected == 15 || selected == 17) {
       setState(() { loading = false; error = null; records = []; });
@@ -1179,8 +1202,14 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       subtitle: Text(rowSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
                       trailing: selected == 18
                           ? PopupMenuButton<String>(
-                              onSelected: (action) { if (action == 'allocate') _allocateTopupStock(row); },
-                              itemBuilder: (_) => const [PopupMenuItem(value: 'allocate', child: Text('Allocate coins'))],
+                              onSelected: (action) {
+                                if (action == 'allocate') _allocateTopupStock(row);
+                                if (action == 'history') _showTopupAgentHistory(row);
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'allocate', child: Text('Allocate coins')),
+                                PopupMenuItem(value: 'history', child: Text('View top-up history')),
+                              ],
                             )
                           : selected == 11
                            ? PopupMenuButton<String>(
