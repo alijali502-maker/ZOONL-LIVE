@@ -1277,13 +1277,13 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
               : detail.contains('unauthorized')
                   ? 'Please sign in again before starting a call.'
                   : 'Call connection failed. Check your network and microphone or camera permission.';
+      if (mounted) setState(() { _connecting = false; _error = message; });
       try {
         await _db.from('private_call_requests').update({
           'call_status': 'unreachable',
           'ended_at': DateTime.now().toUtc().toIso8601String(),
         }).eq('id', widget.callId).eq('call_status', 'accepted');
       } catch (_) {}
-      if (mounted) setState(() { _connecting = false; _error = message; });
     }
   }
 
