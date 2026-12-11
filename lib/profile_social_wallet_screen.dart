@@ -1033,17 +1033,17 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               ),
               if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
-              if (svipMembership.isNotEmpty)
-                Tooltip(message: 'SVIP membership active', child: Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png',
-                  width: 34, height: 34, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Text('SVIP', style: TextStyle(color: Color(0xFFC9A0FF), fontWeight: FontWeight.w900, fontSize: 10)),
-                )),
               if (vvipMembership.isNotEmpty)
                 Tooltip(message: 'VVIP membership active', child: Image.network(
                   'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
-                  width: 38, height: 38, fit: BoxFit.contain,
+                  width: 42, height: 42, fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Text('VVIP', style: TextStyle(color: Color(0xFFFF806F), fontWeight: FontWeight.w900, fontSize: 10)),
+                ))
+              else if (svipMembership.isNotEmpty)
+                Tooltip(message: 'SVIP membership active', child: Image.network(
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png',
+                  width: 40, height: 40, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Text('SVIP', style: TextStyle(color: Color(0xFFC9A0FF), fontWeight: FontWeight.w900, fontSize: 10)),
                 )),
             ],
           ),
@@ -1146,25 +1146,28 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       _section('SVIP / VVIP MEMBERSHIPS'),
       Card(
         color: const Color(0xFF321C46),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF9D5CBF))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE7A9E8), width: 1.6)),
         child: ListTile(
-          leading: SizedBox(
-            width: 66,
-            height: 48,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Positioned(left: 0, child: Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png',
-                  width: 44, height: 44, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFC9A0FF)),
-                )),
-                Positioned(right: 0, child: Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
-                  width: 44, height: 44, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.diamond_rounded, color: Color(0xFFFF8B76)),
-                )),
+          leading: Container(
+            width: 62,
+            height: 54,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFFFE2EF), Color(0xFFE0D1FF), Color(0xFFCFF2FF)],
+              ),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: const Color(0xFFE7A9E8), width: 1.5),
+              boxShadow: const [
+                BoxShadow(color: Color(0x557B55A8), blurRadius: 10, offset: Offset(0, 3)),
               ],
+            ),
+            child: Image.network(
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFF9B5AC5), size: 34),
             ),
           ),
           title: const Text('SVIP & VVIP Store',
