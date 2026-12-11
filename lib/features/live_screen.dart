@@ -3938,6 +3938,37 @@ class _LiveScreenState extends State<LiveScreen> {
     } catch (_) {}
   }
 
+  Widget _audioGiftTicker() {
+    final gift = _giftBanner ?? <String, dynamic>{};
+    final sender = (gift['sender_name'] ?? 'Viewer').toString();
+    final receiver = (gift['receiver_name'] ?? 'Host').toString();
+    final giftName = (gift['gift_name'] ?? 'Gift').toString();
+    return IgnorePointer(child: ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        height: 27,
+        decoration: BoxDecoration(
+          color: const Color(0xCC38264F),
+          border: Border.all(color: const Color(0x77FFE0A0)),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: TweenAnimationBuilder<double>(
+          key: ValueKey('${sender}_${receiver}_${giftName}_${gift['total_coins']}'),
+          tween: Tween(begin: 1.0, end: -1.0),
+          duration: const Duration(seconds: 7),
+          builder: (context, value, child) => FractionalTranslation(
+            translation: Offset(value * .28, 0),
+            child: child,
+          ),
+          child: Center(child: Text('$sender sent $giftName to $receiver',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFFFFE8B5), fontSize: 9,
+              fontWeight: FontWeight.w800))),
+        ),
+      ),
+    ));
+  }
+
   Widget _liveGiftBanner() {
     final gift = _giftBanner ?? <String, dynamic>{};
     final media = (gift['media_url'] ?? gift['image_url'] ?? '').toString().trim();
@@ -4943,7 +4974,8 @@ class _LiveScreenState extends State<LiveScreen> {
         if (_selectedRoomType == 'audio') Positioned(left: 12,right: 12,top: 150,child:_audioSeatStage()),
         if ((_isHost && _guestSeats.any((seat)=>seat['seat_status']=='occupied')) || _isGuest)
           Positioned(right:12,top:165,child:_guestMiniOverlay()),
-        if (_giftBanner != null) Positioned.fill(child:_liveGiftBanner()),
+        if (_giftBanner != null && _selectedRoomType == 'video') Positioned.fill(child:_liveGiftBanner()),
+        if (_giftBanner != null && _selectedRoomType == 'audio') Positioned(left: 12, right: 12, top: 104, child: _audioGiftTicker()),
         if (_chatEnabled) Positioned(left:10,right:10,bottom:8,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: math.min(190, MediaQuery.of(context).size.height * .28)),
@@ -5232,7 +5264,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 onTap: active
                   ? (_isGuest && seat['user_id']?.toString() == _myId
                       ? () => _openSeatEmojiPicker(number) : null)
-                  : (_isHost || locked || !enabled ? null : () => _joinAudioSeat(number, request: false)),
+                  : (_isHost || locked ? null : () => _joinAudioSeat(number, request: !enabled)),
                 child: Stack(alignment: Alignment.center, children: [
                   if (active && avatar.startsWith('http'))
                     Container(width: 45, height: 45, decoration: const BoxDecoration(shape: BoxShape.circle),
