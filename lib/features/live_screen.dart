@@ -369,6 +369,7 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _seatEmojiLoading = false;
   final Map<int, int> _activeSeatEmojiIds = <int, int>{};
   final Map<int, int> _lastSeatEmojiIds = <int, int>{};
+  final Map<int, String> _lastSeatEmojiUpdatedAt = <int, String>{};
   final Map<int, Timer> _seatEmojiTimers = <int, Timer>{};
   bool _callRequestDialogShown = false;
   bool _audioSeatConnecting = false;
@@ -1813,17 +1814,30 @@ class _LiveScreenState extends State<LiveScreen> {
       if (seatNumber == null) continue;
       presentSeats.add(seatNumber);
       final emojiId = int.tryParse(seat['seat_emoji_id']?.toString() ?? '');
+      final updatedAt = seat['seat_emoji_updated_at']?.toString() ?? '';
       if (emojiId == null) {
         _lastSeatEmojiIds.remove(seatNumber);
+        _lastSeatEmojiUpdatedAt.remove(seatNumber);
         _activeSeatEmojiIds.remove(seatNumber);
         _seatEmojiTimers.remove(seatNumber)?.cancel();
-      } else if (_lastSeatEmojiIds[seatNumber] != emojiId) {
-        _startSeatEmojiPlayback(seatNumber, emojiId);
+      } else {
+        final previousUpdatedAt = _lastSeatEmojiUpdatedAt[seatNumber];
+        final sameEmojiRepeated = _lastSeatEmojiIds[seatNumber] == emojiId &&
+            previousUpdatedAt != null &&
+            updatedAt.isNotEmpty &&
+            previousUpdatedAt != updatedAt;
+        if (_lastSeatEmojiIds[seatNumber] != emojiId || sameEmojiRepeated) {
+          _startSeatEmojiPlayback(seatNumber, emojiId);
+        }
+        if (updatedAt.isNotEmpty) {
+          _lastSeatEmojiUpdatedAt[seatNumber] = updatedAt;
+        }
       }
     }
     for (final seatNumber in _lastSeatEmojiIds.keys.toList()) {
       if (!presentSeats.contains(seatNumber)) {
         _lastSeatEmojiIds.remove(seatNumber);
+        _lastSeatEmojiUpdatedAt.remove(seatNumber);
         _activeSeatEmojiIds.remove(seatNumber);
         _seatEmojiTimers.remove(seatNumber)?.cancel();
       }
