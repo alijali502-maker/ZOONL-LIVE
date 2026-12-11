@@ -722,8 +722,9 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 22),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 10),
+                  _logoBanner(),
+                  const SizedBox(height: 12),
                   if (_phoneMode) _phoneForm() else _emailForm(),
                   const SizedBox(height: 14),
                   TextButton(
