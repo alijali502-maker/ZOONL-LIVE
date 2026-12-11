@@ -333,6 +333,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   List<Map<String, dynamic>> _messages = [];
   bool _sending = false;
   bool _online = false;
+  bool _isFriend = false;
   bool _recording = false;
   DateTime? _recordStarted;
   final AudioRecorder _recorder = AudioRecorder();
@@ -346,6 +347,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     super.initState();
     _load();
     _loadPresence();
+    _loadFriendStatus();
     final myId = _db.auth.currentUser?.id;
     _channel = _db.channel('chat-$myId-${widget.peerId}')
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_messages',
@@ -375,6 +377,20 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       final p = await _db.from('user_presence').select('is_online').eq('user_id', widget.peerId).maybeSingle();
       if (mounted) setState(() => _online = p?['is_online'] == true);
     } catch (_) {}
+  }
+
+  Future<void> _loadFriendStatus() async {
+    final myId = _db.auth.currentUser?.id;
+    if (myId == null) return;
+    try {
+      final friendship = await _db.from('friendships')
+          .select('id')
+          .or('and(user_one.eq.$myId,user_two.eq.${widget.peerId}),and(user_one.eq.${widget.peerId},user_two.eq.$myId)')
+          .maybeSingle();
+      if (mounted) setState(() => _isFriend = friendship != null);
+    } catch (_) {
+      if (mounted) setState(() => _isFriend = false);
+    }
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -609,16 +625,18 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Audio call (friends only)',
-            onPressed: () => _startCall('audio'),
-            icon: const Icon(Icons.call),
-          ),
-          IconButton(
-            tooltip: 'Video call (friends only)',
-            onPressed: () => _startCall('video'),
-            icon: const Icon(Icons.videocam),
-          ),
+          if (_isFriend) ...[
+            IconButton(
+              tooltip: 'Audio call',
+              onPressed: () => _startCall('audio'),
+              icon: const Icon(Icons.call),
+            ),
+            IconButton(
+              tooltip: 'Video call',
+              onPressed: () => _startCall('video'),
+              icon: const Icon(Icons.videocam),
+            ),
+          ],
         ],
       ),
       body: Column(
