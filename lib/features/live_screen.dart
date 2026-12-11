@@ -635,7 +635,7 @@ class _LiveScreenState extends State<LiveScreen> {
             .clamp(0.0, 1.0)
             .toDouble();
     final remaining = math.max(0, next - _hostStarDailyCoins);
-    final tierColor = _starColors[star.clamp(0, 4)];
+    final tierColor = _starColors[star.clamp(0, 4).toInt()];
     final patti = _starAssetUrl(_starPattiFile(star == 0 ? 1 : star));
     final hint = star == 5
         ? '2M reached • Genie Entrance unlocked'
@@ -4366,20 +4366,28 @@ class _LiveScreenState extends State<LiveScreen> {
       return VideoTrackRenderer(track);
     }
 
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(Icons.person, size: 110, color: Color(0xFFB9AEFF)),
-          if (!_isHost)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text(
-                'Host का video आ रहा है...',
-                style: TextStyle(color: Colors.white70),
-              ),
-            ),
-        ],
+    final poster = (_roomPosterUrl ?? '').trim();
+    if (poster.startsWith('http')) {
+      return Image.network(
+        poster,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => _livePosterFallback(),
+      );
+    }
+    return _livePosterFallback();
+  }
+
+  Widget _livePosterFallback() {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFBDA5E2), Color(0xFF8BC9D8), Color(0xFFE8B7D4)],
+        ),
+      ),
+      child: const Center(
+        child: Icon(Icons.videocam_rounded, size: 88, color: Color(0xFF5D477C)),
       ),
     );
   }
