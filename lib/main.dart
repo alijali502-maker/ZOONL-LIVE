@@ -2228,11 +2228,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                       width: 34,
                       height: 34,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.monetization_on_rounded,
-                        color: Color(0xFF8A570B),
-                        size: 27,
-                      ),
+                      errorBuilder: (_, __, ___) => const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 30),
                     ),
                     const SizedBox(width: 9),
                     Text('$coins',
