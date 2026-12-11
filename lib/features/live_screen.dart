@@ -2978,14 +2978,6 @@ class _LiveScreenState extends State<LiveScreen> {
                 Text('${_formatCompactGiftCoins((gift['coin_price'] as num?)?.toInt() ?? 0)} coins',
                   style: const TextStyle(color: Color(0xFF7955A8), fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                Text('Animation: ${((gift['animation_url'] ?? gift['preview_url'] ?? gift['image_url'] ?? '').toString().isNotEmpty) ? 'Available' : 'Missing'}  •  Sound: ${((gift['sound_url'] ?? '').toString().isNotEmpty) ? 'File linked' : ((gift['original_sound_fx'] ?? '').toString().isNotEmpty ? 'FX described, audio file missing' : 'Missing')}  •  3D: ${((gift['animation_3d_url'] ?? '').toString().isNotEmpty) ? 'Model linked' : 'Missing'}',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF7955A8), fontSize: 11, fontWeight: FontWeight.w700)),
-                if ((gift['original_sound_fx'] ?? '').toString().trim().isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text('Sound FX: ${gift['original_sound_fx']}', textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xFF7955A8), fontSize: 11)),
-                ],
                 const SizedBox(height: 10),
                 FilledButton(
                   onPressed: () => Navigator.pop(dialogContext),
@@ -3187,9 +3179,11 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                   child: Row(children: [
                     SizedBox(width: 76, height: 100,
-                      child: ((selectedGift!['animation_url'] ?? selectedGift!['preview_url'] ?? selectedGift!['image_url'] ?? '').toString().isEmpty)
-                        ? const Icon(Icons.card_giftcard, color: Colors.white, size: 44)
-                        : _LiveGiftMedia(url: (selectedGift!['animation_url'] ?? selectedGift!['preview_url'] ?? selectedGift!['image_url']).toString(), size: 76)),
+                      child: ((selectedGift!['image_url'] ?? selectedGift!['preview_url'] ?? '').toString().isNotEmpty)
+                        ? _LiveGiftMedia(url: (selectedGift!['image_url'] ?? selectedGift!['preview_url']).toString(), size: 76)
+                        : ((selectedGift!['animation_url'] ?? '').toString().isNotEmpty)
+                            ? _LiveGiftMedia(url: selectedGift!['animation_url'].toString(), size: 76)
+                            : const Icon(Icons.card_giftcard, color: Colors.white, size: 44)),
                     const SizedBox(width: 10),
                     Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -3201,19 +3195,9 @@ class _LiveScreenState extends State<LiveScreen> {
                         Text('${_formatCompactGiftCoins((selectedGift!['coin_price'] as num?)?.toInt() ?? 0)} coins',
                           style: const TextStyle(color: Color(0xFFFFE39A), fontWeight: FontWeight.w800, fontSize: 11)),
                         const SizedBox(height: 3),
-                        Text('Anim ${((selectedGift!['animation_url'] ?? selectedGift!['preview_url'] ?? selectedGift!['image_url'] ?? '').toString().isNotEmpty) ? 'OK' : 'MISSING'} • Sound ${((selectedGift!['sound_url'] ?? '').toString().isNotEmpty) ? 'OK' : 'MISSING'} • 3D ${((selectedGift!['animation_3d_url'] ?? '').toString().isNotEmpty) ? 'OK' : 'MISSING'}',
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w700)),
-                        if ((selectedGift!['original_sound_fx'] ?? '').toString().trim().isNotEmpty)
-                          Text('FX: ${selectedGift!['original_sound_fx']}', maxLines: 1, overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70, fontSize: 8)),
                       ],
                     )),
-                    IconButton(
-                      tooltip: 'Play gift preview',
-                      onPressed: () => _previewGift(selectedGift!),
-                      icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFFFE39A), size: 34),
-                    ),
+
                   ]),
                 ),
               Expanded(child: visible.isEmpty
@@ -3232,7 +3216,10 @@ class _LiveScreenState extends State<LiveScreen> {
                         animationUrl.toLowerCase().split('?').first.endsWith('.mov') ||
                         animationUrl.toLowerCase().split('?').first.endsWith('.m4v');
                     return InkWell(
-                      onTap: sending || _isHost ? null : () => setSheetState(() => selectedGift = gift),
+                      onTap: sending ? null : () {
+                        setSheetState(() => selectedGift = gift);
+                        unawaited(_previewGift(gift));
+                      },
                       child: Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
@@ -3247,8 +3234,9 @@ class _LiveScreenState extends State<LiveScreen> {
                             alignment: Alignment.center,
                             children: [
                               if (imageUrl.isNotEmpty)
-                                Image.network(imageUrl, fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF)))
+                                _LiveGiftMedia(url: imageUrl, size: 94)
+                              else if (animationUrl.isNotEmpty)
+                                _LiveGiftMedia(url: animationUrl, size: 94)
                               else
                                 Container(
                                   width: double.infinity,
@@ -3260,11 +3248,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                       end: Alignment.bottomRight,
                                     ),
                                   ),
-                                  child: Icon(
-                                    animationIsVideo ? Icons.play_circle_fill_rounded : Icons.auto_awesome_rounded,
-                                    size: 42,
-                                    color: const Color(0xFFFFD98A),
-                                  ),
+                                  child: const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFFFD98A)),
                                 ),
                               if (animationUrl.isNotEmpty)
                                 const Positioned(
@@ -3784,6 +3768,44 @@ class _LiveScreenState extends State<LiveScreen> {
         behavior: SnackBarBehavior.floating,
         duration: const Duration(seconds: 4),
       ));
+  }
+
+  Widget _imageControl({
+    required String label,
+    required String assetPath,
+    required VoidCallback onTap,
+  }) {
+    final url = _supabase.storage.from('zoonl-live-cosmetics').getPublicUrl(assetPath);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            width: 58,
+            height: 58,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFFFE5F2), Color(0xFFD9E8FF), Color(0xFFEAD9FF)],
+              ),
+              borderRadius: BorderRadius.circular(19),
+              border: Border.all(color: const Color(0xFFFFD98A), width: 1.4),
+              boxShadow: const [
+                BoxShadow(color: Color(0x557C5BA8), blurRadius: 12, offset: Offset(0, 4)),
+              ],
+            ),
+            child: Image.network(url, fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Color(0xFF7D5CA8), size: 30)),
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(label, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+      ],
+    );
   }
 
   Widget _control({
@@ -4467,7 +4489,11 @@ class _LiveScreenState extends State<LiveScreen> {
         _control(icon: Icons.wallpaper, label: 'Theme', onTap: _openAudioThemePicker),
       if (_selectedRoomType == 'video')
         _control(icon: Icons.auto_awesome, label: 'Filter', onTap: _openLiveFilterSettings),
-      _control(icon: Icons.card_giftcard, label: 'Gifts', onTap: _openGiftPanel),
+      _imageControl(
+          label: 'Gifts',
+          assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
+          onTap: _openGiftPanel,
+        ),
       _control(
         icon: Icons.stars,
         label: 'Stars & History',
@@ -4514,7 +4540,11 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Widget> _viewerControls() {
     if (_isGuest) {
       return [
-        _control(icon: Icons.card_giftcard, label: 'Gifts', onTap: _openGiftPanel),
+        _imageControl(
+          label: 'Gifts',
+          assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
+          onTap: _openGiftPanel,
+        ),
         _control(
           icon: Icons.chat,
           label: 'Chat',
@@ -4543,7 +4573,11 @@ class _LiveScreenState extends State<LiveScreen> {
       ];
     }
     return [
-      _control(icon: Icons.card_giftcard, label: 'Gifts', onTap: _openGiftPanel),
+      _imageControl(
+          label: 'Gifts',
+          assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
+          onTap: _openGiftPanel,
+        ),
       _control(
         icon: Icons.chat,
         label: 'Chat',
