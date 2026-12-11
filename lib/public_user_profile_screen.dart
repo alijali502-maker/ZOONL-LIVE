@@ -240,6 +240,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         Card(color: Colors.white, child: Padding(padding: const EdgeInsets.symmetric(vertical: 15), child: Row(children: [
           _stat('Bags', p['bag_count']), _stat('Badges', p['badge_count'])]))),
       ]),
+      ),
     );
   }
 
