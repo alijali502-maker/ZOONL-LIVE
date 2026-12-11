@@ -131,7 +131,15 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF6F2FA),
       appBar: AppBar(title: const Text('User Profile'), backgroundColor: const Color(0xFFF0EAF8), foregroundColor: const Color(0xFF30264A), elevation: 0),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF7F0FF), Color(0xFFE8F8FF), Color(0xFFFFF0F5)],
+          ),
+        ),
+        child: ListView(padding: const EdgeInsets.all(16), children: [
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
