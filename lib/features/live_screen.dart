@@ -2815,6 +2815,7 @@ class _LiveScreenState extends State<LiveScreen> {
         builder: (_) => PkBattleScreen(
           currentUserName: widget.userName,
           currentUserId: widget.userId,
+          roomId: _roomId!,
         ),
       ),
     );
