@@ -67,9 +67,15 @@ class _OfficialAgencyPortalScreenState
       final reports = <String, Map<String, dynamic>>{};
       final monthStart = DateTime(DateTime.now().year, DateTime.now().month)
           .toIso8601String().split('T').first;
+      final ownPublic = await Backend.client.from('user_public_profiles')
+          .select('zoonl_id')
+          .eq('user_id', uid)
+          .maybeSingle();
+      final ownZoonlId = (ownPublic?['zoonl_id'] ?? '').toString();
       for (final agency in (dashboard['agencies'] as List<Map<String, dynamic>>)) {
         final agencyId = agency['id']?.toString();
         if (agencyId == null || agencyId.isEmpty) continue;
+        if ((agency['agency_zoonl_id'] ?? '').toString() != ownZoonlId) continue;
         final reportRaw = await Backend.client.rpc('get_my_agency_earning_report', params: {
           'p_agency_id': agencyId,
           'p_month_start': monthStart,
@@ -106,6 +112,68 @@ class _OfficialAgencyPortalScreenState
         _error = 'Agency portal could not load. $e';
         _loading = false;
       });
+    }
+  }
+
+  Future<void> _sellTopupCoins(Map<String, dynamic> agency) async {
+    if (agency['is_topup_agent'] != true) {
+      _message('This account is not assigned as an Official Top-up Agent for this agency.');
+      return;
+    }
+    final receiverId = TextEditingController();
+    final amount = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFFF8F2FF),
+        title: const Text('Send Top-up Coins', style: TextStyle(color: Color(0xFF50366F), fontWeight: FontWeight.w900)),
+        content: SizedBox(
+          width: 420,
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Official Top-up ID: ${agency['official_topup_id']} • Available stock: ${agency['topup_balance_coins']} coins',
+              style: const TextStyle(color: Color(0xFF72558D), fontWeight: FontWeight.w800, fontSize: 12)),
+            TextField(controller: receiverId, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Recipient ZOONL ID')),
+            TextField(controller: amount, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Coins to send')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(onPressed: () {
+            final coins = int.tryParse(amount.text.trim());
+            if (receiverId.text.trim().isEmpty || coins == null || coins <= 0) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Enter a recipient ZOONL ID and a valid coin amount.')),
+              );
+              return;
+            }
+            if (coins > ((agency['topup_balance_coins'] as num?)?.toInt() ?? 0)) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('The requested amount exceeds the available Top-up stock.')),
+              );
+              return;
+            }
+            Navigator.pop(dialogContext, true);
+          }, child: const Text('SEND COINS')),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      final result = await Backend.client.rpc('agency_sell_topup_coins', params: {
+        'p_agency_id': agency['id'],
+        'p_receiver_zoonl_id': receiverId.text.trim(),
+        'p_coins': int.parse(amount.text.trim()),
+      });
+      final data = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+      _message('Top-up sent to ${data['receiver_zoonl_id'] ?? receiverId.text.trim()}. Remaining stock: ${data['topup_balance_coins'] ?? 'updated'}.');
+      await _load();
+    } catch (error) {
+      _message('Top-up sale failed: $error');
+    } finally {
+      receiverId.dispose();
+      amount.dispose();
     }
   }
 
@@ -328,6 +396,12 @@ class _OfficialAgencyPortalScreenState
                   for (final agency in agencies) ...[
                     _OfficialAgencyIdCard(agency: agency),
                     if (['topup', 'both'].contains((agency['agency_type'] ?? '').toString().toLowerCase())) ...[
+                      const SizedBox(height: 10),
+                      _AgencyTopupAgentCard(
+                        officialId: (agency['official_topup_id'] ?? 'Pending').toString(),
+                        balance: (agency['topup_balance_coins'] as num?)?.toInt() ?? 0,
+                        onSell: agency['is_topup_agent'] == true ? () => _sellTopupCoins(agency) : null,
+                      ),
                       const SizedBox(height: 10),
                       _AgencyTopupChannelCard(
                         channels: _agencyTopupChannels
@@ -914,6 +988,59 @@ class _AgencySeal extends StatelessWidget {
       ),
       child: Icon(Icons.verified_user_rounded, color: const Color(0xFFFFE8AE), size: size * .48),
     ),
+  );
+}
+
+class _AgencyTopupAgentCard extends StatelessWidget {
+  final String officialId;
+  final int balance;
+  final VoidCallback? onSell;
+  const _AgencyTopupAgentCard({
+    required this.officialId,
+    required this.balance,
+    required this.onSell,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFE8F2), Color(0xFFE5DCFF), Color(0xFFD8F4FF)],
+      ),
+      borderRadius: BorderRadius.circular(17),
+      border: Border.all(color: const Color(0xFFE2A4E6), width: 1.5),
+      boxShadow: const [BoxShadow(color: Color(0x337D68B0), blurRadius: 12, offset: Offset(0, 4))],
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.verified_rounded, color: Color(0xFF7953A5), size: 24),
+        const SizedBox(width: 7),
+        const Expanded(child: Text('OFFICIAL TOP-UP AGENT',
+          style: TextStyle(color: Color(0xFF51366F), fontWeight: FontWeight.w900, letterSpacing: .6))),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        const Expanded(child: Text('Official Top-up ID', style: TextStyle(color: Color(0xFF78618F), fontSize: 11))),
+        Text(officialId, style: const TextStyle(color: Color(0xFF50366F), fontWeight: FontWeight.w900, fontSize: 16)),
+      ]),
+      const SizedBox(height: 5),
+      Row(children: [
+        const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 29),
+        const SizedBox(width: 7),
+        const Expanded(child: Text('AVAILABLE TOP-UP STOCK', style: TextStyle(color: Color(0xFF78618F), fontSize: 10, fontWeight: FontWeight.w900))),
+        Text(balance.toString(), style: const TextStyle(color: Color(0xFF50366F), fontWeight: FontWeight.w900, fontSize: 18)),
+      ]),
+      const SizedBox(height: 8),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: onSell,
+        icon: const Icon(Icons.send_rounded),
+        label: const Text('SEND COINS TO USER'),
+        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7853A5), foregroundColor: Colors.white),
+      )),
+    ]),
   );
 }
 
