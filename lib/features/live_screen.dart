@@ -3240,9 +3240,10 @@ class _LiveScreenState extends State<LiveScreen> {
                           border: Border.all(color: selectedGift?['id'] == gift['id']
                               ? const Color(0xFFFFD98A) : const Color(0xFFB9AEFF).withOpacity(.28), width: selectedGift?['id'] == gift['id'] ? 1.5 : .8)),
                         child: Column(children: [
-                          Expanded(child: imageUrl.isEmpty && (gift['animation_url'] ?? '').toString().isEmpty
+                          Expanded(child: imageUrl.isEmpty
                             ? const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF))
-                            : _LiveGiftMedia(url: (gift['animation_url'] ?? imageUrl).toString(), size: 62)),
+                            : Image.network(imageUrl, fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFB9AEFF)))),
                           Text((gift['gift_name'] ?? 'Gift').toString(), maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white, fontSize: 11)),
                           const SizedBox(height: 3),
