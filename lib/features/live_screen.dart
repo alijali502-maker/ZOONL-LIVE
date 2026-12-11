@@ -4832,7 +4832,7 @@ class _LiveScreenState extends State<LiveScreen> {
                     : locked ? 'LOCKED' : enabled ? '＋ JOIN' : 'JOIN CALL',
                     style: const TextStyle(color: Color(0xFFFFE0A0),
                         fontSize: 7, fontWeight: FontWeight.w900)),
-                if (active && _isGuest && seat['user_id']?.toString() == _myId)
+                if (active && seat['user_id']?.toString() == _myId)
                   TextButton(
                     onPressed: () => _openSeatEmojiPicker(number),
                     style: TextButton.styleFrom(
