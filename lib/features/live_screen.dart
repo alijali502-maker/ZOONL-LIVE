@@ -278,6 +278,7 @@ class _LiveScreenState extends State<LiveScreen> {
   String _previewFilter = 'Natural';
   bool _filterConfirmed = true;
   bool _showPreliveFilters = false;
+  bool _preliveFilterEnabled = false;
   double _filterStrength = 0.35;
   double _beautySmoothing = 0.55;
   double _beautyWhitening = 0.45;
@@ -333,6 +334,7 @@ class _LiveScreenState extends State<LiveScreen> {
       TextEditingController();
   final TextEditingController _messageController =
       TextEditingController();
+  final FocusNode _liveChatFocus = FocusNode();
 
   final List<Map<String, dynamic>> _messages = [];
   final Set<String> _seenMessageIds = {};
@@ -490,7 +492,7 @@ class _LiveScreenState extends State<LiveScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF080808),
+      backgroundColor: const Color(0xFF79658F),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -633,7 +635,7 @@ class _LiveScreenState extends State<LiveScreen> {
             .clamp(0.0, 1.0)
             .toDouble();
     final remaining = math.max(0, next - _hostStarDailyCoins);
-    final tierColor = star == 0 ? const Color(0xFF242424) : _starColors[star - 1];
+    final tierColor = _starColors[star.clamp(0, 4)];
     final patti = _starAssetUrl(_starPattiFile(star == 0 ? 1 : star));
     final hint = star == 5
         ? '2M reached • Genie Entrance unlocked'
@@ -642,7 +644,7 @@ class _LiveScreenState extends State<LiveScreen> {
       onTap: _showDailyStarHistory,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 190),
+        constraints: const BoxConstraints(maxWidth: 210),
         margin: const EdgeInsets.only(top: 4),
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
         decoration: BoxDecoration(
@@ -657,7 +659,8 @@ class _LiveScreenState extends State<LiveScreen> {
                   ],
           ),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: star == 0 ? const Color(0xFFF5F1FF) : tierColor.withOpacity(.95)),
+          border: Border.all(color: tierColor.withOpacity(.98), width: 1.4),
+          boxShadow: [BoxShadow(color: tierColor.withOpacity(.28), blurRadius: 12, spreadRadius: 1)],
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -678,8 +681,8 @@ class _LiveScreenState extends State<LiveScreen> {
             ),
             const SizedBox(height: 2),
             SizedBox(
-              width: 174,
-              height: 43,
+              width: 192,
+              height: 49,
               child: ColorFiltered(
                 colorFilter: star == 0
                     ? const ColorFilter.matrix(<double>[
@@ -705,8 +708,8 @@ class _LiveScreenState extends State<LiveScreen> {
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
                 value: progress,
-                minHeight: 3,
-                backgroundColor: Colors.white24,
+                minHeight: 4,
+                backgroundColor: tierColor.withOpacity(.20),
                 valueColor: AlwaysStoppedAnimation<Color>(tierColor),
               ),
             ),
@@ -1009,6 +1012,7 @@ class _LiveScreenState extends State<LiveScreen> {
       0, 0, 1, 0, 0,
       0, 0, 0, 1, 0,
     ];
+    if (!_preliveFilterEnabled) return const ColorFilter.matrix(identity);
     final strength = _filterStrength.clamp(0.0, 1.0);
     // Pre-live preview color controls mirror the color settings sent to
     // the native face-aware LiveKit processor. Face smoothing itself is
@@ -1205,8 +1209,8 @@ class _LiveScreenState extends State<LiveScreen> {
             'is_locked': _lockedRoom || _privateRoom,
             'is_live': true,
             'poster_url': _selectedRoomType == 'video' ? posterUrl : null,
-            'video_filter_code': _selectedRoomType == 'video' ? _previewFilter : 'Natural',
-            'video_filter_strength': _selectedRoomType == 'video' ? _filterStrength : 0.35,
+            'video_filter_code': _selectedRoomType == 'video' && _preliveFilterEnabled ? _previewFilter : 'Natural',
+            'video_filter_strength': _selectedRoomType == 'video' && _preliveFilterEnabled ? _filterStrength : 0.0,
             'audio_theme_code': _selectedRoomType == 'audio' ? _audioThemeCode : 'aurora',
           })
           .select('id')
@@ -3440,7 +3444,7 @@ class _LiveScreenState extends State<LiveScreen> {
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
                         decoration: BoxDecoration(
-                          color: const Color(0x99000000),
+                          color: const Color(0xCC614B7D),
                           borderRadius: BorderRadius.circular(30),
                           border: Border.all(color: const Color(0x66FFFFFF)),
                         ),
@@ -3608,7 +3612,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   decoration: BoxDecoration(
                     color: ZoonlTheme.surface,
                     borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: const Color(0x88A45BFF)),
+                    border: Border.all(color: const Color(0x99F0C8FF), width: 1.2),
                   ),
                   child: Stack(fit: StackFit.expand, children: [
                     if (_isLive && _isHost && _activeVideoTrack() != null)
@@ -3812,7 +3816,7 @@ class _LiveScreenState extends State<LiveScreen> {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
-    Color color = const Color(0xFF39234D),
+    Color color = const Color(0xFF8B62B8),
   }) {
     return Column(
       children: [
@@ -3827,7 +3831,7 @@ class _LiveScreenState extends State<LiveScreen> {
         ),        const SizedBox(height: 5),
         Text(
           label,
-          style: const TextStyle(color: Colors.white, fontSize: 11),
+          style: const TextStyle(color: Color(0xFF5A4774), fontSize: 11, fontWeight: FontWeight.w800),
         ),
       ],
     );
@@ -3862,6 +3866,7 @@ class _LiveScreenState extends State<LiveScreen> {
     if (preview != null) unawaited(preview.dispose());
     _titleController.dispose();
     _messageController.dispose();
+    _liveChatFocus.dispose();
     super.dispose();
   }
 
@@ -4066,7 +4071,7 @@ class _LiveScreenState extends State<LiveScreen> {
         const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
           decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0x88000000), Colors.transparent, Color(0xEE000000)],
+            colors: [Color(0x887C5D9D), Colors.transparent, Color(0xEE57416F)],
             stops: [0, .38, 1]))))),
         Positioned(
           top: MediaQuery.of(context).padding.top + 8,
@@ -4082,9 +4087,21 @@ class _LiveScreenState extends State<LiveScreen> {
               ]),
             ])),
             const Spacer(),
+            if (_selectedRoomType == 'video')
+              IconButton.filled(
+                tooltip: _showPreliveFilters ? 'Hide filters' : 'Open filters',
+                onPressed: _busy ? null : () => setState(() => _showPreliveFilters = !_showPreliveFilters),
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xDD8A67B8),
+                  foregroundColor: Colors.white,
+                  fixedSize: const Size(42, 42),
+                  side: const BorderSide(color: Color(0xFFFFD98A), width: 1.2),
+                ),
+                icon: const Icon(Icons.face_retouching_natural, size: 21),
+              ),
             IconButton.filled(
               onPressed: _previewLoading ? null : _flipPreviewCamera,
-              style: IconButton.styleFrom(backgroundColor: const Color(0xAA000000), foregroundColor: Colors.white),
+              style: IconButton.styleFrom(backgroundColor: const Color(0xDD8A67B8), foregroundColor: Colors.white),
               icon: const Icon(Icons.flip_camera_android),
             ),
           ]),
@@ -4100,7 +4117,7 @@ class _LiveScreenState extends State<LiveScreen> {
         Positioned(
           left: 10, right: 10, bottom: 10,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: constraints.maxHeight * (_showPreliveFilters ? .78 : .58)),
+            constraints: BoxConstraints(maxHeight: constraints.maxHeight * (_showPreliveFilters ? .64 : .46)),
             child: _startGlass(
               padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
               child: SingleChildScrollView(child: Column(
@@ -4126,20 +4143,21 @@ class _LiveScreenState extends State<LiveScreen> {
                   ]),
                   if (_selectedRoomType == 'video') ...[
                     const SizedBox(height: 10),
-                    SizedBox(
-                      width: double.infinity,
-                      child: OutlinedButton.icon(
-                        onPressed: _busy ? null : () => setState(() => _showPreliveFilters = !_showPreliveFilters),
-                        icon: Icon(_showPreliveFilters ? Icons.expand_less : Icons.auto_awesome),
-                        label: Text(_showPreliveFilters ? 'HIDE FILTERS' : 'SHOW FILTERS & BEAUTY'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFE6C47A),
-                          side: const BorderSide(color: Color(0xFFE6C47A)),
+                    if (_showPreliveFilters) ...[
+                    Row(children: [
+                      const Expanded(child: Text('FILTER LOOK', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+                      IconButton.filledTonal(
+                        tooltip: _preliveFilterEnabled ? 'Turn filter off' : 'Turn filter on',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: _busy ? null : () => setState(() => _preliveFilterEnabled = !_preliveFilterEnabled),
+                        icon: Icon(_preliveFilterEnabled ? Icons.visibility : Icons.visibility_off, size: 17),
+                        style: IconButton.styleFrom(
+                          backgroundColor: const Color(0xFFE7D5FF),
+                          foregroundColor: const Color(0xFF5C3B85),
+                          fixedSize: const Size(36, 36),
                         ),
                       ),
-                    ),
-                    if (_showPreliveFilters) ...[
-                    const Text('FILTER LOOK', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                    ]),
                     const SizedBox(height: 6),
                     SizedBox(
                       height: 82,
@@ -4159,7 +4177,7 @@ class _LiveScreenState extends State<LiveScreen> {
                             'Mono' => const Color(0xFFB8BEC8), _ => const Color(0xFFE6C47A),
                           };
                           return InkWell(
-                            onTap: _busy ? null : () => setState(() { _previewFilter = filter; _filterConfirmed = true; }),
+                            onTap: _busy ? null : () => setState(() { _previewFilter = filter; _preliveFilterEnabled = filter != 'Natural'; _filterConfirmed = true; }),
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
                               width: 76,
@@ -4368,14 +4386,14 @@ class _LiveScreenState extends State<LiveScreen> {
     final viewers = liveParticipants.length;
     return Column(children: [
       Expanded(child: Stack(fit: StackFit.expand, children: [
-        Positioned.fill(child: ColoredBox(color: const Color(0xFF080A12),
+        Positioned.fill(child: ColoredBox(color: const Color(0xFF5A4779),
           child: _selectedRoomType == 'audio'
             ? _AudioRoomThemeBackdrop(themeCode: _audioThemeCode, child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Icon(Icons.headphones, size: 92, color: Colors.white), SizedBox(height: 10),
                 Text('AUDIO LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20))])))
             : SizedBox.expand(child: _videoLayer()))),
         const Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-          begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[Color(0x99000000),Colors.transparent,Color(0xCC000000)],stops:[0,.48,1]))))),
+          begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[Color(0x887A5A9B),Colors.transparent,Color(0xAA50386E)],stops:[0,.48,1]))))),
         Positioned(top: 12,left: 12,child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[_hostIdentityGlass(),_hostStarStrip()])),
         Positioned(top: 14,right: 12,child:_viewerPreviewStrip(viewers)),
         if (_selectedRoomType == 'audio') Positioned(left: 12,right: 12,top: 150,child:_audioSeatStage()),
@@ -4417,6 +4435,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   Expanded(
                     child: TextField(
                       controller: _messageController,
+                      focusNode: _liveChatFocus,
                       maxLength: 300,
                       style: const TextStyle(color: Colors.white, fontSize: 11),
                       decoration: const InputDecoration(
@@ -4443,7 +4462,7 @@ class _LiveScreenState extends State<LiveScreen> {
           )),
       ])),
       Container(padding:const EdgeInsets.fromLTRB(8,7,8,8),
-        decoration:const BoxDecoration(color:Color(0xFF100C18),border:Border(top:BorderSide(color:Color(0x33FFFFFF)))),
+        decoration:const BoxDecoration(color:Color(0xFFEFE5FA),border:Border(top:BorderSide(color:Color(0x33FFFFFF)))),
         child:SafeArea(top:false,child:SingleChildScrollView(scrollDirection:Axis.horizontal,
           child:Row(children:_isHost?_hostControls():_viewerControls())))),
     ]);
@@ -4521,7 +4540,7 @@ class _LiveScreenState extends State<LiveScreen> {
       _control(
         icon: Icons.chat,
         label: 'Chat',
-        onTap: () => setState(() => _chatEnabled = !_chatEnabled),
+        onTap: () => _liveChatFocus.requestFocus(),
       ),
       _control(
         icon: Icons.person_add_alt_1,
@@ -4548,7 +4567,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _control(
           icon: Icons.chat,
           label: 'Chat',
-          onTap: () => setState(() => _chatEnabled = !_chatEnabled),
+          onTap: () => _liveChatFocus.requestFocus(),
         ),
         if (_guestAudioAllowed)
           _control(
@@ -4581,7 +4600,7 @@ class _LiveScreenState extends State<LiveScreen> {
       _control(
         icon: Icons.chat,
         label: 'Chat',
-        onTap: () => setState(() => _chatEnabled = !_chatEnabled),
+        onTap: () => _liveChatFocus.requestFocus(),
       ),
       _control(
         icon: Icons.exit_to_app,
