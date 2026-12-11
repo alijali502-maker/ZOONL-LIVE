@@ -3279,7 +3279,7 @@ class _LiveScreenState extends State<LiveScreen> {
     if (!mounted) return;
     setState(() => _giftBanner = data);
     final requestedDuration = (data['broadcast_duration_sec'] as num?)?.toInt() ?? 6;
-    final displayDuration = Duration(seconds: requestedDuration.clamp(3, 60));
+    final displayDuration = Duration(seconds: requestedDuration.clamp(3, 60).toInt());
     _giftBannerTimer = Timer(displayDuration, () {
       if (mounted) setState(() => _giftBanner = null);
     });
