@@ -308,6 +308,7 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Map<String, dynamic>> _seatEmojis = <Map<String, dynamic>>[];
   bool _seatEmojiLoading = false;
   bool _callRequestDialogShown = false;
+  bool _audioSeatConnecting = false;
   bool _privateRoom = false;
   bool _lockedRoom = false;
   bool _giftLoading = false;
@@ -1673,13 +1674,22 @@ class _LiveScreenState extends State<LiveScreen> {
           final mySeat = rows.where((seat) =>
               seat['user_id']?.toString() == myId &&
               seat['seat_status'] == 'occupied').toList();
-          if (mySeat.isNotEmpty && mounted) {
+          if (mySeat.isNotEmpty && mounted && !_audioSeatConnecting) {
             final id = mySeat.first['id']?.toString();
             if (!_isGuest || _guestSeatId != id) {
-              setState(() {
-                _isGuest = true;
-                _guestSeatId = id;
-              });
+              _audioSeatConnecting = true;
+              try {
+                await _disconnectLiveKit();
+                await _connectLiveKit(roomId);
+                if (mounted) {
+                  setState(() {
+                    _isGuest = true;
+                    _guestSeatId = id;
+                  });
+                }
+              } finally {
+                _audioSeatConnecting = false;
+              }
             }
           }
         }
@@ -1789,11 +1799,6 @@ class _LiveScreenState extends State<LiveScreen> {
             'p_accept': accepted == true,
           });
       if (accepted == true && seatId != null) {
-        await _supabase.functions.invoke('livekit-kick-guest',
-            body: <String, dynamic>{
-              'room_id': _roomId,
-              'participant_identity': request['requester_id'],
-            });
         await _refreshGuestState();
       }
     } catch (error) {
@@ -1847,8 +1852,9 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<void> _setAudioSeat(int seatNumber, {bool? enabled, bool? locked}) async {
     final roomId = _roomId;
     if (!_isHost || roomId == null || seatNumber == 1) return;
-    final seat = _guestSeats.where((row) =>
-        (row['seat_number'] as num?)?.toInt() == seatNumber).firstOrNull;
+    final matches = _guestSeats.where((row) =>
+        (row['seat_number'] as num?)?.toInt() == seatNumber).toList();
+    final seat = matches.isEmpty ? null : matches.first;
     if (seat == null || seat['seat_status'] == 'occupied') {
       _showMessage('An occupied seat cannot be changed.');
       return;
