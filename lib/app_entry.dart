@@ -210,6 +210,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                         'mode': (room['room_type'] ?? 'VIDEO').toString().toUpperCase(),
                         'isLive': room['is_live'] == true,
                         'viewerCount': room['viewer_count'] ?? 0,
+                        'posterUrl': room['poster_url'],
                         'receivedCoins': 0,
                         'giftersHistory': <dynamic>[],
                         'videoCallOpen': false,
@@ -261,7 +262,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
     try {
       final result = await Backend.client
           .from('live_rooms')
-          .select('id, owner_id, room_name, room_type, is_live, is_private, is_locked, viewer_count')
+          .select('id, owner_id, room_name, room_type, is_live, is_private, is_locked, viewer_count, poster_url')
           .eq('is_live', true)
           .eq('is_private', false)
           .eq('is_locked', false)
