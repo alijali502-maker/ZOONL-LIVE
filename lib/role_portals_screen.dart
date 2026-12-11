@@ -960,6 +960,48 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   }
 
 
+
+  Future<void> _setTopupAgencyWhatsapp(Map<String,dynamic> agent) async {
+    final controller = TextEditingController();
+    try {
+      final row = await Backend.client.from('agencies')
+          .select('official_whatsapp_number')
+          .eq('id', agent['agency_id'])
+          .maybeSingle();
+      controller.text = (row?['official_whatsapp_number'] ?? '').toString();
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFFF8F3FC),
+          title: Text('Official WhatsApp • ' + (agent['agency_name'] ?? 'Agency').toString()),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'WhatsApp number with country code', hintText: '+971...'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('SAVE')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      await Backend.client.rpc('owner_set_agency_official_whatsapp', params: {
+        'p_agency_id': agent['agency_id'],
+        'p_number': controller.text.trim(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Official agency WhatsApp saved.')));
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('WhatsApp contact could not be saved: $error')));
+    } finally {
+      controller.dispose();
+    }
+  }
+
   Future<void> _showTopupAgentHistory(Map<String,dynamic> agent) async {
     try {
       final raw=await Backend.client.rpc('owner_list_topup_agent_transactions',params:{
@@ -1205,10 +1247,12 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               onSelected: (action) {
                                 if (action == 'allocate') _allocateTopupStock(row);
                                 if (action == 'history') _showTopupAgentHistory(row);
+                                if (action == 'whatsapp') _setTopupAgencyWhatsapp(row);
                               },
                               itemBuilder: (_) => const [
                                 PopupMenuItem(value: 'allocate', child: Text('Allocate coins')),
                                 PopupMenuItem(value: 'history', child: Text('View top-up history')),
+                                PopupMenuItem(value: 'whatsapp', child: Text('Set official WhatsApp')),
                               ],
                             )
                           : selected == 11
