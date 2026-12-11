@@ -16,6 +16,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool _openingLive = false;
   bool _following = false;
   bool _followBusy = false;
+  Map<String, dynamic>? _topupBadge;
 
   String get _myId => Backend.currentUserId ?? '';
 
@@ -23,6 +24,21 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   void initState() {
     super.initState();
     _loadFollowState();
+    _loadTopupAgentBadge();
+  }
+
+  Future<void> _loadTopupAgentBadge() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty) return;
+    try {
+      final result = await Backend.client.rpc('get_public_topup_agent_badge', params: {
+        'p_user_id': target,
+      });
+      if (!mounted) return;
+      setState(() {
+        _topupBadge = result is Map ? Map<String, dynamic>.from(result) : null;
+      });
+    } catch (_) {}
   }
 
   Future<void> _loadFollowState() async {
@@ -122,19 +138,51 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             gradient: const LinearGradient(colors: [Color(0xFF332348), Color(0xFF62477E), Color(0xFF35264C)]),
             borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFCDB5EA))),
           child: Column(children: [
-            CircleAvatar(radius: 48, backgroundColor: const Color(0xFFEDE5F7),
-              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-              child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 45, color: Color(0xFF8057B8))),
+            Stack(clipBehavior: Clip.none, children: [
+              CircleAvatar(radius: 48, backgroundColor: const Color(0xFFEDE5F7),
+                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 45, color: Color(0xFF8057B8))),
+              if (_topupBadge != null)
+                Positioned(right: -3, bottom: -2, child: Container(
+                  width: 30, height: 30,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFFFE1A8), Color(0xFFB88AE8), Color(0xFF8BD9E8)]),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    boxShadow: const [BoxShadow(color: Color(0x887B55A8), blurRadius: 8)],
+                  ),
+                  child: const Icon(Icons.verified_rounded, color: Color(0xFF50366F), size: 19),
+                )),
+            ]),
             const SizedBox(height: 10),
             Text(name, textAlign: TextAlign.center, style: TextStyle(color: memberColor, fontSize: 21, fontWeight: FontWeight.w900, shadows: [Shadow(color: memberColor.withOpacity(.65), blurRadius: 12), Shadow(color: memberColor.withOpacity(.25), blurRadius: 22)])),
             const SizedBox(height: 4),
             Text('ZOONL ID  ${p['zoonl_id'] ?? 'N/A'}', style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
+            if (_topupBadge != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFFFE3AD), Color(0xFFE6D2FF), Color(0xFFC8F0FF)]),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFFFFF1D4), width: 1.2),
+                  ),
+                  child: Text(
+                    'OFFICIAL TOP-UP AGENT • ID ${_topupBadge!['official_topup_id']}',
+                    style: const TextStyle(color: Color(0xFF51366F), fontSize: 10, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ),
             if (membershipCodes.any((code) => code != 'NONE')) Padding(
               padding: const EdgeInsets.only(top: 9),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (membershipCodes.contains('VVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 48, height: 48, fit: BoxFit.contain),
-                if (membershipCodes.contains('SVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 44, height: 44, fit: BoxFit.contain),
-                if (membershipCodes.contains('VIP')) const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5A83D), size: 38),
+                if (membershipCodes.contains('VVIP'))
+                  Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 50, height: 50, fit: BoxFit.contain)
+                else if (membershipCodes.contains('SVIP'))
+                  Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 48, height: 48, fit: BoxFit.contain)
+                else if (membershipCodes.contains('VIP'))
+                  const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5A83D), size: 38),
                 Text('${membershipCodes.where((code) => code != 'NONE').join(' + ')} MEMBER', style: TextStyle(color: memberColor, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1)),
               ]),
             ),
