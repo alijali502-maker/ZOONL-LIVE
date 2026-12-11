@@ -579,8 +579,8 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
       final d=raw is Map?Map<String,dynamic>.from(raw):<String,dynamic>{};
       final a=d['agents'] is List?(d['agents'] as List).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():<Map<String,dynamic>>[];
       final h=d['history'] is List?(d['history'] as List).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():<Map<String,dynamic>>[];
-      if(!mounted)return;setState(()=>{agents=a,history=h,loading=false,error=null});
-    }catch(e){if(mounted)setState(()=>{loading=false,error=e.toString()});}
+      if(!mounted)return;setState(() { agents = a; history = h; loading = false; error = null; });
+    }catch(e){if(mounted)setState(() { loading = false; error = e.toString(); });}
   }
   Future<void> _contact(Map<String,dynamic>a,{bool copy=false})async{
     final number=(a['official_whatsapp_number']??'').toString().trim();
