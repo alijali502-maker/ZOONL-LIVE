@@ -9,6 +9,7 @@ import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'login_screen.dart';
 import 'registration_completion_screen.dart';
+import 'private_inbox_screen.dart';
 import 'main.dart' as zoonl;
 
 Future<void> main() async {
@@ -216,7 +217,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                         'isLocked': room['is_locked'] == true,
                       }));
 
-                    return const zoonl.ZoonlMainShell();
+                    return const PrivateCallListener(child: zoonl.ZoonlMainShell());
                   },
                 );
 
