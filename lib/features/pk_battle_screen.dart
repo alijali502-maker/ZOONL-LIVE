@@ -407,6 +407,23 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         const Text('GIFT SCORE', style: TextStyle(color: Color(0xFF72548F), fontWeight: FontWeight.w900, letterSpacing: 1)),
         const SizedBox(height: 7),
         for (final participant in _participants) _participantCard(participant),
+        if (status == 'completed')
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFFFFE7B0), Color(0xFFDFF6E9)]),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              (battle['winner_user_id'] == null || (battle['winner_user_id'] ?? '').toString().isEmpty)
+                  ? 'MATCH RESULT: TIE'
+                  : 'WINNER: ' + _displayName(battle['winner_user_id'].toString()),
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF4E4163), fontWeight: FontWeight.w900),
+            ),
+          ),
         if (canInvite) ...[
           const SizedBox(height: 7),
           Row(children: [
