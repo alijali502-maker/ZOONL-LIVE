@@ -148,6 +148,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('SVIP Membership', Icons.diamond_outlined),
     _PortalSection('Host Applications', Icons.how_to_reg_outlined),
     _PortalSection('Earning Rules & Salary', Icons.monetization_on_outlined),
+    _PortalSection('Top-up Agents', Icons.support_agent_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -168,6 +169,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     '',
     '',
     'host_applications',
+    '',
     '',
   ];
 
@@ -843,6 +845,119 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _assignTopupAgent() async {
+    final zoonlId = TextEditingController();
+    List<Map<String, dynamic>> agencies = [];
+    try {
+      final rows = await Backend.client.from('agencies')
+          .select('id,agency_name,agency_code,agency_type')
+          .eq('agency_status', 'approved')
+          .inFilter('agency_type', ['topup', 'both'])
+          .order('agency_name');
+      agencies = List<Map<String, dynamic>>.from(rows);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up agencies could not load: $error')));
+      zoonlId.dispose();
+      return;
+    }
+    if (agencies.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No approved Top-up or Combined agency is available.')));
+      zoonlId.dispose();
+      return;
+    }
+    var agencyId = agencies.first['id'].toString();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Assign Official Top-up Agent'),
+          content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: agencyId, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Approved agency'),
+              items: agencies.map((agency) => DropdownMenuItem(
+                value: agency['id'].toString(),
+                child: Text('${agency['agency_name']} • ${agency['agency_code']}'),
+              )).toList(),
+              onChanged: (value) => setDialogState(() => agencyId = value ?? agencyId),
+            ),
+            TextField(controller: zoonlId, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Agent ZOONL ID')),
+            const SizedBox(height: 6),
+            const Text('A separate numeric Official Top-up ID is generated. The existing ZOONL / streamer ID stays unchanged.',
+              style: TextStyle(color: _muted, fontSize: 11)),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () {
+              if (zoonlId.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter the agent ZOONL ID.')));
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            }, child: const Text('ASSIGN AGENT')),
+          ],
+        ),
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      final result = await Backend.client.rpc('owner_assign_topup_agent', params: {
+        'p_agency_id': agencyId,
+        'p_agent_zoonl_id': zoonlId.text.trim(),
+      });
+      final data = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up agent assigned. Official ID: ${data['official_topup_id'] ?? 'created'}')));
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up agent assignment failed: $error')));
+    } finally {
+      zoonlId.dispose();
+    }
+  }
+
+  Future<void> _allocateTopupStock(Map<String, dynamic> agent) async {
+    final amount = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('Allocate coins • ID ${agent['official_topup_id']}'),
+        content: TextField(controller: amount, keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Coins to add to agent stock')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(onPressed: () {
+            final value = int.tryParse(amount.text.trim());
+            if (value == null || value <= 0) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid coin amount.')));
+              return;
+            }
+            Navigator.pop(dialogContext, true);
+          }, child: const Text('ALLOCATE')),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      await Backend.client.rpc('owner_allocate_topup_agent_coins', params: {
+        'p_member_id': agent['member_id'],
+        'p_coins': int.parse(amount.text.trim()),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Top-up stock allocated.')));
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up stock allocation failed: $error')));
+    } finally {
+      amount.dispose();
+    }
+  }
+
   Future<void> _loadRecords() async {
     if (selected == 0 || selected == 14 || selected == 15 || selected == 17) {
       setState(() { loading = false; error = null; records = []; });
@@ -850,15 +965,23 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
     setState(() { loading = true; error = null; });
     try {
-      final rows = selected == 16
-          ? (await Backend.client
-              .from('host_applications')
-              .select('id,user_id,application_status,registration_source,agency_id,agency_code,created_at,review_note')
-              .order('created_at', ascending: false)
-              .limit(100))
-              .map((row) => Map<String, dynamic>.from(row))
-              .toList()
-          : await Backend.fetchPortalRows(_table);
+      final List<Map<String, dynamic>> rows;
+      if (selected == 18) {
+        final raw = await Backend.client.rpc('owner_list_topup_agents');
+        rows = raw is List
+            ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+            : <Map<String, dynamic>>[];
+      } else if (selected == 16) {
+        rows = (await Backend.client
+            .from('host_applications')
+            .select('id,user_id,application_status,registration_source,agency_id,agency_code,created_at,review_note')
+            .order('created_at', ascending: false)
+            .limit(100))
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
+      } else {
+        rows = await Backend.fetchPortalRows(_table);
+      }
       if (!mounted) return;
       setState(() { records = rows; loading = false; });
     } catch (e) {
@@ -996,6 +1119,15 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   Widget _records() {
     final filtered = records.where((row) => row.toString().toLowerCase().contains(search.text.toLowerCase())).toList();
     return Column(children: [
+      if (selected == 18)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: FilledButton.icon(
+            onPressed: loading ? null : _assignTopupAgent,
+            icon: const Icon(Icons.person_add_alt_1),
+            label: const Text('ASSIGN OFFICIAL TOP-UP AGENT'),
+          ),
+        ),
       if (selected == 11)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -1032,14 +1164,24 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 itemCount: filtered.length,
                 itemBuilder: (_, i) {
                   final row = filtered[i];
-                  final title = row['display_name'] ?? row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Database record';
+                  final title = selected == 18
+                      ? (row['display_name'] ?? row['zoonl_id'] ?? 'Top-up Agent')
+                      : row['display_name'] ?? row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Database record';
+                  final rowSubtitle = selected == 18
+                      ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • ${row['agency_name']}'
+                      : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
                   return Card(
                     color: _panel,
                     child: ListTile(
                       leading: const Icon(Icons.storage_outlined, color: _gold),
                       title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
-                      subtitle: Text(row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
-                      trailing: selected == 11
+                      subtitle: Text(rowSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
+                      trailing: selected == 18
+                          ? PopupMenuButton<String>(
+                              onSelected: (action) { if (action == 'allocate') _allocateTopupStock(row); },
+                              itemBuilder: (_) => const [PopupMenuItem(value: 'allocate', child: Text('Allocate coins'))],
+                            )
+                          : selected == 11
                            ? PopupMenuButton<String>(
                                onSelected: (action) {
                                  if (action == 'edit') _editTopupChannel(row);
@@ -1097,7 +1239,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   ],
                                 )
                               : const Icon(Icons.chevron_right, color: _gold),
-                      onTap: selected == 6 || selected == 11 || selected == 13 ||
+                      onTap: selected == 18 || selected == 6 || selected == 11 || selected == 13 ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
                               (selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())) ||
                               (selected == 16 && (row['application_status'] ?? '') == 'pending')
