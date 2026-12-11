@@ -506,7 +506,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         }
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : status == 'missed' ? 'No answer.' : 'Call ended.')),
+            SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : status == 'missed' ? 'No answer.' : status == 'unreachable' ? 'Call service or network could not connect.' : 'Call ended.')),
           );
         }
       }
@@ -1035,6 +1035,7 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
   StreamSubscription<AuthState>? _authSubscription;
   String? _activeUid;
   bool _showingCallDialog = false;
+  String? _activeCallId;
 
   @override
   void initState() {
@@ -1099,8 +1100,16 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
     final callId = (call['id'] ?? '').toString();
     final callerId = (call['caller_id'] ?? '').toString();
     if (!mounted || callId.isEmpty || callerId.isEmpty ||
-        call['call_status'] != 'ringing' ||
-        !_handledCallIds.add(callId) || _showingCallDialog) return;
+        call['call_status'] != 'ringing' || !_handledCallIds.add(callId)) return;
+    if (_showingCallDialog || _activeCallId != null) {
+      try {
+        await _db.from('private_call_requests').update({
+          'call_status': 'unreachable',
+          'ended_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', callId).eq('callee_id', uid).eq('call_status', 'ringing');
+      } catch (_) {}
+      return;
+    }
 
     _showingCallDialog = true;
     var callerName = 'ZOONL User';
@@ -1153,6 +1162,7 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
       }).eq('id', callId).eq('callee_id', uid).eq('call_status', 'ringing')
         .select('id').maybeSingle();
       if (answer == true && updated != null && mounted) {
+        _activeCallId = callId;
         await Navigator.of(context).push(MaterialPageRoute<void>(
           builder: (_) => _PrivateCallScreen(
             callId: callId,
@@ -1160,6 +1170,7 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
             callType: video ? 'video' : 'audio',
           ),
         ));
+        _activeCallId = null;
       }
     } catch (_) {
       if (mounted) {
@@ -1234,7 +1245,7 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   }
 
   Future<void> _closeFromRemote() async {
-    if (_ending || !mounted) return;
+    if (_ending || !mounted || _error != null) return;
     _ending = true;
     await _room?.disconnect();
     if (mounted) Navigator.of(context).pop();
