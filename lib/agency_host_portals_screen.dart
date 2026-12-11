@@ -673,6 +673,175 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
 }
 
 
+
+class OfficialHostContactPanel extends StatefulWidget {
+  final String? agencyId;
+  const OfficialHostContactPanel({super.key, this.agencyId});
+  @override
+  State<OfficialHostContactPanel> createState() => _OfficialHostContactPanelState();
+}
+class _OfficialHostContactPanelState extends State<OfficialHostContactPanel> {
+  final TextEditingController _number = TextEditingController();
+  String _agencyNumber = '';
+  bool _loading = true;
+  bool _saving = false;
+  @override
+  void initState() { super.initState(); _load(); }
+  @override
+  void dispose() { _number.dispose(); super.dispose(); }
+  Future<void> _load() async {
+    try {
+      final uid = Backend.currentUserId;
+      if (uid == null) throw StateError('Sign in is required.');
+      final profile = await Backend.client.from('profiles').select('host_whatsapp_number').eq('id', uid).maybeSingle();
+      Map<String,dynamic>? agency;
+      if ((widget.agencyId ?? '').isNotEmpty) {
+        agency = await Backend.client.from('agencies').select('official_whatsapp_number').eq('id', widget.agencyId!).maybeSingle();
+      }
+      if (!mounted) return;
+      setState(() {
+        _number.text = (profile?['host_whatsapp_number'] ?? '').toString();
+        _agencyNumber = (agency?['official_whatsapp_number'] ?? '').toString();
+        _loading = false;
+      });
+    } catch (_) { if (mounted) setState(() => _loading = false); }
+  }
+  void _message(String value) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await Backend.client.rpc('set_my_host_whatsapp_number', params: {'p_number': _number.text.trim()});
+      _message('Official Host WhatsApp contact saved.');
+      await _load();
+    } catch (e) { _message('Could not save WhatsApp number: ' + e.toString()); }
+    finally { if (mounted) setState(() => _saving = false); }
+  }
+  Future<void> _open() async {
+    final number = _agencyNumber.trim().isNotEmpty ? _agencyNumber.trim() : _number.text.trim();
+    final digits = number.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) { _message('Add your WhatsApp number or ask the agency owner to register its official contact.'); return; }
+    final ok = await launchUrl(Uri.parse('https://wa.me/' + digits), mode: LaunchMode.externalApplication);
+    if (!ok) _message('WhatsApp could not be opened.');
+  }
+  @override
+  Widget build(BuildContext context) {
+    final agencyContact = _agencyNumber.trim().isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF6B8FD4), Color(0xFF9B83D1), Color(0xFF62C8C2)]),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFFFE8C5), width: 1.3),
+        boxShadow: const [BoxShadow(color: Color(0x22705CA0), blurRadius: 14, offset: Offset(0, 6))],
+      ),
+      child: _loading ? const Center(child: CircularProgressIndicator()) : Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(children: [
+            Icon(Icons.verified_user_rounded, color: Color(0xFFFFE7AD), size: 28),
+            SizedBox(width: 8),
+            Expanded(child: Text('ZOONL LIVE • OFFICIAL HOST', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7))),
+            Icon(Icons.shield_rounded, color: Color(0xFFFFE7AD)),
+          ]),
+          const SizedBox(height: 8),
+          Text(agencyContact ? 'OFFICIAL AGENCY WHATSAPP' : 'OFFICIAL HOST WHATSAPP',
+            style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
+          Text(agencyContact ? _agencyNumber : (_number.text.isEmpty ? 'Not added yet' : _number.text),
+            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+          OutlinedButton.icon(onPressed: _open, icon: const Icon(Icons.chat_rounded), label: const Text('OPEN WHATSAPP'),
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70))),
+          const Divider(color: Color(0x66FFFFFF)),
+          const Text('YOUR HOST WHATSAPP NUMBER', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+          TextField(controller: _number, keyboardType: TextInputType.phone,
+            style: const TextStyle(color: Color(0xFF3D2D57), fontWeight: FontWeight.w700),
+            decoration: InputDecoration(hintText: '+971 5X XXX XXXX', filled: true, fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: FilledButton(
+            onPressed: _saving ? null : _save,
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFE7AD), foregroundColor: const Color(0xFF4B3768)),
+            child: Text(_saving ? 'SAVING…' : 'SAVE HOST CONTACT'))),
+          const Text('The agency number is shown first when available. Your own contact is optional.',
+            style: TextStyle(color: Colors.white70, fontSize: 10)),
+        ],
+      ),
+    );
+  }
+}
+
+class OfficialHostEarningsPanel extends StatefulWidget {
+  const OfficialHostEarningsPanel({super.key});
+  @override
+  State<OfficialHostEarningsPanel> createState() => _OfficialHostEarningsPanelState();
+}
+class _OfficialHostEarningsPanelState extends State<OfficialHostEarningsPanel> {
+  late Future<dynamic> _future;
+  @override
+  void initState() { super.initState(); _future = Backend.client.rpc('get_my_earning_dashboard'); }
+  String _duration(dynamic value) {
+    final m = (value as num?)?.toInt() ?? 0;
+    return (m ~/ 60).toString() + 'h ' + (m % 60).toString() + 'm';
+  }
+  @override
+  Widget build(BuildContext context) => FutureBuilder<dynamic>(
+    future: _future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
+      }
+      if (snapshot.hasError || snapshot.data is! Map) {
+        return const _AgencyInfoCard(title: 'Host earnings unavailable',
+          detail: 'The earning dashboard could not be loaded. Pull to refresh the portal and try again.',
+          icon: Icons.error_outline_rounded);
+      }
+      final data = Map<String,dynamic>.from(snapshot.data as Map);
+      final earnings = data['earnings'] is List ? (data['earnings'] as List).whereType<Map>().take(10).toList() : <Map>[];
+      final live = data['daily_live'] is List ? (data['daily_live'] as List).whereType<Map>().take(10).toList() : <Map>[];
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('HOST EARNINGS & LIVE HISTORY',
+          style: TextStyle(color: Color(0xFF5E467B), fontWeight: FontWeight.w900, letterSpacing: .7)),
+        const SizedBox(height: 9),
+        Row(children: [
+          Expanded(child: _MetricCard(label: 'DIAMONDS BALANCE', value: (data['diamonds_balance'] ?? 0).toString(),
+            icon: Icons.diamond_outlined, currencyKind: ZoonlCurrencyKind.diamonds)),
+          const SizedBox(width: 8),
+          Expanded(child: _MetricCard(label: 'GIFT EARNINGS', value: (data['gift_earning_diamonds'] ?? 0).toString(),
+            icon: Icons.card_giftcard, currencyKind: ZoonlCurrencyKind.diamonds)),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: _MetricCard(label: 'LIVE TIME', value: _duration(data['live_duration_minutes']), icon: Icons.timer_outlined)),
+          const SizedBox(width: 8),
+          Expanded(child: _MetricCard(label: 'VALID DAYS', value: (data['valid_days'] ?? 0).toString(), icon: Icons.calendar_month_outlined)),
+        ]),
+        const SizedBox(height: 12),
+        const Text('RECENT EARNING RECORDS', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF72548F))),
+        if (earnings.isEmpty) const _AgencyInfoCard(title: 'No earning records yet',
+          detail: 'Gift earnings appear here after the verified earning ledger posts them.', icon: Icons.receipt_long),
+        for (final row in earnings) Card(color: Colors.white, child: ListTile(
+          leading: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.diamonds, size: 27),
+          title: Text((row['event_type'] ?? 'Earning').toString() + ' • ' + (row['streamer_diamonds'] ?? 0).toString() + ' diamonds',
+            style: const TextStyle(color: Color(0xFF49365E), fontWeight: FontWeight.w800)),
+          subtitle: Text((row['created_at'] ?? row['source_date'] ?? '').toString()))),
+        const SizedBox(height: 8),
+        const Text('DAILY LIVE HISTORY', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF72548F))),
+        if (live.isEmpty) const _AgencyInfoCard(title: 'No live sessions recorded yet',
+          detail: 'Completed live sessions and valid days appear here.', icon: Icons.live_tv),
+        for (final row in live) Card(color: Colors.white, child: ListTile(
+          leading: const Icon(Icons.live_tv_rounded, color: Color(0xFF8061A8)),
+          title: Text((row['date'] ?? 'Live day').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text('Total: ' + _duration(row['total_minutes']) + ' • Longest: ' + _duration(row['longest_continuous_minutes'])),
+          trailing: Icon(row['valid_day'] == true ? Icons.verified_rounded : Icons.schedule_rounded,
+            color: row['valid_day'] == true ? Colors.green : const Color(0xFFB18A54)))),
+      ]);
+    },
+  );
+}
+
+
 class OfficialHostPortalScreen extends StatefulWidget {
   const OfficialHostPortalScreen({super.key});
 
@@ -823,6 +992,12 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
               children: [
                 const _HostPortalBanner(),
                 const SizedBox(height: 14),
+                if (appStatus == 'approved') ...[
+                  OfficialHostContactPanel(agencyId: _application?['agency_id']?.toString()),
+                  const SizedBox(height: 14),
+                  const OfficialHostEarningsPanel(),
+                  const SizedBox(height: 14),
+                ],
                 _AgencyInfoCard(
                   title: 'ID Verification',
                   detail: kycApproved
