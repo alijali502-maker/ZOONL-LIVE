@@ -495,6 +495,150 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _editTopupChannel([Map<String, dynamic>? existing]) async {
+    final label = TextEditingController(text: (existing?['label'] ?? '').toString());
+    final country = TextEditingController(text: (existing?['country'] ?? 'United Arab Emirates').toString());
+    final paymentMethod = TextEditingController(text: (existing?['payment_method'] ?? '').toString());
+    final accountName = TextEditingController(text: (existing?['account_name'] ?? '').toString());
+    final accountNumber = TextEditingController(text: (existing?['account_number'] ?? '').toString());
+    final whatsapp = TextEditingController(text: (existing?['whatsapp_number'] ?? '').toString());
+    final instructions = TextEditingController(text: (existing?['instructions'] ?? '').toString());
+    List<Map<String, dynamic>> agencies = [];
+    try {
+      final rows = await Backend.client.from('agencies')
+          .select('id,agency_name,agency_code,agency_type')
+          .eq('agency_status', 'approved')
+          .order('agency_name');
+      agencies = List<Map<String, dynamic>>.from(rows);
+    } catch (_) {}
+    var agencyId = (existing?['agency_id'] ?? '').toString();
+    if (agencyId.isNotEmpty && !agencies.any((a) => a['id'].toString() == agencyId)) {
+      agencyId = '';
+    }
+    var active = existing?['is_active'] != false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _panel,
+          title: Text(existing == null ? 'Add Payment Channel' : 'Edit Payment Channel',
+              style: const TextStyle(color: _portalText, fontWeight: FontWeight.w900)),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(controller: label, decoration: const InputDecoration(labelText: 'Channel label')),
+                TextField(controller: country, decoration: const InputDecoration(labelText: 'Country')),
+                TextField(controller: paymentMethod, decoration: const InputDecoration(labelText: 'Payment method')),
+                TextField(controller: accountName, decoration: const InputDecoration(labelText: 'Account holder name')),
+                TextField(controller: accountNumber, decoration: const InputDecoration(labelText: 'Account number / IBAN')),
+                TextField(controller: whatsapp, keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'WhatsApp number (optional)')),
+                TextField(controller: instructions, minLines: 2, maxLines: 4,
+                    decoration: const InputDecoration(labelText: 'Payment instructions (optional)')),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: agencyId,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Assign to agency (optional)'),
+                  items: [
+                    const DropdownMenuItem(value: '', child: Text('Platform / Owner channel')),
+                    for (final agency in agencies)
+                      DropdownMenuItem(
+                        value: agency['id'].toString(),
+                        child: Text(agency['agency_name'].toString() + ' • ' + agency['agency_code'].toString()),
+                      ),
+                  ],
+                  onChanged: (value) => setDialogState(() => agencyId = value ?? ''),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: active,
+                  onChanged: (value) => setDialogState(() => active = value),
+                  title: const Text('Channel active'),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () {
+              if (label.text.trim().length < 2 || country.text.trim().isEmpty ||
+                  paymentMethod.text.trim().length < 2 || accountName.text.trim().length < 2 ||
+                  accountNumber.text.trim().length < 3) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Complete the channel label, country, payment method and account details.')),
+                );
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            }, child: const Text('SAVE CHANNEL')),
+          ],
+        ),
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      await Backend.client.rpc('owner_upsert_manual_topup_channel', params: {
+        'p_id': existing?['id'],
+        'p_label': label.text.trim(),
+        'p_country': country.text.trim(),
+        'p_payment_method': paymentMethod.text.trim(),
+        'p_account_name': accountName.text.trim(),
+        'p_account_number': accountNumber.text.trim(),
+        'p_whatsapp_number': whatsapp.text.trim().isEmpty ? null : whatsapp.text.trim(),
+        'p_instructions': instructions.text.trim().isEmpty ? null : instructions.text.trim(),
+        'p_agency_id': agencyId.isEmpty ? null : agencyId,
+        'p_is_active': active,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(existing == null ? 'Payment channel added.' : 'Payment channel updated.')),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment channel could not be saved: $error')),
+      );
+    } finally {
+      label.dispose();
+      country.dispose();
+      paymentMethod.dispose();
+      accountName.dispose();
+      accountNumber.dispose();
+      whatsapp.dispose();
+      instructions.dispose();
+    }
+  }
+
+  Future<void> _toggleTopupChannel(Map<String, dynamic> row) async {
+    try {
+      await Backend.client.rpc('owner_upsert_manual_topup_channel', params: {
+        'p_id': row['id'],
+        'p_label': row['label'],
+        'p_country': row['country'],
+        'p_payment_method': row['payment_method'],
+        'p_account_name': row['account_name'],
+        'p_account_number': row['account_number'],
+        'p_whatsapp_number': row['whatsapp_number'],
+        'p_instructions': row['instructions'],
+        'p_agency_id': row['agency_id'],
+        'p_is_active': row['is_active'] != true,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(row['is_active'] == true ? 'Payment channel disabled.' : 'Payment channel enabled.')),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment channel status could not be changed: $error')),
+      );
+    }
+  }
+
   Future<void> _reviewManualTopup(
     Map<String, dynamic> request,
     String decision,
@@ -852,6 +996,15 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   Widget _records() {
     final filtered = records.where((row) => row.toString().toLowerCase().contains(search.text.toLowerCase())).toList();
     return Column(children: [
+      if (selected == 11)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: FilledButton.icon(
+            onPressed: loading ? null : () => _editTopupChannel(),
+            icon: const Icon(Icons.add_card),
+            label: const Text('ADD PAYMENT CHANNEL'),
+          ),
+        ),
       if (selected == 1)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -886,7 +1039,21 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       leading: const Icon(Icons.storage_outlined, color: _gold),
                       title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
                       subtitle: Text(row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
-                      trailing: selected == 6
+                      trailing: selected == 11
+                           ? PopupMenuButton<String>(
+                               onSelected: (action) {
+                                 if (action == 'edit') _editTopupChannel(row);
+                                 if (action == 'toggle') _toggleTopupChannel(row);
+                               },
+                               itemBuilder: (_) => [
+                                 const PopupMenuItem(value: 'edit', child: Text('Edit channel')),
+                                 PopupMenuItem(
+                                   value: 'toggle',
+                                   child: Text(row['is_active'] == true ? 'Disable channel' : 'Enable channel'),
+                                 ),
+                               ],
+                             )
+                           : selected == 6
                           ? IconButton(
                               tooltip: 'Edit gift coin price',
                               icon: const Icon(Icons.edit, color: _gold),
@@ -930,7 +1097,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   ],
                                 )
                               : const Icon(Icons.chevron_right, color: _gold),
-                      onTap: selected == 6 || selected == 13 ||
+                      onTap: selected == 6 || selected == 11 || selected == 13 ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
                               (selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())) ||
                               (selected == 16 && (row['application_status'] ?? '') == 'pending')
