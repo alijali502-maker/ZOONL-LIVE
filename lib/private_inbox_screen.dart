@@ -1202,13 +1202,43 @@ class _PrivateCallScreen extends StatefulWidget {
 class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   final SupabaseClient _db = Supabase.instance.client;
   Room? _room;
+  RealtimeChannel? _callStateChannel;
   bool _connecting = true;
+  bool _ending = false;
   String? _error;
   bool _muted = false;
   bool _cameraOn = true;
 
   @override
-  void initState() { super.initState(); _connect(); }
+  void initState() { super.initState(); _watchCallStatus(); _connect(); }
+
+  void _watchCallStatus() {
+    _callStateChannel = _db.channel('private-call-state-${widget.callId}')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.update,
+        schema: 'public',
+        table: 'private_call_requests',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'id',
+          value: widget.callId,
+        ),
+        callback: (payload) {
+          final status = payload.newRecord['call_status']?.toString() ?? '';
+          if (['ended', 'rejected', 'missed', 'unreachable'].contains(status)) {
+            unawaited(_closeFromRemote());
+          }
+        },
+      )
+      ..subscribe();
+  }
+
+  Future<void> _closeFromRemote() async {
+    if (_ending || !mounted) return;
+    _ending = true;
+    await _room?.disconnect();
+    if (mounted) Navigator.of(context).pop();
+  }
 
   Future<void> _connect() async {
     try {
@@ -1227,8 +1257,22 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
         await room.localParticipant?.setCameraEnabled(true);
       }
       if (mounted) setState(() { _connecting = false; _error = null; });
-    } catch (_) {
-      if (mounted) setState(() { _connecting = false; _error = 'Could not connect to the private call. Check network and call permissions.'; });
+    } catch (error) {
+      final detail = error.toString().toLowerCase();
+      final message = detail.contains('server configuration incomplete')
+          ? 'The private-call service needs its LiveKit configuration checked.'
+          : detail.contains('friends only')
+              ? 'Private calls are available to friends only.'
+              : detail.contains('unauthorized')
+                  ? 'Please sign in again before starting a call.'
+                  : 'Call connection failed. Check your network and microphone or camera permission.';
+      try {
+        await _db.from('private_call_requests').update({
+          'call_status': 'unreachable',
+          'ended_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', widget.callId).eq('call_status', 'accepted');
+      } catch (_) {}
+      if (mounted) setState(() { _connecting = false; _error = message; });
     }
   }
 
@@ -1267,6 +1311,8 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   }
 
   Future<void> _end() async {
+    if (_ending) return;
+    _ending = true;
     try {
       await _db.from('private_call_requests').update({
         'call_status': 'ended',
@@ -1281,6 +1327,8 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   void dispose() {
     _room?.removeListener(_changed);
     _room?.disconnect();
+    final channel = _callStateChannel;
+    if (channel != null) unawaited(_db.removeChannel(channel));
     super.dispose();
   }
 
@@ -1289,18 +1337,18 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
     final remote = _remoteVideo();
     final local = _localVideo();
     return Scaffold(
-      backgroundColor: const Color(0xFF101820),
+      backgroundColor: const Color(0xFFEFE5FA),
       appBar: AppBar(title: Text(widget.callType == 'video' ? 'Video call' : 'Audio call')),
       body: Stack(children: [
         Positioned.fill(child: Container(
-          color: const Color(0xFF182A38),
+          color: const Color(0xFF8B72AA),
           child: widget.callType == 'video' && remote != null
             ? VideoTrackRenderer(remote)
             : Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52)),
                 const SizedBox(height: 12),
-                Text(widget.peerName, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-                Text(_connecting ? 'Connecting…' : _error ?? 'Connected', style: const TextStyle(color: Colors.white70)),
+                Text(widget.peerName, style: const TextStyle(color: Color(0xFF50366F), fontSize: 20, fontWeight: FontWeight.w800)),
+                Text(_connecting ? 'Connecting…' : _error ?? 'Connected', style: const TextStyle(color: Color(0xFF5E4A78))),
               ])),
         )),
         if (widget.callType == 'video' && local != null)
