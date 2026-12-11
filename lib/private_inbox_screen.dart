@@ -77,25 +77,6 @@ class _InboxScreenState extends State<InboxScreen> {
     super.dispose();
   }
 
-  Future<void> _loadPendingIncomingCall() async {
-    final myId = _db.auth.currentUser?.id;
-    if (myId == null || !mounted) return;
-    try {
-      final rows = await _db.from('private_call_requests')
-          .select('id,caller_id,callee_id,call_status,call_type')
-          .eq('callee_id', myId)
-          .eq('caller_id', widget.peerId)
-          .eq('call_status', 'ringing')
-          .order('created_at', ascending: false)
-          .limit(1);
-      if (rows.isNotEmpty && mounted) {
-        await _incomingCall(Map<String, dynamic>.from(rows.first));
-      }
-    } catch (_) {
-      // Realtime remains active if the initial pending-call lookup is unavailable.
-    }
-  }
-
   Future<void> _load({bool silent = false}) async {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) {
@@ -412,6 +393,25 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       if (mounted) setState(() => _isFriend = friendship != null);
     } catch (_) {
       if (mounted) setState(() => _isFriend = false);
+    }
+  }
+
+  Future<void> _loadPendingIncomingCall() async {
+    final myId = _db.auth.currentUser?.id;
+    if (myId == null || !mounted) return;
+    try {
+      final rows = await _db.from('private_call_requests')
+          .select('id,caller_id,callee_id,call_status,call_type')
+          .eq('callee_id', myId)
+          .eq('caller_id', widget.peerId)
+          .eq('call_status', 'ringing')
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (rows.isNotEmpty && mounted) {
+        await _incomingCall(Map<String, dynamic>.from(rows.first));
+      }
+    } catch (_) {
+      // Realtime remains active if the initial pending-call lookup is unavailable.
     }
   }
 
