@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/backend.dart';
@@ -392,6 +394,18 @@ class _OfficialAgencyPortalScreenState
                 padding: const EdgeInsets.all(16),
                 children: [
                   const _AgencyPortalBanner(),
+                  if (agencies.any((agency) => agency['is_topup_agent'] == true))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SizedBox(width: double.infinity, child: FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => const OfficialTopupAgentPortalScreen(),
+                        )),
+                        icon: const Icon(Icons.verified_user_rounded),
+                        label: const Text('OPEN OFFICIAL TOP-UP AGENT PORTAL'),
+                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8058A8), foregroundColor: Colors.white),
+                      )),
+                    ),
                   const SizedBox(height: 14),
                   if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
                   if (agencies.isEmpty && !_applications.any((app) => ['inquiry','upload_requested','documents_submitted','pending'].contains(app['application_status']))) ...[
@@ -545,6 +559,119 @@ class _OfficialAgencyPortalScreenState
     );
   }
 }
+
+
+class OfficialTopupAgentPortalScreen extends StatefulWidget {
+  const OfficialTopupAgentPortalScreen({super.key});
+  @override
+  State<OfficialTopupAgentPortalScreen> createState()=>_OfficialTopupAgentPortalScreenState();
+}
+class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPortalScreen>{
+  bool loading=true; String? error;
+  List<Map<String,dynamic>> agents=[]; List<Map<String,dynamic>> history=[];
+  @override void initState(){super.initState();_load();}
+  int stock(Map<String,dynamic>a)=>(a['topup_balance_coins'] as num?)?.toInt()??0;
+  void msg(String s){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
+  Future<void> _load()async{
+    if(!mounted)return;setState(()=>loading=true);
+    try{
+      final raw=await Backend.client.rpc('get_my_topup_agent_dashboard');
+      final d=raw is Map?Map<String,dynamic>.from(raw):<String,dynamic>{};
+      final a=d['agents'] is List?(d['agents'] as List).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():<Map<String,dynamic>>[];
+      final h=d['history'] is List?(d['history'] as List).whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList():<Map<String,dynamic>>[];
+      if(!mounted)return;setState(()=>{agents=a,history=h,loading=false,error=null});
+    }catch(e){if(mounted)setState(()=>{loading=false,error=e.toString()});}
+  }
+  Future<void> _contact(Map<String,dynamic>a,{bool copy=false})async{
+    final number=(a['official_whatsapp_number']??'').toString().trim();
+    final digits=number.replaceAll(RegExp(r'[^0-9]'),'');
+    if(digits.isEmpty){msg('Official WhatsApp number has not been registered by the agency owner.');return;}
+    if(copy){await Clipboard.setData(ClipboardData(text:number));msg('WhatsApp number copied.');return;}
+    if(!await launchUrl(Uri.parse('https://wa.me/$digits'),mode:LaunchMode.externalApplication))msg('WhatsApp could not be opened.');
+  }
+  Future<void> _send(Map<String,dynamic>a)async{
+    final id=TextEditingController(),amount=TextEditingController();
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      backgroundColor:const Color(0xFFFFFBFF),title:const Text('Official Top-up'),
+      content:Column(mainAxisSize:MainAxisSize.min,children:[
+        Text('Official Agent #${a['official_topup_id']} • Stock: ${stock(a)}'),
+        TextField(controller:id,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Recipient ZOONL ID')),
+        TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'Coins to credit')),
+      ]),
+      actions:[
+        TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('CANCEL')),
+        FilledButton(onPressed:(){
+          final n=int.tryParse(amount.text.trim());
+          if(id.text.trim().isEmpty||n==null||n<=0||n>stock(a)){msg('Check recipient ID, amount and available stock.');return;}
+          Navigator.pop(ctx,true);
+        },child:const Text('CONFIRM TOP-UP')),
+      ],
+    ));
+    try{
+      if(ok!=true)return;
+      final raw=await Backend.client.rpc('agency_sell_topup_coins',params:{
+        'p_agency_id':a['agency_id'],'p_receiver_zoonl_id':id.text.trim(),'p_coins':int.parse(amount.text.trim()),
+      });
+      final d=raw is Map?Map<String,dynamic>.from(raw):<String,dynamic>{};
+      msg('Top-up credited to ZOONL ID ${d['receiver_zoonl_id']??id.text.trim()}.');await _load();
+    }catch(e){msg('Top-up failed: $e');}finally{id.dispose();amount.dispose();}
+  }
+  Widget _agent(Map<String,dynamic>a)=>Container(
+    margin:const EdgeInsets.only(bottom:14),padding:const EdgeInsets.all(17),
+    decoration:BoxDecoration(
+      gradient:const LinearGradient(begin:Alignment.topLeft,end:Alignment.bottomRight,colors:[Color(0xFF6D4BA1),Color(0xFF9B70C8),Color(0xFF54BFC2)]),
+      borderRadius:BorderRadius.circular(23),border:Border.all(color:const Color(0xFFFFE8C5),width:1.5),
+      boxShadow:const [BoxShadow(color:Color(0x33704C9B),blurRadius:17,offset:Offset(0,7))]),
+    child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+      Row(children:[const Icon(Icons.verified_rounded,color:Color(0xFFFFE7A9),size:29),const SizedBox(width:8),
+        const Expanded(child:Text('ZOONL LIVE',style:TextStyle(color:Colors.white,fontWeight:FontWeight.w900,letterSpacing:1.2))),
+        Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:7),decoration:BoxDecoration(gradient:const LinearGradient(colors:[Color(0xFFFFE9B9),Color(0xFFD8F6FF)]),borderRadius:BorderRadius.circular(18)),
+          child:const Text('OFFICIAL TOP-UP AGENT',style:TextStyle(color:Color(0xFF51366F),fontSize:9,fontWeight:FontWeight.w900)))]),
+      const SizedBox(height:14),const Text('OFFICIAL AGENT NUMBER',style:TextStyle(color:Color(0xFFECE0FF),fontSize:10,fontWeight:FontWeight.w800)),
+      Text('#${a['official_topup_id']}',style:const TextStyle(color:Colors.white,fontSize:30,fontWeight:FontWeight.w900,letterSpacing:1.4)),
+      Text((a['agency_name']??'Official Agency').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+      const SizedBox(height:12),
+      Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:const Color(0x33FFFFFF),borderRadius:BorderRadius.circular(14)),
+        child:Row(children:[const Icon(Icons.inventory_2_rounded,color:Color(0xFFFFE8B0),size:26),const SizedBox(width:9),
+          const Expanded(child:Text('AVAILABLE COIN STOCK',style:TextStyle(color:Colors.white70,fontSize:10,fontWeight:FontWeight.w800))),
+          Text(stock(a).toString(),style:const TextStyle(color:Colors.white,fontSize:20,fontWeight:FontWeight.w900)),
+          const ZoonlCurrencyIcon(kind:ZoonlCurrencyKind.coins,size:23)])),
+      Row(children:[
+        Expanded(child:OutlinedButton.icon(onPressed:()=>_contact(a),icon:const Icon(Icons.chat),label:const Text('WHATSAPP'),style:OutlinedButton.styleFrom(foregroundColor:Colors.white,side:const BorderSide(color:Colors.white70)))),
+        IconButton(onPressed:()=>_contact(a,copy:true),icon:const Icon(Icons.copy,color:Colors.white),tooltip:'Copy WhatsApp number')]),
+      if((a['official_whatsapp_number']??'').toString().isEmpty)const Text('Official WhatsApp contact is not set by the agency owner.',style:TextStyle(color:Color(0xFFFFF0D5),fontSize:10)),
+      SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:stock(a)>0?()=>_send(a):null,icon:const Icon(Icons.send),label:const Text('SEND COINS TO USER'),
+        style:FilledButton.styleFrom(backgroundColor:const Color(0xFFFFE5A8),foregroundColor:const Color(0xFF4D356A)))),
+    ]));
+  Widget _receipt(Map<String,dynamic>r){
+    final dt=DateTime.tryParse((r['created_at']??'').toString())?.toLocal();
+    return Container(margin:const EdgeInsets.only(bottom:9),padding:const EdgeInsets.all(13),
+      decoration:BoxDecoration(color:Colors.white,borderRadius:BorderRadius.circular(16),border:Border.all(color:const Color(0xFFE5D7F4))),
+      child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+        Row(children:[const Icon(Icons.receipt_long,color:Color(0xFF8B64B7)),const SizedBox(width:7),
+          const Expanded(child:Text('ZOONL LIVE • OFFICIAL TOP-UP RECEIPT',style:TextStyle(color:Color(0xFF76519B),fontSize:9,fontWeight:FontWeight.w900))),
+          Text('+${r['coins']??0}',style:const TextStyle(color:Color(0xFF278D79),fontWeight:FontWeight.w900)),
+          const ZoonlCurrencyIcon(kind:ZoonlCurrencyKind.coins,size:19)]),
+        const SizedBox(height:6),Text((r['receiver_name']??'ZOONL User').toString(),style:const TextStyle(color:Color(0xFF38264F),fontWeight:FontWeight.w900)),
+        Text('ZOONL ID ${r['receiver_zoonl_id']??'N/A'} • Agent #${r['official_topup_id']??''}',style:const TextStyle(color:Color(0xFF7D7089),fontSize:10)),
+        if(dt!=null)Text(dt.toString().substring(0,16),style:const TextStyle(color:Color(0xFF9B90A5),fontSize:10)),
+      ]));
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    backgroundColor:const Color(0xFFF5F0FA),
+    appBar:AppBar(title:const Text('Official Top-up Agent Portal'),backgroundColor:const Color(0xFFF0E7FA),foregroundColor:const Color(0xFF45315E),
+      actions:[IconButton(onPressed:loading?null:_load,icon:const Icon(Icons.refresh))]),
+    body:loading?const Center(child:CircularProgressIndicator()):RefreshIndicator(onRefresh:_load,child:ListView(padding:const EdgeInsets.all(16),children:[
+      if(error!=null)Text('Portal error: $error',style:const TextStyle(color:Colors.red)),
+      if(agents.isEmpty)const _AgencyInfoCard(title:'No active Top-up Agent assignment',detail:'Your official access appears after the Owner assigns your account.',icon:Icons.support_agent),
+      for(final a in agents)_agent(a),
+      const Text('TOP-UP HISTORY',style:TextStyle(color:Color(0xFF634781),fontWeight:FontWeight.w900,letterSpacing:1)),
+      const SizedBox(height:9),
+      if(history.isEmpty)const _AgencyInfoCard(title:'No top-up transactions yet',detail:'Completed transfers appear here as receipts. The recipient receives an in-app notification.',icon:Icons.receipt_long),
+      for(final r in history)_receipt(r),
+    ])));
+}
+
 
 class OfficialHostPortalScreen extends StatefulWidget {
   const OfficialHostPortalScreen({super.key});
