@@ -883,9 +883,9 @@ class _LiveScreenState extends State<LiveScreen> {
           constraints: const BoxConstraints(maxWidth: 270),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xAA050505),
+            color: const Color(0xCC6B548A),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0x77FFFFFF)),
+            border: Border.all(color: const Color(0xCCF0D5FF), width: 1.2),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Container(
@@ -898,7 +898,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 child: (_hostAvatarUrl ?? '').trim().isNotEmpty
                     ? Image.network(_hostAvatarUrl!, fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const ColoredBox(
-                          color: Color(0xFF242424),
+                          color: Color(0xFFB99AD7),
                           child: Icon(Icons.person, color: Colors.white, size: 27),
                         ))
                     : const ColoredBox(
@@ -1276,7 +1276,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
       final room = await _supabase
           .from('live_rooms')
-          .select('room_name, owner_id, is_live, room_type, is_private, is_locked, video_filter_code, video_filter_strength, audio_theme_code')
+          .select('room_name, owner_id, is_live, room_type, is_private, is_locked, video_filter_code, video_filter_strength, audio_theme_code, poster_url')
           .eq('id', roomId)
           .maybeSingle();
 
@@ -1308,6 +1308,9 @@ class _LiveScreenState extends State<LiveScreen> {
       _previewFilter = _previewFilters.contains(room['video_filter_code']?.toString())
           ? room['video_filter_code'].toString()
           : 'Natural';
+       _preliveFilterEnabled = _previewFilter != 'Natural' &&
+           ((room['video_filter_strength'] as num?)?.toDouble() ?? 0.0) > 0;
+       _roomPosterUrl = room['poster_url']?.toString();
       _filterStrength = ((room['video_filter_strength'] as num?)?.toDouble() ?? 0.35)
           .clamp(0.0, 1.0).toDouble();
       _filterConfirmed = true;
@@ -4306,7 +4309,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         onPressed: _busy || (_selectedRoomType == 'video' && camera?.value.isInitialized != true) ? null : _startLive,
                         icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.wifi_tethering),
                         label: Text(_busy ? 'CONNECTING' : 'GO LIVE'),
-                        style: ElevatedButton.styleFrom(backgroundColor: Colors.white, foregroundColor: Colors.black),
+                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE8D8FF), foregroundColor: const Color(0xFF563D78)),
                       ),
                     ),
                   ]),
@@ -4473,7 +4476,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final shown = seats.take(8).toList();
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(color: const Color(0x99090C18), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x66E6C47A))),
+      decoration: BoxDecoration(color: const Color(0xCC6C568A), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x66E6C47A))),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         const Text('AUDIO BROADCAST • 8 GUEST SEATS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
         const SizedBox(height: 9),
@@ -4488,7 +4491,7 @@ class _LiveScreenState extends State<LiveScreen> {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Container(width: 42, height: 42,
                 decoration: BoxDecoration(shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: active ? const [Color(0xFFFFD77C), Color(0xFF8A5524)] : const [Color(0xFF46516B), Color(0xFF151B2A)]),
+                  gradient: LinearGradient(colors: active ? const [Color(0xFFFFD77C), Color(0xFF8A5524)] : const [Color(0xFFBBA4DC), Color(0xFF7C6BA7)]),
                   border: Border.all(color: active ? const Color(0xFFFFE7AE) : Colors.white30, width: 1.4),
                   boxShadow: active ? const [BoxShadow(color: Color(0x66E6C47A), blurRadius: 10)] : null),
                 child: Icon(active ? Icons.mic : Icons.add, color: Colors.white, size: 20)),
