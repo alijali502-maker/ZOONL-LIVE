@@ -473,8 +473,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           ),
           child: const Row(
             children: [
-              Icon(Icons.monetization_on_rounded,
-                  color: Color(0xFF9A6410), size: 30),
+              ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 34),
               SizedBox(width: 9),
               Expanded(
                 child: Text('ZOONL COINS',
@@ -1559,7 +1558,7 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
             labelText: 'Coin price',
-            prefixIcon: Icon(Icons.monetization_on_rounded),
+            prefixIcon: ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 24),
           ),
         ),
         actions: [
