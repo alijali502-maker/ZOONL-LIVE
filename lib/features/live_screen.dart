@@ -4990,11 +4990,11 @@ class _LiveScreenState extends State<LiveScreen> {
         if (_giftBanner != null && _selectedRoomType == 'audio') Positioned(left: 12, right: 12, top: 104, child: _audioGiftTicker()),
         if (_chatEnabled) Positioned(left:10,right:10,bottom:8,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: math.min(190, MediaQuery.of(context).size.height * .28)),
+            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? math.min(88, MediaQuery.of(context).size.height * .14) : math.min(190, MediaQuery.of(context).size.height * .28)),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (_messages.isNotEmpty)
                 SizedBox(
-                  height: math.min(132, MediaQuery.of(context).size.height * .20),
+                  height: _selectedRoomType == 'audio' ? math.min(48, MediaQuery.of(context).size.height * .08) : math.min(132, MediaQuery.of(context).size.height * .20),
                   child: ListView.builder(
                     reverse: true,
                     itemCount: _messages.length.clamp(0, 5),
