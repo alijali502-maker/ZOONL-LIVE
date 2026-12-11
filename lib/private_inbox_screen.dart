@@ -31,15 +31,11 @@ class _InboxScreenState extends State<InboxScreen> {
   String? _error;
   bool _showNotifications = false;
   RealtimeChannel? _channel;
-  final Set<String> _handledIncomingCallIds = {};
 
   @override
   void initState() {
     super.initState();
     _load();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_loadPendingInboxCalls());
-    });
     final uid = _db.auth.currentUser?.id;
     if (uid != null) {
       _channel = _db.channel('inbox-$uid')
@@ -70,22 +66,6 @@ class _InboxScreenState extends State<InboxScreen> {
           schema: 'public',
           table: 'user_presence',
           callback: (_) => _load(silent: true),
-        )
-        ..onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'private_call_requests',
-          filter: PostgresChangeFilter(
-            type: PostgresChangeFilterType.eq,
-            column: 'callee_id',
-            value: uid,
-          ),
-          callback: (payload) {
-            final row = Map<String, dynamic>.from(payload.newRecord);
-            if (row['call_status'] == 'ringing') {
-              unawaited(_handleInboxIncomingCall(row));
-            }
-          },
         )
         ..subscribe();
     }
@@ -184,96 +164,6 @@ class _InboxScreenState extends State<InboxScreen> {
       }
     } catch (e) {
       if (mounted) setState(() { _loading = false; _error = 'Inbox could not load. Check your connection and refresh.'; });
-    }
-  }
-
-  Future<void> _loadPendingInboxCalls() async {
-    final uid = _db.auth.currentUser?.id;
-    if (uid == null || !mounted) return;
-    try {
-      final rows = await _db.from('private_call_requests')
-          .select('id,caller_id,callee_id,call_status,call_type')
-          .eq('callee_id', uid)
-          .eq('call_status', 'ringing')
-          .order('created_at', ascending: false)
-          .limit(5);
-      for (final raw in rows) {
-        if (!mounted) return;
-        await _handleInboxIncomingCall(Map<String, dynamic>.from(raw));
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _handleInboxIncomingCall(Map<String, dynamic> call) async {
-    final callId = (call['id'] ?? '').toString();
-    final callerId = (call['caller_id'] ?? '').toString();
-    final uid = _db.auth.currentUser?.id;
-    if (!mounted || uid == null || callId.isEmpty || callerId.isEmpty ||
-        call['call_status'] != 'ringing' || !_handledIncomingCallIds.add(callId)) return;
-
-    var callerName = 'ZOONL User';
-    try {
-      final publicProfile = await _db.from('user_public_profiles')
-          .select('display_name,username')
-          .eq('user_id', callerId)
-          .maybeSingle();
-      final profile = await _db.from('profiles')
-          .select('display_name,username')
-          .eq('id', callerId)
-          .maybeSingle();
-      callerName = (publicProfile?['display_name'] ??
-          profile?['display_name'] ??
-          publicProfile?['username'] ??
-          profile?['username'] ??
-          callerName).toString();
-    } catch (_) {}
-
-    if (!mounted) return;
-    final video = call['call_type'] == 'video';
-    final answer = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFFF8F3FF),
-        title: Text(video ? 'Incoming video call' : 'Incoming audio call',
-            style: const TextStyle(color: Color(0xFF49366F), fontWeight: FontWeight.w900)),
-        content: Text('$callerName is calling you.',
-            style: const TextStyle(color: Color(0xFF51476A))),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('DECLINE')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('ANSWER')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    try {
-      final latest = await _db.from('private_call_requests')
-          .select('call_status')
-          .eq('id', callId)
-          .maybeSingle();
-      if (latest?['call_status'] != 'ringing') return;
-      await _db.from('private_call_requests').update({
-        'call_status': answer == true ? 'accepted' : 'rejected',
-        if (answer == true) 'answered_at': DateTime.now().toUtc().toIso8601String(),
-        if (answer != true) 'ended_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', callId).eq('callee_id', uid).eq('call_status', 'ringing');
-      if (answer == true && mounted) {
-        await Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => _PrivateCallScreen(
-            callId: callId,
-            peerName: callerName,
-            callType: video ? 'video' : 'audio',
-          ),
-        ));
-      }
-    } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not answer this call.')),
-        );
-      }
     }
   }
 
@@ -1189,6 +1079,176 @@ class _ChatVideoState extends State<_ChatVideo> {
   }
 }
 
+
+class PrivateCallListener extends StatefulWidget {
+  final Widget child;
+  const PrivateCallListener({super.key, required this.child});
+
+  @override
+  State<PrivateCallListener> createState() => _PrivateCallListenerState();
+}
+
+class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsBindingObserver {
+  final SupabaseClient _db = Supabase.instance.client;
+  final Set<String> _handledCallIds = {};
+  RealtimeChannel? _callChannel;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _activeUid;
+  bool _showingCallDialog = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _attach(_db.auth.currentUser?.id);
+    _authSubscription = _db.auth.onAuthStateChange.listen((state) {
+      unawaited(_attach(state.session?.user.id));
+    });
+  }
+
+  Future<void> _attach(String? uid) async {
+    if (_activeUid == uid) {
+      if (uid != null) unawaited(_loadPendingCalls(uid));
+      return;
+    }
+    _activeUid = uid;
+    final previous = _callChannel;
+    _callChannel = null;
+    if (previous != null) {
+      try { await _db.removeChannel(previous); } catch (_) {}
+    }
+    if (uid == null || !mounted) return;
+
+    _callChannel = _db.channel('global-private-calls-$uid')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'private_call_requests',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'callee_id',
+          value: uid,
+        ),
+        callback: (payload) {
+          final row = Map<String, dynamic>.from(payload.newRecord);
+          if (row['call_status'] == 'ringing') {
+            unawaited(_handleIncomingCall(row, uid));
+          }
+        },
+      )
+      ..subscribe();
+    unawaited(_loadPendingCalls(uid));
+  }
+
+  Future<void> _loadPendingCalls(String uid) async {
+    try {
+      final rows = await _db.from('private_call_requests')
+          .select('id,caller_id,callee_id,call_status,call_type')
+          .eq('callee_id', uid)
+          .eq('call_status', 'ringing')
+          .order('created_at', ascending: false)
+          .limit(5);
+      for (final raw in rows) {
+        if (!mounted) return;
+        await _handleIncomingCall(Map<String, dynamic>.from(raw), uid);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _handleIncomingCall(Map<String, dynamic> call, String uid) async {
+    final callId = (call['id'] ?? '').toString();
+    final callerId = (call['caller_id'] ?? '').toString();
+    if (!mounted || callId.isEmpty || callerId.isEmpty ||
+        call['call_status'] != 'ringing' ||
+        !_handledCallIds.add(callId) || _showingCallDialog) return;
+
+    _showingCallDialog = true;
+    var callerName = 'ZOONL User';
+    try {
+      final publicProfile = await _db.from('user_public_profiles')
+          .select('display_name,username')
+          .eq('user_id', callerId)
+          .maybeSingle();
+      callerName = (publicProfile?['display_name'] ??
+          publicProfile?['username'] ?? callerName).toString();
+    } catch (_) {}
+
+    if (!mounted) {
+      _showingCallDialog = false;
+      return;
+    }
+    final video = call['call_type'] == 'video';
+    final answer = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFFF8F3FF),
+        title: Text(video ? 'Incoming video call' : 'Incoming audio call',
+          style: const TextStyle(color: Color(0xFF49366F), fontWeight: FontWeight.w900)),
+        content: Text('$callerName is calling you.',
+          style: const TextStyle(color: Color(0xFF51476A))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('DECLINE')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('ANSWER')),
+        ],
+      ),
+    );
+    _showingCallDialog = false;
+    if (!mounted) return;
+
+    try {
+      final latest = await _db.from('private_call_requests')
+          .select('call_status')
+          .eq('id', callId)
+          .eq('callee_id', uid)
+          .maybeSingle();
+      if (latest?['call_status'] != 'ringing') return;
+
+      final updated = await _db.from('private_call_requests').update({
+        'call_status': answer == true ? 'accepted' : 'rejected',
+        if (answer == true) 'answered_at': DateTime.now().toUtc().toIso8601String(),
+        if (answer != true) 'ended_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', callId).eq('callee_id', uid).eq('call_status', 'ringing')
+        .select('id').maybeSingle();
+      if (answer == true && updated != null && mounted) {
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => _PrivateCallScreen(
+            callId: callId,
+            peerName: callerName,
+            callType: video ? 'video' : 'audio',
+          ),
+        ));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not answer this call.')),
+        );
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _activeUid != null) {
+      unawaited(_loadPendingCalls(_activeUid!));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _authSubscription?.cancel();
+    final channel = _callChannel;
+    if (channel != null) unawaited(_db.removeChannel(channel));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 class _PrivateCallScreen extends StatefulWidget {
   final String callId;
