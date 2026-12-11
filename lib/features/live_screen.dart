@@ -41,21 +41,21 @@ class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop>
   )..repeat();
 
   static const Map<String, List<Color>> _palettes = {
-    'aurora': [Color(0xFF103C55), Color(0xFF30245C), Color(0xFF071725)],
-    'rose_garden': [Color(0xFF762D58), Color(0xFF341C48), Color(0xFF130F2A)],
-    'moonlight': [Color(0xFF18365E), Color(0xFF17213F), Color(0xFF080F24)],
-    'golden_palace': [Color(0xFF77501E), Color(0xFF3B2549), Color(0xFF160F29)],
-    'waterfall': [Color(0xFF126A78), Color(0xFF174A68), Color(0xFF081C35)],
-    'ocean_dream': [Color(0xFF075B83), Color(0xFF142F69), Color(0xFF07182F)],
-    'sakura': [Color(0xFF8A426D), Color(0xFF57315F), Color(0xFF21162F)],
-    'starfall': [Color(0xFF253A73), Color(0xFF30245D), Color(0xFF090F2C)],
-    'rainy_window': [Color(0xFF31536D), Color(0xFF26334F), Color(0xFF0C1428)],
-    'butterfly': [Color(0xFF315B6D), Color(0xFF62406C), Color(0xFF16182F)],
-    'crystal_cave': [Color(0xFF3D5E8B), Color(0xFF563B7C), Color(0xFF101A38)],
-    'neon_city': [Color(0xFF3C1B68), Color(0xFF142C61), Color(0xFF090E27)],
-    'cloud_dream': [Color(0xFF6582A5), Color(0xFF725A8B), Color(0xFF29234C)],
-    'ember_glow': [Color(0xFF87401F), Color(0xFF4C243E), Color(0xFF170F27)],
-    'love_lights': [Color(0xFF87365F), Color(0xFF49275F), Color(0xFF180F2D)],
+    'aurora': [Color(0xFF8DCFE3), Color(0xFF9E8BD1), Color(0xFF5D83A7)],
+    'rose_garden': [Color(0xFFEA9DC1), Color(0xFFB17BAF), Color(0xFF795B91)],
+    'moonlight': [Color(0xFF8EBDE6), Color(0xFF9F9BDF), Color(0xFF657CA8)],
+    'golden_palace': [Color(0xFFF0C47E), Color(0xFFCE9BB5), Color(0xFF8B6F9C)],
+    'waterfall': [Color(0xFF83D6CC), Color(0xFF79B6D3), Color(0xFF5A8FAF)],
+    'ocean_dream': [Color(0xFF76C7E4), Color(0xFF739ED5), Color(0xFF5A78B2)],
+    'sakura': [Color(0xFFF1A9C8), Color(0xFFCC94CE), Color(0xFF8C75B2)],
+    'starfall': [Color(0xFF8CBCEB), Color(0xFF9A8BD2), Color(0xFF675D9F)],
+    'rainy_window': [Color(0xFFA5CFE3), Color(0xFF91AEDA), Color(0xFF687FAE)],
+    'butterfly': [Color(0xFF8FD8CC), Color(0xFFC39DD8), Color(0xFFE9B5D1)],
+    'crystal_cave': [Color(0xFFABC5EF), Color(0xFFC0A9E6), Color(0xFF83C8D5)],
+    'neon_city': [Color(0xFFD49DE7), Color(0xFF8DB6E7), Color(0xFFE7A7D3)],
+    'cloud_dream': [Color(0xFFC4DDF5), Color(0xFFC8B7E8), Color(0xFFECC5E1)],
+    'ember_glow': [Color(0xFFECA97C), Color(0xFFCC91B1), Color(0xFFA779B4)],
+    'love_lights': [Color(0xFFF0A6C4), Color(0xFFC49ADA), Color(0xFF8EA8E3)],
   };
 
   @override
@@ -3454,7 +3454,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         decoration: BoxDecoration(
                           color: const Color(0xCC614B7D),
                           borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: const Color(0x66FFFFFF)),
+                          border: Border.all(color: const Color(0xFFEAD4FF), width: 1.1),
                         ),
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
                           Text((gift['gift_name'] ?? 'Live Gift').toString(),
@@ -3638,7 +3638,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         child: Center(child: Icon(Icons.face_retouching_natural, color: Color(0xFFE6C47A), size: 48)),
                       ),
                     Positioned(left: 9, bottom: 8, child: DecoratedBox(
-                      decoration: BoxDecoration(color: Colors.black.withOpacity(.65), borderRadius: BorderRadius.circular(8)),
+                      decoration: BoxDecoration(color: const Color(0xCC70558E), borderRadius: BorderRadius.circular(8)),
                       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                         child: Text('PREVIEW • ' + selected.toUpperCase(),
                           style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
@@ -3648,8 +3648,8 @@ class _LiveScreenState extends State<LiveScreen> {
                 const SizedBox(height: 10),
                 Wrap(spacing: 6, children: tabs.map((item) => ChoiceChip(
                   label: Text(item), selected: tab == item, selectedColor: ZoonlTheme.champagne,
-                  backgroundColor: const Color(0xFF21152F),
-                  labelStyle: TextStyle(color: tab == item ? Colors.white : Colors.white70),
+                  backgroundColor: const Color(0xFF9A80BE),
+                  labelStyle: TextStyle(color: tab == item ? Colors.white : const Color(0xFFF5ECFF)),
                   onSelected: saving ? null : (_) => setSheetState(() => tab = item),
                 )).toList()),
                 const SizedBox(height: 10),
@@ -4029,7 +4029,7 @@ class _LiveScreenState extends State<LiveScreen> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: Colors.black54,
+                color: const Color(0xCC70558E),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: const Text('PRE-LIVE PREVIEW',
@@ -4042,7 +4042,7 @@ class _LiveScreenState extends State<LiveScreen> {
             child: IconButton.filled(
               onPressed: _previewLoading ? null : _flipPreviewCamera,
               style: IconButton.styleFrom(
-                  backgroundColor: Colors.black54, foregroundColor: Colors.white),
+                  backgroundColor: const Color(0xCC70558E), foregroundColor: Colors.white),
               icon: const Icon(Icons.flip_camera_android),
               tooltip: 'Switch camera',
             ),
@@ -4335,10 +4335,10 @@ class _LiveScreenState extends State<LiveScreen> {
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: const Color(0x99000000),
+            color: const Color(0xCC70558E),
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: const Color(0x66FFFFFF)),
-            boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 28, offset: Offset(0, 8))],
+            boxShadow: const [BoxShadow(color: Color(0x557B55A8), blurRadius: 24, offset: Offset(0, 8))],
           ),
           child: child,
         ),
@@ -4353,11 +4353,11 @@ class _LiveScreenState extends State<LiveScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : const Color(0x33000000),
+          color: selected ? const Color(0xFFFFE6C4) : const Color(0x55FFFFFF),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0x66FFFFFF)),
         ),
-        child: Center(child: Text(label, style: TextStyle(color: selected ? Colors.black : Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
+        child: Center(child: Text(label, style: TextStyle(color: const Color(0xFF50366F), fontSize: 10, fontWeight: FontWeight.w900))),
       ),
     );
   }
