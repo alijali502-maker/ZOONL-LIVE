@@ -6,6 +6,7 @@ import 'profile_edit_screen.dart';
 import 'svip_store_screen.dart';
 import 'social_screens.dart';
 import 'core/zoonl_theme.dart';
+import 'agency_host_portals_screen.dart';
 import 'earnings_screen.dart';
 import 'receiver_round_level_screen.dart';
 import 'user_level_design_screen.dart';
@@ -26,6 +27,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> profile = {};
   Map<String, dynamic> publicProfile = {};
   Map<String, dynamic> wallet = {};
+  Map<String, dynamic> topupBadge = {};
   Map<String, dynamic> dailyStar = {};
   List<Map<String, dynamic>> dailyStarRecords = <Map<String, dynamic>>[];
   Map<String, dynamic> talentLevelData = {};
@@ -142,6 +144,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               .inFilter('id', activeRoomIds)
               .limit(1)
               .maybeSingle();
+      final badgeRaw = await db.rpc('get_public_topup_agent_badge', params: {'p_user_id': uid});
+      final loadedTopupBadge = badgeRaw is Map ? Map<String, dynamic>.from(badgeRaw) : <String, dynamic>{};
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
       Map<String, dynamic> loadedDailyStar = <String, dynamic>{};
       List<Map<String, dynamic>> loadedDailyStarRecords = <Map<String, dynamic>>[];
@@ -238,6 +242,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       publicProfile['is_live'] = activeLiveRoom != null;
       wallet = Map<String, dynamic>.from(walletRow ?? {});
+       topupBadge = loadedTopupBadge;
       dailyStar = loadedDailyStar;
       dailyStarRecords = loadedDailyStarRecords;
       svipMembership = Map<String, dynamic>.from(svipRow ?? {});
@@ -929,6 +934,17 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                       ),
                     ),
+                  if (topupBadge.isNotEmpty)
+                    Positioned(right: 2, bottom: 4, child: Container(
+                      width: 30, height: 30,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFFFE1A8), Color(0xFFB88AE8), Color(0xFF8BD9E8)]),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                        boxShadow: const [BoxShadow(color: Color(0x887B55A8), blurRadius: 8)],
+                      ),
+                      child: const Icon(Icons.verified_rounded, color: Color(0xFF50366F), size: 19),
+                    )),
                 ],
               ),
             ),
@@ -951,6 +967,18 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 : svipMembership.isNotEmpty
                     ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)] : null)),
           Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
+          if (topupBadge.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFFFFE3AD), Color(0xFFE6D2FF), Color(0xFFC8F0FF)]),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFFFF1D4), width: 1.2),
+              ),
+              child: Text('OFFICIAL TOP-UP AGENT • ID ${topupBadge['official_topup_id']}',
+                style: const TextStyle(color: Color(0xFF51366F), fontSize: 10, fontWeight: FontWeight.w900)),
+            ),
           Builder(builder: (context) {
             final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
             final joined = DateTime.tryParse(profile['created_at']?.toString() ?? '');
@@ -1090,7 +1118,12 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           _profileFolder(Icons.inventory_2_rounded, 'My Bag', const Color(0xFF35AFA8),
             () => _openCosmeticCatalog(bagOnly: true),
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_my_bag.jpeg.png'),
-          _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
+          if (topupBadge.isNotEmpty)
+             _profileFolder(Icons.verified_user_rounded, 'Agency Portal', const Color(0xFFB98BE8),
+               () => Navigator.of(context).push(MaterialPageRoute<void>(
+                 builder: (_) => const OfficialAgencyPortalScreen(),
+               ))),
+           _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
             () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
               builder: (_) => const UserLevelDesignScreen(),
             )),
