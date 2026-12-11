@@ -814,9 +814,9 @@ class _LiveScreenState extends State<LiveScreen> {
       onTap: _showDailyStarHistory,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 198),
+        constraints: const BoxConstraints(maxWidth: 176),
         margin: const EdgeInsets.only(top: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -850,8 +850,8 @@ class _LiveScreenState extends State<LiveScreen> {
             ),
             const SizedBox(height: 2),
             SizedBox(
-              width: 180,
-              height: 46,
+              width: 150,
+              height: 30,
               child: ColorFiltered(
                 colorFilter: star == 0
                     ? const ColorFilter.matrix(<double>[
@@ -876,7 +876,7 @@ class _LiveScreenState extends State<LiveScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(5),
               child: Container(
-                height: 5,
+                height: 4,
                 color: tierColor.withOpacity(.18),
                 alignment: Alignment.centerLeft,
                 child: FractionallySizedBox(
@@ -884,9 +884,9 @@ class _LiveScreenState extends State<LiveScreen> {
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(colors: [
+                        Color.lerp(const Color(0xFF7A4A25), tierColor, .22)!,
+                        Color.lerp(const Color(0xFF7A4A25), tierColor, .62)!,
                         tierColor,
-                        Color.lerp(tierColor, const Color(0xFFFFE39A), .42)!,
-                        Color.lerp(tierColor, const Color(0xFF8BC9D8), .36)!,
                       ]),
                       borderRadius: BorderRadius.circular(5),
                       boxShadow: [BoxShadow(color: tierColor.withOpacity(.48), blurRadius: 5)],
@@ -5200,12 +5200,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final ownSeatNumber = ownSeatMatches.isEmpty ? null
         : (ownSeatMatches.first['seat_number'] as num?)?.toInt();
     final seats = <Map<String, dynamic>>[];
-    for (var n = 1; n <= _audioSeatCapacity; n++) {
-      seats.add(_guestSeats.firstWhere(
-        (row) => (row['seat_number'] as num?)?.toInt() == n,
-        orElse: () => <String, dynamic>{'seat_number': n},
-      ));
-    }
+    // Partner seats are rendered first so they occupy the dedicated top row.
     if (_audioPartnerSeatsEnabled) {
       for (var n = 13; n <= 14; n++) {
         seats.add(_guestSeats.firstWhere(
@@ -5213,6 +5208,12 @@ class _LiveScreenState extends State<LiveScreen> {
           orElse: () => <String, dynamic>{'seat_number': n},
         ));
       }
+    }
+    for (var n = 1; n <= _audioSeatCapacity; n++) {
+      seats.add(_guestSeats.firstWhere(
+        (row) => (row['seat_number'] as num?)?.toInt() == n,
+        orElse: () => <String, dynamic>{'seat_number': n},
+      ));
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
