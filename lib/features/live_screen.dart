@@ -4748,6 +4748,7 @@ class _LiveScreenState extends State<LiveScreen> {
     ]);
   }
 
+  // Audio-room seat UI is backed by the room seat snapshot RPC.
   Widget _audioSeatStage() {
     final seats = List<Map<String, dynamic>>.generate(8, (index) {
       return _guestSeats.firstWhere(
