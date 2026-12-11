@@ -3056,7 +3056,7 @@ class _LiveScreenState extends State<LiveScreen> {
       }
     }
     await showModalBottomSheet<void>(
-      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF0D1426),
+      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF70588F),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
           const categories = <String>['ALL', 'GENERAL', '3D PREMIUM', 'CLASSIC 25'];
@@ -3150,7 +3150,7 @@ class _LiveScreenState extends State<LiveScreen> {
                       margin: const EdgeInsets.only(right: 8, bottom: 7),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Color(0xFF29365E), Color(0xFF17243D)]),
+                        gradient: const LinearGradient(colors: [Color(0xFF8E75B5), Color(0xFF4F8197)]),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(color: const Color(0xFF8F7BFF).withOpacity(.55)),
                       ),
@@ -3227,11 +3227,6 @@ class _LiveScreenState extends State<LiveScreen> {
                     final gift = visible[index];
                     final imageUrl = (gift['image_url'] ?? gift['preview_url'] ?? '').toString().trim();
                     final animationUrl = (gift['animation_url'] ?? '').toString().trim();
-                    final hasVisual = imageUrl.isNotEmpty || animationUrl.isNotEmpty;
-                    final animationIsVideo = animationUrl.toLowerCase().split('?').first.endsWith('.mp4') ||
-                        animationUrl.toLowerCase().split('?').first.endsWith('.webm') ||
-                        animationUrl.toLowerCase().split('?').first.endsWith('.mov') ||
-                        animationUrl.toLowerCase().split('?').first.endsWith('.m4v');
                     return InkWell(
                       onTap: sending ? null : () {
                         setSheetState(() => selectedGift = gift);
@@ -3260,7 +3255,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(9),
                                     gradient: const LinearGradient(
-                                      colors: [Color(0xFF49366F), Color(0xFF243D63)],
+                                      colors: [Color(0xFFB59BD8), Color(0xFF79B4C2)],
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                     ),
