@@ -250,11 +250,11 @@ class _InboxScreenState extends State<InboxScreen> {
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
           children: [
             Row(children: [
-              const Expanded(child: Text('INBOX', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white))),
-              IconButton(onPressed: _load, icon: const Icon(Icons.refresh, color: Colors.white)),
+              const Expanded(child: Text('INBOX', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: const Color(0xFF50366F)))),
+              IconButton(onPressed: _load, icon: const Icon(Icons.refresh, color: Color(0xFF684B91))),
               IconButton(onPressed: () => setState(() => _showNotifications = !_showNotifications),
                 icon: Stack(clipBehavior: Clip.none, children: [
-                  const Icon(Icons.notifications_active_outlined, color: Colors.white),
+                  const Icon(Icons.notifications_active_outlined, color: Color(0xFF684B91)),
                   if (unread > 0) Positioned(right: -7, top: -6, child: Container(
                     padding: const EdgeInsets.all(3),
                     decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
@@ -264,51 +264,51 @@ class _InboxScreenState extends State<InboxScreen> {
             ]),
             TextField(
               controller: _search,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Color(0xFF50366F)),
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _startByZoonlId(),
               decoration: InputDecoration(
                 hintText: 'Start a chat with ZOONL ID',
-                hintStyle: const TextStyle(color: Colors.white54),
-                prefixIcon: const Icon(Icons.search, color: Colors.white70),
-                suffixIcon: IconButton(onPressed: _startByZoonlId, icon: const Icon(Icons.arrow_forward, color: Colors.white)),
-                filled: true, fillColor: const Color(0x553D5364),
+                hintStyle: const TextStyle(color: Color(0xFF9A83B6)),
+                prefixIcon: const Icon(Icons.search, color: Color(0xFF8063A6)),
+                suffixIcon: IconButton(onPressed: _startByZoonlId, icon: const Icon(Icons.arrow_forward, color: Color(0xFF684B91))),
+                filled: true, fillColor: const Color(0xEFFFFFFF),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
               ),
             ),
             const SizedBox(height: 12),
             if (_showNotifications) ...[
-              const Text('NOTIFICATIONS', style: TextStyle(color: Color(0xFFFFD98A), fontWeight: FontWeight.w900)),
+              const Text('NOTIFICATIONS', style: TextStyle(color: Color(0xFF684B91), fontWeight: FontWeight.w900)),
               for (final n in _notifications)
                 Card(
-                  color: const Color(0xFF263746),
+                  color: const Color(0xFFF1E9FC),
                   child: ListTile(
-                    leading: Icon((n['is_read'] == true) ? Icons.notifications_none : Icons.notifications_active, color: const Color(0xFFFFD98A)),
-                    title: Text((n['title'] ?? 'Notification').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                    subtitle: Text((n['body'] ?? '').toString(), style: const TextStyle(color: Colors.white70)),
+                    leading: Icon((n['is_read'] == true) ? Icons.notifications_none : Icons.notifications_active, color: const Color(0xFF8B65B5)),
+                    title: Text((n['title'] ?? 'Notification').toString(), style: const TextStyle(color: Color(0xFF50366F), fontWeight: FontWeight.w800)),
+                    subtitle: Text((n['body'] ?? '').toString(), style: const TextStyle(color: Color(0xFF76618D))),
                     onTap: () => _openNotification(n),
                   ),
                 ),
-              const Divider(color: Colors.white24),
+              const Divider(color: Color(0xFFD9C7ED)),
             ],
-            const Text('CHATS', style: TextStyle(color: Color(0xFFFFD98A), fontWeight: FontWeight.w900)),
+            const Text('CHATS', style: TextStyle(color: Color(0xFF684B91), fontWeight: FontWeight.w900)),
             if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-            if (_error != null) ListTile(title: Text(_error!, style: const TextStyle(color: Colors.white)), trailing: TextButton(onPressed: _load, child: const Text('Retry'))),
+            if (_error != null) ListTile(title: Text(_error!, style: const TextStyle(color: Color(0xFF684B91))), trailing: TextButton(onPressed: _load, child: const Text('Retry'))),
             if (!_loading && _rows.isEmpty && _error == null)
-              const Padding(padding: EdgeInsets.all(30), child: Text('No conversations yet. Search a ZOONL ID above or open a user profile to start a message.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70))),
+              const Padding(padding: EdgeInsets.all(30), child: Text('No conversations yet. Search a ZOONL ID above or open a user profile to start a message.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF76618D)))),
             for (final row in _rows)
               Card(
-                color: const Color(0xCC263746),
+                color: const Color(0xEFFFFFFF),
                 child: ListTile(
                   leading: Stack(children: [
                     CircleAvatar(radius: 25, backgroundImage: (row['avatar_url'] is String && (row['avatar_url'] as String).startsWith('http')) ? NetworkImage(row['avatar_url']) : null,
                       child: row['avatar_url'] == null ? const Icon(Icons.person, color: Colors.white) : null),
                     if (row['is_online'] == true) Positioned(right: 0,bottom: 0,child: Container(width: 12,height: 12,decoration: BoxDecoration(color: Colors.greenAccent,shape: BoxShape.circle,border: Border.all(color: Colors.white,width: 1.5)))),
                   ]),
-                  title: Text((row['display_name'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white,fontWeight: FontWeight.w800)),
-                  subtitle: Text('ID: ${row['zoonl_id']}  •  ${row['is_online'] == true ? 'Online' : 'Offline'}\n${_preview(row)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
+                  title: Text((row['display_name'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Color(0xFF50366F),fontWeight: FontWeight.w800)),
+                  subtitle: Text('ID: ${row['zoonl_id']}  •  ${row['is_online'] == true ? 'Online' : 'Offline'}\n${_preview(row)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF76618D))),
                   isThreeLine: true,
-                  trailing: (row['unread_count'] as int? ?? 0) > 0 ? CircleAvatar(radius: 12,backgroundColor: Colors.red,child: Text('${row['unread_count']}',style: const TextStyle(color: Colors.white,fontSize: 11))) : const Icon(Icons.chevron_right,color: Colors.white70),
+                  trailing: (row['unread_count'] as int? ?? 0) > 0 ? CircleAvatar(radius: 12,backgroundColor: Colors.red,child: Text('${row['unread_count']}',style: const TextStyle(color: Colors.white,fontSize: 11))) : const Icon(Icons.chevron_right,color: Color(0xFF8063A6)),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrivateChatScreen(
                     peerId: row['other_id'].toString(),
                     peerName: row['display_name'].toString(),
@@ -771,7 +771,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                   IconButton(
                     onPressed: _sending ? null : _showAttachmentOptions,
                     tooltip: 'Attach photo or video',
-                    icon: const Icon(Icons.attach_file),
+                    icon: const Icon(Icons.attach_file, color: Color(0xFF684B91)),
                   ),
                   Expanded(
                     child: TextField(
@@ -793,13 +793,13 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                   IconButton(
                     onPressed: _sending ? null : _toggleVoiceNote,
                     tooltip: _recording ? 'Stop and send voice note' : 'Record voice note',
-                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic_none),
+                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic_none, color: _recording ? Colors.red : const Color(0xFF684B91)),
                   ),
                   IconButton(
                     onPressed: _sending ? null : _send,
                     icon: _sending
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.send),
+                        : const Icon(Icons.send, color: Color(0xFF684B91)),
                   ),
                 ],
               ),
