@@ -28,6 +28,7 @@ class _OfficialAgencyPortalScreenState
   Map<String, dynamic> _dashboard = {};
   List<Map<String, dynamic>> _applications = [];
   Map<String, Map<String, dynamic>> _agencyReports = {};
+  List<Map<String, dynamic>> _agencyTopupChannels = [];
 
   @override
   void initState() {
@@ -77,11 +78,26 @@ class _OfficialAgencyPortalScreenState
           reports[agencyId] = Map<String, dynamic>.from(reportRaw);
         }
       }
+      final agencyIds = (dashboard['agencies'] as List<Map<String, dynamic>>)
+          .map((agency) => agency['id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toList();
+      List<Map<String, dynamic>> topupChannels = [];
+      if (agencyIds.isNotEmpty) {
+        final channelRows = await Backend.client
+            .from('manual_topup_payment_channels')
+            .select('id,agency_id,label,country,payment_method,account_name,account_number,whatsapp_number,instructions,is_active')
+            .inFilter('agency_id', agencyIds)
+            .eq('is_active', true)
+            .order('label');
+        topupChannels = List<Map<String, dynamic>>.from(channelRows);
+      }
       if (!mounted) return;
       setState(() {
         _dashboard = dashboard;
         _applications = appsRaw.map((e) => Map<String, dynamic>.from(e)).toList();
         _agencyReports = reports;
+        _agencyTopupChannels = topupChannels;
         _loading = false;
       });
     } catch (e) {
@@ -311,6 +327,14 @@ class _OfficialAgencyPortalScreenState
                   ],
                   for (final agency in agencies) ...[
                     _OfficialAgencyIdCard(agency: agency),
+                    if (['topup', 'both'].contains((agency['agency_type'] ?? '').toString().toLowerCase())) ...[
+                      const SizedBox(height: 10),
+                      _AgencyTopupChannelCard(
+                        channels: _agencyTopupChannels
+                            .where((channel) => channel['agency_id']?.toString() == agency['id']?.toString())
+                            .toList(),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -883,6 +907,53 @@ class _AgencySeal extends StatelessWidget {
       ),
       child: Icon(Icons.verified_user_rounded, color: const Color(0xFFFFE8AE), size: size * .48),
     ),
+  );
+}
+
+class _AgencyTopupChannelCard extends StatelessWidget {
+  final List<Map<String, dynamic>> channels;
+  const _AgencyTopupChannelCard({required this.channels});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF7F0FF),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFBFA8F2)),
+      boxShadow: const [BoxShadow(color: Color(0x227D68B0), blurRadius: 10, offset: Offset(0, 3))],
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 30),
+        const SizedBox(width: 8),
+        const Expanded(child: Text('AGENCY TOP-UP PORTAL',
+          style: TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .6))),
+      ]),
+      const SizedBox(height: 8),
+      if (channels.isEmpty)
+        const Text('No active payment channel is assigned to this agency yet. Contact the Owner to assign one.',
+          style: TextStyle(color: _agencyMuted, fontSize: 12))
+      else
+        for (final channel in channels) ...[
+          const Divider(height: 12),
+          Text((channel['label'] ?? 'Payment channel').toString(),
+            style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900)),
+          Text('${channel['payment_method'] ?? ''} • ${channel['country'] ?? ''}',
+            style: const TextStyle(color: _agencyMuted, fontSize: 11)),
+          const SizedBox(height: 3),
+          Text('Account: ${channel['account_name'] ?? ''}',
+            style: const TextStyle(color: _agencyInk, fontSize: 12, fontWeight: FontWeight.w700)),
+          SelectableText((channel['account_number'] ?? '').toString(),
+            style: const TextStyle(color: _agencyPurple, fontSize: 13, fontWeight: FontWeight.w900)),
+          if ((channel['whatsapp_number'] ?? '').toString().isNotEmpty)
+            Text('WhatsApp: ${channel['whatsapp_number']}',
+              style: const TextStyle(color: _agencyInk, fontSize: 11)),
+          if ((channel['instructions'] ?? '').toString().isNotEmpty)
+            Text((channel['instructions'] ?? '').toString(),
+              style: const TextStyle(color: _agencyMuted, fontSize: 11)),
+        ],
+    ]),
   );
 }
 
