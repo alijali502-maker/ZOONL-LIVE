@@ -93,10 +93,13 @@ class _OfficialAgencyPortalScreenState
         final channelRows = await Backend.client
             .from('manual_topup_payment_channels')
             .select('id,agency_id,label,country,payment_method,account_name,account_number,whatsapp_number,instructions,is_active')
-            .inFilter('agency_id', agencyIds)
             .eq('is_active', true)
             .order('label');
-        topupChannels = List<Map<String, dynamic>>.from(channelRows);
+        final allChannels = List<Map<String, dynamic>>.from(channelRows);
+        topupChannels = allChannels.where((channel) {
+          final assignedAgency = channel['agency_id']?.toString();
+          return assignedAgency == null || agencyIds.contains(assignedAgency);
+        }).toList();
       }
       if (!mounted) return;
       setState(() {
@@ -113,6 +116,17 @@ class _OfficialAgencyPortalScreenState
         _loading = false;
       });
     }
+  }
+
+  List<Map<String, dynamic>> _channelsForAgency(Map<String, dynamic> agency) {
+    final agencyId = agency['id']?.toString();
+    final specific = _agencyTopupChannels
+        .where((channel) => channel['agency_id']?.toString() == agencyId)
+        .toList();
+    if (specific.isNotEmpty) return specific;
+    return _agencyTopupChannels
+        .where((channel) => channel['agency_id'] == null)
+        .toList();
   }
 
   Future<void> _sellTopupCoins(Map<String, dynamic> agency) async {
@@ -404,9 +418,7 @@ class _OfficialAgencyPortalScreenState
                       ),
                       const SizedBox(height: 10),
                       _AgencyTopupChannelCard(
-                        channels: _agencyTopupChannels
-                            .where((channel) => channel['agency_id']?.toString() == agency['id']?.toString())
-                            .toList(),
+                        channels: _channelsForAgency(agency),
                       ),
                     ],
                     const SizedBox(height: 10),
