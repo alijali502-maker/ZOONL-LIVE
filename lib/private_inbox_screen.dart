@@ -350,7 +350,6 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   final AudioRecorder _recorder = AudioRecorder();
   final ImagePicker _picker = ImagePicker();
   final Map<String, String> _mediaUrls = {};
-  final Set<String> _handledCallIds = {};
   RealtimeChannel? _channel;
 
   @override
@@ -360,21 +359,12 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     _loadPresence();
     _loadFriendStatus();
     _loadMyAvatar();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_loadPendingIncomingCall());
-    });
     final myId = _db.auth.currentUser?.id;
     _channel = _db.channel('chat-$myId-${widget.peerId}')
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_messages',
         callback: (_) => _load(silent: true))
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'user_presence',
         callback: (_) => _loadPresence())
-      ..onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'private_call_requests',
-        filter: myId == null ? null : PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'callee_id', value: myId),
-        callback: (payload) {
-          final row = payload.newRecord;
-          if (row['caller_id'] == widget.peerId && row['call_status'] == 'ringing') _incomingCall(Map<String,dynamic>.from(row));
-        })
       ..subscribe();
   }
 
@@ -425,25 +415,6 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     }
   }
 
-  Future<void> _loadPendingIncomingCall() async {
-    final myId = _db.auth.currentUser?.id;
-    if (myId == null || !mounted) return;
-    try {
-      final rows = await _db.from('private_call_requests')
-          .select('id,caller_id,callee_id,call_status,call_type')
-          .eq('callee_id', myId)
-          .eq('caller_id', widget.peerId)
-          .eq('call_status', 'ringing')
-          .order('created_at', ascending: false)
-          .limit(1);
-      if (rows.isNotEmpty && mounted) {
-        await _incomingCall(Map<String, dynamic>.from(rows.first));
-      }
-    } catch (_) {
-      // Realtime remains active if the initial pending-call lookup is unavailable.
-    }
-  }
-
   Future<void> _load({bool silent = false}) async {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return;
@@ -488,37 +459,6 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Message could not be sent.')));
     } finally {
       if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  Future<void> _incomingCall(Map<String, dynamic> call) async {
-    final id = call['id']?.toString() ?? '';
-    if (id.isEmpty || !_handledCallIds.add(id) || !mounted) return;
-    final video = call['call_type'] == 'video';
-    final accepted = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(video ? 'Incoming video call' : 'Incoming audio call'),
-        content: Text('${widget.peerName} is calling you.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Decline')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Answer')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    try {
-      await _db.from('private_call_requests').update({
-        'call_status': accepted == true ? 'accepted' : 'rejected',
-        if (accepted == true) 'answered_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', id).eq('callee_id', _db.auth.currentUser!.id);
-      if (accepted == true && mounted) {
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
-          callId: id, peerName: widget.peerName, callType: video ? 'video' : 'audio')));
-      }
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not answer this call.')));
     }
   }
 
