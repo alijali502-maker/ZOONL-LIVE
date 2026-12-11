@@ -366,7 +366,7 @@ class _SeatEmojiEffectPainter extends CustomPainter {
       final x = size.width * (.12 + i * .36) +
           math.sin((phase + i) * math.pi * 2) * 3;
       final y = size.height * (kind == 'cry' ? (.12 + progress * .78) : (.72 - progress * .58));
-      final opacity = (math.sin(progress * math.pi) * .9).clamp(.12, .9);
+      final opacity = (math.sin(progress * math.pi) * .9).clamp(.12, .9).toDouble();
       final fontSize = kind == 'love' || kind == 'fire' ? 10.0 : 9.0;
       final painter = TextPainter(
         text: TextSpan(
