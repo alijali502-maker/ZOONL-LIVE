@@ -1950,7 +1950,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     if (ids.isEmpty) return <Map<String, dynamic>>[];
     final rows = await Backend.client
         .from('live_rooms')
-        .select('id,owner_id,room_name,room_type,viewer_count,is_private,is_locked')
+        .select('id,owner_id,room_name,room_type,viewer_count,is_private,is_locked,poster_url')
         .eq('is_live', true)
         .eq('room_type', roomType)
         .eq('is_private', false)
@@ -2002,8 +2002,32 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 title: title,
                 child: Row(
                   children: [
-                    Icon(roomType == 'audio' ? Icons.headphones_rounded : Icons.videocam_rounded,
-                      color: const Color(0xFF8B5CF6), size: 30),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(13),
+                      child: SizedBox(
+                        width: 66,
+                        height: 66,
+                        child: (room['poster_url'] ?? '').toString().startsWith('http')
+                            ? Image.network(
+                                room['poster_url'].toString(),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  decoration: const BoxDecoration(
+                                    gradient: LinearGradient(colors: [Color(0xFFDCCBFA), Color(0xFFC6EBF5)]),
+                                  ),
+                                  child: Icon(roomType == 'audio' ? Icons.headphones_rounded : Icons.videocam_rounded,
+                                      color: const Color(0xFF72519B), size: 30),
+                                ),
+                              )
+                            : Container(
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(colors: [Color(0xFFDCCBFA), Color(0xFFC6EBF5)]),
+                                ),
+                                child: Icon(roomType == 'audio' ? Icons.headphones_rounded : Icons.videocam_rounded,
+                                    color: const Color(0xFF72519B), size: 30),
+                              ),
+                      ),
+                    ),
                     const SizedBox(width: 12),
                     Expanded(child: Text('$count viewers', style: const TextStyle(fontWeight: FontWeight.w700))),
                     const Icon(Icons.circle, color: Colors.redAccent, size: 9),
