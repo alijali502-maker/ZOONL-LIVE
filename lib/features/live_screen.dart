@@ -5186,9 +5186,6 @@ class _LiveScreenState extends State<LiveScreen> {
         if (locked && !active)
           const Positioned(top: 0, right: 1,
             child: Icon(Icons.lock_rounded, color: Colors.white, size: 13)),
-        if (!active && !locked)
-          const Positioned(bottom: 13,
-            child: Icon(Icons.add_rounded, color: Colors.white, size: 17)),
       ]),
     );
   }
