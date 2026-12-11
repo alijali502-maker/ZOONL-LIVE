@@ -306,6 +306,7 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Map<String, dynamic>> _pendingGuestCalls = <Map<String, dynamic>>[];
   bool _seatEmojiCatalogLoaded = false;
   bool _guestCallAcceptedHandled = false;
+  String? _myGuestCallRequestId;
   bool _privateRoom = false;
   bool _lockedRoom = false;
   bool _giftLoading = false;
@@ -1385,16 +1386,17 @@ class _LiveScreenState extends State<LiveScreen> {
           if (mounted) setState(() => _pendingGuestCalls = (calls as List)
               .map((row) => Map<String, dynamic>.from(row as Map)).toList());
         } else {
-          final calls = await _supabase.from('room_guest_call_requests')
-              .select('id, seat_number, request_status, expires_at')
-              .eq('room_id', roomId).eq('requester_id', myId)
-              .inFilter('request_status', <String>['accepted', 'rejected', 'cancelled', 'expired'])
-              .order('created_at', ascending: false).limit(1);
-          if ((calls as List).isNotEmpty) {
-            final call = Map<String, dynamic>.from(calls.first as Map);
-            if (call['request_status'] == 'accepted' && !_guestCallAcceptedHandled) {
+          final requestId = _myGuestCallRequestId;
+          if (requestId != null) {
+            final call = await _supabase.from('room_guest_call_requests')
+                .select('id, request_status, expires_at')
+                .eq('id', requestId).maybeSingle();
+            if (call != null && call['request_status'] == 'accepted' && !_guestCallAcceptedHandled) {
               _guestCallAcceptedHandled = true;
               await _connectAcceptedGuestCall(roomId);
+            } else if (call != null && <String>['rejected','cancelled','expired'].contains(call['request_status'])) {
+              _myGuestCallRequestId = null;
+              _showMessage('Your Join Call request was not accepted.');
             }
           }
         }
@@ -1427,6 +1429,154 @@ class _LiveScreenState extends State<LiveScreen> {
       }
     } catch (error) {
       debugPrint('ZOONL_AUDIO_SEATS: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _connectAcceptedGuestCall(String roomId) async {
+    try {
+      final mic = await Permission.microphone.request();
+      if (!mic.isGranted) {
+        _showMessage('Microphone permission is required to join the call.');
+        return;
+      }
+      await _disconnectLiveKit();
+      await _connectLiveKit(roomId);
+      if (mounted) setState(() => _isGuest = true);
+      _showMessage('Your call was accepted. You joined the audio room.');
+    } catch (error) {
+      _showMessage('Could not join the accepted call: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _loadSeatEmojiCatalog() async {
+    try {
+      final result = await _supabase.from('seat_emojis')
+          .select('id, display_name, storage_path, required_tier')
+          .eq('is_active', true).order('id');
+      if (!mounted) return;
+      setState(() {
+        _seatEmojiCatalog = (result as List)
+            .map((row) => Map<String, dynamic>.from(row as Map)).toList();
+        _seatEmojiCatalogLoaded = true;
+      });
+    } catch (error) {
+      debugPrint('ZOONL_SEAT_EMOJI: ${_readable(error)}');
+      _seatEmojiCatalogLoaded = true;
+    }
+  }
+
+  Future<void> _setAudioSeatState(Map<String, dynamic> seat,
+      {required bool enabled, required bool locked}) async {
+    final roomId = _roomId;
+    final number = (seat['seat_number'] as num?)?.toInt();
+    if (!_isHost || roomId == null || number == null || number == 1) return;
+    try {
+      await _supabase.rpc('room_host_set_audio_seat', params: <String, dynamic>{
+        'p_room_id': roomId, 'p_seat_number': number,
+        'p_enabled': enabled, 'p_locked': locked,
+      });
+      await _refreshGuestState();
+    } catch (error) {
+      _showMessage('Seat setting failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _requestSeatCall(int seatNumber) async {
+    final roomId = _roomId;
+    if (roomId == null) return;
+    try {
+      final requestId = await _supabase.rpc('room_request_guest_call', params: <String, dynamic>{
+        'p_room_id': roomId, 'p_seat_number': seatNumber,
+      });
+      _myGuestCallRequestId = requestId?.toString();
+      _guestCallAcceptedHandled = false;
+      _showMessage('Join Call request sent to the host.');
+    } catch (error) {
+      _showMessage('Call request failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _respondSeatCall(String requestId, bool accept) async {
+    try {
+      final seatId = await _supabase.rpc('room_respond_guest_call', params: <String, dynamic>{
+        'p_request_id': requestId, 'p_accept': accept,
+      });
+      if (accept && seatId == null) _showMessage('That seat is no longer available.');
+      await _refreshGuestState();
+    } catch (error) {
+      _showMessage('Call response failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _openSeatEmojiPicker(Map<String, dynamic> seat) async {
+    final number = (seat['seat_number'] as num?)?.toInt();
+    final userId = _myId;
+    if (number == null || userId == null || seat['user_id']?.toString() != userId) return;
+    if (_seatEmojiCatalog.isEmpty) await _loadSeatEmojiCatalog();
+    if (!mounted) return;
+    final myTierRows = await _supabase.from('user_prime_memberships')
+        .select('prime_tier_id, expires_at, prime_tiers(tier_name)')
+        .eq('user_id', userId).eq('is_active', true)
+        .gt('expires_at', DateTime.now().toUtc().toIso8601String());
+    final tiers = (myTierRows as List).map((r) {
+      final tier = (r as Map)['prime_tiers'];
+      return tier is Map ? (tier['tier_name']?.toString() ?? '') : '';
+    }).toList();
+    final hasSvip = tiers.any((t) => t.toUpperCase().contains('SVIP'));
+    final hasVvip = tiers.any((t) => t.toUpperCase().contains('VVIP') || t == 'PRIME V');
+    await showModalBottomSheet<void>(
+      context: context, backgroundColor: const Color(0xFF12182A),
+      isScrollControlled: true, builder: (ctx) => SafeArea(
+        child: SizedBox(height: MediaQuery.of(ctx).size.height * .62,
+          child: Column(children: [
+            const Padding(padding: EdgeInsets.all(14), child: Text('SEAT EMOJI',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900))),
+            Expanded(child: GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4, crossAxisSpacing: 10, mainAxisSpacing: 10),
+              itemCount: _seatEmojiCatalog.length,
+              itemBuilder: (ctx, i) {
+                final item = _seatEmojiCatalog[i];
+                final tier = item['required_tier']?.toString() ?? 'FREE';
+                final locked = (tier == 'SVIP' && !hasSvip && !hasVvip) ||
+                    (tier == 'VVIP' && !hasVvip);
+                final url = _supabase.storage.from('zoonl-live-cosmetics')
+                    .getPublicUrl(item['storage_path'].toString());
+                return InkWell(
+                  onTap: locked ? () => _showMessage('Active $tier membership is required.') :
+                    () async { Navigator.pop(ctx); await _setSeatEmoji(number, (item['id'] as num).toInt()); },
+                  child: Container(decoration: BoxDecoration(
+                    color: const Color(0xFF202B43), borderRadius: BorderRadius.circular(13),
+                    border: Border.all(color: tier == 'FREE' ? Colors.white24 : const Color(0xFFE6C47A))),
+                    child: Stack(children: [
+                      Center(child: Image.network(url, fit: BoxFit.contain,
+                        errorBuilder: (_,__,___) => const Icon(Icons.broken_image,color:Colors.white54))),
+                      if (locked) const Positioned(right:5,top:5,child:Icon(Icons.lock,color:Colors.white,size:15)),
+                      Positioned(left:4,right:4,bottom:4,child:Text(item['display_name'].toString(),
+                        maxLines:1,overflow:TextOverflow.ellipsis,textAlign:TextAlign.center,
+                        style:const TextStyle(color:Colors.white,fontSize:8))),
+                    ]),
+                  ),
+                );
+              },
+            )),
+            TextButton(onPressed: () async { Navigator.pop(ctx); await _setSeatEmoji(number, null); },
+              child: const Text('Remove Emoji')),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _setSeatEmoji(int seatNumber, int? emojiId) async {
+    try {
+      await _supabase.rpc('room_set_seat_emoji', params: <String, dynamic>{
+        'p_room_id': _roomId, 'p_seat_number': seatNumber, 'p_emoji_id': emojiId,
+      });
+      await _refreshGuestState();
+    } catch (error) {
+      _showMessage('Emoji could not be applied: ${_readable(error)}');
     }
   }
 
