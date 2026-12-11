@@ -305,6 +305,9 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _guestInviteDialogShown = false;
   String? _guestSeatId;
   List<Map<String, dynamic>> _guestSeats = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _seatEmojis = <Map<String, dynamic>>[];
+  bool _seatEmojiLoading = false;
+  bool _callRequestDialogShown = false;
   bool _privateRoom = false;
   bool _lockedRoom = false;
   bool _giftLoading = false;
@@ -378,6 +381,7 @@ class _LiveScreenState extends State<LiveScreen> {
     }
     if (_isHost) unawaited(_loadMyLevel());
     if (_isHost) unawaited(_loadAudioThemeCatalog());
+    if (_selectedRoomType == 'audio') unawaited(_loadSeatEmojis());
     _guestPoller = Timer.periodic(
       const Duration(seconds: 3),
       (_) => _refreshGuestState(),
@@ -1639,7 +1643,47 @@ class _LiveScreenState extends State<LiveScreen> {
     if (!mounted || !_isLive || roomId == null || myId == null) return;
 
     try {
-      if (_isHost) {
+      if (_selectedRoomType == 'audio') {
+        final snapshot = await _supabase.rpc(
+          'room_audio_seat_snapshot',
+          params: <String, dynamic>{'p_room_id': roomId},
+        );
+        final rows = (snapshot as List)
+            .map((row) => Map<String, dynamic>.from(row as Map))
+            .toList();
+        if (mounted) {
+          setState(() => _guestSeats = rows);
+        }
+        if (_isHost) {
+          final pending = await _supabase
+              .from('room_guest_call_requests')
+              .select('id, requester_id, seat_number, created_at')
+              .eq('room_id', roomId)
+              .eq('host_id', myId)
+              .eq('request_status', 'pending')
+              .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+              .order('created_at', ascending: true)
+              .limit(1);
+          if ((pending as List).isNotEmpty && !_callRequestDialogShown) {
+            unawaited(_showPendingSeatCall(
+              Map<String, dynamic>.from(pending.first as Map),
+            ));
+          }
+        } else {
+          final mySeat = rows.where((seat) =>
+              seat['user_id']?.toString() == myId &&
+              seat['seat_status'] == 'occupied').toList();
+          if (mySeat.isNotEmpty && mounted) {
+            final id = mySeat.first['id']?.toString();
+            if (!_isGuest || _guestSeatId != id) {
+              setState(() {
+                _isGuest = true;
+                _guestSeatId = id;
+              });
+            }
+          }
+        }
+      } else if (_isHost) {
         final rows = await _supabase
             .from('room_guest_seats')
             .select('id, seat_number, user_id, seat_status, is_video_enabled, is_audio_enabled')
@@ -1655,37 +1699,250 @@ class _LiveScreenState extends State<LiveScreen> {
         return;
       }
 
-      final invitations = await _supabase
-          .from('room_guest_invitations')
-          .select('id, seat_number, inviter_id, invite_status, expires_at, is_video_enabled, is_audio_enabled')
-          .eq('room_id', roomId)
-          .eq('invitee_id', myId)
-          .eq('invite_status', 'pending')
-          .gt('expires_at', DateTime.now().toUtc().toIso8601String())
-          .order('created_at', ascending: false)
-          .limit(1);
-
-      if ((invitations as List).isNotEmpty && !_guestInviteDialogShown) {
-        unawaited(_showIncomingGuestInvite(
-          Map<String, dynamic>.from(invitations.first as Map),
-        ));
-      }
-
-      if (_isGuest) {
-        final seat = await _supabase
-            .from('room_guest_seats')
-            .select('id, seat_number, is_video_enabled, is_audio_enabled')
+      if (!_isHost) {
+        final invitations = await _supabase
+            .from('room_guest_invitations')
+            .select('id, seat_number, inviter_id, invite_status, expires_at, is_video_enabled, is_audio_enabled')
             .eq('room_id', roomId)
-            .eq('user_id', myId)
-            .eq('seat_status', 'occupied')
-            .maybeSingle();
-        if (mounted && seat != null) {
-          setState(() => _guestSeatId = seat['id']?.toString());
+            .eq('invitee_id', myId)
+            .eq('invite_status', 'pending')
+            .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+            .order('created_at', ascending: false)
+            .limit(1);
+        if ((invitations as List).isNotEmpty && !_guestInviteDialogShown) {
+          unawaited(_showIncomingGuestInvite(
+            Map<String, dynamic>.from(invitations.first as Map),
+          ));
+        }
+        if (_isGuest && _selectedRoomType != 'audio') {
+          final seat = await _supabase
+              .from('room_guest_seats')
+              .select('id, seat_number, is_video_enabled, is_audio_enabled')
+              .eq('room_id', roomId)
+              .eq('user_id', myId)
+              .eq('seat_status', 'occupied')
+              .maybeSingle();
+          if (mounted && seat != null) {
+            setState(() => _guestSeatId = seat['id']?.toString());
+          }
         }
       }
     } catch (error) {
-      // Guest polling is best-effort; the main live session stays connected.
+      // Polling is best-effort; the LiveKit session remains connected.
     }
+  }
+
+  Future<void> _loadSeatEmojis() async {
+    if (_seatEmojiLoading || _seatEmojis.isNotEmpty) return;
+    _seatEmojiLoading = true;
+    try {
+      final rows = await _supabase.from('seat_emojis')
+          .select('id, display_name, storage_path, required_tier')
+          .eq('is_active', true)
+          .order('id');
+      if (!mounted) return;
+      setState(() {
+        _seatEmojis = List<Map<String, dynamic>>.from(rows);
+      });
+    } catch (_) {
+      if (mounted) _showMessage('Seat Emojis could not be loaded.');
+    } finally {
+      _seatEmojiLoading = false;
+    }
+  }
+
+  String _seatEmojiUrl(Map<String, dynamic> emoji) {
+    final path = emoji['storage_path']?.toString() ?? '';
+    return _supabase.storage.from('zoonl-live-cosmetics').getPublicUrl(path);
+  }
+
+  Future<void> _showPendingSeatCall(Map<String, dynamic> request) async {
+    if (!mounted || _callRequestDialogShown) return;
+    _callRequestDialogShown = true;
+    final accepted = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF49345F),
+        title: const Text('Guest seat request',
+            style: TextStyle(color: Color(0xFFFFE0A0))),
+        content: Text(
+          'A viewer wants to join audio seat ${request['seat_number']}.',
+          style: const TextStyle(color: Colors.white),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('REJECT'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('ACCEPT'),
+          ),
+        ],
+      ),
+    );
+    try {
+      final seatId = await _supabase.rpc('room_respond_guest_call',
+          params: <String, dynamic>{
+            'p_request_id': request['id'],
+            'p_accept': accepted == true,
+          });
+      if (accepted == true && seatId != null) {
+        await _supabase.functions.invoke('livekit-kick-guest',
+            body: <String, dynamic>{
+              'room_id': _roomId,
+              'participant_identity': request['requester_id'],
+            });
+        await _refreshGuestState();
+      }
+    } catch (error) {
+      _showMessage('Seat request could not be processed: ${_readable(error)}');
+    } finally {
+      _callRequestDialogShown = false;
+    }
+  }
+
+  Future<void> _joinAudioSeat(int seatNumber, {required bool request}) async {
+    final roomId = _roomId;
+    if (roomId == null || _isHost || _isGuest) return;
+    try {
+      final mic = await Permission.microphone.request();
+      if (!mic.isGranted) {
+        _showMessage('Microphone permission is required to join an audio seat.');
+        return;
+      }
+      if (request) {
+        await _supabase.rpc('room_request_guest_call', params: <String, dynamic>{
+          'p_room_id': roomId,
+          'p_seat_number': seatNumber,
+        });
+        _showMessage('JOIN CALL request sent to the host.');
+      } else {
+        final seatId = await _supabase.rpc('room_join_open_guest_seat',
+            params: <String, dynamic>{
+              'p_room_id': roomId,
+              'p_seat_number': seatNumber,
+            });
+        if (seatId == null) {
+          _showMessage('This seat is no longer available.');
+          return;
+        }
+        await _disconnectLiveKit();
+        await _connectLiveKit(roomId);
+        if (mounted) {
+          setState(() {
+            _isGuest = true;
+            _guestSeatId = seatId.toString();
+          });
+        }
+        _showMessage('You joined the audio seat.');
+      }
+      await _refreshGuestState();
+    } catch (error) {
+      _showMessage('Could not join this seat: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _setAudioSeat(int seatNumber, {bool? enabled, bool? locked}) async {
+    final roomId = _roomId;
+    if (!_isHost || roomId == null || seatNumber == 1) return;
+    final seat = _guestSeats.where((row) =>
+        (row['seat_number'] as num?)?.toInt() == seatNumber).firstOrNull;
+    if (seat == null || seat['seat_status'] == 'occupied') {
+      _showMessage('An occupied seat cannot be changed.');
+      return;
+    }
+    try {
+      await _supabase.rpc('room_host_set_audio_seat', params: <String, dynamic>{
+        'p_room_id': roomId,
+        'p_seat_number': seatNumber,
+        'p_enabled': enabled ?? (seat['is_enabled'] != true),
+        'p_locked': locked ?? (seat['is_locked'] == true),
+      });
+      await _refreshGuestState();
+    } catch (error) {
+      _showMessage('Seat setting failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _openSeatEmojiPicker(int seatNumber) async {
+    final roomId = _roomId;
+    final userId = _myId;
+    if (roomId == null || userId == null) return;
+    await _loadSeatEmojis();
+    if (!mounted) return;
+    final ownSeat = _guestSeats.where((row) =>
+        row['user_id']?.toString() == userId &&
+        (row['seat_number'] as num?)?.toInt() == seatNumber).isNotEmpty;
+    if (!ownSeat) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF49345F),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .62,
+          child: Column(children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('AUDIO ROOM EMOJIS',
+                  style: TextStyle(color: Color(0xFFFFE0A0),
+                      fontWeight: FontWeight.w900)),
+            ),
+            Expanded(child: GridView.builder(
+              padding: const EdgeInsets.all(12),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 4, mainAxisSpacing: 10, crossAxisSpacing: 10),
+              itemCount: _seatEmojis.length,
+              itemBuilder: (context, index) {
+                final emoji = _seatEmojis[index];
+                final tier = (emoji['required_tier'] ?? 'FREE').toString().toUpperCase();
+                return InkWell(
+                  onTap: () async {
+                    try {
+                      await _supabase.rpc('room_set_seat_emoji',
+                          params: <String, dynamic>{
+                            'p_room_id': roomId,
+                            'p_seat_number': seatNumber,
+                            'p_emoji_id': emoji['id'],
+                          });
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                      await _refreshGuestState();
+                    } catch (error) {
+                      _showMessage('Emoji is not available for your membership: ${_readable(error)}');
+                    }
+                  },
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF765B91),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0x66FFE0A0)),
+                    ),
+                    padding: const EdgeInsets.all(6),
+                    child: Column(children: [
+                      Expanded(child: Image.network(_seatEmojiUrl(emoji),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Icon(
+                              Icons.emoji_emotions, color: Colors.white, size: 30))),
+                      Text(emoji['display_name'].toString(),
+                          maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 8)),
+                      if (tier != 'FREE') Text(tier,
+                          style: const TextStyle(color: Color(0xFFFFE0A0),
+                              fontSize: 7, fontWeight: FontWeight.bold)),
+                    ]),
+                  ),
+                );
+              },
+            )),
+          ]),
+        ),
+      ),
+    );
   }
 
   Future<void> _showIncomingGuestInvite(Map<String, dynamic> invitation) async {
@@ -4486,35 +4743,118 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Widget _audioSeatStage() {
-    final seats = _guestSeats;
-    final shown = seats.take(8).toList();
+    final seats = List<Map<String, dynamic>>.generate(8, (index) {
+      return _guestSeats.firstWhere(
+        (row) => (row['seat_number'] as num?)?.toInt() == index + 1,
+        orElse: () => <String, dynamic>{'seat_number': index + 1},
+      );
+    });
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-      decoration: BoxDecoration(color: const Color(0xCC6C568A), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x66E6C47A))),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+      decoration: BoxDecoration(
+        color: const Color(0xCC6C568A),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0x88FFE0A0)),
+      ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Text('AUDIO BROADCAST • 8 GUEST SEATS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
-        const SizedBox(height: 9),
-        Wrap(alignment: WrapAlignment.center, spacing: 8, runSpacing: 9, children: List.generate(8, (i) {
-          final seat = i < shown.length ? shown[i] : <String, dynamic>{};
-          final active = seat['seat_status'] == 'occupied';
-          final name = active ? (seat['display_name'] ?? seat['user_name'] ?? 'Guest').toString() : 'Open Seat';
-          final seatNumber = (seat['seat_number'] as num?)?.toInt() ?? (i + 1);
-          return SizedBox(width: 72, child: InkWell(
-            onTap: _isHost && !active ? () => _showGuestInviteDialog(initialSeatNumber: seatNumber) : null,
-            borderRadius: BorderRadius.circular(14),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 42, height: 42,
-                decoration: BoxDecoration(shape: BoxShape.circle,
-                  gradient: LinearGradient(colors: active ? const [Color(0xFFFFD77C), Color(0xFF8A5524)] : const [Color(0xFFBBA4DC), Color(0xFF7C6BA7)]),
-                  border: Border.all(color: active ? const Color(0xFFFFE7AE) : Colors.white30, width: 1.4),
-                  boxShadow: active ? const [BoxShadow(color: Color(0x66E6C47A), blurRadius: 10)] : null),
-                child: Icon(active ? Icons.mic : Icons.add, color: Colors.white, size: 20)),
-              const SizedBox(height: 3),
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
-              Text(active ? 'SEAT $seatNumber' : (_isHost ? 'INVITE' : 'TAP TO JOIN'), style: const TextStyle(color: Color(0xFFE6C47A), fontSize: 7, fontWeight: FontWeight.w900)),
-            ]),
-          ));
-        })),
+        const Text('AUDIO BROADCAST • 8 SEATS',
+            style: TextStyle(color: Colors.white, fontSize: 10,
+                fontWeight: FontWeight.w900, letterSpacing: .8)),
+        const SizedBox(height: 8),
+        Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 8,
+          children: seats.map((seat) {
+            final number = (seat['seat_number'] as num?)?.toInt() ?? 1;
+            final active = seat['seat_status'] == 'occupied';
+            final hostSeat = number == 1;
+            final enabled = hostSeat || seat['is_enabled'] == true;
+            final locked = hostSeat || seat['is_locked'] == true;
+            final name = active
+                ? (seat['display_name'] ?? (hostSeat ? _hostDisplayName : 'Guest')).toString()
+                : 'Open Seat';
+            final avatar = (seat['avatar_url'] ?? (hostSeat ? _hostAvatarUrl : null))?.toString() ?? '';
+            final frame = seat['frame_url']?.toString() ?? '';
+            final emojiId = seat['seat_emoji_id'];
+            Map<String, dynamic>? emoji;
+            for (final item in _seatEmojis) {
+              if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
+            }
+            return SizedBox(width: 73, child: Column(mainAxisSize: MainAxisSize.min,
+              children: [
+                if (emoji != null)
+                  SizedBox(height: 31, child: Image.network(_seatEmojiUrl(emoji),
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                InkWell(
+                  onTap: active
+                      ? (_isGuest && seat['user_id']?.toString() == _myId
+                          ? () => _openSeatEmojiPicker(number) : null)
+                      : (_isHost || locked ? null : () => _joinAudioSeat(number, request: !enabled)),
+                  child: Stack(alignment: Alignment.center, children: [
+                    Container(width: 48, height: 48,
+                      decoration: BoxDecoration(shape: BoxShape.circle,
+                        gradient: LinearGradient(colors: active
+                            ? const [Color(0xFFFFD77C), Color(0xFF8A5524)]
+                            : const [Color(0xFFBBA4DC), Color(0xFF7C6BA7)]),
+                        border: Border.all(color: const Color(0xFFFFE7AE), width: 1.5),
+                        boxShadow: const [BoxShadow(color: Color(0x557A4D9D), blurRadius: 8)]),
+                      child: ClipOval(child: avatar.startsWith('http')
+                          ? Image.network(avatar, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Icon(active ? Icons.mic : Icons.person_add,
+                                  color: Colors.white, size: 21))
+                          : Icon(active ? Icons.mic : Icons.person_add,
+                              color: Colors.white, size: 21))),
+                    if (frame.startsWith('http'))
+                      IgnorePointer(child: Image.network(frame, width: 56, height: 56,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                    if (locked && !active)
+                      const Positioned(right: 0, top: 0,
+                          child: Icon(Icons.lock, color: Colors.white, size: 14)),
+                  ]),
+                ),
+                const SizedBox(height: 3),
+                Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white, fontSize: 8,
+                        fontWeight: FontWeight.w800)),
+                if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
+                  Text(seat['prime_badge'].toString().toUpperCase(),
+                      style: const TextStyle(color: Color(0xFFFFE0A0),
+                          fontSize: 7, fontWeight: FontWeight.w900)),
+                Text(hostSeat ? 'HOST' : active
+                    ? ((seat['is_audio_enabled'] == false) ? 'MUTED' : 'LIVE')
+                    : locked ? 'LOCKED' : enabled ? '＋ JOIN' : 'JOIN CALL',
+                    style: const TextStyle(color: Color(0xFFFFE0A0),
+                        fontSize: 7, fontWeight: FontWeight.w900)),
+                if (active && _isGuest && seat['user_id']?.toString() == _myId)
+                  TextButton(
+                    onPressed: () => _openSeatEmojiPicker(number),
+                    style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero, minimumSize: const Size(42, 18)),
+                    child: const Text('EMOJI', style: TextStyle(
+                        color: Colors.white, fontSize: 7, fontWeight: FontWeight.bold))),
+                if (_isHost && !hostSeat && !active)
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      tooltip: enabled ? 'Turn seat off' : 'Turn seat on',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(width: 25, height: 23),
+                      padding: EdgeInsets.zero,
+                      onPressed: () => _setAudioSeat(number, enabled: !enabled),
+                      icon: Icon(enabled ? Icons.toggle_on : Icons.toggle_off,
+                          color: Colors.white, size: 20)),
+                    IconButton(
+                      tooltip: locked ? 'Unlock seat' : 'Lock seat',
+                      visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints.tightFor(width: 25, height: 23),
+                      padding: EdgeInsets.zero,
+                      onPressed: () => _setAudioSeat(number, locked: !locked),
+                      icon: Icon(locked ? Icons.lock : Icons.lock_open,
+                          color: Colors.white, size: 14)),
+                  ]),
+              ],
+            ));
+          }).toList(),
+        ),
       ]),
     );
   }
