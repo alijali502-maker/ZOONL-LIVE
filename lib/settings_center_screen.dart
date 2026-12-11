@@ -252,44 +252,51 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
             _tile(Icons.flag_outlined, 'Report a problem', 'Send a report to the ZOONL safety team', _reportProblem),
           ]),
           const SizedBox(height: 6),
-          OutlinedButton(
-            onPressed: _logout,
-            style: OutlinedButton.styleFrom(
-              backgroundColor: const Color(0xFF2E2145),
-              foregroundColor: Colors.white,
-              side: const BorderSide(color: Color(0xFFD9B7FF), width: 1.4),
-              padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 68,
-                  height: 60,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF9D72D5), Color(0xFF46315F), Color(0xFFD8B8FF)],
-                    ),
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: const Color(0xFFFFD98A), width: 1.2),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x667B55A8), blurRadius: 12, offset: Offset(0, 4)),
-                    ],
-                  ),
-                  child: Image.network(
-                    'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
-                    fit: BoxFit.contain,
-                    filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.logout, color: Colors.white, size: 32),
-                  ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 320),
+              child: OutlinedButton(
+                onPressed: _logout,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: const Color(0xFFF1E6FF),
+                  foregroundColor: const Color(0xFF5B3E7F),
+                  side: const BorderSide(color: Color(0xFFE7A9E8), width: 1.8),
+                  padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 12),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(19)),
+                  elevation: 5,
+                  shadowColor: const Color(0x557D58B4),
                 ),
-                const SizedBox(width: 12),
-                const Text('LOG OUT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
-              ],
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 78,
+                      height: 62,
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFFFE0F0), Color(0xFFDCCEFF), Color(0xFFC8F1FF)],
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFB58BE7), width: 1.5),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x557B55A8), blurRadius: 12, offset: Offset(0, 4)),
+                        ],
+                      ),
+                      child: Image.network(
+                        'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.logout, color: Color(0xFF5B3E7F), size: 32),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Text('LOG OUT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .7)),
+                  ],
+                ),
+              ),
             ),
           ),
         ]),
