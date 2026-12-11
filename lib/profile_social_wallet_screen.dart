@@ -1118,9 +1118,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             () => _openCosmeticCatalog(bagOnly: true),
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_my_bag.jpeg.png'),
           if (topupBadge.isNotEmpty)
-             _profileFolder(Icons.verified_user_rounded, 'Agency Portal', const Color(0xFFB98BE8),
+             _profileFolder(Icons.verified_user_rounded, 'Top-up Agent Portal', const Color(0xFFB98BE8),
                () => Navigator.of(context).push(MaterialPageRoute<void>(
-                 builder: (_) => const OfficialAgencyPortalScreen(),
+                 builder: (_) => const OfficialTopupAgentPortalScreen(),
                ))),
            _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
             () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
