@@ -1081,7 +1081,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         )),
         if (_waitingRandom) ...[
           const SizedBox(height: 10),
-          const Center(child: Text('SEARCHING FOR AN OPPONENT…', style: TextStyle(color: Color(0xFF8058A8), fontWeight: FontWeight.w900))),
+          Center(child: Text('SEARCHING FOR A RANDOM LIVE HOST…  ${(30 - DateTime.now().difference(_randomSearchStartedAt ?? DateTime.now()).inSeconds).clamp(0, 30)}s', style: const TextStyle(color: Color(0xFF8058A8), fontWeight: FontWeight.w900))),
           Center(child: TextButton(onPressed: _leaveRandomQueue, child: const Text('LEAVE QUEUE'))),
         ],
       ]),
