@@ -84,6 +84,9 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         if (_battle?['battle_status'] == 'active' || _battle?['battle_status'] == 'completed') {
           if (mounted) setState(() {});
         }
+        if (_battle?['battle_status'] == 'active' && _remainingSeconds == 0) {
+          unawaited(_finishBattle());
+        }
         if (++_pollTick % 5 == 0) _load(silent: true);
       }
     });
@@ -1347,7 +1350,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                   ),
                   borderRadius: BorderRadius.circular(18),
                 ),
-                child: Text(active ? 'LIVE MATCH' : 'VIDEO READY',
+                child: Text(active ? 'LIVE MATCH' : status == 'completed' ? 'RESULT' : 'VIDEO READY',
                   style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
               ),
 
