@@ -1072,13 +1072,15 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           const SizedBox(height: 12),
           const Text('MATCH DURATION', style: TextStyle(color: Color(0xFF8061A8), fontSize: 10, fontWeight: FontWeight.w900)),
           const SizedBox(height: 5),
-          SegmentedButton<int>(
-            segments: const [
-              ButtonSegment(value: 5, label: Text('5 min')),
-              ButtonSegment(value: 10, label: Text('10 min')),
-            ],
-            selected: {_duration},
-            onSelectionChanged: (value) => setState(() => _duration = value.first),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0E8F8),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text('5 MINUTES • FIXED MATCH DURATION',
+              style: TextStyle(color: Color(0xFF5A3D7C), fontWeight: FontWeight.w900)),
           ),
           const SizedBox(height: 12),
           TextField(controller: _brandName,
@@ -1291,6 +1293,10 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final battle = _battle!;
     final status = (battle['battle_status'] ?? '').toString();
     final max = (battle['max_participants'] as num?)?.toInt() ?? 2;
+    final settings = battle['settings'] is Map ? Map<String, dynamic>.from(battle['settings']) : <String, dynamic>{};
+    final winningTeam = (settings['winner_team_number'] as num?)?.toInt();
+    final myTeam = _participants.where((p) => p['user_id']?.toString() == _uid)
+        .map((p) => (p['team_number'] as num?)?.toInt()).firstOrNull;
     final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
     final canInvite = status == 'waiting' && isParticipant && _participants.length < max;
     final canStart = status == 'waiting' && isParticipant && _participants.length >= 2 &&
@@ -1389,9 +1395,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                   ? Column(mainAxisSize: MainAxisSize.min, children: [
                       Text(
                         _battle?['winner_user_id'] == null ? 'PK RESULT • TIE' :
-                          ((_participants.any((p) => p['user_id']?.toString() == _uid &&
-                            (p['team_number'] as num?)?.toInt() == ((_battle?['settings'] as Map?)?['winner_team_number'] as num?)?.toInt()))
-                            ? '🏆 VICTORY!' : 'DEFEAT'),
+                          (myTeam == winningTeam ? '🏆 VICTORY!' : 'DEFEAT'),
                         style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 19, fontWeight: FontWeight.w900),
                       ),
                       const SizedBox(height: 5),
