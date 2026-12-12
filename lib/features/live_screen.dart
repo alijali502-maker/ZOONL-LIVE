@@ -3432,13 +3432,14 @@ class _LiveScreenState extends State<LiveScreen> {
   // ---------- Controls ----------
 
   Future<void> _openPkBattle() async {
-    if (!_isHost || !_isLive || _roomId == null) return;
+    if (!_isLive || _selectedRoomType != 'video' || _roomId == null) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => PkBattleScreen(
           currentUserName: widget.userName,
           currentUserId: widget.userId,
           roomId: _roomId!,
+          canCreateBattle: _isHost,
         ),
       ),
     );
@@ -5599,6 +5600,8 @@ class _LiveScreenState extends State<LiveScreen> {
       ];
     }
     return [
+      if (_selectedRoomType == 'video')
+        _control(icon: Icons.sports_mma_rounded, label: 'PK Match', onTap: _openPkBattle),
       _imageControl(
           label: 'Gifts',
           assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
