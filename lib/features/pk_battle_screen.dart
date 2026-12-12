@@ -824,7 +824,6 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Center(child: Text(_countdown, style: const TextStyle(color: Color(0xFF684A92), fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 2))),
         ),
-        if (status == 'waiting' || status == 'active') _pkMediaStage(),
         const SizedBox(height: 10),
         const Text('TEAM GIFT SCORE', style: TextStyle(color: Color(0xFF72548F), fontWeight: FontWeight.w900, letterSpacing: 1)),
         const SizedBox(height: 7),
