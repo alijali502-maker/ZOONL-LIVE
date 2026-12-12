@@ -305,7 +305,13 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
       if (battle != null) unawaited(_subscribeBattleRealtime((battle['id'] as num).toInt()));
-            final isParticipant = participants.any((p) => p['user_id']?.toString() == uid);
+            if (battle != null && battle['battle_status'] == 'cancelled') {
+        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.of(context).maybePop(); });
+      }
+      if (battle != null && battle['battle_status'] == 'completed' && !_resultWindowOpen(battle)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) { if (mounted) Navigator.of(context).maybePop(); });
+      }
+      final isParticipant = participants.any((p) => p['user_id']?.toString() == uid);
       final roomOwnerIsParticipant = roomOwnerId.isNotEmpty &&
           participants.any((p) => p['user_id']?.toString() == roomOwnerId);
       final canWatchAsViewer = battle != null &&
@@ -330,6 +336,18 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     } finally {
       _refreshing = false;
     }
+  }
+
+  bool _resultWindowOpen(Map<String, dynamic> battle) {
+    if (battle['battle_status'] != 'completed') return false;
+    final ended = DateTime.tryParse((battle['ended_at'] ?? '').toString());
+    return ended != null && DateTime.now().toUtc().difference(ended.toUtc()) < const Duration(minutes: 1);
+  }
+
+  int get _resultSecondsLeft {
+    final ended = DateTime.tryParse((_battle?['ended_at'] ?? '').toString());
+    if (ended == null) return 0;
+    return (60 - DateTime.now().toUtc().difference(ended.toUtc()).inSeconds).clamp(0, 60);
   }
 
   int get _remainingSeconds {
@@ -363,7 +381,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       final id = raw is num ? raw.toInt() : int.parse(raw.toString());
       setState(() { _battleId = id; _waitingRandom = false; _ignoreLatestBattle = false; });
       _message(brand.isEmpty ? 'PK room created. Invite your opponents.' : 'Brand PK room created. Invite your opponents.');
-      await _load();
+      await _load(silent: true);
     } catch (e) {
       _message('PK could not be created: $e');
     } finally {
@@ -789,6 +807,29 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     return tiles;
   }
 
+  Future<void> _voteRematch() async {
+    if (_battleId == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      final result = await _db.rpc('pk_vote_rematch', params: {'p_battle_id': _battleId});
+      _message(result.toString() == 'REMATCH_READY'
+          ? 'All players agreed. The rematch lobby is ready.'
+          : 'Your rematch vote is saved. Waiting for the other players.');
+      await _load(silent: true);
+    } catch (e) { _message('Rematch request failed: $e'); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _cancelBattle() async {
+    if (_battleId == null || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await _db.rpc('pk_cancel_battle', params: {'p_battle_id': _battleId});
+      if (mounted) Navigator.of(context).maybePop();
+    } catch (e) { _message('PK could not be cancelled: $e'); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
   Future<void> _finishBattle() async {
     if (_battleId == null || _finishing) return;
     _finishing = true;
@@ -837,7 +878,6 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final settings = battle['settings'] is Map ? Map<String,dynamic>.from(battle['settings']) : <String,dynamic>{};
     final brand = (settings['brand_name'] ?? '').toString();
     final max = (battle['max_participants'] as num?)?.toInt() ?? 2;
-    final creator = (battle['created_by'] ?? '').toString() == _uid;
     final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
     final canInvite = status == 'waiting' && isParticipant && _participants.length < max;
     final canStart = status == 'waiting' && isParticipant && _participants.length >= 2 &&
@@ -918,12 +958,18 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
             const SizedBox(width: 8),
             Expanded(child: OutlinedButton.icon(onPressed: _inviteFriends, icon: const Icon(Icons.people_alt_rounded), label: const Text('INVITE FRIENDS'))),
           ]),
+        ],
+        if (status == 'waiting' && isParticipant) ...[
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, child: FilledButton.icon(
             onPressed: canStart ? _startBattle : null,
             icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(canStart ? 'START PK MATCH' : 'WAITING FOR ALL ' + max.toString() + ' PLAYERS'),
+            label: Text(canStart ? 'START PK MATCH' : 'START AVAILABLE FROM 2 PLAYERS • ' + _participants.length.toString() + '/' + max.toString()),
             style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8058A8), foregroundColor: Colors.white),
+          )),
+          const SizedBox(height: 4),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: _cancelBattle, icon: const Icon(Icons.close_rounded), label: const Text('CANCEL PK'),
           )),
         ],
         if (status == 'active' && remaining == 0)
@@ -1193,7 +1239,6 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final battle = _battle!;
     final status = (battle['battle_status'] ?? '').toString();
     final max = (battle['max_participants'] as num?)?.toInt() ?? 2;
-    final creator = (battle['created_by'] ?? '').toString() == _uid;
     final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
     final canInvite = status == 'waiting' && isParticipant && _participants.length < max;
     final canStart = status == 'waiting' && isParticipant && _participants.length >= 2 &&
@@ -1287,8 +1332,41 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                       _pkSupporterTeamPanel(2),
                     ]),
                   ])
+                : status == 'completed'
+                  ? Column(mainAxisSize: MainAxisSize.min, children: [
+                      Text(
+                        _battle?['winner_user_id'] == null ? 'PK RESULT • TIE' :
+                          ((_participants.any((p) => p['user_id']?.toString() == _uid &&
+                            (p['team_number'] as num?)?.toInt() == ((_battle?['settings'] as Map?)?['winner_team_number'] as num?)?.toInt()))
+                            ? 'VICTORY!' : 'MATCH RESULT'),
+                        style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 19, fontWeight: FontWeight.w900),
+                      ),
+                      const SizedBox(height: 5),
+                      Text('RESULT WINDOW • ${_resultSecondsLeft}s',
+                        style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800)),
+                      const SizedBox(height: 8),
+                      Row(children: [
+                        Expanded(child: Text('TEAM 1  ${teamOneScore}', textAlign: TextAlign.center,
+                          style: const TextStyle(color: Color(0xFFFF82A8), fontWeight: FontWeight.w900))),
+                        Expanded(child: Text('TEAM 2  ${teamTwoScore}', textAlign: TextAlign.center,
+                          style: const TextStyle(color: Color(0xFF83E5DF), fontWeight: FontWeight.w900))),
+                      ]),
+                      const SizedBox(height: 7),
+                      Row(children: [
+                        Expanded(child: FilledButton(
+                          onPressed: _busy ? null : _voteRematch,
+                          child: const Text('AGAIN / REMATCH'),
+                        )),
+                        const SizedBox(width: 7),
+                        Expanded(child: OutlinedButton(
+                          onPressed: _busy ? null : _cancelBattle,
+                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                          child: const Text('FINISH / CANCEL'),
+                        )),
+                      ]),
+                    ])
                 : Column(mainAxisSize: MainAxisSize.min, children: [
-                    const Text('BOTH LIVE VIDEOS CONNECTED',
+                    const Text('PK LOBBY • BOTH LIVE VIDEOS CONNECTED',
                       style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
                     const SizedBox(height: 7),
                     if (canInvite) ...[
@@ -1326,8 +1404,29 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
                       )),
+                    ],
+                    if (isParticipant) ...[
+                      const SizedBox(height: 6),
+                      SizedBox(width: double.infinity, child: FilledButton.icon(
+                        onPressed: canStart ? _startBattle : null,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(canStart ? 'START PK MATCH' :
+                          'START AVAILABLE FROM 2 PLAYERS • ${_participants.length}/${max}'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFE94F91),
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: const Color(0xFF665878),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      )),
+                      const SizedBox(height: 4),
+                      SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                        onPressed: _cancelBattle, icon: const Icon(Icons.close_rounded),
+                        label: const Text('CANCEL PK'),
+                        style: OutlinedButton.styleFrom(foregroundColor: Colors.white),
+                      )),
                     ] else
-                      const Text('Waiting for the PK host to start the match.',
+                      const Text('Waiting for the host to invite you.',
                         style: TextStyle(color: Colors.white70, fontSize: 10)),
                   ]),
           )),
@@ -1352,7 +1451,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       body: Center(child: Text('ZOONL PK', style: TextStyle(
         color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, letterSpacing: 2))),
     );
-    if (_battle != null && (_battle!['battle_status'] == 'waiting' || _battle!['battle_status'] == 'active')) {
+    if (_battle != null && (_battle!['battle_status'] == 'waiting' || _battle!['battle_status'] == 'active' || _resultWindowOpen(_battle!))) {
       return _buildBattleArena();
     }
     return Scaffold(
@@ -1361,7 +1460,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         title: const Text('ZOONL PK MATCH'),
         backgroundColor: const Color(0xFFF0E8F8),
         foregroundColor: const Color(0xFF4D3868),
-        actions: [IconButton(onPressed: () => _load(), icon: const Icon(Icons.refresh_rounded))],
+        actions: [IconButton(onPressed: () => _load(silent: true), icon: const Icon(Icons.refresh_rounded))],
       ),
       body: RefreshIndicator(
         onRefresh: _load,
