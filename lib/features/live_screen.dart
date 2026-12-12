@@ -597,6 +597,8 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _audioSeatConnecting = false;
   bool _guestCallOpen = false;
   List<Map<String, dynamic>> _pendingCallRequests = <Map<String, dynamic>>[];
+  int? _outgoingPkBattleId;
+  bool _openingOutgoingPk = false;
   bool _privateRoom = false;
   bool _lockedRoom = false;
   bool _giftLoading = false;
@@ -2146,10 +2148,28 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
+  Future<void> _checkOutgoingPkInvite() async {
+    final battleId = _outgoingPkBattleId;
+    if (battleId == null || _openingOutgoingPk || !mounted) return;
+    try {
+      final rows = await _supabase.from('pk_participants').select('user_id')
+          .eq('battle_id', battleId);
+      if ((rows as List).length >= 2 && mounted && _outgoingPkBattleId == battleId) {
+        _openingOutgoingPk = true;
+        _outgoingPkBattleId = null;
+        await _pushPkBattle(initialBattleId: battleId, mode: PkMode.friend);
+      }
+    } catch (_) {
+    } finally {
+      _openingOutgoingPk = false;
+    }
+  }
+
   Future<void> _refreshGuestState() async {
     final roomId = _roomId;
     final myId = _myId;
     if (!mounted || !_isLive || roomId == null || myId == null) return;
+    unawaited(_checkOutgoingPkInvite());
 
     try {
       final roomState = await _supabase.from('live_rooms').select('guest_call_open').eq('id', roomId).maybeSingle();
@@ -3905,6 +3925,7 @@ class _LiveScreenState extends State<LiveScreen> {
             await _supabase.rpc('pk_invite_user', params: <String, dynamic>{
               'p_battle_id': battleId, 'p_target_zoonl_id': zoonlId,
             });
+            _outgoingPkBattleId = (battleId as num).toInt();
             if (sheetContext.mounted) Navigator.pop(sheetContext);
             _showMessage('PK invitation sent to ${friend['display_name'] ?? friend['username'] ?? 'friend'}.');
           } catch (error) {
