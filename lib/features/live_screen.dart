@@ -2430,7 +2430,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Future<void> _subscribePkInvitations() async {
     final uid = _myId;
-    if (uid == null || !_isHost) return;
+    if (uid == null || !_isHost || _selectedRoomType != 'video') return;
     try {
       final pending = await _supabase.from('pk_invitations')
           .select('id,battle_id,inviter_id,created_at')
@@ -2451,7 +2451,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Future<void> _checkPendingPkInvitations() async {
     final uid = _myId;
-    if (uid == null || !_isHost || !_isLive) return;
+    if (uid == null || !_isHost || !_isLive || _selectedRoomType != 'video') return;
     try {
       final pending = await _supabase.from('pk_invitations')
           .select('id,battle_id,inviter_id,created_at')
@@ -2467,7 +2467,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final invitationId = (invitation['id'] as num?)?.toInt();
     final battleId = (invitation['battle_id'] as num?)?.toInt();
     final inviterId = (invitation['inviter_id'] ?? '').toString();
-    if (!mounted || ModalRoute.of(context)?.isCurrent != true || !_isHost || !_isLive || _roomId == null || _pkInviteDialogShown ||
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true || !_isHost || !_isLive || _selectedRoomType != 'video' || _roomId == null || _pkInviteDialogShown ||
         invitationId == null || battleId == null || !_handledPkInvitationIds.add(invitationId)) return;
     _pkInviteDialogShown = true;
     var inviterName = 'A ZOONL host';
@@ -2491,8 +2491,10 @@ class _LiveScreenState extends State<LiveScreen> {
         ],
       ),
     );
+    var responseProcessed = false;
     try {
       await _supabase.rpc('pk_respond_invitation', params: {'p_invitation_id': invitationId, 'p_accept': response == true});
+      responseProcessed = true;
       if (response == true && mounted && _isLive && _roomId != null) await _openPkBattle(initialBattleId: battleId);
     } catch (error) {
       _showMessage('PK invitation could not be processed: ${_readable(error)}');
