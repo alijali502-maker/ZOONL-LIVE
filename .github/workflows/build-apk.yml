@@ -69,20 +69,16 @@ jobs:
               if not path.exists():
                   continue
               source = path.read_text()
-              # Add the mirror to every repository block, especially
-              # pluginManagement.repositories before gradlePluginPortal().
-              matches = list(re.finditer(r"repositories\\s*\\{", source))
+              matches = list(re.finditer(r"repositories\s*\{", source))
               for match in reversed(matches):
                   insert_at = match.end()
                   close_at = source.find("}", insert_at)
                   if close_at < 0:
                       continue
                   if mirror not in source[insert_at:close_at]:
-                      source = source[:insert_at] + "\\n        " + mirror + source[insert_at:]
-              # Also keep the mirror ahead of any plain mavenCentral() block
-              # that is not wrapped in a repositories block.
+                      source = source[:insert_at] + "\n        " + mirror + source[insert_at:]
               if "mavenCentral()" in source and mirror not in source:
-                  source = source.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+                  source = source.replace("mavenCentral()", mirror + "\n        mavenCentral()")
               path.write_text(source)
           print("Configured the Maven Central mirror in Gradle plugin and dependency repositories.")
           PY
