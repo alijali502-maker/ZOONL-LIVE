@@ -593,7 +593,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         'p_receipt_path': receiptPath,
       });
       final data = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
-      _message('Top-up request submitted: ${data['coins'] ?? (selectedAmount * coinsPerUsd).round()} Coins for \${selectedAmount!.toStringAsFixed(2)}. Pending review.');
+      _message('Top-up request submitted: ${data['coins'] ?? (selectedAmount * coinsPerUsd).round()} Coins for USD ${selectedAmount!.toStringAsFixed(2)}. Pending review.');
     } catch (e) {
       _message('Top-up request failed: $e');
     } finally {
