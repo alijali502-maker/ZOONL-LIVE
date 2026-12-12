@@ -28,6 +28,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> publicProfile = {};
   Map<String, dynamic> wallet = {};
   Map<String, dynamic> topupBadge = {};
+  double coinsPerUsd = 4500.0;
   Map<String, dynamic> dailyStar = {};
   List<Map<String, dynamic>> dailyStarRecords = <Map<String, dynamic>>[];
   Map<String, dynamic> talentLevelData = {};
@@ -144,6 +145,15 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               .inFilter('id', activeRoomIds)
               .limit(1)
               .maybeSingle();
+      double loadedCoinRate = coinsPerUsd;
+      try {
+        final rateRaw = await db.rpc('get_public_zoonl_coin_rate');
+        if (rateRaw is Map) {
+          loadedCoinRate = (rateRaw['coins_per_usd'] as num?)?.toDouble() ?? loadedCoinRate;
+        }
+      } catch (_) {
+        // Keep the last verified display rate if the optional rate read is unavailable.
+      }
       final badgeRaw = await db.rpc('get_public_topup_agent_badge', params: {'p_user_id': uid});
       final loadedTopupBadge = badgeRaw is Map ? Map<String, dynamic>.from(badgeRaw) : <String, dynamic>{};
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
@@ -243,6 +253,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       publicProfile['is_live'] = activeLiveRoom != null;
       wallet = Map<String, dynamic>.from(walletRow ?? {});
        topupBadge = loadedTopupBadge;
+       coinsPerUsd = loadedCoinRate;
       dailyStar = loadedDailyStar;
       dailyStarRecords = loadedDailyStarRecords;
       svipMembership = Map<String, dynamic>.from(svipRow ?? {});
@@ -455,75 +466,140 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final amount = TextEditingController();
     final reference = TextEditingController();
     final pickedReceipt = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (pickedReceipt == null) { _message('Select your payment receipt to continue.'); return; }
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Row(
-        children: [
-          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 30),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text('COIN TOP UP • ${channel['label'] ?? 'Payment'}'),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF3C4),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE3B54D)),
-          ),
-          child: const Row(
+    if (pickedReceipt == null) {
+      _message('Select your payment receipt to continue.');
+      return;
+    }
+    double? selectedAmount;
+    final packages = <double>[3, 5, 10, 20, 50, 100, 200, 300];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Row(
             children: [
-              ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 34),
-              SizedBox(width: 9),
-              Expanded(
-                child: Text('ZOONL COINS',
-                    style: TextStyle(
-                      color: Color(0xFF80520D),
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: .8,
-                    )),
-              ),
+              const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 30),
+              const SizedBox(width: 8),
+              Expanded(child: Text('COIN TOP UP • ${channel['label'] ?? 'Payment'}')),
             ],
           ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3C4),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE3B54D)),
+                  ),
+                  child: const Row(
+                    children: [
+                      ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 34),
+                      SizedBox(width: 9),
+                      Expanded(
+                        child: Text('ZOONL COINS',
+                          style: TextStyle(color: Color(0xFF80520D), fontWeight: FontWeight.w900, letterSpacing: .8)),
+                      ),
+                    ],
+                  ),
+                ),
+                Text('${channel['payment_method'] ?? ''}\n${channel['account_name'] ?? ''}\n${channel['account_number'] ?? ''}\n${channel['instructions'] ?? ''}'),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('OFFICIAL RATE  •  1 USD = ${coinsPerUsd.toStringAsFixed(0)} COINS',
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF72558D), fontSize: 12)),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<double>(
+                  value: selectedAmount,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Choose USD package'),
+                  items: packages.map((value) => DropdownMenuItem<double>(
+                    value: value,
+                    child: Text('$ ${value.toStringAsFixed(0)}'),
+                  )).toList(),
+                  onChanged: (value) => setDialogState(() {
+                    selectedAmount = value;
+                    amount.text = value?.toStringAsFixed(0) ?? '';
+                  }),
+                ),
+                if (selectedAmount != null)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [Color(0xFFE9F8F5), Color(0xFFEDE8FF)]),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'You will receive ${(selectedAmount! * coinsPerUsd).round()} Coins',
+                      style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF3D6F73)),
+                    ),
+                  ),
+                TextField(controller: reference, decoration: const InputDecoration(labelText: 'Payment reference')),
+                const SizedBox(height: 6),
+                const Text('Payment receipt selected. It will be uploaded securely with your request.',
+                  style: TextStyle(fontSize: 11)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: selectedAmount == null || reference.text.trim().length < 3
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              child: const Text('Submit'),
+            ),
+          ],
         ),
-        Text('${channel['payment_method'] ?? ''}\n${channel['account_name'] ?? ''}\n${channel['account_number'] ?? ''}\n${channel['instructions'] ?? ''}'),
-        TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount USD')),
-        TextField(controller: reference, decoration: const InputDecoration(labelText: 'Payment reference')),
-        const Text('Receipt selected. It will be uploaded securely with your request.'),
-      ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit'))],
-    ));
-    if (ok != true) return;
-    final parsedAmount = double.tryParse(amount.text.trim());
-    if (parsedAmount == null || ![10,20,30,40,50,60].contains(parsedAmount)) {
-      _message('Amount must be one of: 10, 20, 30, 40, 50, 60 USD.');
+      ),
+    );
+    if (ok != true) {
+      amount.dispose();
+      reference.dispose();
+      return;
+    }
+    if (selectedAmount == null || !packages.contains(selectedAmount)) {
+      _message('Choose one of the available USD packages.');
+      amount.dispose();
+      reference.dispose();
       return;
     }
     if (reference.text.trim().length < 3 || reference.text.trim().length > 120) {
       _message('Payment reference must be 3 to 120 characters.');
+      amount.dispose();
+      reference.dispose();
       return;
     }
     try {
       final ext = pickedReceipt.name.contains('.') ? pickedReceipt.name.split('.').last.toLowerCase() : 'jpg';
-      final receiptPath = '$uid/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final receiptPath = '${uid}/${DateTime.now().millisecondsSinceEpoch}.$ext';
       await db.storage.from('topup-receipts-private').upload(
-        receiptPath, File(pickedReceipt.path),
+        receiptPath,
+        File(pickedReceipt.path),
         fileOptions: FileOptions(contentType: pickedReceipt.mimeType ?? 'image/jpeg', upsert: false),
       );
-      await db.rpc('submit_manual_topup_request', params: {
+      final result = await db.rpc('submit_manual_topup_request', params: {
         'p_payment_channel_id': channel['id'],
-        'p_amount_usd': parsedAmount,
+        'p_amount_usd': selectedAmount,
         'p_payment_reference': reference.text.trim(),
         'p_receipt_path': receiptPath,
       });
-      _message('Top-up request submitted for review.');
-    } catch (e) { _message('Top-up request failed: $e'); }
+      final data = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+      _message('Top-up request submitted: ${data['coins'] ?? (selectedAmount * coinsPerUsd).round()} Coins for $${selectedAmount!.toStringAsFixed(2)}. Pending review.');
+    } catch (e) {
+      _message('Top-up request failed: $e');
+    } finally {
+      amount.dispose();
+      reference.dispose();
+    }
   }
 
   Future<void> _openTopUpOptions() async {
