@@ -3625,6 +3625,47 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Future<void> _openPkBattle({int? initialBattleId}) async {
     if (!_isLive || _selectedRoomType != 'video' || _roomId == null) return;
+    PkMode selectedMode = PkMode.friend;
+    if (initialBattleId == null) {
+      final choice = await showModalBottomSheet<PkMode>(
+        context: context,
+        backgroundColor: const Color(0xFF21152F),
+        isScrollControlled: false,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+        ),
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(width: 38, height: 4,
+                decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(4))),
+              const SizedBox(height: 12),
+              const Text('START PK', style: TextStyle(
+                color: Color(0xFFFFE0A0), fontSize: 16, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 12),
+              _pkLaunchOption(
+                icon: Icons.people_alt_rounded, title: 'Friend PK',
+                subtitle: 'Invite by ZOONL ID or Friends list',
+                onTap: () => Navigator.pop(sheetContext, PkMode.friend),
+              ),
+              _pkLaunchOption(
+                icon: Icons.groups_rounded, title: 'Party PK',
+                subtitle: 'Invite up to six live hosts',
+                onTap: () => Navigator.pop(sheetContext, PkMode.sixPlayer),
+              ),
+              _pkLaunchOption(
+                icon: Icons.shuffle_rounded, title: 'Random PK',
+                subtitle: 'Find another live video host',
+                onTap: () => Navigator.pop(sheetContext, PkMode.random),
+              ),
+            ]),
+          ),
+        ),
+      );
+      if (choice == null || !mounted) return;
+      selectedMode = choice;
+    }
     LocalVideoTrack? sourceVideoTrack;
     LocalAudioTrack? sourceAudioTrack;
     for (final publication in _lk?.localParticipant?.videoTrackPublications ?? const []) {
@@ -3642,6 +3683,7 @@ class _LiveScreenState extends State<LiveScreen> {
           currentUserId: widget.userId,
           roomId: _roomId!,
           initialBattleId: initialBattleId,
+          initialMode: selectedMode,
           canCreateBattle: _isHost,
           sourceVideoTrack: sourceVideoTrack,
           sourceAudioTrack: sourceAudioTrack,
@@ -3651,6 +3693,42 @@ class _LiveScreenState extends State<LiveScreen> {
       ),
     );
     if (mounted) unawaited(_checkPendingPkInvitations());
+  }
+
+  Widget _pkLaunchOption({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 7),
+      child: Material(
+        color: const Color(0xFF38264C),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+            child: Row(children: [
+              Container(width: 38, height: 38,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFB35DEB), Color(0xFF5A9FE8)]),
+                  borderRadius: BorderRadius.circular(12)),
+                child: Icon(icon, color: Colors.white, size: 21)),
+              const SizedBox(width: 11),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 2),
+                Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+              ])),
+              const Icon(Icons.chevron_right_rounded, color: Color(0xFFFFE0A0)),
+            ]),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _showPrivacySettings() async {
