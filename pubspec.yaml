@@ -30,6 +30,10 @@ dependencies:
   utd_media_client: 2.14.1
   utd_video_effects_kit: 0.16.2
 
+dependency_overrides:
+  # image 4.11.0 uses ZLibDecoder.decodeLazy, added after archive 4.0.9.
+  archive: 4.4.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
