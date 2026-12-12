@@ -5715,6 +5715,10 @@ class _LiveScreenState extends State<LiveScreen> {
           : 'Open Seat';
       final avatar = (seat['avatar_url'] ?? (hostSeat ? _hostAvatarUrl : null))?.toString() ?? '';
       final frame = seat['frame_url']?.toString() ?? '';
+      final seatUserId = seat['user_id']?.toString();
+      final speaking = active && (seatUserId == _myId
+          ? (_lk?.localParticipant?.isSpeaking == true)
+          : (_lk?.remoteParticipants[seatUserId]?.isSpeaking == true));
       final emojiId = seat['seat_emoji_id'];
       Map<String, dynamic>? emoji;
       for (final item in _seatEmojis) {
@@ -5735,12 +5739,26 @@ class _LiveScreenState extends State<LiveScreen> {
                   ? (locked ? null : () => _moveHostToAudioSeat(number))
                   : (locked ? null : () => _joinAudioSeat(number, request: !enabled)),
           child: Stack(alignment: Alignment.center, children: [
-            if (active && avatar.startsWith('http'))
-              Container(width: 45, height: 45, decoration: const BoxDecoration(shape: BoxShape.circle),
-                clipBehavior: Clip.antiAlias, child: Image.network(avatar, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false)))
-            else
-              _audioLuxuryChair(active: active, locked: locked),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: speaking ? const Color(0xFF48F0B0) : Colors.transparent,
+                  width: speaking ? 3 : 0,
+                ),
+                boxShadow: speaking ? const [
+                  BoxShadow(color: Color(0xAA48F0B0), blurRadius: 12, spreadRadius: 2)
+                ] : const [],
+              ),
+              child: ClipOval(
+                child: active && avatar.startsWith('http')
+                  ? Image.network(avatar, width: 45, height: 45, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false))
+                  : _audioLuxuryChair(active: active, locked: locked),
+              ),
+            ),
             if (active && emoji != null && _activeSeatEmojiIds[number] == int.tryParse(emoji['id'].toString()))
               Positioned.fill(child: ClipOval(child: _SeatEmojiPlayback(
                 key: ValueKey('seat-$number-emoji-${emoji['id']}'),
@@ -5765,14 +5783,25 @@ class _LiveScreenState extends State<LiveScreen> {
             : locked ? 'LOCKED' : enabled ? 'JOIN' : 'OFF',
           style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900)),
         if (_isHost && !hostSeat && active)
-          IconButton(
-            tooltip: 'Remove guest from seat',
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints.tightFor(width: 28, height: 24),
-            padding: EdgeInsets.zero,
-            onPressed: () => _removeAudioGuest(seat),
-            icon: const Icon(Icons.person_remove_alt_1_rounded, color: Color(0xFFFFB2A8), size: 17),
-          ),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: seat['is_host_muted'] == true ? 'Allow microphone' : 'Mute guest microphone',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 25, height: 24),
+              padding: EdgeInsets.zero,
+              onPressed: () => _toggleHostGuestMute(seat),
+              icon: Icon(seat['is_host_muted'] == true ? Icons.mic_off_rounded : Icons.mic_rounded,
+                color: seat['is_host_muted'] == true ? Colors.redAccent : const Color(0xFF8CEBFF), size: 16),
+            ),
+            IconButton(
+              tooltip: 'Remove guest from seat',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 25, height: 24),
+              padding: EdgeInsets.zero,
+              onPressed: () => _removeAudioGuest(seat),
+              icon: const Icon(Icons.person_remove_alt_1_rounded, color: Color(0xFFFFB2A8), size: 16),
+            ),
+          ]),
         if (_isHost && !hostSeat && !active)
           Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
