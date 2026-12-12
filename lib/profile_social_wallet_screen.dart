@@ -542,7 +542,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                       style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF3D6F73)),
                     ),
                   ),
-                TextField(controller: reference, decoration: const InputDecoration(labelText: 'Payment reference')),
+                TextField(controller: reference, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(labelText: 'Payment reference')),
                 const SizedBox(height: 6),
                 const Text('Payment receipt selected. It will be uploaded securely with your request.',
                   style: TextStyle(fontSize: 11)),
