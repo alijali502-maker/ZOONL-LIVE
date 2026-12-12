@@ -1740,7 +1740,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                 subtitle: Text('ZOONL ID ${seat['zoonl_id'] ?? 'Not set'}',
                   style: const TextStyle(color: Color(0xFFE4D5FF), fontSize: 11)),
-                trailing: Text(number >= 13 ? 'PARTNER' : number == 1 ? 'HOST' : 'SEAT $number',
+                trailing: Text(seat['user_id']?.toString() == _roomOwnerId ? 'HOST' : number >= 13 ? 'PARTNER' : 'SEAT $number',
                   style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 9, fontWeight: FontWeight.w900)),
               );
             },
@@ -5182,8 +5182,23 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+  Future<void> _moveHostToAudioSeat(int seatNumber) async {
+    final roomId = _roomId;
+    if (!_isHost || roomId == null) return;
+    try {
+      await _supabase.rpc('room_host_move_audio_seat', params: <String, dynamic>{
+        'p_room_id': roomId,
+        'p_seat_number': seatNumber,
+      });
+      await _refreshGuestState();
+      _showMessage('Host moved to seat $seatNumber.');
+    } catch (error) {
+      _showMessage('Could not move host seat: ${_readable(error)}');
+    }
+  }
+
   Future<void> _removeAudioGuest(Map<String, dynamic> seat) async {
-    if (!_isHost || seat['seat_number'] == 1 || seat['user_id'] == null) return;
+    if (!_isHost || seat['user_id'] == null || seat['user_id']?.toString() == _roomOwnerId) return;
     final name = (seat['display_name'] ?? 'this guest').toString();
     final confirmed = await showDialog<bool>(
       context: context,
@@ -5341,7 +5356,7 @@ class _LiveScreenState extends State<LiveScreen> {
     Widget buildSeatTile(Map<String, dynamic> seat) {
       final number = (seat['seat_number'] as num?)?.toInt() ?? 1;
       final active = seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted';
-      final hostSeat = number == 1;
+      final hostSeat = seat['user_id']?.toString() == _roomOwnerId;
       final enabled = hostSeat || seat['is_enabled'] == true;
       final locked = hostSeat || seat['is_locked'] == true;
       final name = active
@@ -5365,7 +5380,9 @@ class _LiveScreenState extends State<LiveScreen> {
                     _openGiftPanel(receiverId: seatedUserId, receiverName: name);
                   }
                 }
-              : (_isHost || locked ? null : () => _joinAudioSeat(number, request: !enabled)),
+              : _isHost
+                  ? (locked ? null : () => _moveHostToAudioSeat(number))
+                  : (locked ? null : () => _joinAudioSeat(number, request: !enabled)),
           child: Stack(alignment: Alignment.center, children: [
             if (active && avatar.startsWith('http'))
               Container(width: 45, height: 45, decoration: const BoxDecoration(shape: BoxShape.circle),
