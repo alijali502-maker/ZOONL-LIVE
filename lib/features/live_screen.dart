@@ -2086,15 +2086,46 @@ class _LiveScreenState extends State<LiveScreen> {
       } else if (_isHost) {
         final rows = await _supabase
             .from('room_guest_seats')
-            .select('id, seat_number, user_id, seat_status, is_video_enabled, is_audio_enabled')
+            .select('id, seat_number, user_id, seat_status, is_video_enabled, is_audio_enabled, is_host_muted')
             .eq('room_id', roomId)
             .order('seat_number', ascending: true);
+        final seats = (rows as List)
+            .map((row) => Map<String, dynamic>.from(row as Map)).toList();
+        final guestIds = seats.where((seat) =>
+            seat['user_id'] != null &&
+            (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted'))
+            .map((seat) => seat['user_id'].toString()).toSet().toList();
+        if (guestIds.isNotEmpty) {
+          final profiles = await _supabase.from('user_public_profiles')
+              .select('user_id,display_name,username,avatar_url,zoonl_id')
+              .inFilter('user_id', guestIds);
+          final byId = <String, Map<String, dynamic>>{
+            for (final row in profiles as List)
+              row['user_id'].toString(): Map<String, dynamic>.from(row as Map),
+          };
+          for (final seat in seats) {
+            final profile = byId[seat['user_id']?.toString()];
+            if (profile != null) seat.addAll(profile);
+          }
+        }
         if (mounted) {
-          setState(() {
-            _guestSeats = (rows as List)
-                .map((row) => Map<String, dynamic>.from(row as Map))
-                .toList();
-          });
+          setState(() => _guestSeats = seats);
+        }
+        if (_isHost) {
+          final pending = await _supabase
+              .from('room_guest_call_requests')
+              .select('id, requester_id, seat_number, created_at')
+              .eq('room_id', roomId)
+              .eq('host_id', myId)
+              .eq('request_status', 'pending')
+              .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+              .order('created_at', ascending: true)
+              .limit(1);
+          if ((pending as List).isNotEmpty && !_callRequestDialogShown) {
+            unawaited(_showPendingSeatCall(
+              Map<String, dynamic>.from(pending.first as Map),
+            ));
+          }
         }
         return;
       }
@@ -2713,82 +2744,97 @@ class _LiveScreenState extends State<LiveScreen> {
           break;
         }
       }
-      if (localTrack == null) return const SizedBox.shrink();
       return Container(
-        width: 112,
-        height: 156,
+        width: 104,
+        height: 128,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: const Color(0xFF1B2844),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFFB9AEFF), width: 2),
         ),
-        child: VideoTrackRenderer(localTrack),
+        child: Stack(fit: StackFit.expand, children: [
+          if (localTrack != null && _cameraEnabled)
+            VideoTrackRenderer(localTrack)
+          else
+            CircleAvatar(
+              backgroundColor: const Color(0xFF34234D),
+              backgroundImage: (_myAvatar ?? '').startsWith('http')
+                  ? NetworkImage(_myAvatar!) : null,
+              child: (_myAvatar ?? '').startsWith('http') ? null :
+                const Icon(Icons.person, color: Colors.white, size: 34),
+            ),
+          Positioned(left: 4, right: 4, bottom: 4,
+            child: Text(widget.userName, maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 10))),
+        ]),
       );
     }
 
     if (!_isHost) return const SizedBox.shrink();
-    final guests = room.remoteParticipants.values.where((participant) {
-      if (participant.identity == _roomOwnerId) return false;
-      return participant.videoTrackPublications.any(
-        (publication) => publication.track is VideoTrack,
-      );
-    }).toList();
-    if (guests.isEmpty) return const SizedBox.shrink();
+    final activeSeats = _guestSeats.where((seat) =>
+      seat['user_id'] != null &&
+      (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted'))
+      .take(4).toList();
+    if (activeSeats.isEmpty) return const SizedBox.shrink();
 
-    final participant = guests.first;
-    final seat = _guestSeats.firstWhere(
-      (item) => item['user_id']?.toString() == participant.identity,
-      orElse: () => <String, dynamic>{},
-    );
-    VideoTrack? guestTrack;
-    for (final publication in participant.videoTrackPublications) {
-      if (publication.track is VideoTrack) {
-        guestTrack = publication.track as VideoTrack;
-        break;
-      }
-    }
-    if (guestTrack == null) return const SizedBox.shrink();
     return Container(
-      width: 112,
-      height: 156,
-      clipBehavior: Clip.antiAlias,
+      width: 194,
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xFF1B2844),
+        color: const Color(0xCC1B1430),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFB9AEFF), width: 2),
+        border: Border.all(color: const Color(0xFFB9AEFF), width: 1.2),
       ),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          VideoTrackRenderer(guestTrack),
-          if (seat.isNotEmpty)
-            Positioned(
-              top: 2,
-              right: 2,
-              child: IconButton(
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints.tightFor(width: 28, height: 28),
-                onPressed: () => _removeGuestSeat(seat),
-                icon: const Icon(Icons.close, color: Colors.white, size: 18),
-                style: IconButton.styleFrom(backgroundColor: Colors.redAccent),
-              ),
-            ),
-          Positioned(
-            left: 4,
-            right: 4,
-            bottom: 4,
-            child: Container(
-              padding: const EdgeInsets.all(4),
-              color: const Color(0xCC70558E),
-              child: Text(
-                'Guest ${participant.identity.substring(0, participant.identity.length > 6 ? 6 : participant.identity.length)}',
-                style: const TextStyle(color: Colors.white, fontSize: 10),
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-          ),
-        ],
+      child: GridView.count(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: 2,
+        mainAxisSpacing: 4,
+        crossAxisSpacing: 4,
+        childAspectRatio: .78,
+        children: activeSeats.map((seat) {
+          final participant = room.remoteParticipants[seat['user_id'].toString()];
+          VideoTrack? track;
+          for (final publication in participant?.videoTrackPublications ?? const []) {
+            if (publication.track is VideoTrack) {
+              track = publication.track as VideoTrack;
+              break;
+            }
+          }
+          final avatar = seat['avatar_url']?.toString() ?? '';
+          final name = (seat['display_name'] ?? seat['username'] ?? 'Guest').toString();
+          final hostMuted = seat['is_host_muted'] == true;
+          return ClipRRect(
+            borderRadius: BorderRadius.circular(9),
+            child: Stack(fit: StackFit.expand, children: [
+              if (track != null && seat['is_video_enabled'] != false)
+                VideoTrackRenderer(track)
+              else
+                Container(
+                  color: const Color(0xFF38264F),
+                  alignment: Alignment.center,
+                  child: avatar.startsWith('http')
+                    ? CircleAvatar(radius: 25, backgroundImage: NetworkImage(avatar))
+                    : const Icon(Icons.person, color: Colors.white70, size: 28),
+                ),
+              Positioned(left: 3, right: 3, bottom: 3,
+                child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontSize: 9,
+                    fontWeight: FontWeight.w800))),
+              Positioned(right: 1, top: 1,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(width: 25, height: 25),
+                  onPressed: () => _toggleHostGuestMute(seat),
+                  icon: Icon(hostMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
+                    color: hostMuted ? Colors.redAccent : Colors.white, size: 15),
+                  style: IconButton.styleFrom(backgroundColor: const Color(0xAA241832)),
+                )),
+            ]),
+          );
+        }).toList(),
       ),
     );
   }
@@ -4428,8 +4474,32 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
+  Future<void> _toggleHostGuestMute(Map<String, dynamic> seat) async {
+    if (!_isHost || seat['id'] == null) return;
+    final currentlyMuted = seat['is_host_muted'] == true;
+    try {
+      await _supabase.rpc('room_host_set_guest_mute', params: <String, dynamic>{
+        'p_seat_id': seat['id'],
+        'p_muted': !currentlyMuted,
+      });
+      await _refreshGuestState();
+      _showMessage(currentlyMuted ? 'Host mute removed.' : 'Guest microphone muted by host.');
+    } catch (error) {
+      _showMessage('Host mute failed: ${_readable(error)}');
+    }
+  }
+
   Future<void> _toggleMicrophone() async {
     final next = !_microphoneEnabled;
+    if (next && _selectedRoomType == 'audio') {
+      final ownSeat = _guestSeats.where((seat) =>
+        seat['user_id']?.toString() == _myId &&
+        (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted')).toList();
+      if (ownSeat.isNotEmpty && ownSeat.first['is_host_muted'] == true) {
+        _showMessage('The host has locked your microphone mute.');
+        return;
+      }
+    }
     try {
       final participant = _lk?.localParticipant;
       if (participant == null) throw StateError('Live audio connection is not ready.');
