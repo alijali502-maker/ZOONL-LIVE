@@ -595,6 +595,8 @@ class _LiveScreenState extends State<LiveScreen> {
   final Map<int, Timer> _seatEmojiTimers = <int, Timer>{};
   bool _callRequestDialogShown = false;
   bool _audioSeatConnecting = false;
+  bool _guestCallOpen = false;
+  List<Map<String, dynamic>> _pendingCallRequests = <Map<String, dynamic>>[];
   bool _privateRoom = false;
   bool _lockedRoom = false;
   bool _giftLoading = false;
@@ -2031,12 +2033,127 @@ class _LiveScreenState extends State<LiveScreen> {
     return null;
   }
 
+  Future<void> _setGuestCallOpen(bool open) async {
+    final roomId = _roomId;
+    final myId = _myId;
+    if (!_isHost || roomId == null || myId == null) return;
+    try {
+      await _supabase.from('live_rooms').update({'guest_call_open': open})
+          .eq('id', roomId).eq('owner_id', myId);
+      if (mounted) setState(() => _guestCallOpen = open);
+      await _refreshGuestState();
+    } catch (error) {
+      _showMessage('Call setting could not be updated: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _respondToCallRequest(Map<String, dynamic> request, bool accept) async {
+    try {
+      await _supabase.rpc('room_respond_guest_call', params: <String, dynamic>{
+        'p_request_id': request['id'], 'p_accept': accept,
+      });
+      await _refreshGuestState();
+      _showMessage(accept ? 'Call request accepted.' : 'Call request declined.');
+    } catch (error) {
+      _showMessage('Call request could not be processed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _openCallControlPanel() async {
+    await _refreshGuestState();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true,
+      backgroundColor: const Color(0xFF241832),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
+        return SafeArea(child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+          child: SizedBox(height: math.min(MediaQuery.of(context).size.height * .62, 470),
+            child: Column(children: [
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(5))),
+              const SizedBox(height: 12),
+              Row(children: [
+                const Expanded(child: Text('LIVE CALL', style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, fontSize: 15))),
+                if (_isHost) Switch.adaptive(value: _guestCallOpen, onChanged: (v) async {
+                  await _setGuestCallOpen(v);
+                  if (sheetContext.mounted) setSheetState(() {});
+                }),
+                Text(_guestCallOpen ? 'OPEN' : 'CLOSED', style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800)),
+              ]),
+              if (_isHost) ...[
+                Align(alignment: Alignment.centerLeft, child: Text('JOIN REQUESTS • ${_pendingCallRequests.length}',
+                  style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 10, fontWeight: FontWeight.w900))),
+                const SizedBox(height: 6),
+                Expanded(child: _pendingCallRequests.isEmpty
+                  ? const Center(child: Text('No call requests yet.', style: TextStyle(color: Colors.white60)))
+                  : ListView.builder(itemCount: _pendingCallRequests.length, itemBuilder: (_, i) {
+                      final request = _pendingCallRequests[i];
+                      final avatar = (request['avatar_url'] ?? '').toString();
+                      final name = (request['display_name'] ?? request['username'] ?? 'Viewer').toString();
+                      return ListTile(dense: true,
+                        leading: CircleAvatar(backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                          child: avatar.startsWith('http') ? null : const Icon(Icons.person)),
+                        title: Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                        subtitle: Text('Call request • Seat ${request['seat_number']}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                        trailing: Wrap(children: [
+                          IconButton(tooltip: 'Reject', onPressed: () async {
+                            await _respondToCallRequest(request, false);
+                            if (sheetContext.mounted) setSheetState(() {});
+                          }, icon: const Icon(Icons.close, color: Colors.redAccent)),
+                          IconButton(tooltip: 'Accept', onPressed: () async {
+                            await _respondToCallRequest(request, true);
+                            if (sheetContext.mounted) setSheetState(() {});
+                          }, icon: const Icon(Icons.check_circle, color: Color(0xFF62E6B5))),
+                        ]));
+                    })),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                  onPressed: () { Navigator.pop(sheetContext); _showGuestInviteDialog(); },
+                  icon: const Icon(Icons.person_add_alt_1), label: const Text('INVITE FRIEND BY ZOONL ID'))),
+              ] else ...[
+                const Spacer(),
+                Text(_guestCallOpen ? 'The host is accepting call requests.' : 'The host has closed call requests.',
+                  style: const TextStyle(color: Colors.white70)),
+                const SizedBox(height: 12),
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  onPressed: !_guestCallOpen || _isGuest ? null : () async {
+                    Navigator.pop(sheetContext);
+                    await _requestLiveCall();
+                  }, icon: const Icon(Icons.video_call_rounded), label: const Text('REQUEST TO JOIN CALL'))),
+                const Spacer(),
+              ],
+            ]),
+          ),
+        ));
+      }),
+    );
+  }
+
   Future<void> _refreshGuestState() async {
     final roomId = _roomId;
     final myId = _myId;
     if (!mounted || !_isLive || roomId == null || myId == null) return;
 
     try {
+      final roomState = await _supabase.from('live_rooms').select('guest_call_open').eq('id', roomId).maybeSingle();
+      final isCallOpen = roomState?['guest_call_open'] == true;
+      if (mounted && _guestCallOpen != isCallOpen) setState(() => _guestCallOpen = isCallOpen);
+      if (_isHost) {
+        final pendingRows = await _supabase.from('room_guest_call_requests')
+            .select('id, requester_id, seat_number, created_at')
+            .eq('room_id', roomId).eq('host_id', myId).eq('request_status', 'pending')
+            .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+            .order('created_at', ascending: true).limit(30);
+        final pending = List<Map<String, dynamic>>.from((pendingRows as List).map((e) => Map<String, dynamic>.from(e as Map)));
+        final ids = pending.map((e) => e['requester_id'].toString()).toSet().toList();
+        if (ids.isNotEmpty) {
+          final profiles = await _supabase.from('user_public_profiles')
+              .select('user_id,display_name,username,avatar_url,zoonl_id').inFilter('user_id', ids);
+          final byId = <String, Map<String, dynamic>>{for (final p in profiles as List) p['user_id'].toString(): Map<String, dynamic>.from(p as Map)};
+          for (final request in pending) { request.addAll(byId[request['requester_id'].toString()] ?? <String, dynamic>{}); }
+        }
+        if (mounted) setState(() => _pendingCallRequests = pending);
+      }
       if (_selectedRoomType == 'audio') {
         final snapshot = await _supabase.rpc(
           'room_audio_seat_snapshot',
@@ -2049,22 +2166,7 @@ class _LiveScreenState extends State<LiveScreen> {
         if (mounted) {
           setState(() => _guestSeats = rows);
         }
-        if (_isHost) {
-          final pending = await _supabase
-              .from('room_guest_call_requests')
-              .select('id, requester_id, seat_number, created_at')
-              .eq('room_id', roomId)
-              .eq('host_id', myId)
-              .eq('request_status', 'pending')
-              .gt('expires_at', DateTime.now().toUtc().toIso8601String())
-              .order('created_at', ascending: true)
-              .limit(1);
-          if ((pending as List).isNotEmpty && !_callRequestDialogShown) {
-            unawaited(_showPendingSeatCall(
-              Map<String, dynamic>.from(pending.first as Map),
-            ));
-          }
-        } else {
+        if (!_isHost) {
           final mySeat = rows.where((seat) =>
               seat['user_id']?.toString() == myId &&
               (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted')).toList();
@@ -2130,22 +2232,6 @@ class _LiveScreenState extends State<LiveScreen> {
         }
         if (mounted) {
           setState(() => _guestSeats = seats);
-        }
-        if (_isHost) {
-          final pending = await _supabase
-              .from('room_guest_call_requests')
-              .select('id, requester_id, seat_number, created_at')
-              .eq('room_id', roomId)
-              .eq('host_id', myId)
-              .eq('request_status', 'pending')
-              .gt('expires_at', DateTime.now().toUtc().toIso8601String())
-              .order('created_at', ascending: true)
-              .limit(1);
-          if ((pending as List).isNotEmpty && !_callRequestDialogShown) {
-            unawaited(_showPendingSeatCall(
-              Map<String, dynamic>.from(pending.first as Map),
-            ));
-          }
         }
         return;
       }
@@ -6105,10 +6191,8 @@ class _LiveScreenState extends State<LiveScreen> {
         (icon: _cameraEnabled ? Icons.videocam_off_rounded : Icons.videocam_rounded,
           title: _cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On', run: _toggleCamera),
       (icon: Icons.message_rounded, title: 'Open Chat', run: () => _liveChatFocus.requestFocus()),
-      if (_isHost)
-        (icon: Icons.group_add_rounded, title: 'Invite Call Guest', run: _showGuestInviteDialog)
-      else if (!_isGuest)
-        (icon: Icons.video_call_rounded, title: 'Join Host Call', run: _requestLiveCall),
+      if (_isHost || (_guestCallOpen && !_isGuest))
+        (icon: Icons.video_call_rounded, title: 'Call Requests', run: _openCallControlPanel),
     ];
     await showModalBottomSheet<void>(
       context: context,
@@ -6156,7 +6240,7 @@ class _LiveScreenState extends State<LiveScreen> {
       _control(
         icon: Icons.group_add_rounded,
         label: 'Call',
-        onTap: _showGuestInviteDialog,
+        onTap: _openCallControlPanel,
       ),
       _control(
         icon: Icons.more_horiz_rounded,
@@ -6204,6 +6288,7 @@ class _LiveScreenState extends State<LiveScreen> {
         assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
         onTap: _openGiftPanel,
       ),
+      if (_guestCallOpen && !_isGuest) _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.exit_to_app, label: 'Leave',
         color: Colors.red, onTap: _leaveViewer),
