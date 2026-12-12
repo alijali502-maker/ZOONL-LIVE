@@ -1645,21 +1645,109 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Widget _viewerPreviewStrip(int viewers) {
-    final preview = _viewerPreviewProfiles.take(4).toList();
-    return Material(color: Colors.transparent, child: InkWell(onTap: _showLiveViewerList, borderRadius: BorderRadius.circular(22),
-      child: Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-        decoration: BoxDecoration(color: const Color(0xAA050505), borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0x77FFFFFF))),
+    final audioSeats = _guestSeats.where((seat) =>
+      (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted') &&
+      seat['user_id'] != null).toList()
+      ..sort((a,b) => ((a['seat_number'] as num?)?.toInt() ?? 0)
+          .compareTo((b['seat_number'] as num?)?.toInt() ?? 0));
+    final preview = _selectedRoomType == 'audio'
+        ? audioSeats.take(4).toList()
+        : _viewerPreviewProfiles.take(4).toList();
+    return Material(color: Colors.transparent, child: InkWell(
+      onTap: _selectedRoomType == 'audio' ? _showAudioSeatList : _showLiveViewerList,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xAA050505),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0x77FFFFFF))),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.visibility, color: Colors.white, size: 15), const SizedBox(width: 5),
-          Text('$viewers', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+          const Icon(Icons.visibility, color: Colors.white, size: 15),
           const SizedBox(width: 5),
-          ...preview.map((p) { final url=(p['avatar_url']??'').toString(); return Container(width:29,height:29,margin:const EdgeInsets.only(right:3),
-            decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFFE6C47A))),
-            child:ClipOval(child:url.isEmpty?const ColoredBox(color:Color(0xFF29243A),child:Icon(Icons.person,color:Colors.white70,size:17))
-              :Image.network(url,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.person,color:Colors.white70,size:17)))); }),
-          if (viewers > 4) const Text('+', style: TextStyle(color: Colors.white70, fontSize: 9)),
+          Text('$viewers', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+          if (_selectedRoomType == 'audio') ...[
+            const SizedBox(width: 5),
+            Text('${audioSeats.length} SEATED', style: const TextStyle(
+              color: Color(0xFFFFE0A0), fontSize: 8, fontWeight: FontWeight.w900)),
+            const SizedBox(width: 4),
+            ...preview.map((p) {
+              final url = (p['avatar_url'] ?? '').toString();
+              final id = (p['zoonl_id'] ?? '').toString();
+              return Padding(padding: const EdgeInsets.only(left: 3),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Container(width: 25, height: 25,
+                    decoration: BoxDecoration(shape: BoxShape.circle,
+                      border: Border.all(color: const Color(0xFFE6C47A))),
+                    child: ClipOval(child: url.startsWith('http')
+                      ? Image.network(url, fit: BoxFit.cover,
+                          errorBuilder: (_,__,___) => const Icon(Icons.person, color: Colors.white70, size: 15))
+                      : const ColoredBox(color: Color(0xFF29243A),
+                          child: Icon(Icons.person, color: Colors.white70, size: 15)))),
+                  if (id.isNotEmpty) Text(id, style: const TextStyle(
+                    color: Colors.white, fontSize: 6, fontWeight: FontWeight.w700)),
+                ]));
+            }),
+            if (audioSeats.length > 4) Text('+ ${audioSeats.length - 4}',
+              style: const TextStyle(color: Colors.white70, fontSize: 8)),
+          ] else ...[
+            const SizedBox(width: 5),
+            ...preview.map((p) {
+              final url = (p['avatar_url'] ?? '').toString();
+              return Container(width:29,height:29,margin:const EdgeInsets.only(right:3),
+                decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFFE6C47A))),
+                child:ClipOval(child:url.isEmpty
+                  ? const ColoredBox(color:Color(0xFF29243A),child:Icon(Icons.person,color:Colors.white70,size:17))
+                  : Image.network(url,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.person,color:Colors.white70,size:17))));
+            }),
+            if (viewers > 4) const Text('+', style: TextStyle(color: Colors.white70, fontSize: 9)),
+          ],
           const Icon(Icons.chevron_right, color: Colors.white70, size: 15),
-        ]))));
+        ]),
+      ),
+    ));
+  }
+
+  Future<void> _showAudioSeatList() async {
+    final occupied = _guestSeats.where((seat) =>
+      (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted') &&
+      seat['user_id'] != null).toList()
+      ..sort((a,b) => ((a['seat_number'] as num?)?.toInt() ?? 0)
+          .compareTo((b['seat_number'] as num?)?.toInt() ?? 0));
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF302044),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => SafeArea(child: SizedBox(
+        height: MediaQuery.of(sheetContext).size.height * .58,
+        child: Column(children: [
+          const Padding(padding: EdgeInsets.all(16), child: Text('AUDIO ROOM PARTICIPANTS',
+            style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 14, fontWeight: FontWeight.w900))),
+          Expanded(child: ListView.separated(
+            itemCount: occupied.length,
+            separatorBuilder: (_,__) => const Divider(color: Color(0x22FFFFFF), height: 1),
+            itemBuilder: (_, index) {
+              final seat = occupied[index];
+              final avatar = (seat['avatar_url'] ?? '').toString();
+              final number = (seat['seat_number'] as num?)?.toInt() ?? 0;
+              return ListTile(
+                leading: CircleAvatar(
+                  backgroundColor: const Color(0xFF695184),
+                  backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                  child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white)),
+                title: Text((seat['display_name'] ?? 'ZOONL User').toString(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                subtitle: Text('ZOONL ID ${seat['zoonl_id'] ?? 'Not set'}',
+                  style: const TextStyle(color: Color(0xFFE4D5FF), fontSize: 11)),
+                trailing: Text(number >= 13 ? 'PARTNER' : number == 1 ? 'HOST' : 'SEAT $number',
+                  style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 9, fontWeight: FontWeight.w900)),
+              );
+            },
+          )),
+        ]),
+      )),
+    );
   }
 
   void _onRoomChanged() {
