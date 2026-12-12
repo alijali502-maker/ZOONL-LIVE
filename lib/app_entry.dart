@@ -271,34 +271,21 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   }
 
   Future<_HomeData> _loadHomeData(String authUserId) async {
-    Map<String, dynamic> wallet = <String, dynamic>{};
-    List<Map<String, dynamic>> rooms = <Map<String, dynamic>>[];
-
-    try {
-      wallet = await Backend.client
-          .from('wallets')
-          .select('coins, diamonds')
-          .eq('user_id', authUserId)
-          .maybeSingle() ?? <String, dynamic>{};
-    } catch (_) {
-      // Never invent balances when the wallet cannot be read.
-    }
-
-    try {
-      final result = await Backend.client
-          .from('live_rooms')
+    final results = await Future.wait<dynamic>([
+      Backend.client.from('wallets').select('coins, diamonds')
+          .eq('user_id', authUserId).maybeSingle().then<dynamic>((row) => row ?? <String, dynamic>{})
+          .catchError((_) => <String, dynamic>{}),
+      Backend.client.from('live_rooms')
           .select('id, owner_id, room_name, room_type, is_live, is_private, is_locked, viewer_count, poster_url')
-          .eq('is_live', true)
-          .eq('is_private', false)
-          .eq('is_locked', false)
-          .order('created_at', ascending: false);
-      rooms = (result as List)
-          .map((row) => Map<String, dynamic>.from(row as Map))
-          .toList();
-    } catch (_) {
-      rooms = <Map<String, dynamic>>[];
-    }
-
+          .eq('is_live', true).eq('is_private', false).eq('is_locked', false)
+          .order('created_at', ascending: false)
+          .then<dynamic>((rows) => rows)
+          .catchError((_) => <Map<String, dynamic>>[]),
+    ]);
+    final wallet = Map<String, dynamic>.from(results[0] as Map);
+    final rooms = (results[1] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
     return _HomeData(wallet: wallet, rooms: rooms);
   }
 
@@ -327,13 +314,15 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   ) async {
     final client = Backend.client;
 
-    final trustedOwner = await _ownerFuture(authUserId);
-
-    Map<String, dynamic>? profile = await client
-        .from('profiles')
-        .select(_profileColumns)
-        .eq('id', authUserId)
-        .maybeSingle();
+    final initial = await Future.wait<dynamic>([
+      _ownerFuture(authUserId),
+      client.from('profiles').select(_profileColumns)
+          .eq('id', authUserId).maybeSingle(),
+    ]);
+    final trustedOwner = initial[0] == true;
+    Map<String, dynamic>? profile = initial[1] == null
+        ? null
+        : Map<String, dynamic>.from(initial[1] as Map);
 
     // A profile trigger may not have created the row. Try creating only
     // this authenticated user's own profile, without changing DB policies.
