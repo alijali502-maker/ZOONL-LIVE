@@ -1193,6 +1193,18 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822784488.png',
         onTap: _openTopUpOptions,
       ),
+      const SizedBox(height: 5),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const UserTopupHistoryScreen(),
+          )),
+          icon: const Icon(Icons.receipt_long_rounded, size: 17),
+          label: const Text('TOP-UP HISTORY & RECEIPTS'),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFFBFA8F2)),
+        ),
+      ),
       const SizedBox(height: 10),
       _profileMoneyCard(
         title: 'BALANCE',
