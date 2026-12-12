@@ -497,17 +497,9 @@ class _OfficialAgencyPortalScreenState
     List<Map<String, dynamic>> members,
     Map<String, dynamic> report,
   ) async {
-    await showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        insetPadding: const EdgeInsets.all(16),
-        child: SizedBox(
-          width: 560,
-          height: MediaQuery.of(context).size.height * .78,
-          child: _AgencyControlPopup(agency: agency, members: members, report: report),
-        ),
-      ),
-    );
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _AgencyControlPopup(agency: agency, members: members, report: report),
+    ));
   }
 }
 
@@ -1436,85 +1428,196 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
   }
 }
 
+
 class _AgencyControlPopup extends StatelessWidget {
   final Map<String, dynamic> agency;
   final List<Map<String, dynamic>> members;
   final Map<String, dynamic> report;
   const _AgencyControlPopup({required this.agency, required this.members, required this.report});
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Agency Control Center'), automaticallyImplyLeading: false,
-      actions: [IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      _OfficialAgencyIdCard(agency: agency),
-      const SizedBox(height: 12),
-      _AgencyInfoCard(title: 'Agency identity', detail: 'This official agency identity is assigned by ZOONL LIVE. The Agency ID is also the code hosts use during registration.', icon: Icons.shield),
-      const SizedBox(height: 12),
-      const Text('MONTHLY AGENCY ACCOUNT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-      if (report['totals'] is Map) ...[
-        _MetricCard(label: 'GROSS DIAMONDS', value: '${(report['totals'] as Map)['gross_diamonds'] ?? 0}', icon: Icons.diamond_outlined, currencyKind: ZoonlCurrencyKind.diamonds),
-        _MetricCard(label: 'AGENCY COMMISSION • DIAMONDS', value: '${(report['totals'] as Map)['agency_commission_diamonds'] ?? 0}', icon: Icons.account_balance_wallet_outlined, currencyKind: ZoonlCurrencyKind.diamonds),
-        _MetricCard(label: 'HOST EARNINGS • DIAMONDS', value: '${(report['totals'] as Map)['host_earning_diamonds'] ?? 0}', icon: Icons.groups_2, currencyKind: ZoonlCurrencyKind.diamonds),
-      ] else
-        const _AgencyInfoCard(title: 'Monthly ledger', detail: 'No monthly earning records are available yet.', icon: Icons.receipt_long),
-      const SizedBox(height: 12),
-      const Text('HOST-BY-HOST DAILY AND MONTHLY HISTORY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-      for (final host in ((report['hosts'] as List?) ?? const <dynamic>[]).whereType<Map>())
-        Card(child: ListTile(
-          leading: const Icon(Icons.person, color: _agencyPurple),
-          title: Text((host['display_name'] ?? 'ZOONL Host').toString()),
-          subtitle: Text(
-            'ZOONL ID: ${host['zoonl_id'] ?? '—'} • ${host['member_status']}\n'
-            'Today: ${host['daily_diamonds'] ?? 0} Diamonds • Month gross: ${host['monthly_gross_diamonds'] ?? 0} • Agency share: ${host['monthly_agency_commission_diamonds'] ?? 0}',
-          ),
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.diamonds, size: 26),
-              const SizedBox(width: 4),
-              Text(
-                '${host['monthly_host_earning_diamonds'] ?? 0}\nDiamonds',
-                textAlign: TextAlign.end,
-                style: const TextStyle(color: _agencyPurple, fontWeight: FontWeight.w900),
-              ),
-            ],
-          ),
-          onTap: () {
-            final raw = host['daily_records'];
-            final records = raw is List ? raw.whereType<Map>().toList() : <Map>[];
-            showDialog<void>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                title: Text((host['display_name'] ?? 'ZOONL Host').toString() + ' • Daily Ledger'),
-                content: SizedBox(
-                  width: 440,
-                  child: records.isEmpty
-                      ? const Text('No daily earning records for this month.')
-                      : SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final record in records)
-                                ListTile(
-                                  title: Text((record['date'] ?? '').toString()),
-                                  subtitle: Text('Gross: ' + (record['gross_diamonds'] ?? 0).toString() +
-                                      ' • Agency: ' + (record['agency_commission_diamonds'] ?? 0).toString()),
-                                  trailing: Text((record['host_earning_diamonds'] ?? 0).toString()),
-                                ),
-                            ],
-                          ),
-                        ),
-                ),
-                actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
-              ),
-            );
-          },
-        )),
-      const SizedBox(height: 12),
-      const _AgencyInfoCard(title: 'Agency rules', detail: 'Host earnings and agency commission are attributed from approved server-side earning records. Agency-specific rates are controlled by Owner settings. The portal does not invent or locally calculate commission.', icon: Icons.rule_folder),
+  List<Map<String, dynamic>> get hosts {
+    final raw = report['hosts'];
+    if (raw is List && raw.isNotEmpty) {
+      return raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+    }
+    final agencyId = agency['id']?.toString();
+    return members.where((row) => row['agency_id']?.toString() == agencyId).toList();
+  }
+
+  Map<String, dynamic> get totals =>
+      report['totals'] is Map ? Map<String, dynamic>.from(report['totals']) : <String, dynamic>{};
+
+  Widget _avatar(Map<String, dynamic> host) {
+    final url = (host['avatar_url'] ?? '').toString();
+    return CircleAvatar(
+      radius: 24,
+      backgroundColor: const Color(0xFFE8DDF3),
+      backgroundImage: url.startsWith('http') ? NetworkImage(url) : null,
+      child: url.startsWith('http') ? null : const Icon(Icons.person, color: _agencyPurple),
+    );
+  }
+
+  Widget _metric(String label, String value, IconData icon) => Container(
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [Color(0xFFF9F4FF), Color(0xFFEAF8F7)]),
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: const Color(0xFFE3D7EF)),
+    ),
+    child: Row(children: [
+      Icon(icon, color: _agencyPurple, size: 24),
+      const SizedBox(width: 9),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: _agencyMuted, fontSize: 9, fontWeight: FontWeight.w900)),
+        Text(value, style: const TextStyle(color: _agencyInk, fontSize: 17, fontWeight: FontWeight.w900)),
+      ])),
     ]),
   );
+
+  Future<void> _showDaily(BuildContext context, Map<String, dynamic> host) async {
+    final raw = host['daily_records'];
+    final records = raw is List ? raw.whereType<Map>().toList() : <Map>[];
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${host['display_name'] ?? 'ZOONL Host'} • Daily Ledger'),
+        content: SizedBox(
+          width: 460,
+          child: records.isEmpty
+              ? const Text('No daily earning records are available for this month.')
+              : SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (final row in records)
+                      ListTile(
+                        title: Text((row['date'] ?? '').toString()),
+                        subtitle: Text('Gross: ${row['gross_diamonds'] ?? 0} • Agency: ${row['agency_commission_diamonds'] ?? 0}'),
+                        trailing: Text('${row['host_earning_diamonds'] ?? 0} Diamonds'),
+                      ),
+                  ]),
+                ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+      ),
+    );
+  }
+
+  Widget _hostCard(BuildContext context, Map<String, dynamic> host) => Card(
+    margin: const EdgeInsets.only(bottom: 9),
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+      leading: _avatar(host),
+      title: Text((host['display_name'] ?? 'ZOONL Host').toString(),
+        style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900)),
+      subtitle: Text(
+        'ZOONL ID: ${host['zoonl_id'] ?? '—'} • ${(host['member_status'] ?? 'active').toString().toUpperCase()}\n'
+        'Today: ${host['daily_diamonds'] ?? 0} • Month gross: ${host['monthly_gross_diamonds'] ?? 0}',
+        style: const TextStyle(color: _agencyMuted, fontSize: 10, height: 1.45),
+      ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text('${host['monthly_host_earning_diamonds'] ?? 0}',
+            style: const TextStyle(color: _agencyPurple, fontWeight: FontWeight.w900, fontSize: 14)),
+          const Text('HOST DIAMONDS', style: TextStyle(color: _agencyMuted, fontSize: 8, fontWeight: FontWeight.w800)),
+        ],
+      ),
+      onTap: () => _showDaily(context, host),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final hostRows = hosts;
+    final totalsMap = totals;
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Agency Control Center'),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabs: [
+              Tab(icon: Icon(Icons.dashboard_rounded), text: 'OVERVIEW'),
+              Tab(icon: Icon(Icons.groups_rounded), text: 'HOSTS'),
+              Tab(icon: Icon(Icons.analytics_rounded), text: 'EARNINGS'),
+            ],
+          ),
+        ),
+        body: TabBarView(children: [
+          ListView(padding: const EdgeInsets.all(16), children: [
+            _OfficialAgencyIdCard(agency: agency),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF39234F), Color(0xFF7652A1), Color(0xFF36A6A6)]),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('OFFICIAL AGENCY PERFORMANCE', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                Text((agency['agency_name'] ?? 'ZOONL Agency').toString(), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 5),
+                Text('Agency Code: ${agency['agency_code'] ?? '—'}  •  Commission: ${report['commission_percent'] ?? agency['commission_percent'] ?? '—'}%',
+                  style: const TextStyle(color: Color(0xFFFFE8B8), fontSize: 11, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            _metric('ACTIVE HOSTS', '${agency['member_count'] ?? hostRows.length}', Icons.groups_rounded),
+            const SizedBox(height: 8),
+            _metric('MONTHLY GROSS DIAMONDS', '${totalsMap['gross_diamonds'] ?? 0}', Icons.diamond_outlined),
+            const SizedBox(height: 8),
+            _metric('AGENCY COMMISSION', '${totalsMap['agency_commission_diamonds'] ?? 0}', Icons.account_balance_wallet_outlined),
+            const SizedBox(height: 8),
+            _metric('HOST EARNINGS', '${totalsMap['host_earning_diamonds'] ?? 0}', Icons.payments_outlined),
+            const SizedBox(height: 12),
+            const _AgencyInfoCard(
+              title: 'Official agency identity',
+              detail: 'The Agency ID is issued by ZOONL LIVE. Hosts use this code during registration. Earnings and commission come from the existing server-side ledger.',
+              icon: Icons.verified_user_rounded,
+            ),
+            if (agency['is_topup_agent'] == true) ...[
+              const SizedBox(height: 10),
+              _AgencyTopupAgentCard(
+                officialId: (agency['official_topup_id'] ?? 'Pending').toString(),
+                balance: (agency['topup_balance_coins'] as num?)?.toInt() ?? 0,
+                onSell: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const OfficialTopupAgentPortalScreen(),
+                )),
+              ),
+            ],
+          ]),
+          ListView(padding: const EdgeInsets.all(16), children: [
+            Text('HOST ROSTER • ${hostRows.length} MEMBERS',
+              style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            const SizedBox(height: 10),
+            if (hostRows.isEmpty)
+              const _AgencyInfoCard(title: 'No hosts in this roster', detail: 'Approved host members will appear here with their ZOONL ID and monthly performance.', icon: Icons.groups_outlined),
+            for (final host in hostRows) _hostCard(context, host),
+          ]),
+          ListView(padding: const EdgeInsets.all(16), children: [
+            Text('MONTHLY AGENCY LEDGER • ${report['month_start'] ?? ''}',
+              style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            const SizedBox(height: 10),
+            _metric('GROSS DIAMONDS', '${totalsMap['gross_diamonds'] ?? 0}', Icons.diamond_outlined),
+            const SizedBox(height: 8),
+            _metric('AGENCY COMMISSION', '${totalsMap['agency_commission_diamonds'] ?? 0}', Icons.account_balance_wallet_outlined),
+            const SizedBox(height: 8),
+            _metric('HOST NET EARNINGS', '${totalsMap['host_earning_diamonds'] ?? 0}', Icons.groups_rounded),
+            const SizedBox(height: 14),
+            const Text('HOST-BY-HOST BREAKDOWN', style: TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            const SizedBox(height: 8),
+            for (final host in hostRows) _hostCard(context, host),
+            const _AgencyInfoCard(
+              title: 'Ledger integrity',
+              detail: 'Daily and monthly values are read from the existing ZOONL earning ledger. This portal does not calculate or invent balances on the device.',
+              icon: Icons.security_rounded,
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
 }
 
 class _AgencyPortalBanner extends StatelessWidget {
