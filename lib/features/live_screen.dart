@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -5950,14 +5951,35 @@ class _LiveScreenState extends State<LiveScreen> {
         ),
       );
       if (confirmed != true || selected.isEmpty) return;
-      final message = _liveShareText();
+      final room = await _supabase.from('live_rooms')
+          .select('id,room_name,room_type,poster_url,is_live')
+          .eq('id', _roomId!)
+          .maybeSingle();
+      if (room == null || room['is_live'] != true) {
+        _showMessage('This Live has already ended.');
+        return;
+      }
+      final profile = await _supabase.from('user_public_profiles')
+          .select('display_name,username,avatar_url,zoonl_id')
+          .eq('user_id', uid).maybeSingle();
+      final payload = <String, dynamic>{
+        'room_id': _roomId,
+        'room_name': room['room_name'] ?? _roomName,
+        'room_type': room['room_type'] ?? _selectedRoomType,
+        'poster_url': room['poster_url'],
+        'host_name': profile?['display_name'] ?? profile?['username'] ?? _hostDisplayName,
+        'host_avatar': profile?['avatar_url'] ?? _hostAvatarUrl,
+        'zoonl_id': profile?['zoonl_id'],
+        'host_id': uid,
+      };
+      final message = 'ZOONL_LIVE_SHARE:${jsonEncode(payload)}';
       await _supabase.from('private_messages').insert(selected.map((friendId) => {
         'sender_id': uid,
         'receiver_id': friendId,
         'message': message,
         'message_type': 'text',
       }).toList());
-      _showMessage('Live shared to ${selected.length} ZOONL Friend inbox(es).');
+      _showMessage('Live profile and cover shared to ${selected.length} ZOONL Friend inbox(es).');
     } catch (error) {
       _showMessage('Friend sharing failed: ${_readable(error)}');
     }
