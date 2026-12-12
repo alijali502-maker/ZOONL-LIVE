@@ -39,6 +39,9 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   final TextEditingController _opponentId = TextEditingController();
   final TextEditingController _brandName = TextEditingController();
   Timer? _poller;
+  RealtimeChannel? _battleChannel;
+  int? _subscribedBattleId;
+  int _pollTick = 0;
   bool _loading = false;
   bool _busy = false;
   bool _refreshing = false;
@@ -76,7 +79,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     _poller = Timer.periodic(const Duration(seconds: 2), (_) {
       if (_waitingRandom) {
         _pollRandomQueue();
-      } else {
+      } else if (++_pollTick % 5 == 0) {
         _load(silent: true);
       }
     });
@@ -85,6 +88,9 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   @override
   void dispose() {
     _poller?.cancel();
+    final channel = _battleChannel;
+    _battleChannel = null;
+    if (channel != null) unawaited(_db.removeChannel(channel));
     unawaited(_disconnectPkMedia());
     _opponentId.dispose();
     _brandName.dispose();
@@ -267,7 +273,39 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         _error = null;
       });
 
-      final isParticipant = participants.any((p) => p['user_id']?.toString() == uid);
+  Future<void> _subscribeBattleRealtime(int battleId) async {
+    if (_subscribedBattleId == battleId) return;
+    final old = _battleChannel;
+    _battleChannel = null;
+    _subscribedBattleId = battleId;
+    if (old != null) await _db.removeChannel(old);
+    final channel = _db.channel('pk_battle_live_$battleId')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.update, schema: 'public', table: 'pk_battles',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: battleId),
+        callback: (_) => unawaited(_load(silent: true)),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.insert, schema: 'public', table: 'pk_participants',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'battle_id', value: battleId),
+        callback: (_) => unawaited(_load(silent: true)),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.update, schema: 'public', table: 'pk_participants',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'battle_id', value: battleId),
+        callback: (_) => unawaited(_load(silent: true)),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.insert, schema: 'public', table: 'pk_invitations',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'battle_id', value: battleId),
+        callback: (_) => unawaited(_load(silent: true)),
+      );
+    _battleChannel = channel;
+    await channel.subscribe();
+  }
+
+      if (battle != null) unawaited(_subscribeBattleRealtime((battle['id'] as num).toInt()));
+            final isParticipant = participants.any((p) => p['user_id']?.toString() == uid);
       final roomOwnerIsParticipant = roomOwnerId.isNotEmpty &&
           participants.any((p) => p['user_id']?.toString() == roomOwnerId);
       final canWatchAsViewer = battle != null &&
