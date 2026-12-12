@@ -1911,8 +1911,8 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<void> _showLiveViewerList() async {
     final room = _lk;
     if (!mounted) return;
-    final participants = room?.remoteParticipants.values.where((p) =>
-      _isHost || p.identity != _roomOwnerId).toList() ?? <RemoteParticipant>[];
+    final participants = room == null ? [] : room.remoteParticipants.values.where((p) =>
+      _isHost || p.identity != _roomOwnerId).toList();
     final ids = participants.map((p) => p.identity).where((id) => id.isNotEmpty).toList();
     final broadcasterId = _roomOwnerId ?? (_isHost ? _myId : null);
     var tab = 0;
