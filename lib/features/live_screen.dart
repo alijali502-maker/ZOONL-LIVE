@@ -5768,11 +5768,11 @@ class _LiveScreenState extends State<LiveScreen> {
           right: _selectedRoomType == 'audio' ? 0 : 10,
           bottom: 0,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? math.min(118, MediaQuery.of(context).size.height * .18) : math.min(158, MediaQuery.of(context).size.height * .23)),
+            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? math.min(118, MediaQuery.of(context).size.height * .18) : math.min(190, MediaQuery.of(context).size.height * .27)),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               if (_messages.isNotEmpty)
                 SizedBox(
-                  height: _selectedRoomType == 'audio' ? math.min(76, MediaQuery.of(context).size.height * .12) : math.min(96, MediaQuery.of(context).size.height * .15),
+                  height: _selectedRoomType == 'audio' ? math.min(76, MediaQuery.of(context).size.height * .12) : math.min(132, MediaQuery.of(context).size.height * .19),
                   child: ListView.builder(
                     reverse: true,
                     itemCount: _messages.length.clamp(0, 5),
