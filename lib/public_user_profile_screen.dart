@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'features/live_screen.dart';
@@ -16,6 +17,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool _openingLive = false;
   bool _following = false;
   bool _followBusy = false;
+  bool _liveNow = false;
+  bool _livePulse = true;
+  Timer? _liveRefreshTimer;
   Map<String, dynamic>? _topupBadge;
 
   String get _myId => Backend.currentUserId ?? '';
@@ -23,8 +27,36 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _liveNow = widget.person['is_live'] == true;
     _loadFollowState();
     _loadTopupAgentBadge();
+    _refreshLiveStatus();
+    _liveRefreshTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      _refreshLiveStatus();
+      if (mounted) setState(() => _livePulse = !_livePulse);
+    });
+  }
+
+  Future<void> _refreshLiveStatus() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty) return;
+    try {
+      final room = await Backend.client.from('live_rooms')
+          .select('id')
+          .eq('owner_id', target)
+          .eq('is_live', true)
+          .eq('is_private', false)
+          .eq('is_locked', false)
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (mounted) setState(() => _liveNow = room is List && room.isNotEmpty);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _liveRefreshTimer?.cancel();
+    super.dispose();
   }
 
   Future<void> _loadTopupAgentBadge() async {
@@ -124,7 +156,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final p = widget.person;
     final name = (p['display_name'] ?? p['username'] ?? 'ZOONL User').toString();
     final avatar = (p['avatar_url'] ?? '').toString();
-    final live = p['is_live'] == true;
+    final live = _liveNow;
     final membership = widget.membership;
     final membershipCodes = (p['membership_codes'] is List ? (p['membership_codes'] as List).map((e) => e.toString()).toList() : <String>[membership]);
     final memberColor = membershipCodes.contains('VVIP') ? const Color(0xFF9BCBFF) : membershipCodes.contains('SVIP') ? const Color(0xFFFF3154) : const Color(0xFFE5A83D);
@@ -150,6 +182,26 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               CircleAvatar(radius: 48, backgroundColor: const Color(0xFFEDE5F7),
                 backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
                 child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 45, color: Color(0xFF8057B8))),
+              if (live)
+                Positioned(left: -5, top: -3, child: AnimatedOpacity(
+                  opacity: _livePulse ? 1 : .48,
+                  duration: const Duration(milliseconds: 500),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE9234F),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white, width: 1.5),
+                      boxShadow: const [BoxShadow(color: Color(0x99FF3154), blurRadius: 9)],
+                    ),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.circle, color: Colors.white, size: 6),
+                      SizedBox(width: 4),
+                      Text('LIVE', style: TextStyle(color: Colors.white,
+                        fontSize: 9, fontWeight: FontWeight.w900)),
+                    ]),
+                  ),
+                )),
               if (_topupBadge != null)
                 Positioned(right: -3, bottom: -2, child: Container(
                   width: 30, height: 30,
