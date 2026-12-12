@@ -3826,47 +3826,153 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Future<void> _openPkBattle({int? initialBattleId}) async {
     if (!_isLive || _selectedRoomType != 'video' || _roomId == null) return;
-    PkMode selectedMode = PkMode.friend;
-    if (initialBattleId == null) {
-      final choice = await showModalBottomSheet<PkMode>(
-        context: context,
-        backgroundColor: const Color(0xFF21152F),
-        isScrollControlled: false,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-        ),
-        builder: (sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 38, height: 4,
-                decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(4))),
-              const SizedBox(height: 12),
-              const Text('START PK', style: TextStyle(
-                color: Color(0xFFFFE0A0), fontSize: 16, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 12),
-              _pkLaunchOption(
-                icon: Icons.people_alt_rounded, title: 'Friend PK',
-                subtitle: 'Invite by ZOONL ID or Friends list',
-                onTap: () => Navigator.pop(sheetContext, PkMode.friend),
-              ),
-              _pkLaunchOption(
-                icon: Icons.groups_rounded, title: 'Party PK',
-                subtitle: 'Invite up to six live hosts',
-                onTap: () => Navigator.pop(sheetContext, PkMode.sixPlayer),
-              ),
-              _pkLaunchOption(
-                icon: Icons.shuffle_rounded, title: 'Random PK',
-                subtitle: 'Find another live video host',
-                onTap: () => Navigator.pop(sheetContext, PkMode.random),
-              ),
+    if (initialBattleId != null) {
+      await _pushPkBattle(initialBattleId: initialBattleId, mode: PkMode.friend);
+      return;
+    }
+    var selectedMode = PkMode.friend;
+    var friends = <Map<String, dynamic>>[];
+    var loadingFriends = false;
+    var sendingInvite = false;
+    String? friendError;
+    final searchController = TextEditingController();
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true,
+      backgroundColor: const Color(0xFF21152F),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
+        Future<void> loadFriends() async {
+          if (loadingFriends || friends.isNotEmpty) return;
+          loadingFriends = true;
+          setSheetState(() {});
+          try {
+            final uid = _myId!;
+            final edges = await _supabase.from('friendships').select('user_one,user_two')
+                .or('user_one.eq.$uid,user_two.eq.$uid');
+            final ids = <String>{};
+            for (final edge in edges as List) {
+              final row = Map<String, dynamic>.from(edge);
+              final other = row['user_one']?.toString() == uid ? row['user_two']?.toString() : row['user_one']?.toString();
+              if (other != null && other.isNotEmpty) ids.add(other);
+            }
+            if (ids.isNotEmpty) {
+              final rows = await _supabase.from('user_public_profiles')
+                  .select('user_id,display_name,username,avatar_url,zoonl_id')
+                  .inFilter('user_id', ids.toList()).order('display_name');
+              friends = List<Map<String, dynamic>>.from((rows as List).map((e) => Map<String, dynamic>.from(e as Map)));
+            }
+          } catch (error) {
+            friendError = _readable(error);
+          } finally {
+            loadingFriends = false;
+            if (sheetContext.mounted) setSheetState(() {});
+          }
+        }
+        Future<void> inviteFriend(Map<String, dynamic> friend) async {
+          if (sendingInvite) return;
+          final zoonlId = (friend['zoonl_id'] ?? '').toString();
+          if (zoonlId.isEmpty) { _showMessage('This friend has no ZOONL ID yet.'); return; }
+          sendingInvite = true;
+          setSheetState(() {});
+          try {
+            final battleId = await _supabase.rpc('pk_create_live_battle', params: <String, dynamic>{
+              'p_battle_type': 'friend', 'p_max_participants': 2,
+              'p_duration_minutes': 5, 'p_room_id': _roomId,
+              'p_brand_name': 'ZOONL LIVE',
+            });
+            await _supabase.rpc('pk_invite_user', params: <String, dynamic>{
+              'p_battle_id': battleId, 'p_target_zoonl_id': zoonlId,
+            });
+            if (sheetContext.mounted) Navigator.pop(sheetContext);
+            _showMessage('PK invitation sent to ${friend['display_name'] ?? friend['username'] ?? 'friend'}.');
+          } catch (error) {
+            friendError = _readable(error);
+            if (sheetContext.mounted) setSheetState(() {});
+          } finally {
+            sendingInvite = false;
+            if (sheetContext.mounted) setSheetState(() {});
+          }
+        }
+        final filtered = friends.where((friend) {
+          final q = searchController.text.trim().toLowerCase();
+          if (q.isEmpty) return true;
+          return (friend['display_name'] ?? friend['username'] ?? '').toString().toLowerCase().contains(q) ||
+              (friend['zoonl_id'] ?? '').toString().toLowerCase().contains(q);
+        }).toList();
+        return SafeArea(child: Padding(
+          padding: EdgeInsets.fromLTRB(14, 10, 14, 12 + MediaQuery.of(context).viewInsets.bottom),
+          child: SizedBox(height: math.min(MediaQuery.of(context).size.height * .58, 430),
+            child: Column(children: [
+              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(5))),
+              const SizedBox(height: 10),
+              const Text('PK BATTLE', style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, fontSize: 14)),
+              const SizedBox(height: 9),
+              Row(children: [
+                Expanded(child: _pkLaunchOption(icon: Icons.people_alt_rounded, title: 'Friend PK', subtitle: 'Choose a friend below', onTap: () {
+                  selectedMode = PkMode.friend; setSheetState(() {}); unawaited(loadFriends());
+                })),
+                const SizedBox(width: 6),
+                Expanded(child: _pkLaunchOption(icon: Icons.groups_rounded, title: 'Party PK', subtitle: 'Up to six hosts', onTap: () {
+                  selectedMode = PkMode.sixPlayer; setSheetState(() {});
+                })),
+                const SizedBox(width: 6),
+                Expanded(child: _pkLaunchOption(icon: Icons.shuffle_rounded, title: 'Random PK', subtitle: 'Find a live host', onTap: () {
+                  selectedMode = PkMode.random; setSheetState(() {});
+                })),
+              ]),
+              const SizedBox(height: 9),
+              if (selectedMode == PkMode.friend) ...[
+                TextField(controller: searchController, onChanged: (_) => setSheetState(() {}),
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: InputDecoration(
+                    hintText: 'Find friend by name or ZOONL ID',
+                    hintStyle: const TextStyle(color: Colors.white54, fontSize: 11),
+                    prefixIcon: const Icon(Icons.search, color: Colors.white60, size: 18),
+                    filled: true, fillColor: const Color(0xFF38284D),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 7),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
+                const SizedBox(height: 6),
+                Expanded(child: loadingFriends
+                  ? const Center(child: CircularProgressIndicator())
+                  : friendError != null
+                    ? Center(child: Text(friendError!, style: const TextStyle(color: Colors.redAccent)))
+                    : friends.isEmpty
+                      ? Center(child: Text('No ZOONL Friends found.', style: const TextStyle(color: Colors.white60)))
+                      : ListView.builder(itemCount: filtered.length, itemBuilder: (_, i) {
+                          final friend = filtered[i];
+                          final avatar = (friend['avatar_url'] ?? '').toString();
+                          final name = (friend['display_name'] ?? friend['username'] ?? 'Friend').toString();
+                          return ListTile(dense: true,
+                            leading: CircleAvatar(backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                              child: avatar.startsWith('http') ? null : const Icon(Icons.person)),
+                            title: Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                            subtitle: Text('ZOONL ID: ${friend['zoonl_id'] ?? 'Not set'}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                            trailing: sendingInvite ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2))
+                              : const Icon(Icons.person_add_alt_1, color: Color(0xFFFFD36A)),
+                            onTap: sendingInvite ? null : () => inviteFriend(friend));
+                        })),
+              ] else ...[
+                const Spacer(),
+                Text(selectedMode == PkMode.random ? 'Random PK searches for another live video host.' : 'Party PK opens the six-player lobby.',
+                  style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                const SizedBox(height: 10),
+                SizedBox(width: double.infinity, child: FilledButton(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    unawaited(_pushPkBattle(mode: selectedMode));
+                  },
+                  child: Text(selectedMode == PkMode.random ? 'START RANDOM SEARCH' : 'OPEN PARTY LOBBY'))),
+                const Spacer(),
+              ],
             ]),
           ),
-        ),
-      );
-      if (choice == null || !mounted) return;
-      selectedMode = choice;
-    }
+        ));
+      }),
+    );
+    searchController.dispose();
+  }
+
+  Future<void> _pushPkBattle({int? initialBattleId, required PkMode mode}) async {
     LocalVideoTrack? sourceVideoTrack;
     LocalAudioTrack? sourceAudioTrack;
     for (final publication in _lk?.localParticipant?.videoTrackPublications ?? const []) {
@@ -3877,22 +3983,15 @@ class _LiveScreenState extends State<LiveScreen> {
       final track = publication.track;
       if (track is LocalAudioTrack) { sourceAudioTrack = track; break; }
     }
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => PkBattleScreen(
-          currentUserName: widget.userName,
-          currentUserId: widget.userId,
-          roomId: _roomId!,
-          initialBattleId: initialBattleId,
-          initialMode: selectedMode,
-          canCreateBattle: _isHost,
-          sourceVideoTrack: sourceVideoTrack,
-          sourceAudioTrack: sourceAudioTrack,
-          sourceCameraEnabled: _cameraEnabled,
-          sourceMicEnabled: _microphoneEnabled,
-        ),
+    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      builder: (_) => PkBattleScreen(
+        currentUserName: widget.userName, currentUserId: widget.userId,
+        roomId: _roomId!, initialBattleId: initialBattleId, initialMode: mode,
+        canCreateBattle: _isHost, sourceVideoTrack: sourceVideoTrack,
+        sourceAudioTrack: sourceAudioTrack, sourceCameraEnabled: _cameraEnabled,
+        sourceMicEnabled: _microphoneEnabled,
       ),
-    );
+    ));
     if (mounted) unawaited(_checkPendingPkInvitations());
   }
 
