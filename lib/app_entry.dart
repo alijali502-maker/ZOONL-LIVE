@@ -145,6 +145,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                 user: user,
                 initialProfile: profile,
                 onComplete: () {
+                  _profileLoads.remove(user.id);
                   if (mounted) setState(() {});
                 },
               );
