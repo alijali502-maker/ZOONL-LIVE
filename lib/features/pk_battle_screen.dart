@@ -505,7 +505,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     );
   }
 
-  Widget _pkMediaStage() {
+  List<Widget> _buildPkVideoTiles() {
     final room = _pkRoom;
     final tiles = <Widget>[
       _pkVideoTile(
@@ -534,6 +534,24 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         ));
       }
     }
+    if (tiles.length == 1 && _battle?['battle_status'] == 'waiting') {
+      tiles.add(Container(
+        decoration: BoxDecoration(color: const Color(0xFF241A32),
+          borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x66FFFFFF))),
+        child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.hourglass_top_rounded, color: Color(0xFFFFE0A0), size: 34),
+          SizedBox(height: 7),
+          Text('WAITING FOR OPPONENT', textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
+        ])),
+      ));
+    }
+    return tiles;
+  }
+
+  Widget _pkMediaStage() {
+    final room = _pkRoom;
+    final tiles = _buildPkVideoTiles();
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(10),
@@ -833,46 +851,190 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF7F2FB),
-    appBar: AppBar(
-      title: const Text('ZOONL PK MATCH'),
-      backgroundColor: const Color(0xFFF0E8F8),
-      foregroundColor: const Color(0xFF4D3868),
-      actions: [IconButton(onPressed: _loading ? null : () => _load(), icon: const Icon(Icons.refresh_rounded))],
-    ),
-    body: _loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
-      onRefresh: _load,
-      child: ListView(padding: const EdgeInsets.all(16), children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF7C5BA9), Color(0xFF9D82C8), Color(0xFF64C7C4)]),
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const [BoxShadow(color: Color(0x33745A9B), blurRadius: 16, offset: Offset(0,6))],
+  Widget _buildBattleArena() {
+    final battle = _battle!;
+    final status = (battle['battle_status'] ?? '').toString();
+    final max = (battle['max_participants'] as num?)?.toInt() ?? 2;
+    final creator = (battle['created_by'] ?? '').toString() == _uid;
+    final canStart = creator && status == 'waiting' && _participants.length == max;
+    final teamOneScore = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 1)
+        .fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
+    final teamTwoScore = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 2)
+        .fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
+    final tiles = _buildPkVideoTiles();
+    return Scaffold(
+      backgroundColor: const Color(0xFF100D18),
+      body: Stack(fit: StackFit.expand, children: [
+        Positioned.fill(
+          child: GridView.count(
+            padding: const EdgeInsets.fromLTRB(8, 86, 8, 222),
+            crossAxisCount: 2,
+            crossAxisSpacing: 8,
+            mainAxisSpacing: 8,
+            childAspectRatio: tiles.length <= 2 ? .58 : .88,
+            children: tiles,
           ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('PK MATCH ARENA', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1)),
-            const SizedBox(height: 6),
-            Text('Live host: ' + widget.currentUserName, style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 7),
-            const Text('Gift score only • Standard gift earnings • No betting or extra bonus',
-              style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
-          ]),
         ),
-        if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
-        const SizedBox(height: 14),
-        if (_battle == null && widget.canCreateBattle) _createPanel()
-        else if (_battle == null) _waitingForInvitePanel()
-        else _battleCard(),
-        if (_invitations.isNotEmpty) ...[
-          const SizedBox(height: 16),
-          const Text('PK INVITATIONS', style: TextStyle(color: Color(0xFF634781), fontWeight: FontWeight.w900, letterSpacing: 1)),
-          const SizedBox(height: 7),
-          for (final invitation in _invitations) _invitationCard(invitation),
-        ],
+        Positioned(top: 0, left: 0, right: 0,
+          child: SafeArea(bottom: false, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(colors: [Color(0xEE1B1428), Color(0xAA1B1428)])),
+            child: Row(children: [
+              IconButton(onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white)),
+              const Expanded(child: Text('ZOONL PK LIVE MATCH',
+                style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 13, fontWeight: FontWeight.w900))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: status == 'active' ? const Color(0xFF1F765C) : const Color(0xFF6C558B),
+                  borderRadius: BorderRadius.circular(18)),
+                child: Text(status.toUpperCase(), style: const TextStyle(
+                  color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
+              const SizedBox(width: 7),
+              if (status == 'active')
+                Text(_countdown, style: const TextStyle(
+                  color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
+            ]),
+          )),
+        ),
+        Positioned(left: 8, right: 8, bottom: 0,
+          child: SafeArea(top: false, child: Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+            decoration: BoxDecoration(
+              color: const Color(0xF01B1428),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              border: Border.all(color: const Color(0x88E6C47A)),
+              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, -5))],
+            ),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Row(children: [
+                Expanded(child: _pkScorePill('TEAM 1', teamOneScore, const Color(0xFFB99AE6))),
+                const SizedBox(width: 8),
+                Expanded(child: _pkScorePill('TEAM 2', teamTwoScore, const Color(0xFF82C9C1))),
+              ]),
+              const SizedBox(height: 8),
+              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                FilledButton.icon(
+                  onPressed: _pkRoom == null ? null : _togglePkMic,
+                  icon: Icon(_pkMicEnabled ? Icons.mic : Icons.mic_off),
+                  label: Text(_pkMicEnabled ? 'MUTE MIC' : 'UNMUTE MIC'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _pkMicEnabled ? const Color(0xFF6C558B) : Colors.redAccent),
+                ),
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  onPressed: _pkRoom == null ? null : _togglePkCamera,
+                  icon: Icon(_pkCameraEnabled ? Icons.videocam : Icons.videocam_off),
+                  label: Text(_pkCameraEnabled ? 'CAMERA ON' : 'CAMERA OFF'),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4D8290)),
+                ),
+              ]),
+              if (status == 'waiting' && creator) ...[
+                const SizedBox(height: 8),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: _inviteById, icon: const Icon(Icons.tag), label: const Text('INVITE BY ID'))),
+                  const SizedBox(width: 8),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: _inviteFriends, icon: const Icon(Icons.people_alt_rounded), label: const Text('INVITE FRIENDS'))),
+                ]),
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  onPressed: canStart ? _startBattle : null,
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: Text(canStart ? 'START PK MATCH' : 'WAITING FOR PLAYERS ${_participants.length}/$max'),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8058A8), foregroundColor: Colors.white),
+                )),
+              ],
+              if (status == 'waiting' && !creator)
+                const Padding(padding: EdgeInsets.only(top: 7),
+                  child: Text('Waiting for the match host to start the PK.',
+                    style: TextStyle(color: Colors.white70, fontSize: 10))),
+              if (status == 'active' && _remainingSeconds == 0)
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  onPressed: _finishBattle, icon: const Icon(Icons.flag_rounded),
+                  label: const Text('FINISH MATCH & SAVE RESULT'))),
+            ]),
+          )),
+        ),
+        if (_pkMediaError != null)
+          Positioned(left: 12, right: 12, top: 92,
+            child: IgnorePointer(child: Text('Media connection: $_pkMediaError',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFFFB5B5), fontSize: 10)))),
       ]),
-    ),
-  );
+    );
+  }
+
+  Widget _pkScorePill(String label, int score, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withOpacity(.18),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(.55)),
+      ),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900)),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Text('$score', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+          const SizedBox(width: 4),
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 16),
+        ]),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) return const Scaffold(
+      backgroundColor: Color(0xFF100D18),
+      body: Center(child: CircularProgressIndicator(color: Color(0xFFFFE0A0))),
+    );
+    if (_battle != null && (_battle!['battle_status'] == 'waiting' || _battle!['battle_status'] == 'active')) {
+      return _buildBattleArena();
+    }
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F2FB),
+      appBar: AppBar(
+        title: const Text('ZOONL PK MATCH'),
+        backgroundColor: const Color(0xFFF0E8F8),
+        foregroundColor: const Color(0xFF4D3868),
+        actions: [IconButton(onPressed: () => _load(), icon: const Icon(Icons.refresh_rounded))],
+      ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xFF7C5BA9), Color(0xFF9D82C8), Color(0xFF64C7C4)]),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [BoxShadow(color: Color(0x33745A9B), blurRadius: 16, offset: Offset(0,6))],
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('PK MATCH ARENA', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 6),
+              Text('Live host: ' + widget.currentUserName, style: const TextStyle(color: Colors.white70, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 7),
+              const Text('Gift score only • Standard gift earnings • No betting or extra PK bonus',
+                style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+          if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
+          const SizedBox(height: 14),
+          if (_battle == null && widget.canCreateBattle) _createPanel()
+          else if (_battle == null) _waitingForInvitePanel()
+          else _battleCard(),
+          if (_invitations.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text('PK INVITATIONS', style: TextStyle(color: Color(0xFF634781), fontWeight: FontWeight.w900, letterSpacing: 1)),
+            const SizedBox(height: 7),
+            for (final invitation in _invitations) _invitationCard(invitation),
+          ],
+        ]),
+      ),
+    );
+  }
 }
