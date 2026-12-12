@@ -1,6 +1,8 @@
 
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, CameraCaptureOptions, CameraPosition;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/zoonl_theme.dart';
 
@@ -10,11 +12,13 @@ class PkBattleScreen extends StatefulWidget {
   final String currentUserName;
   final String currentUserId;
   final String roomId;
+  final bool canCreateBattle;
   const PkBattleScreen({
     super.key,
     required this.currentUserName,
     required this.currentUserId,
     required this.roomId,
+    this.canCreateBattle = true,
   });
   @override
   State<PkBattleScreen> createState() => _PkBattleScreenState();
@@ -39,6 +43,12 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   List<Map<String,dynamic>> _invitations = [];
   Map<String,Map<String,dynamic>> _profiles = {};
   String? _error;
+  Room? _pkRoom;
+  int? _pkRoomBattleId;
+  bool _pkConnecting = false;
+  bool _pkMicEnabled = true;
+  bool _pkCameraEnabled = true;
+  String? _pkMediaError;
 
   String? get _uid => _db.auth.currentUser?.id;
 
@@ -58,6 +68,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   @override
   void dispose() {
     _poller?.cancel();
+    unawaited(_disconnectPkMedia());
     _opponentId.dispose();
     _brandName.dispose();
     super.dispose();
@@ -127,6 +138,12 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         _loading = false;
         _error = null;
       });
+      if (battle != null && (battle['battle_status'] == 'waiting' || battle['battle_status'] == 'active') &&
+          participants.any((p) => p['user_id']?.toString() == uid)) {
+        unawaited(_connectPkMedia((battle['id'] as num).toInt()));
+      } else {
+        unawaited(_disconnectPkMedia());
+      }
       if (battle != null && battle['battle_status'] == 'active' && _remainingSeconds == 0) {
         _finishBattle();
       }
@@ -326,6 +343,206 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     } catch (e) { _message('PK could not start: $e'); }
   }
 
+  Future<void> _connectPkMedia(int battleId) async {
+    if (_pkRoomBattleId == battleId && _pkRoom != null) return;
+    if (_pkConnecting) return;
+    _pkConnecting = true;
+    try {
+      await _disconnectPkMedia();
+      final micPermission = await Permission.microphone.request();
+      final cameraPermission = await Permission.camera.request();
+      final response = await _db.functions.invoke('livekit-token',
+        body: {'pk_battle_id': battleId});
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final room = Room();
+      _pkRoom = room;
+      _pkRoomBattleId = battleId;
+      room.addListener(_onPkRoomChanged);
+      await room.connect(
+        data['url'] as String,
+        data['token'] as String,
+        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
+      );
+      await room.localParticipant?.setMicrophoneEnabled(micPermission.isGranted);
+      await room.localParticipant?.setCameraEnabled(
+        cameraPermission.isGranted,
+        cameraCaptureOptions: const CameraCaptureOptions(
+          cameraPosition: CameraPosition.front,
+          maxFrameRate: 24,
+        ),
+      );
+      if (mounted) setState(() {
+        _pkMicEnabled = micPermission.isGranted;
+        _pkCameraEnabled = cameraPermission.isGranted;
+        _pkMediaError = null;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _pkMediaError = error.toString());
+      await _disconnectPkMedia();
+    } finally {
+      _pkConnecting = false;
+    }
+  }
+
+  void _onPkRoomChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _disconnectPkMedia() async {
+    final room = _pkRoom;
+    _pkRoom = null;
+    _pkRoomBattleId = null;
+    if (room == null) return;
+    room.removeListener(_onPkRoomChanged);
+    try { await room.disconnect(); } catch (_) {}
+    room.dispose();
+  }
+
+  Future<void> _togglePkMic() async {
+    final participant = _pkRoom?.localParticipant;
+    if (participant == null) return;
+    final next = !_pkMicEnabled;
+    try {
+      await participant.setMicrophoneEnabled(next);
+      if (mounted) setState(() => _pkMicEnabled = next);
+    } catch (error) { _message('Microphone control failed: $error'); }
+  }
+
+  Future<void> _togglePkCamera() async {
+    final participant = _pkRoom?.localParticipant;
+    if (participant == null) return;
+    final next = !_pkCameraEnabled;
+    try {
+      await participant.setCameraEnabled(next,
+        cameraCaptureOptions: next ? const CameraCaptureOptions(
+          cameraPosition: CameraPosition.front, maxFrameRate: 24) : null);
+      if (mounted) setState(() => _pkCameraEnabled = next);
+    } catch (error) { _message('Camera control failed: $error'); }
+  }
+
+  VideoTrack? _localPkVideoTrack() {
+    final publications = _pkRoom?.localParticipant?.videoTrackPublications;
+    if (publications == null) return null;
+    for (final publication in publications) {
+      final track = publication.track;
+      if (track is VideoTrack) return track;
+    }
+    return null;
+  }
+
+  Widget _pkVideoTile({
+    required String userId,
+    required String label,
+    required VideoTrack? track,
+    bool local = false,
+  }) {
+    final profile = _profiles[userId] ?? const <String, dynamic>{};
+    final avatar = (profile['avatar_url'] ?? '').toString();
+    return Container(
+      height: 220,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: const Color(0xFF21172F),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: local ? const Color(0xFFFFD98A) : const Color(0xFF9CCED0), width: 1.5),
+      ),
+      child: Stack(fit: StackFit.expand, children: [
+        if (track != null)
+          VideoTrackRenderer(track)
+        else if (avatar.startsWith('http'))
+          Image.network(avatar, fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF302044),
+              child: Icon(Icons.person, color: Colors.white54, size: 52)))
+        else
+          const ColoredBox(color: Color(0xFF302044),
+            child: Icon(Icons.person, color: Colors.white54, size: 52)),
+        Positioned(left: 7, right: 7, bottom: 7,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+            decoration: BoxDecoration(color: const Color(0xCC1B1428), borderRadius: BorderRadius.circular(10)),
+            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+          )),
+      ]),
+    );
+  }
+
+  Widget _pkMediaStage() {
+    final room = _pkRoom;
+    final tiles = <Widget>[
+      _pkVideoTile(
+        userId: _uid ?? widget.currentUserId,
+        label: '${widget.currentUserName} • YOU',
+        track: _localPkVideoTrack(),
+        local: true,
+      ),
+    ];
+    if (room != null) {
+      for (final participant in room.remoteParticipants.values) {
+        VideoTrack? track;
+        for (final publication in participant.videoTrackPublications) {
+          final candidate = publication.track;
+          if (publication.subscribed && candidate is VideoTrack) {
+            track = candidate;
+            break;
+          }
+        }
+        tiles.add(_pkVideoTile(
+          userId: participant.identity,
+          label: _displayName(participant.identity),
+          track: track,
+        ));
+      }
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF322344),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0x88E6C47A)),
+      ),
+      child: Column(children: [
+        Row(children: [
+          const Expanded(child: Text('LIVE PK VIDEO • BOTH SIDES',
+            style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, fontSize: 11))),
+          if (_pkConnecting || room == null)
+            const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70)),
+        ]),
+        if (_pkMediaError != null)
+          Padding(padding: const EdgeInsets.symmetric(vertical: 7),
+            child: Text('Camera connection: $_pkMediaError',
+              style: const TextStyle(color: Color(0xFFFFB5B5), fontSize: 10))),
+        const SizedBox(height: 8),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          childAspectRatio: .78,
+          children: tiles,
+        ),
+        const SizedBox(height: 8),
+        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          FilledButton.icon(
+            onPressed: room == null ? null : _togglePkMic,
+            icon: Icon(_pkMicEnabled ? Icons.mic : Icons.mic_off),
+            label: Text(_pkMicEnabled ? 'MUTE MIC' : 'UNMUTE MIC'),
+            style: FilledButton.styleFrom(backgroundColor: _pkMicEnabled ? const Color(0xFF6C558B) : Colors.redAccent),
+          ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            onPressed: room == null ? null : _togglePkCamera,
+            icon: Icon(_pkCameraEnabled ? Icons.videocam : Icons.videocam_off),
+            label: Text(_pkCameraEnabled ? 'CAMERA ON' : 'CAMERA OFF'),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4D8290)),
+          ),
+        ]),
+      ]),
+    );
+  }
+
   Future<void> _finishBattle() async {
     if (_battleId == null || _finishing) return;
     _finishing = true;
@@ -409,6 +626,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Center(child: Text(_countdown, style: const TextStyle(color: Color(0xFF684A92), fontSize: 34, fontWeight: FontWeight.w900, letterSpacing: 2))),
         ),
+        if (status == 'waiting' || status == 'active') _pkMediaStage(),
         const SizedBox(height: 10),
         const Text('TEAM GIFT SCORE', style: TextStyle(color: Color(0xFF72548F), fontWeight: FontWeight.w900, letterSpacing: 1)),
         const SizedBox(height: 7),
@@ -495,6 +713,27 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         IconButton(onPressed: () => _respond(id, false), icon: const Icon(Icons.cancel_outlined, color: Color(0xFFB46A7D))),
       ]),
     ));
+  }
+
+  Widget _waitingForInvitePanel() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFE7DDF2)),
+      ),
+      child: const Column(children: [
+        Icon(Icons.sports_mma_rounded, color: Color(0xFF8058A8), size: 42),
+        SizedBox(height: 9),
+        Text('PK INVITATIONS', style: TextStyle(
+          color: Color(0xFF5A3D7C), fontWeight: FontWeight.w900)),
+        SizedBox(height: 5),
+        Text('Your accepted PK invitations will appear here.',
+          textAlign: TextAlign.center,
+          style: TextStyle(color: Color(0xFF806F91), fontSize: 11)),
+      ]),
+    );
   }
 
   Widget _createPanel() {
@@ -584,7 +823,9 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         ),
         if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: const TextStyle(color: Colors.red))),
         const SizedBox(height: 14),
-        if (_battle == null) _createPanel() else _battleCard(),
+        if (_battle == null && widget.canCreateBattle) _createPanel()
+        else if (_battle == null) _waitingForInvitePanel()
+        else _battleCard(),
         if (_invitations.isNotEmpty) ...[
           const SizedBox(height: 16),
           const Text('PK INVITATIONS', style: TextStyle(color: Color(0xFF634781), fontWeight: FontWeight.w900, letterSpacing: 1)),
