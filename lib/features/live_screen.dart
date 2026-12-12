@@ -1588,7 +1588,8 @@ class _LiveScreenState extends State<LiveScreen> {
 
     _isGuest = data['is_guest'] == true;
     _guestSeatId = data['seat_id']?.toString();
-    _guestAudioAllowed = _isHost || data['audio_enabled'] == true;
+    _guestAudioAllowed = _isHost || data['can_use_audio'] == true;
+    _microphoneEnabled = data['audio_enabled'] == true;
     _guestVideoAllowed = _selectedRoomType == 'video' &&
         (_isHost || data['video_enabled'] == true);
     if (_isHost || _isGuest) {
