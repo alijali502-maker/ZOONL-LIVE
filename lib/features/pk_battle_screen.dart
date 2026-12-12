@@ -1290,7 +1290,6 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   Future<void> _showPkFansRanking() async {
-    final teams = [1, 2];
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => Dialog(
