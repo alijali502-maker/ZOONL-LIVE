@@ -5249,6 +5249,93 @@ class _LiveScreenState extends State<LiveScreen> {
         orElse: () => <String, dynamic>{'seat_number': n},
       ));
     }
+    Widget buildSeatTile(Map<String, dynamic> seat) {
+      final number = (seat['seat_number'] as num?)?.toInt() ?? 1;
+      final active = seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted';
+      final hostSeat = number == 1;
+      final enabled = hostSeat || seat['is_enabled'] == true;
+      final locked = hostSeat || seat['is_locked'] == true;
+      final name = active
+          ? (seat['display_name'] ?? (hostSeat ? _hostDisplayName : 'Guest')).toString()
+          : 'Open Seat';
+      final avatar = (seat['avatar_url'] ?? (hostSeat ? _hostAvatarUrl : null))?.toString() ?? '';
+      final frame = seat['frame_url']?.toString() ?? '';
+      final emojiId = seat['seat_emoji_id'];
+      Map<String, dynamic>? emoji;
+      for (final item in _seatEmojis) {
+        if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
+      }
+      return SizedBox(width: 67, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        InkWell(
+          onTap: active
+              ? () {
+                  final seatedUserId = seat['user_id']?.toString();
+                  if (seatedUserId == _myId) {
+                    _openSeatEmojiPicker(number);
+                  } else if (seatedUserId != null && seatedUserId.isNotEmpty) {
+                    _openGiftPanel(receiverId: seatedUserId, receiverName: name);
+                  }
+                }
+              : (_isHost || locked ? null : () => _joinAudioSeat(number, request: !enabled)),
+          child: Stack(alignment: Alignment.center, children: [
+            if (active && avatar.startsWith('http'))
+              Container(width: 45, height: 45, decoration: const BoxDecoration(shape: BoxShape.circle),
+                clipBehavior: Clip.antiAlias, child: Image.network(avatar, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false)))
+            else
+              _audioLuxuryChair(active: active, locked: locked),
+            if (active && emoji != null && _activeSeatEmojiIds[number] == int.tryParse(emoji['id'].toString()))
+              Positioned.fill(child: ClipOval(child: _SeatEmojiPlayback(
+                key: ValueKey('seat-$number-emoji-${emoji['id']}'),
+                imageUrl: _seatEmojiUrl(emoji),
+                displayName: (emoji['display_name'] ?? '').toString(), size: 45))),
+            if (active && frame.startsWith('http'))
+              IgnorePointer(child: Image.network(frame, width: 54, height: 54,
+                fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+          ]),
+        ),
+        const SizedBox(height: 3),
+        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+        if (active && (seat['zoonl_id'] ?? '').toString().isNotEmpty)
+          Text('ID ${seat['zoonl_id']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Color(0xFFE5D8FF), fontSize: 7, fontWeight: FontWeight.w700)),
+        if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
+          Text(seat['prime_badge'].toString().toUpperCase(),
+            style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900)),
+        Text(hostSeat ? 'HOST' : active
+            ? ((seat['is_audio_enabled'] == false) ? 'MUTED' : 'LIVE')
+            : locked ? 'LOCKED' : enabled ? 'JOIN' : 'OFF',
+          style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900)),
+        if (_isHost && !hostSeat && active)
+          IconButton(
+            tooltip: 'Remove guest from seat',
+            visualDensity: VisualDensity.compact,
+            constraints: const BoxConstraints.tightFor(width: 28, height: 24),
+            padding: EdgeInsets.zero,
+            onPressed: () => _removeAudioGuest(seat),
+            icon: const Icon(Icons.person_remove_alt_1_rounded, color: Color(0xFFFFB2A8), size: 17),
+          ),
+        if (_isHost && !hostSeat && !active)
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(
+              tooltip: enabled ? 'Turn seat off' : 'Turn seat on',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 25, height: 23),
+              padding: EdgeInsets.zero,
+              onPressed: () => _setAudioSeat(number, enabled: !enabled),
+              icon: Icon(enabled ? Icons.toggle_on : Icons.toggle_off, color: Colors.white, size: 20)),
+            IconButton(
+              tooltip: locked ? 'Unlock seat' : 'Lock seat',
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 25, height: 23),
+              padding: EdgeInsets.zero,
+              onPressed: () => _setAudioSeat(number, locked: !locked),
+              icon: Icon(locked ? Icons.lock : Icons.lock_open, color: Colors.white, size: 14)),
+          ]),
+      ]));
+    }
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
       decoration: BoxDecoration(
@@ -5277,94 +5364,22 @@ class _LiveScreenState extends State<LiveScreen> {
             fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
         ],
         const SizedBox(height: 6),
+        if (_audioPartnerSeatsEnabled) ...[
+          const SizedBox(height: 5),
+          const Text('PARTNER DUO', style: TextStyle(
+            color: Color(0xFFFFE0A0), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+          const SizedBox(height: 4),
+          Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 5,
+            children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 0) >= 13)
+                .map(buildSeatTile).toList()),
+          const SizedBox(height: 8),
+          Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 22),
+            color: const Color(0x66FFE0A0)),
+          const SizedBox(height: 7),
+        ],
         Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 7,
-          children: seats.map((seat) {
-            final number = (seat['seat_number'] as num?)?.toInt() ?? 1;
-            final active = seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted';
-            final hostSeat = number == 1;
-            final enabled = hostSeat || seat['is_enabled'] == true;
-            final locked = hostSeat || seat['is_locked'] == true;
-            final name = active
-              ? (seat['display_name'] ?? (hostSeat ? _hostDisplayName : 'Guest')).toString()
-              : 'Open Seat';
-            final avatar = (seat['avatar_url'] ?? (hostSeat ? _hostAvatarUrl : null))?.toString() ?? '';
-            final frame = seat['frame_url']?.toString() ?? '';
-            final emojiId = seat['seat_emoji_id'];
-            Map<String, dynamic>? emoji;
-            for (final item in _seatEmojis) {
-              if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
-            }
-            return SizedBox(width: 67, child: Column(mainAxisSize: MainAxisSize.min, children: [
-              InkWell(
-                onTap: active
-                  ? () {
-                      final seatedUserId = seat['user_id']?.toString();
-                      if (seatedUserId == _myId) {
-                        _openSeatEmojiPicker(number);
-                      } else if (_selectedRoomType == 'audio' && seatedUserId != null && seatedUserId.isNotEmpty) {
-                        _openGiftPanel(receiverId: seatedUserId, receiverName: name);
-                      }
-                    }
-                  : (_isHost || locked ? null : () => _joinAudioSeat(number, request: !enabled)),
-                child: Stack(alignment: Alignment.center, children: [
-                  if (active && avatar.startsWith('http'))
-                    Container(width: 45, height: 45, decoration: const BoxDecoration(shape: BoxShape.circle),
-                      clipBehavior: Clip.antiAlias, child: Image.network(avatar, fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false)))
-                  else
-                    _audioLuxuryChair(active: active, locked: locked),
-                  if (active && emoji != null && _activeSeatEmojiIds[number] == int.tryParse(emoji['id'].toString()))
-                    Positioned.fill(child: ClipOval(child: _SeatEmojiPlayback(
-                      key: ValueKey('seat-$number-emoji-${emoji['id']}'),
-                      imageUrl: _seatEmojiUrl(emoji),
-                      displayName: (emoji['display_name'] ?? '').toString(), size: 45))),
-                  if (active && frame.startsWith('http'))
-                    IgnorePointer(child: Image.network(frame, width: 54, height: 54,
-                      fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-                ]),
-              ),
-              const SizedBox(height: 3),
-              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
-              if (active && (seat['zoonl_id'] ?? '').toString().isNotEmpty)
-                Text('ID ${seat['zoonl_id']}', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFFE5D8FF), fontSize: 7, fontWeight: FontWeight.w700)),
-              if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
-                Text(seat['prime_badge'].toString().toUpperCase(),
-                  style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900)),
-              Text(hostSeat ? 'HOST' : active
-                ? ((seat['is_audio_enabled'] == false) ? 'MUTED' : 'LIVE')
-                : locked ? 'LOCKED' : enabled ? 'JOIN' : 'OFF',
-                style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900)),
-              if (_isHost && !hostSeat && active)
-                IconButton(
-                  tooltip: 'Remove guest from seat',
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 28, height: 24),
-                  padding: EdgeInsets.zero,
-                  onPressed: () => _removeAudioGuest(seat),
-                  icon: const Icon(Icons.person_remove_alt_1_rounded, color: Color(0xFFFFB2A8), size: 17),
-                ),
-              if (_isHost && !hostSeat && !active)
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  IconButton(
-                    tooltip: enabled ? 'Turn seat off' : 'Turn seat on',
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints.tightFor(width: 25, height: 23),
-                    padding: EdgeInsets.zero,
-                    onPressed: () => _setAudioSeat(number, enabled: !enabled),
-                    icon: Icon(enabled ? Icons.toggle_on : Icons.toggle_off, color: Colors.white, size: 20)),
-                  IconButton(
-                    tooltip: locked ? 'Unlock seat' : 'Lock seat',
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints.tightFor(width: 25, height: 23),
-                    padding: EdgeInsets.zero,
-                    onPressed: () => _setAudioSeat(number, locked: !locked),
-                    icon: Icon(locked ? Icons.lock : Icons.lock_open, color: Colors.white, size: 14)),
-                ]),
-            ]));
-          }).toList(),
-        ),
+          children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 99) <= _audioSeatCapacity)
+              .map(buildSeatTile).toList()),
         if (ownSeatNumber != null)
           Padding(padding: const EdgeInsets.only(top: 8),
             child: OutlinedButton.icon(
