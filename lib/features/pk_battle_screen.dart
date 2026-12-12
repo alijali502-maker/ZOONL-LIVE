@@ -2,7 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, RemoteAudioTrack, LocalVideoTrack, LocalAudioTrack, TrackSource, CameraCaptureOptions, CameraPosition;
+import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, RemoteAudioTrack, LocalVideoTrack, LocalAudioTrack, TrackSource;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/zoonl_theme.dart';
 
