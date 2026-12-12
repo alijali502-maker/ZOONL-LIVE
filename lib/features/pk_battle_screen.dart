@@ -2,7 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, RemoteAudioTrack, CameraCaptureOptions, CameraPosition;
+import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, RemoteAudioTrack, LocalVideoTrack, LocalAudioTrack, TrackSource, CameraCaptureOptions, CameraPosition;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/zoonl_theme.dart';
 
@@ -13,12 +13,20 @@ class PkBattleScreen extends StatefulWidget {
   final String currentUserId;
   final String roomId;
   final bool canCreateBattle;
+  final LocalVideoTrack? sourceVideoTrack;
+  final LocalAudioTrack? sourceAudioTrack;
+  final bool sourceCameraEnabled;
+  final bool sourceMicEnabled;
   const PkBattleScreen({
     super.key,
     required this.currentUserName,
     required this.currentUserId,
     required this.roomId,
     this.canCreateBattle = true,
+    this.sourceVideoTrack,
+    this.sourceAudioTrack,
+    this.sourceCameraEnabled = true,
+    this.sourceMicEnabled = true,
   });
   @override
   State<PkBattleScreen> createState() => _PkBattleScreenState();
@@ -49,6 +57,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   bool _pkMicEnabled = true;
   bool _pkCameraEnabled = true;
   String? _pkMediaError;
+  LocalVideoTrack? _pkLocalVideoTrack;
+  LocalAudioTrack? _pkLocalAudioTrack;
   final Set<String> _mutedPkRemoteIds = <String>{};
 
   String? get _uid => _db.auth.currentUser?.id;
@@ -364,17 +374,54 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         data['token'] as String,
         roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
       );
-      await room.localParticipant?.setMicrophoneEnabled(micPermission.isGranted);
-      await room.localParticipant?.setCameraEnabled(
-        cameraPermission.isGranted,
-        cameraCaptureOptions: const CameraCaptureOptions(
-          cameraPosition: CameraPosition.front,
-          maxFrameRate: 24,
-        ),
-      );
+      final localParticipant = room.localParticipant;
+      final sourceVideo = widget.sourceVideoTrack;
+      final sourceAudio = widget.sourceAudioTrack;
+
+      // Clone the already-running live tracks when the participant is
+      // broadcasting elsewhere. This avoids opening the same camera/mic
+      // hardware a second time for the PK room.
+      if (cameraPermission.isGranted && sourceVideo != null && widget.sourceCameraEnabled) {
+        final clonedStream = await sourceVideo.mediaStream.clone();
+        final clonedVideos = clonedStream.getVideoTracks();
+        if (clonedVideos.isNotEmpty) {
+          final clonedTrack = LocalVideoTrack(
+            TrackSource.camera, clonedStream, clonedVideos.first, sourceVideo.currentOptions);
+          _pkLocalVideoTrack = clonedTrack;
+          await localParticipant?.publishVideoTrack(clonedTrack);
+        } else {
+          await clonedStream.dispose();
+        }
+      } else if (sourceVideo == null && cameraPermission.isGranted) {
+        await localParticipant?.setCameraEnabled(true,
+          cameraCaptureOptions: const CameraCaptureOptions(
+            cameraPosition: CameraPosition.front, maxFrameRate: 24));
+      } else {
+        await localParticipant?.setCameraEnabled(false);
+      }
+
+      if (micPermission.isGranted && sourceAudio != null && widget.sourceMicEnabled) {
+        final clonedStream = await sourceAudio.mediaStream.clone();
+        final clonedAudios = clonedStream.getAudioTracks();
+        if (clonedAudios.isNotEmpty) {
+          final clonedTrack = LocalAudioTrack(
+            TrackSource.microphone, clonedStream, clonedAudios.first, sourceAudio.currentOptions);
+          _pkLocalAudioTrack = clonedTrack;
+          await localParticipant?.publishAudioTrack(clonedTrack);
+        } else {
+          await clonedStream.dispose();
+        }
+      } else if (sourceAudio == null) {
+        await localParticipant?.setMicrophoneEnabled(micPermission.isGranted);
+      } else {
+        await localParticipant?.setMicrophoneEnabled(false);
+      }
+
       if (mounted) setState(() {
-        _pkMicEnabled = micPermission.isGranted;
-        _pkCameraEnabled = cameraPermission.isGranted;
+        _pkMicEnabled = micPermission.isGranted &&
+            (sourceAudio == null || widget.sourceMicEnabled);
+        _pkCameraEnabled = cameraPermission.isGranted &&
+            (sourceVideo == null || widget.sourceCameraEnabled);
         _pkMediaError = null;
       });
     } catch (error) {
@@ -420,6 +467,10 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     if (room == null) return;
     room.removeListener(_onPkRoomChanged);
     try { await room.disconnect(); } catch (_) {}
+    try { await _pkLocalVideoTrack?.stop(); } catch (_) {}
+    try { await _pkLocalAudioTrack?.stop(); } catch (_) {}
+    _pkLocalVideoTrack = null;
+    _pkLocalAudioTrack = null;
     room.dispose();
   }
 
