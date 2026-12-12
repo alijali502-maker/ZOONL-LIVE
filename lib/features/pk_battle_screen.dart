@@ -348,7 +348,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   int get _resultSecondsLeft {
     final ended = DateTime.tryParse((_battle?['ended_at'] ?? '').toString());
     if (ended == null) return 0;
-    return (60 - DateTime.now().toUtc().difference(ended.toUtc()).inSeconds).clamp(0, 60);
+    return (60 - DateTime.now().toUtc().difference(ended.toUtc()).inSeconds).clamp(0, 60).toInt();
   }
 
   int get _remainingSeconds {
@@ -1259,7 +1259,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
             crossAxisCount: 2,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
-            childAspectRatio: tiles.length <= 2 ? .62 : .88,
+            childAspectRatio: tiles.length <= 2 ? .42 : .88,
             children: tiles,
           ),
         ),
