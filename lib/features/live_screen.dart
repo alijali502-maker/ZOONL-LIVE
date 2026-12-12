@@ -571,6 +571,9 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _audioPartnerSeatsEnabled = false;
 
   RealtimeChannel? _channel;
+  RealtimeChannel? _pkInviteChannel;
+  bool _pkInviteDialogShown = false;
+  final Set<int> _handledPkInvitationIds = <int>{};
   Room? _lk;
   ZoonlBeautyTrackProcessor? _liveBeautyProcessor;
   Timer? _guestPoller;
@@ -654,6 +657,7 @@ class _LiveScreenState extends State<LiveScreen> {
     super.initState();
     _chatSvipRefreshTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshChatSvipBadges());
     unawaited(_loadChatModerationAccess());
+    unawaited(_subscribePkInvitations());
     if (!_isHost) {
       _busy = true;
       _joinAsViewer();
@@ -2423,6 +2427,63 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
+  Future<void> _subscribePkInvitations() async {
+    final uid = _myId;
+    if (uid == null || !_isHost) return;
+    try {
+      final pending = await _supabase.from('pk_invitations')
+          .select('id,battle_id,inviter_id,created_at')
+          .eq('invited_user_id', uid).eq('invitation_status', 'pending')
+          .order('created_at', ascending: false).limit(1);
+      if (pending.isNotEmpty && mounted) {
+        unawaited(_showIncomingPkInvitation(Map<String, dynamic>.from(pending.first)));
+      }
+    } catch (_) {}
+    final channel = _supabase.channel('pk_invites_live_$uid').onPostgresChanges(
+      event: PostgresChangeEvent.insert, schema: 'public', table: 'pk_invitations',
+      filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'invited_user_id', value: uid),
+      callback: (payload) => unawaited(_showIncomingPkInvitation(Map<String, dynamic>.from(payload.newRecord))),
+    );
+    _pkInviteChannel = channel;
+    await channel.subscribe();
+  }
+
+  Future<void> _showIncomingPkInvitation(Map<String, dynamic> invitation) async {
+    final invitationId = (invitation['id'] as num?)?.toInt();
+    final battleId = (invitation['battle_id'] as num?)?.toInt();
+    final inviterId = (invitation['inviter_id'] ?? '').toString();
+    if (!mounted || !_isHost || !_isLive || _roomId == null || _pkInviteDialogShown ||
+        invitationId == null || battleId == null || !_handledPkInvitationIds.add(invitationId)) return;
+    _pkInviteDialogShown = true;
+    var inviterName = 'A ZOONL host';
+    var inviterZoonlId = '';
+    try {
+      final profile = await _supabase.from('user_public_profiles')
+          .select('display_name,username,zoonl_id').eq('user_id', inviterId).maybeSingle();
+      inviterName = (profile?['display_name'] ?? profile?['username'] ?? inviterName).toString();
+      inviterZoonlId = (profile?['zoonl_id'] ?? '').toString();
+    } catch (_) {}
+    if (!mounted) { _pkInviteDialogShown = false; return; }
+    final response = await showDialog<bool>(
+      context: context, barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFF241832),
+        title: const Text('ZOONL LIVE • PK INVITATION', style: TextStyle(color: Color(0xFFFFD98A), fontWeight: FontWeight.w900)),
+        content: Text('$inviterName${inviterZoonlId.isEmpty ? '' : ' • ID $inviterZoonlId'} invited you to a PK match. Accept and open the PK lobby?', style: const TextStyle(color: Colors.white)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('REJECT', style: TextStyle(color: Colors.white70))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('ACCEPT')),
+        ],
+      ),
+    );
+    try {
+      await _supabase.rpc('pk_respond_invitation', params: {'p_invitation_id': invitationId, 'p_accept': response == true});
+      if (response == true && mounted && _isLive && _roomId != null) await _openPkBattle(initialBattleId: battleId);
+    } catch (error) {
+      _showMessage('PK invitation could not be processed: ${_readable(error)}');
+      _handledPkInvitationIds.remove(invitationId);
+    } finally { _pkInviteDialogShown = false; }
+  }
   Future<void> _showIncomingGuestInvite(Map<String, dynamic> invitation) async {
     if (!mounted || _guestInviteDialogShown) return;
     _guestInviteDialogShown = true;
@@ -3545,7 +3606,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   // ---------- Controls ----------
 
-  Future<void> _openPkBattle() async {
+  Future<void> _openPkBattle({int? initialBattleId}) async {
     if (!_isLive || _selectedRoomType != 'video' || _roomId == null) return;
     LocalVideoTrack? sourceVideoTrack;
     LocalAudioTrack? sourceAudioTrack;
@@ -3563,6 +3624,7 @@ class _LiveScreenState extends State<LiveScreen> {
           currentUserName: widget.userName,
           currentUserId: widget.userId,
           roomId: _roomId!,
+          initialBattleId: initialBattleId,
           canCreateBattle: _isHost,
           sourceVideoTrack: sourceVideoTrack,
           sourceAudioTrack: sourceAudioTrack,
@@ -4663,6 +4725,9 @@ class _LiveScreenState extends State<LiveScreen> {
     }
 
     unawaited(_closeChannel());
+    final pkInviteChannel = _pkInviteChannel;
+    _pkInviteChannel = null;
+    if (pkInviteChannel != null) unawaited(_supabase.removeChannel(pkInviteChannel));
     unawaited(_disconnectLiveKit());
 
     _guestPoller?.cancel();
