@@ -80,8 +80,11 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     _poller = Timer.periodic(const Duration(seconds: 2), (_) {
       if (_waitingRandom) {
         _pollRandomQueue();
-      } else if (++_pollTick % 5 == 0) {
-        _load(silent: true);
+      } else {
+        if (_battle?['battle_status'] == 'active' || _battle?['battle_status'] == 'completed') {
+          if (mounted) setState(() {});
+        }
+        if (++_pollTick % 5 == 0) _load(silent: true);
       }
     });
   }
@@ -1347,14 +1350,28 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                 child: Text(active ? 'LIVE MATCH' : 'VIDEO READY',
                   style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
               ),
-              if (active) ...[
-                const SizedBox(width: 8),
-                Text(_countdown, style: const TextStyle(
-                  color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
-              ],
+
             ]),
           )),
         ),
+        if (active)
+          Positioned(
+            top: 61,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                decoration: BoxDecoration(
+                  color: const Color(0xDD1B1428),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFFFE0A0), width: 1),
+                ),
+                child: Text(_countdown, style: const TextStyle(
+                  color: Color(0xFFFFE0A0), fontSize: 18, fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ),
         Positioned(left: 0, right: 0, bottom: 0,
           child: SafeArea(top: false, child: Container(
             padding: const EdgeInsets.fromLTRB(9, 9, 9, 8),
@@ -1372,12 +1389,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                 ? Column(mainAxisSize: MainAxisSize.min, children: [
                     Row(children: [
                       Expanded(child: _pkScoreSide(_pkTeamName(1), teamOneScore, const Color(0xFFFF82A8))),
-                      Column(children: [
-                        const Text('TIME LEFT', style: TextStyle(
-                          color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .8)),
-                        Text(_countdown, style: const TextStyle(
-                          color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
-                      ]),
+                      const SizedBox(width: 8),
                       Expanded(child: _pkScoreSide(_pkTeamName(2), teamTwoScore,
                         const Color(0xFF83E5DF), alignRight: true)),
                     ]),
