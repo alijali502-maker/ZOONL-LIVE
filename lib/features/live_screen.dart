@@ -2027,7 +2027,7 @@ class _LiveScreenState extends State<LiveScreen> {
                           ]),
                           title:Text((p['display_name']??p['username']??'Sender').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
                           subtitle:Text('ZOONL ID: ${p['zoonl_id']??'Not set'}',style:const TextStyle(color:Colors.white54,fontSize:9)),
-                          trailing:Text(NumberFormat.compact().format(p['amount']),style:const TextStyle(color:Color(0xFFFFD36A),fontSize:13,fontWeight:FontWeight.w900)),
+                          trailing:Text(p['amount'].toString(),style:const TextStyle(color:Color(0xFFFFD36A),fontSize:13,fontWeight:FontWeight.w900)),
                         );
                       })),
           ]),
@@ -4992,8 +4992,8 @@ class _LiveScreenState extends State<LiveScreen> {
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
           child: Container(
-            width: 58,
-            height: 58,
+            width: 44,
+            height: 44,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
@@ -5030,7 +5030,7 @@ class _LiveScreenState extends State<LiveScreen> {
           icon: Icon(icon, color: Colors.white),
           style: IconButton.styleFrom(
             backgroundColor: color,
-            fixedSize: const Size(54, 54),
+            fixedSize: const Size(42, 42),
             shape: const CircleBorder(),
           ),
         ),        const SizedBox(height: 5),
@@ -5693,8 +5693,8 @@ class _LiveScreenState extends State<LiveScreen> {
             ]),
           )),
       ])),
-      Container(padding:const EdgeInsets.fromLTRB(8,7,8,8),
-        decoration:const BoxDecoration(color:Color(0xFFEFE5FA),border:Border(top:BorderSide(color:Color(0x33FFFFFF)))),
+      Container(padding:const EdgeInsets.fromLTRB(5,3,5,3),
+        decoration:const BoxDecoration(color:Color(0xCC241832),border:Border(top:BorderSide(color:Color(0x44FFFFFF)))),
         child:SafeArea(top:false,child:SingleChildScrollView(scrollDirection:Axis.horizontal,
           child:Row(children:_isHost?_hostControls():_viewerControls())))),
     ]);
@@ -6238,66 +6238,37 @@ class _LiveScreenState extends State<LiveScreen> {
 
   List<Widget> _hostControls() {
     return [
-      _imageControl(
-        label: 'Gifts',
-        assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
-        onTap: _openGiftPanel,
-      ),
-      _control(
-        icon: Icons.group_add_rounded,
-        label: 'Call',
-        onTap: _openCallControlPanel,
-      ),
-      _control(
-        icon: Icons.more_horiz_rounded,
-        label: 'More',
-        onTap: _showMoreToolsSheet,
-      ),
-      _control(
-        icon: Icons.call_end,
-        label: 'End Live',
-        color: Colors.red,
-        onTap: _endLive,
-      ),
+      _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
+      _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: () => _liveChatFocus.requestFocus()),
+      _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
+      if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma_rounded, label: 'PK', onTap: _openPkBattle),
+      _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
+      _control(icon: Icons.call_end, label: 'End', color: Colors.red, onTap: _endLive),
     ];
   }
 
   List<Widget> _viewerControls() {
     if (_isGuest) {
       return [
-        _imageControl(
-          label: 'Gifts',
-          assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
-          onTap: _openGiftPanel,
-        ),
+        _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
+        _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: () => _liveChatFocus.requestFocus()),
         if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
-            row['user_id']?.toString() == _myId &&
-            row['seat_status'] == 'occupied'))
-          _control(
-            icon: Icons.emoji_emotions_rounded,
-            label: 'Emoji',
-            onTap: () {
-              final ownSeat = _guestSeats.firstWhere((row) =>
-                  row['user_id']?.toString() == _myId &&
-                  row['seat_status'] == 'occupied');
-              _openSeatEmojiPicker((ownSeat['seat_number'] as num).toInt());
-            },
-          ),
+            row['user_id']?.toString() == _myId && row['seat_status'] == 'occupied'))
+          _control(icon: Icons.emoji_emotions_rounded, label: 'Emoji', onTap: () {
+            final ownSeat = _guestSeats.firstWhere((row) =>
+                row['user_id']?.toString() == _myId && row['seat_status'] == 'occupied');
+            _openSeatEmojiPicker((ownSeat['seat_number'] as num).toInt());
+          }),
         _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
-        _control(icon: Icons.exit_to_app, label: 'Leave',
-          color: Colors.red, onTap: _leaveViewer),
+        _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
       ];
     }
     return [
-      _imageControl(
-        label: 'Gifts',
-        assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
-        onTap: _openGiftPanel,
-      ),
-      if (_guestCallOpen && !_isGuest) _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
+      _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
+      _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: () => _liveChatFocus.requestFocus()),
+      if (_guestCallOpen) _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
-      _control(icon: Icons.exit_to_app, label: 'Leave',
-        color: Colors.red, onTap: _leaveViewer),
+      _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
     ];
   }
 
