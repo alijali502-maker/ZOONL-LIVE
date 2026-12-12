@@ -1295,8 +1295,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final max = (battle['max_participants'] as num?)?.toInt() ?? 2;
     final settings = battle['settings'] is Map ? Map<String, dynamic>.from(battle['settings']) : <String, dynamic>{};
     final winningTeam = (settings['winner_team_number'] as num?)?.toInt();
-    final myTeam = _participants.where((p) => p['user_id']?.toString() == _uid)
-        .map((p) => (p['team_number'] as num?)?.toInt()).firstOrNull;
+    final myRows = _participants.where((p) => p['user_id']?.toString() == _uid).toList();
+    final myTeam = myRows.isEmpty ? null : (myRows.first['team_number'] as num?)?.toInt();
     final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
     final canInvite = status == 'waiting' && isParticipant && _participants.length < max;
     final canStart = status == 'waiting' && isParticipant && _participants.length >= 2 &&
