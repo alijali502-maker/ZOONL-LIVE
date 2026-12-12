@@ -60,6 +60,7 @@ jobs:
       - name: Add Maven Central mirror for transient rate limits
         run: |
           python3 - <<'PY'
+          import re
           from pathlib import Path
 
           mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
@@ -68,10 +69,22 @@ jobs:
               if not path.exists():
                   continue
               source = path.read_text()
-              if mirror not in source and "mavenCentral()" in source:
-                  source = source.replace("mavenCentral()", mirror + "\n        mavenCentral()")
-                  path.write_text(source)
-          print("Configured a public Maven Central mirror before the standard Central repository.")
+              # Add the mirror to every repository block, especially
+              # pluginManagement.repositories before gradlePluginPortal().
+              matches = list(re.finditer(r"repositories\\s*\\{", source))
+              for match in reversed(matches):
+                  insert_at = match.end()
+                  close_at = source.find("}", insert_at)
+                  if close_at < 0:
+                      continue
+                  if mirror not in source[insert_at:close_at]:
+                      source = source[:insert_at] + "\\n        " + mirror + source[insert_at:]
+              # Also keep the mirror ahead of any plain mavenCentral() block
+              # that is not wrapped in a repositories block.
+              if "mavenCentral()" in source and mirror not in source:
+                  source = source.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+              path.write_text(source)
+          print("Configured the Maven Central mirror in Gradle plugin and dependency repositories.")
           PY
 
       - name: Install the supplied ZOONL LIVE launcher logo
