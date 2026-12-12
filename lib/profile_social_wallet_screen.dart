@@ -521,7 +521,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   decoration: const InputDecoration(labelText: 'Choose USD package'),
                   items: packages.map((value) => DropdownMenuItem<double>(
                     value: value,
-                    child: Text('$ ${value.toStringAsFixed(0)}'),
+                    child: Text('USD ${value.toStringAsFixed(0)}'),
                   )).toList(),
                   onChanged: (value) => setDialogState(() {
                     selectedAmount = value;
