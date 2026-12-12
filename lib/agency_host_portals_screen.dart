@@ -998,6 +998,201 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
   }
 }
 
+
+class UserTopupHistoryScreen extends StatefulWidget {
+  const UserTopupHistoryScreen({super.key});
+  @override
+  State<UserTopupHistoryScreen> createState() => _UserTopupHistoryScreenState();
+}
+
+class _UserTopupHistoryScreenState extends State<UserTopupHistoryScreen> {
+  bool loading = true;
+  String? error;
+  String zoonlId = '';
+  String displayName = '';
+  List<Map<String, dynamic>> rows = [];
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() { loading = true; error = null; });
+    try {
+      final raw = await Backend.client.rpc('get_my_topup_history');
+      final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      final history = data['history'] is List
+          ? (data['history'] as List).whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      setState(() {
+        zoonlId = (data['zoonl_id'] ?? '').toString();
+        displayName = (data['display_name'] ?? '').toString();
+        rows = history;
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  String _usd(dynamic value) => value is num ? '\$ ${value.toStringAsFixed(2)}' : '—';
+
+  Future<void> _saveReceipt(Map<String, dynamic> row) async {
+    if (row['status'] != 'COMPLETED') return;
+    final number = (row['transaction_number'] ?? 'TOPUP').toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+    final date = DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal();
+    final pdf = pw.Document();
+    final details = <List<String>>[
+      ['Recipient name', (row['recipient_name'] ?? displayName).toString()],
+      ['Recipient ZOONL ID', (row['recipient_zoonl_id'] ?? zoonlId).toString()],
+      ['Coins credited', (row['coins'] ?? 0).toString()],
+      ['USD equivalent', _usd(row['amount_usd'])],
+      ['Rate snapshot', '1 USD = ${row['coins_per_usd'] ?? '—'} Coins'],
+      ['Agency name', (row['agency_name'] ?? 'ZOONL LIVE').toString()],
+      ['Agency number', (row['agency_number'] ?? '—').toString()],
+      ['Official Agent ID', '#${row['official_agent_id'] ?? '—'}'],
+      ['Transaction number', (row['transaction_number'] ?? '—').toString()],
+      ['Date', date?.toString() ?? '—'],
+      ['Status', (row['status'] ?? 'COMPLETED').toString()],
+    ];
+    pdf.addPage(pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(34),
+      build: (ctx) => pw.Center(child: pw.Container(
+        width: double.infinity,
+        padding: const pw.EdgeInsets.all(26),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: PdfColors.deepPurple, width: 2),
+          borderRadius: pw.BorderRadius.circular(16),
+        ),
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, mainAxisSize: pw.MainAxisSize.min, children: [
+          pw.Text('ZOONL LIVE', style: pw.TextStyle(fontSize: 25, fontWeight: pw.FontWeight.bold, color: PdfColors.deepPurple)),
+          pw.SizedBox(height: 5),
+          pw.Text('OFFICIAL TOP-UP RECEIPT', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)),
+          pw.SizedBox(height: 18),
+          pw.Container(padding: const pw.EdgeInsets.all(10), decoration: const pw.BoxDecoration(color: PdfColors.green50),
+            child: pw.Text('COMPLETED', style: pw.TextStyle(color: PdfColors.green800, fontWeight: pw.FontWeight.bold))),
+          pw.SizedBox(height: 16),
+          for (final item in details) ...[
+            pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 8), child: pw.Row(children: [
+              pw.SizedBox(width: 150, child: pw.Text(item[0], style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.grey700))),
+              pw.Expanded(child: pw.Text(item[1])),
+            ])),
+            pw.Divider(color: PdfColors.grey300),
+          ],
+          pw.SizedBox(height: 16),
+          pw.Text('This receipt confirms the ZOONL LIVE coin credit recorded above.',
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+        ]),
+      )),
+    ));
+    try {
+      final bytes = await pdf.save();
+      await Printing.layoutPdf(name: 'ZOONL_LIVE_$number.pdf', onLayout: (_) async => bytes);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Receipt could not be saved: $e')));
+    }
+  }
+
+  Widget _receipt(Map<String, dynamic> row) {
+    final completed = row['status'] == 'COMPLETED';
+    final date = DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFFFFFBF0), Color(0xFFF1ECFB), Color(0xFFE8F7F3)]),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: const Color(0xFFDCCCED)),
+        boxShadow: const [BoxShadow(color: Color(0x1F76519B), blurRadius: 10, offset: Offset(0, 4))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 29),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('ZOONL LIVE • TOP-UP HISTORY', style: TextStyle(color: Color(0xFF68478C), fontWeight: FontWeight.w900, fontSize: 10))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: completed ? const Color(0xFFDDF5E9) : const Color(0xFFFFEFCB),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Text((row['status'] ?? 'PENDING').toString(),
+              style: TextStyle(color: completed ? const Color(0xFF238263) : const Color(0xFF946B1E), fontSize: 9, fontWeight: FontWeight.w900)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Text(displayName.isEmpty ? 'ZOONL ID: $zoonlId' : '$displayName • ZOONL ID: $zoonlId',
+          style: const TextStyle(color: Color(0xFF3C2A4E), fontWeight: FontWeight.w900)),
+        const SizedBox(height: 7),
+        _line('Coins', (row['coins'] ?? 0).toString()),
+        _line('USD value', _usd(row['amount_usd'])),
+        _line('Agency', (row['agency_name'] ?? 'ZOONL LIVE').toString()),
+        _line('Agency number', (row['agency_number'] ?? '—').toString()),
+        _line('Official Agent ID', '#${row['official_agent_id'] ?? '—'}'),
+        _line('Transaction', (row['transaction_number'] ?? '—').toString()),
+        _line('Rate snapshot', '1 USD = ${row['coins_per_usd'] ?? '—'} Coins'),
+        _line('Date', date?.toString().split('.').first ?? '—'),
+        if ((row['payment_reference'] ?? '').toString().isNotEmpty)
+          _line('Payment reference', row['payment_reference'].toString()),
+        if (completed) ...[
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: () => _saveReceipt(row),
+            icon: const Icon(Icons.download_rounded),
+            label: const Text('SAVE OFFICIAL PDF SLIP'),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7652A1), foregroundColor: Colors.white),
+          )),
+        ],
+      ]),
+    );
+  }
+
+  Widget _line(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 118, child: Text(label, style: const TextStyle(color: Color(0xFF877A92), fontSize: 10))),
+      Expanded(child: Text(value, style: const TextStyle(color: Color(0xFF443251), fontSize: 11, fontWeight: FontWeight.w800))),
+    ]),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('My Top-up History'),
+      actions: [IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh_rounded))],
+    ),
+    body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF39234F), Color(0xFF7955A0), Color(0xFF269C9C)]),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('OFFICIAL COIN RECEIPTS', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
+                  Text(displayName, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                  Text('ZOONL ID: $zoonlId', style: const TextStyle(color: Color(0xFFFFE8B8), fontSize: 11)),
+                ]),
+              ),
+              if (error != null) Card(child: ListTile(title: const Text('History unavailable'), subtitle: Text(error!))),
+              const SizedBox(height: 12),
+              if (rows.isEmpty) const _AgencyInfoCard(
+                title: 'No top-up history yet',
+                detail: 'Completed agency and manual top-ups will appear here. Completed entries include an official PDF slip.',
+                icon: Icons.receipt_long_rounded,
+              ),
+              for (final row in rows) _receipt(row),
+            ]),
+          ),
+  );
+}
+
 class OfficialHostContactPanel extends StatefulWidget {
   final String? agencyId;
   const OfficialHostContactPanel({super.key, this.agencyId});
