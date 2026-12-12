@@ -11,7 +11,7 @@ import '../streamer_progress_screen.dart';
 import '../core/zoonl_theme.dart';
 import 'package:camera/camera.dart';
 import 'package:livekit_client/livekit_client.dart'
-    show Room, RoomOptions, VideoTrack, VideoTrackRenderer, LocalVideoTrack, LocalVideoTrackExt, CameraPosition, CameraCaptureOptions;
+    show Room, RoomOptions, VideoTrack, VideoTrackRenderer, LocalVideoTrack, LocalAudioTrack, LocalVideoTrackExt, CameraPosition, CameraCaptureOptions;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer, VideoPlayerController;
