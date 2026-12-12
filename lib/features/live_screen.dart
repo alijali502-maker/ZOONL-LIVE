@@ -24,6 +24,119 @@ import '../widgets/zoonl_user_level_sticker.dart';
 // chat_messages (room_id, sender_id, message).
 
 
+class _AudioSeatChairPainter extends CustomPainter {
+  const _AudioSeatChairPainter({required this.occupied});
+  final bool occupied;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shell = occupied
+        ? const [Color(0xFFFFEAB7), Color(0xFFC98543), Color(0xFF71402B)]
+        : const [Color(0xFFF0E6FF), Color(0xFFAA8BCF), Color(0xFF51396F)];
+    final cushion = occupied
+        ? const [Color(0xFFFFF6DA), Color(0xFFE0AD68), Color(0xFFA96038)]
+        : const [Color(0xFFFFF9FF), Color(0xFFD2BDEB), Color(0xFF8060A5)];
+    Paint gradientPaint(Rect rect, List<Color> colors) => Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: colors,
+      ).createShader(rect);
+    final outline = Paint()
+      ..color = const Color(0xFFFFEBC8)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.15;
+    final shadow = Paint()
+      ..color = const Color(0x55000000)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+
+    canvas.drawOval(const Rect.fromLTWH(13, 62, 50, 7), shadow);
+
+    final legPaint = gradientPaint(const Rect.fromLTWH(15, 51, 46, 18),
+      const [Color(0xFFFFE2A0), Color(0xFF9A6339), Color(0xFF553629)]);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(20, 55, 6, 13), const Radius.circular(2)), legPaint);
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(50, 55, 6, 13), const Radius.circular(2)), legPaint);
+
+    final back = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(14, 3, 48, 48),
+      const Radius.circular(18),
+    );
+    canvas.drawShadow(Path()..addRRect(back), const Color(0x99000000), 7, true);
+    canvas.drawRRect(back, gradientPaint(back.outerRect, shell));
+    canvas.drawRRect(back, outline);
+
+    final backInset = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(19, 9, 38, 35),
+      const Radius.circular(14),
+    );
+    canvas.drawRRect(backInset, gradientPaint(backInset.outerRect, cushion));
+    canvas.drawRRect(backInset, Paint()
+      ..color = const Color(0x88FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1);
+    final shine = Paint()
+      ..color = const Color(0x99FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeCap = StrokeCap.round;
+    final shinePath = Path()
+      ..moveTo(24, 11)
+      ..quadraticBezierTo(38, 5, 52, 11);
+    canvas.drawPath(shinePath, shine);
+
+    final leftArm = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(4, 34, 18, 27),
+      const Radius.circular(9),
+    );
+    final rightArm = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(54, 34, 18, 27),
+      const Radius.circular(9),
+    );
+    canvas.drawRRect(leftArm, shadow);
+    canvas.drawRRect(rightArm, shadow);
+    canvas.drawRRect(leftArm, gradientPaint(leftArm.outerRect, shell));
+    canvas.drawRRect(rightArm, gradientPaint(rightArm.outerRect, shell));
+    canvas.drawRRect(leftArm, outline);
+    canvas.drawRRect(rightArm, outline);
+
+    final seat = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(14, 40, 48, 21),
+      const Radius.circular(10),
+    );
+    canvas.drawRRect(seat, shadow);
+    canvas.drawRRect(seat, gradientPaint(seat.outerRect, cushion));
+    canvas.drawRRect(seat, outline);
+
+    final seatHighlight = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(19, 42, 38, 13),
+      const Radius.circular(7),
+    );
+    canvas.drawRRect(seatHighlight, Paint()
+      ..color = const Color(0x44FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1);
+
+    final jewel = Path()
+      ..moveTo(38, 18)
+      ..lineTo(43, 23)
+      ..lineTo(38, 28)
+      ..lineTo(33, 23)
+      ..close();
+    canvas.drawPath(jewel, Paint()..color = const Color(0xFFFFF0C6));
+    canvas.drawPath(jewel, Paint()
+      ..color = occupied ? const Color(0xFF9C5B31) : const Color(0xFF74518F)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1);
+    final rivet = Paint()..color = const Color(0xFFFFF0C6);
+    canvas.drawCircle(const Offset(12, 45), 1.2, rivet);
+    canvas.drawCircle(const Offset(64, 45), 1.2, rivet);
+  }
+
+  @override
+  bool shouldRepaint(covariant _AudioSeatChairPainter oldDelegate) =>
+      oldDelegate.occupied != occupied;
+}
+
 class _AudioRoomThemeBackdrop extends StatefulWidget {
   const _AudioRoomThemeBackdrop({required this.themeCode, required this.child});
   final String themeCode;
@@ -5299,55 +5412,20 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Widget _audioLuxuryChair({required bool active, required bool locked}) {
-    final shell = active
-        ? const [Color(0xFFFFE6A5), Color(0xFFCC8A45), Color(0xFF80502C)]
-        : const [Color(0xFFE7D9FF), Color(0xFFAD91D7), Color(0xFF675080)];
-    final cushion = active
-        ? const [Color(0xFFFFF0C5), Color(0xFFE0A65C), Color(0xFFAD6D37)]
-        : const [Color(0xFFF5EDFF), Color(0xFFC9B4EA), Color(0xFF8D73B3)];
-    return SizedBox(width: 64, height: 62, child: Stack(alignment: Alignment.center, children: [
-      Positioned(bottom: 2, left: 13, right: 13, height: 6,
-        child: DecoratedBox(decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          gradient: const LinearGradient(colors: [Color(0xFF5B3A2B), Color(0xFFD6B078), Color(0xFF5B3A2B)]),
-          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 4, offset: Offset(0, 2))],
-        ))),
-      Positioned(top: 2, left: 12, right: 12, height: 39,
-        child: DecoratedBox(decoration: BoxDecoration(
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(19), bottom: Radius.circular(12)),
-          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: shell),
-          border: Border.all(color: const Color(0xFFFFEBC4), width: 1.3),
-          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 7, offset: Offset(0, 3))],
-        ), child: Padding(padding: const EdgeInsets.only(top: 5, left: 5, right: 5),
-          child: DecoratedBox(decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(13),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: cushion),
-            border: Border.all(color: const Color(0x77FFFFFF)),
-          ))))),
-      Positioned(bottom: 8, left: 3, width: 13, height: 27,
-        child: DecoratedBox(decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9), gradient: LinearGradient(colors: shell),
-          border: Border.all(color: const Color(0xFFFFEBC4), width: 1),
-          boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 2))],
-        ))),
-      Positioned(bottom: 8, right: 3, width: 13, height: 27,
-        child: DecoratedBox(decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(9), gradient: LinearGradient(colors: shell),
-          border: Border.all(color: const Color(0xFFFFEBC4), width: 1),
-          boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 2))],
-        ))),
-      Positioned(bottom: 8, left: 11, right: 11, height: 20,
-        child: DecoratedBox(decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cushion),
-          border: Border.all(color: const Color(0xFFFFEBC4), width: 1.2),
-          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 5, offset: Offset(0, 2))],
-        ))),
-      Positioned(top: 8, left: 23, right: 23, height: 3,
-        child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), color: const Color(0x99FFFFFF)))),
-      if (locked && !active) const Positioned(top: 0, right: 0,
-        child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
-    ]));
+    return SizedBox(
+      width: 76,
+      height: 72,
+      child: Stack(children: [
+        const SizedBox.expand(),
+        CustomPaint(
+          size: const Size(76, 72),
+          painter: _AudioSeatChairPainter(occupied: active),
+        ),
+        if (locked && !active)
+          const Positioned(top: 0, right: 1,
+            child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
+      ]),
+    );
   }
 
   // Audio-room seat UI is backed by the room seat snapshot RPC.
@@ -5388,7 +5466,7 @@ class _LiveScreenState extends State<LiveScreen> {
       for (final item in _seatEmojis) {
         if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
       }
-      return SizedBox(width: 67, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      return SizedBox(width: 78, child: Column(mainAxisSize: MainAxisSize.min, children: [
         InkWell(
           onTap: active
               ? () {
