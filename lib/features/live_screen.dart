@@ -1547,6 +1547,7 @@ class _LiveScreenState extends State<LiveScreen> {
       });
 
       _showMessage('आप Live हैं।');
+      unawaited(_checkPendingPkInvitations());
     } catch (error) {
       // Preserve the selected cover if LiveKit connection fails, so retry does not require reselecting it.
       final roomId = _roomId;
@@ -2446,6 +2447,20 @@ class _LiveScreenState extends State<LiveScreen> {
     );
     _pkInviteChannel = channel;
     await channel.subscribe();
+  }
+
+  Future<void> _checkPendingPkInvitations() async {
+    final uid = _myId;
+    if (uid == null || !_isHost || !_isLive) return;
+    try {
+      final pending = await _supabase.from('pk_invitations')
+          .select('id,battle_id,inviter_id,created_at')
+          .eq('invited_user_id', uid).eq('invitation_status', 'pending')
+          .order('created_at', ascending: false).limit(1);
+      if (pending.isNotEmpty && mounted) {
+        unawaited(_showIncomingPkInvitation(Map<String, dynamic>.from(pending.first)));
+      }
+    } catch (_) {}
   }
 
   Future<void> _showIncomingPkInvitation(Map<String, dynamic> invitation) async {
