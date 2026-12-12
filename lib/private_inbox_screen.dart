@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -11,6 +12,7 @@ import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, Vide
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'agency_host_portals_screen.dart';
+import 'features/live_screen.dart';
 import 'core/zoonl_theme.dart';
 import 'host_verification_screen.dart';
 
@@ -228,7 +230,9 @@ class _InboxScreenState extends State<InboxScreen> {
     if (type == 'image') return 'Photo';
     if (type == 'video') return 'Video';
     if (type == 'audio') return 'Voice note';
-    return (m['message'] ?? '').toString();
+    final body = (m['message'] ?? '').toString();
+    if (body.startsWith('ZOONL_LIVE_SHARE:')) return 'Live shared • Tap to watch';
+    return body;
   }
 
   @override
@@ -601,8 +605,113 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     }
   }
 
+  Future<void> _openSharedLive(Map<String, dynamic> data) async {
+    final roomId = (data['room_id'] ?? '').toString();
+    if (roomId.isEmpty) return;
+    try {
+      final room = await _db.from('live_rooms')
+          .select('id,room_type,is_live,is_private,is_locked')
+          .eq('id', roomId).maybeSingle();
+      if (!mounted) return;
+      if (room == null || room['is_live'] != true ||
+          room['is_private'] == true || room['is_locked'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This Live is no longer available.')));
+        return;
+      }
+      await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => LiveScreen(
+          userName: (data['host_name'] ?? 'ZOONL Host').toString(),
+          userId: (data['zoonl_id'] ?? '').toString(),
+          joinRoomId: roomId,
+          roomType: (room['room_type'] ?? data['room_type'] ?? 'video').toString(),
+        ),
+      ));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open this Live: $error')));
+    }
+  }
+
+  Widget _liveShareCard(Map<String, dynamic> data) {
+    final poster = (data['poster_url'] ?? '').toString();
+    final avatar = (data['host_avatar'] ?? '').toString();
+    final hostName = (data['host_name'] ?? 'ZOONL Host').toString();
+    final roomName = (data['room_name'] ?? 'Live Broadcast').toString();
+    return InkWell(
+      onTap: () => _openSharedLive(data),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 252,
+        decoration: BoxDecoration(
+          color: const Color(0xFF38264F),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFFD98C), width: 1.1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            height: 128,
+            width: double.infinity,
+            child: Stack(fit: StackFit.expand, children: [
+              if (poster.startsWith('http'))
+                Image.network(poster, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const ColoredBox(
+                    color: Color(0xFF51406A),
+                    child: Icon(Icons.live_tv_rounded, color: Colors.white70, size: 42)))
+              else
+                const ColoredBox(color: Color(0xFF51406A),
+                  child: Icon(Icons.live_tv_rounded, color: Colors.white70, size: 42)),
+              Positioned(left: 8, top: 8, child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: Colors.redAccent,
+                  borderRadius: BorderRadius.circular(20)),
+                child: const Text('LIVE', style: TextStyle(color: Colors.white,
+                  fontSize: 10, fontWeight: FontWeight.w900)))),
+              const Center(child: Icon(Icons.play_circle_fill_rounded,
+                color: Colors.white, size: 42)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(children: [
+              CircleAvatar(radius: 20,
+                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                child: avatar.startsWith('http') ? null :
+                  const Icon(Icons.person, color: Colors.white)),
+              const SizedBox(width: 8),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(hostName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white,
+                      fontWeight: FontWeight.w900, fontSize: 13)),
+                  Text(roomName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFFFFE2A3), fontSize: 11)),
+                  const Text('Tap to join the live room',
+                    style: TextStyle(color: Colors.white70, fontSize: 9)),
+                ])),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                color: Color(0xFFFFE2A3), size: 14),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _mediaContent(Map<String, dynamic> message) {
     final type = (message['message_type'] ?? 'text').toString();
+    final body = (message['message'] ?? '').toString();
+    if (type == 'text' && body.startsWith('ZOONL_LIVE_SHARE:')) {
+      try {
+        final data = Map<String, dynamic>.from(
+          jsonDecode(body.substring('ZOONL_LIVE_SHARE:'.length)) as Map);
+        return _liveShareCard(data);
+      } catch (_) {
+        return const Text('Live invitation could not be displayed.',
+          style: TextStyle(color: Colors.white));
+      }
+    }
     final url = _mediaUrls[message['id']?.toString()];
     if (url == null) {
       return Row(mainAxisSize: MainAxisSize.min, children: [
