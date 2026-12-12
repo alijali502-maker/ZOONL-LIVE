@@ -5483,11 +5483,6 @@ class _LiveScreenState extends State<LiveScreen> {
             icon: const Icon(Icons.tune_rounded, color: Color(0xFFFFE0A0), size: 18),
           ),
         ]),
-        if (_audioPartnerSeatsEnabled) ...[
-          const SizedBox(height: 4),
-          const Text('PARTNER SEATS', style: TextStyle(color: Color(0xFFFFE0A0),
-            fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1)),
-        ],
         const SizedBox(height: 6),
         if (_audioPartnerSeatsEnabled) ...[
           const SizedBox(height: 5),
@@ -5590,6 +5585,8 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Widget> _viewerControls() {
     if (_isGuest) {
       return [
+        if (_selectedRoomType == 'video')
+          _control(icon: Icons.sports_mma_rounded, label: 'PK Match', onTap: _openPkBattle),
         if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
             row['user_id']?.toString() == _myId &&
             row['seat_status'] == 'occupied'))
