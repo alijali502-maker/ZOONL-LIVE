@@ -4765,7 +4765,14 @@ class _LiveScreenState extends State<LiveScreen> {
       body = _buildStartScreen();
     } else {
       body = const Center(
-        child: CircularProgressIndicator(color: Color(0xFFB9AEFF)),
+        child: SizedBox(width: 180, child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('JOINING LIVE', style: TextStyle(color: Color(0xFFB9AEFF), fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+            SizedBox(height: 12),
+            LinearProgressIndicator(minHeight: 2, color: Color(0xFFB9AEFF)),
+          ],
+        )),
       );
     }
 
