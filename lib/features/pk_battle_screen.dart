@@ -599,6 +599,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final room = _pkRoom;
     _pkRoom = null;
     _pkRoomBattleId = null;
+    _pkRoomSpectator = false;
     if (room == null) return;
     room.removeListener(_onPkRoomChanged);
     try { await room.disconnect(); } catch (_) {}
@@ -1131,9 +1132,12 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   String _pkTeamName(int team) {
-    final row = _participants.where((p) => (p['team_number'] as num?)?.toInt() == team).firstOrNull;
-    if (row == null) return 'TEAM ' + team.toString();
-    return _displayName((row['user_id'] ?? '').toString());
+    for (final row in _participants) {
+      if ((row['team_number'] as num?)?.toInt() == team) {
+        return _displayName((row['user_id'] ?? '').toString());
+      }
+    }
+    return 'TEAM ' + team.toString();
   }
 
   Widget _buildBattleArena() {
