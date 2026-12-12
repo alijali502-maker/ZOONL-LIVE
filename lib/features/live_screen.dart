@@ -1910,220 +1910,127 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Future<void> _showLiveViewerList() async {
     final room = _lk;
-    if (room == null || !mounted) return;
-    final participants = room.remoteParticipants.values.where((p) =>
-      _isHost || p.identity != _roomOwnerId
-    ).toList();
-    final ids = participants.map((p) => p.identity).where((id) => id.isNotEmpty).toList();
-    if (ids.isEmpty) {
-      _showMessage('अभी कोई viewer नहीं है।');
-      return;
-    }
-    try {
-      final profiles = await _supabase.from('profiles')
-          .select('id,display_name,avatar_url').inFilter('id', ids);
-      final publicProfiles = await _supabase.from('user_public_profiles')
-          .select('user_id,zoonl_id').inFilter('user_id', ids);
-      final profileById = <String, Map<String, dynamic>>{
-        for (final row in profiles) row['id'].toString(): Map<String, dynamic>.from(row),
-      };
-      final publicById = <String, Map<String, dynamic>>{
-        for (final row in publicProfiles) row['user_id'].toString(): Map<String, dynamic>.from(row),
-      };
-      if (!mounted) return;
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: const Color(0xFF101010),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-        builder: (sheetContext) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.of(sheetContext).size.height * .62,
-            child: Column(children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 18, 18, 12),
-                child: Row(children: [
-                  const Icon(Icons.visibility, color: Colors.white70),
-                  const SizedBox(width: 9),
-                  Text('LIVE VIEWERS  •  ${ids.length}',
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
-                ]),
-              ),
-              const Divider(color: Color(0x33FFFFFF), height: 1),
-              Expanded(child: ListView.separated(
-                itemCount: ids.length,
-                separatorBuilder: (_, __) => const Divider(color: Color(0x1FFFFFFF), height: 1),
-                itemBuilder: (_, index) {
-                  final id = ids[index];
-                  final profile = profileById[id] ?? const <String, dynamic>{};
-                  final publicProfile = publicById[id] ?? const <String, dynamic>{};
-                  final name = (profile['display_name'] ?? participants[index].name).toString();
-                  final zoonlId = (publicProfile['zoonl_id'] ?? 'Not set').toString();
-                  final avatar = profile['avatar_url']?.toString() ?? '';
-                  return ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: const Color(0xFF303030),
-                      backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-                      child: avatar.isEmpty ? const Icon(Icons.person, color: Colors.white70) : null,
-                    ),
-                    title: Text(name.isEmpty ? 'Viewer' : name,
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                    subtitle: Text('ZOONL ID: $zoonlId',
-                      style: const TextStyle(color: Colors.white60, fontSize: 12)),
-                    trailing: const Icon(Icons.circle, color: Color(0xFF54D68B), size: 9),
-                  );
-                },
-              )),
-            ]),
-          ),
-        ),
-      );
-    } catch (error) {
-      _showMessage('Viewer list नहीं खुली: ${_readable(error)}');
-    }
-  }
-
-  Future<void> _disconnectLiveKit() async {
-    final room = _lk;
-    _lk = null;
-    if (room == null) return;
-
-    room.removeListener(_onRoomChanged);
-    try {
-      await room.disconnect();
-    } catch (_) {}
-    room.dispose();
-    final processor = _liveBeautyProcessor;
-    _liveBeautyProcessor = null;
-    if (processor != null) {
-      try { await processor.dispose(); } catch (_) {}
-    }
-  }
-
-  VideoTrack? _activeVideoTrack() {
-    final room = _lk;
-    if (room == null) return null;
-
-    if (_isHost) {
-      final pubs = room.localParticipant?.videoTrackPublications;
-      if (pubs != null) {
-        for (final pub in pubs) {
-          final track = pub.track;
-          if (track != null) return track;
-        }
-      }
-    } else {
-      final remote = room.remoteParticipants.values.toList();
-      if (_roomOwnerId != null) {
-        final host = remote.where((p) => p.identity == _roomOwnerId);
-        for (final participant in host) {
-          for (final pub in participant.videoTrackPublications) {
-            final track = pub.track;
-            if (pub.subscribed && track is VideoTrack) return track;
-          }
-        }
-      }
-      for (final participant in remote) {
-        for (final pub in participant.videoTrackPublications) {
-          final track = pub.track;
-          if (pub.subscribed && track is VideoTrack) return track;
-        }
-      }
-    }
-    return null;
-  }
-
-  Future<void> _setGuestCallOpen(bool open) async {
-    final roomId = _roomId;
-    final myId = _myId;
-    if (!_isHost || roomId == null || myId == null) return;
-    try {
-      await _supabase.from('live_rooms').update({'guest_call_open': open})
-          .eq('id', roomId).eq('owner_id', myId);
-      if (mounted) setState(() => _guestCallOpen = open);
-      await _refreshGuestState();
-    } catch (error) {
-      _showMessage('Call setting could not be updated: ${_readable(error)}');
-    }
-  }
-
-  Future<void> _respondToCallRequest(Map<String, dynamic> request, bool accept) async {
-    try {
-      await _supabase.rpc('room_respond_guest_call', params: <String, dynamic>{
-        'p_request_id': request['id'], 'p_accept': accept,
-      });
-      await _refreshGuestState();
-      _showMessage(accept ? 'Call request accepted.' : 'Call request declined.');
-    } catch (error) {
-      _showMessage('Call request could not be processed: ${_readable(error)}');
-    }
-  }
-
-  Future<void> _openCallControlPanel() async {
-    await _refreshGuestState();
     if (!mounted) return;
+    final participants = room?.remoteParticipants.values.where((p) =>
+      _isHost || p.identity != _roomOwnerId).toList() ?? <RemoteParticipant>[];
+    final ids = participants.map((p) => p.identity).where((id) => id.isNotEmpty).toList();
+    final broadcasterId = _roomOwnerId ?? (_isHost ? _myId : null);
+    var tab = 0;
+    var periodDays = 1;
+    var rankingLoading = false;
+    var rankingRows = <Map<String, dynamic>>[];
+    String? rankingError;
+    final viewerRows = <Map<String, dynamic>>[];
+    try {
+      if (ids.isNotEmpty) {
+        final rows = await _supabase.from('user_public_profiles')
+            .select('user_id,display_name,username,avatar_url,zoonl_id').inFilter('user_id', ids);
+        viewerRows.addAll(List<Map<String, dynamic>>.from((rows as List).map((e) => Map<String, dynamic>.from(e as Map))));
+      }
+    } catch (_) {}
+    Future<void> loadRanking(void Function(void Function()) update) async {
+      if (broadcasterId == null) return;
+      update(() { rankingLoading = true; rankingError = null; });
+      try {
+        final since = DateTime.now().toUtc().subtract(const Duration(days: 30)).toIso8601String();
+        final rows = await _supabase.from('zoonl_live_gift_transactions')
+            .select('sender_id,coins_spent,created_at')
+            .eq('receiver_id', broadcasterId)
+            .eq('status', 'ZOONL_LIVE_COMPLETED')
+            .gte('created_at', since);
+        final cutoff = DateTime.now().toUtc().subtract(Duration(days: periodDays));
+        final totals = <String, int>{};
+        for (final raw in rows as List) {
+          final row = Map<String, dynamic>.from(raw as Map);
+          final created = DateTime.tryParse((row['created_at'] ?? '').toString())?.toUtc();
+          final sender = (row['sender_id'] ?? '').toString();
+          if (created == null || sender.isEmpty || created.isBefore(cutoff)) continue;
+          totals[sender] = (totals[sender] ?? 0) + ((row['coins_spent'] as num?)?.toInt() ?? 0);
+        }
+        final sorted = totals.entries.toList()..sort((a,b) => b.value.compareTo(a.value));
+        final top = sorted.take(8).toList();
+        final userIds = top.map((e) => e.key).toList();
+        final profiles = userIds.isEmpty ? <dynamic>[] : await _supabase.from('user_public_profiles')
+            .select('user_id,display_name,username,avatar_url,zoonl_id').inFilter('user_id', userIds);
+        final byId = <String, Map<String, dynamic>>{
+          for (final p in profiles as List) p['user_id'].toString(): Map<String, dynamic>.from(p as Map),
+        };
+        final next = <Map<String, dynamic>>[];
+        for (var i=0;i<top.length;i++) {
+          next.add(<String,dynamic>{'rank':i+1,'user_id':top[i].key,'amount':top[i].value,...(byId[top[i].key] ?? <String,dynamic>{})});
+        }
+        update(() { rankingRows = next; rankingLoading = false; });
+      } catch (error) {
+        update(() { rankingError = _readable(error); rankingLoading = false; });
+      }
+    }
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true,
-      backgroundColor: const Color(0xFF241832),
+      backgroundColor: const Color(0xFF171222),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
-        return SafeArea(child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
-          child: SizedBox(height: math.min(MediaQuery.of(context).size.height * .62, 470),
-            child: Column(children: [
-              Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(5))),
-              const SizedBox(height: 12),
-              Row(children: [
-                const Expanded(child: Text('LIVE CALL', style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, fontSize: 15))),
-                if (_isHost) Switch.adaptive(value: _guestCallOpen, onChanged: (v) async {
-                  await _setGuestCallOpen(v);
-                  if (sheetContext.mounted) setSheetState(() {});
-                }),
-                Text(_guestCallOpen ? 'OPEN' : 'CLOSED', style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800)),
-              ]),
-              if (_isHost) ...[
-                Align(alignment: Alignment.centerLeft, child: Text('JOIN REQUESTS • ${_pendingCallRequests.length}',
-                  style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 10, fontWeight: FontWeight.w900))),
-                const SizedBox(height: 6),
-                Expanded(child: _pendingCallRequests.isEmpty
-                  ? const Center(child: Text('No call requests yet.', style: TextStyle(color: Colors.white60)))
-                  : ListView.builder(itemCount: _pendingCallRequests.length, itemBuilder: (_, i) {
-                      final request = _pendingCallRequests[i];
-                      final avatar = (request['avatar_url'] ?? '').toString();
-                      final name = (request['display_name'] ?? request['username'] ?? 'Viewer').toString();
-                      return ListTile(dense: true,
-                        leading: CircleAvatar(backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                          child: avatar.startsWith('http') ? null : const Icon(Icons.person)),
-                        title: Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                        subtitle: Text('Call request • Seat ${request['seat_number']}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
-                        trailing: Wrap(children: [
-                          IconButton(tooltip: 'Reject', onPressed: () async {
-                            await _respondToCallRequest(request, false);
-                            if (sheetContext.mounted) setSheetState(() {});
-                          }, icon: const Icon(Icons.close, color: Colors.redAccent)),
-                          IconButton(tooltip: 'Accept', onPressed: () async {
-                            await _respondToCallRequest(request, true);
-                            if (sheetContext.mounted) setSheetState(() {});
-                          }, icon: const Icon(Icons.check_circle, color: Color(0xFF62E6B5))),
-                        ]));
-                    })),
-                SizedBox(width: double.infinity, child: OutlinedButton.icon(
-                  onPressed: () { Navigator.pop(sheetContext); _showGuestInviteDialog(); },
-                  icon: const Icon(Icons.person_add_alt_1), label: const Text('INVITE FRIEND BY ZOONL ID'))),
-              ] else ...[
-                const Spacer(),
-                Text(_guestCallOpen ? 'The host is accepting call requests.' : 'The host has closed call requests.',
-                  style: const TextStyle(color: Colors.white70)),
-                const SizedBox(height: 12),
-                SizedBox(width: double.infinity, child: FilledButton.icon(
-                  onPressed: !_guestCallOpen || _isGuest ? null : () async {
-                    Navigator.pop(sheetContext);
-                    await _requestLiveCall();
-                  }, icon: const Icon(Icons.video_call_rounded), label: const Text('REQUEST TO JOIN CALL'))),
-                const Spacer(),
+        return SafeArea(child: SizedBox(height: MediaQuery.of(context).size.height * .72,
+          child: Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(16,14,16,10), child: Row(children: [
+              Expanded(child: Text(tab == 0 ? 'LIVE VIEWERS • ${ids.length}' : 'TOP LIVE SENDERS',
+                style: const TextStyle(color: Colors.white,fontSize:15,fontWeight:FontWeight.w900))),
+              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close,color:Colors.white70)),
+            ])),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
+              Expanded(child: _control(icon: Icons.visibility_rounded,label:'Viewers',onTap:()=>setSheetState(()=>tab=0))),
+              const SizedBox(width: 8),
+              Expanded(child: _control(icon: Icons.leaderboard_rounded,label:'History',onTap:(){
+                setSheetState(()=>tab=1);
+                if (rankingRows.isEmpty && !rankingLoading) unawaited(loadRanking(setSheetState));
+              })),
+            ])),
+            if (tab == 1) Padding(padding: const EdgeInsets.fromLTRB(12,8,12,4), child: SegmentedButton<int>(
+              segments: const [
+                ButtonSegment(value:1,label:Text('Daily')),
+                ButtonSegment(value:7,label:Text('Weekly')),
+                ButtonSegment(value:30,label:Text('Monthly')),
               ],
-            ]),
-          ),
+              selected: <int>{periodDays},
+              onSelectionChanged: (values) {
+                periodDays=values.first;
+                rankingRows=[];
+                unawaited(loadRanking(setSheetState));
+              },
+            )),
+            const Divider(color: Color(0x33FFFFFF),height:1),
+            Expanded(child: tab == 0
+              ? (viewerRows.isEmpty
+                ? const Center(child: Text('No viewers currently visible.',style:TextStyle(color:Colors.white60)))
+                : ListView.builder(itemCount: viewerRows.length,itemBuilder:(_,i){
+                    final p=viewerRows[i]; final avatar=(p['avatar_url']??'').toString();
+                    return ListTile(dense:true,
+                      leading:CircleAvatar(backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,
+                        child:avatar.startsWith('http')?null:const Icon(Icons.person)),
+                      title:Text((p['display_name']??p['username']??'Viewer').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w700)),
+                      subtitle:Text('ZOONL ID: ${p['zoonl_id']??'Not set'}',style:const TextStyle(color:Colors.white60,fontSize:10)),
+                    );
+                  }))
+              : rankingLoading
+                ? const Center(child:CircularProgressIndicator())
+                : rankingError != null
+                  ? Center(child:Text(rankingError!,style:const TextStyle(color:Colors.redAccent)))
+                  : rankingRows.isEmpty
+                    ? const Center(child:Text('No gifts sent in this period yet.',style:TextStyle(color:Colors.white60)))
+                    : ListView.separated(itemCount:rankingRows.length,separatorBuilder:(_,__)=>const Divider(color:Color(0x22FFFFFF),height:1),
+                      itemBuilder:(_,i){
+                        final p=rankingRows[i]; final avatar=(p['avatar_url']??'').toString();
+                        return ListTile(dense:true,
+                          leading:Row(mainAxisSize:MainAxisSize.min,children:[
+                            SizedBox(width:22,child:Text('#${p['rank']}',style:const TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900))),
+                            CircleAvatar(backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,
+                              child:avatar.startsWith('http')?null:const Icon(Icons.person)),
+                          ]),
+                          title:Text((p['display_name']??p['username']??'Sender').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+                          subtitle:Text('ZOONL ID: ${p['zoonl_id']??'Not set'}',style:const TextStyle(color:Colors.white54,fontSize:9)),
+                          trailing:Text(NumberFormat.compact().format(p['amount']),style:const TextStyle(color:Color(0xFFFFD36A),fontSize:13,fontWeight:FontWeight.w900)),
+                        );
+                      })),
+          ]),
         ));
       }),
     );
