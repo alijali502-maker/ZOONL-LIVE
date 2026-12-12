@@ -2153,13 +2153,36 @@ class _LiveScreenState extends State<LiveScreen> {
             Map<String, dynamic>.from(invitations.first as Map),
           ));
         }
-        if (_isGuest && _selectedRoomType != 'audio') {
+        if (_selectedRoomType == 'video') {
           final seat = await _supabase
               .from('room_guest_seats')
               .select('id, seat_number, is_video_enabled, is_audio_enabled')
               .eq('room_id', roomId)
               .eq('user_id', myId)
-              .eq('seat_status', 'occupied')
+              .inFilter('seat_status', ['occupied', 'muted'])
+              .maybeSingle();
+          if (seat != null && !_isGuest && !_audioSeatConnecting) {
+            _audioSeatConnecting = true;
+            try {
+              await _disconnectLiveKit();
+              await _connectLiveKit(roomId);
+              if (mounted) setState(() {
+                _isGuest = true;
+                _guestSeatId = seat['id']?.toString();
+              });
+            } finally {
+              _audioSeatConnecting = false;
+            }
+          } else if (mounted && seat != null) {
+            setState(() => _guestSeatId = seat['id']?.toString());
+          }
+        } else if (_isGuest) {
+          final seat = await _supabase
+              .from('room_guest_seats')
+              .select('id, seat_number, is_video_enabled, is_audio_enabled')
+              .eq('room_id', roomId)
+              .eq('user_id', myId)
+              .inFilter('seat_status', ['occupied', 'muted'])
               .maybeSingle();
           if (mounted && seat != null) {
             setState(() => _guestSeatId = seat['id']?.toString());
