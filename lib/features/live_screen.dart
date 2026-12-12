@@ -2829,7 +2829,7 @@ class _LiveScreenState extends State<LiveScreen> {
               backgroundColor: const Color(0xFF34234D),
               backgroundImage: (_myAvatarUrl ?? '').startsWith('http')
                   ? NetworkImage(_myAvatarUrl!) : null,
-              child: (_myAvatar ?? '').startsWith('http') ? null :
+              child: (_myAvatarUrl ?? '').startsWith('http') ? null :
                 const Icon(Icons.person, color: Colors.white, size: 34),
             ),
           Positioned(left: 4, right: 4, bottom: 4,
