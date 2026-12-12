@@ -1699,6 +1699,56 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+Future<void> _disconnectLiveKit() async {
+    final room = _lk;
+    _lk = null;
+    if (room == null) return;
+
+    room.removeListener(_onRoomChanged);
+    try {
+      await room.disconnect();
+    } catch (_) {}
+    room.dispose();
+    final processor = _liveBeautyProcessor;
+    _liveBeautyProcessor = null;
+    if (processor != null) {
+      try { await processor.dispose(); } catch (_) {}
+    }
+  }
+
+  VideoTrack? _activeVideoTrack() {
+    final room = _lk;
+    if (room == null) return null;
+
+    if (_isHost) {
+      final pubs = room.localParticipant?.videoTrackPublications;
+      if (pubs != null) {
+        for (final pub in pubs) {
+          final track = pub.track;
+          if (track != null) return track;
+        }
+      }
+    } else {
+      final remote = room.remoteParticipants.values.toList();
+      if (_roomOwnerId != null) {
+        final host = remote.where((p) => p.identity == _roomOwnerId);
+        for (final participant in host) {
+          for (final pub in participant.videoTrackPublications) {
+            final track = pub.track;
+            if (pub.subscribed && track is VideoTrack) return track;
+          }
+        }
+      }
+      for (final participant in remote) {
+        for (final pub in participant.videoTrackPublications) {
+          final track = pub.track;
+          if (pub.subscribed && track is VideoTrack) return track;
+        }
+      }
+    }
+    return null;
+  }
+
   // ---------- LiveKit (video + audio) ----------
   Future<void> _connectLiveKit(String roomId) async {
     final response = await _supabase.functions.invoke(
@@ -2144,7 +2194,7 @@ class _LiveScreenState extends State<LiveScreen> {
             ],
           ]),
         ),
-      )))),
+      ))),
     );
   }
 
@@ -3879,10 +3929,6 @@ class _LiveScreenState extends State<LiveScreen> {
       backgroundColor: const Color(0xFF21152F),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
-        if (!initialFriendLoadStarted) {
-          initialFriendLoadStarted = true;
-          WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) unawaited(loadFriends()); });
-        }
         Future<void> loadFriends() async {
           if (loadingFriends || friends.isNotEmpty) return;
           loadingFriends = true;
@@ -3909,6 +3955,10 @@ class _LiveScreenState extends State<LiveScreen> {
             loadingFriends = false;
             if (sheetContext.mounted) setSheetState(() {});
           }
+        }
+        if (!initialFriendLoadStarted) {
+          initialFriendLoadStarted = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) unawaited(loadFriends()); });
         }
         Future<void> inviteFriend(Map<String, dynamic> friend) async {
           if (sendingInvite) return;
