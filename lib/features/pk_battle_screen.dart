@@ -37,10 +37,11 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   final TextEditingController _opponentId = TextEditingController();
   final TextEditingController _brandName = TextEditingController();
   Timer? _poller;
-  bool _loading = true;
+  bool _loading = false;
   bool _busy = false;
   bool _refreshing = false;
   bool _waitingRandom = false;
+  DateTime? _randomSearchStartedAt;
   bool _finishing = false;
   bool _ignoreLatestBattle = false;
   PkMode _mode = PkMode.friend;
@@ -68,8 +69,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
-    _poller = Timer.periodic(const Duration(seconds: 4), (_) {
+    _load(silent: true);
+    _poller = Timer.periodic(const Duration(seconds: 2), (_) {
       if (_waitingRandom) {
         _pollRandomQueue();
       } else {
@@ -269,7 +270,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       final canWatchAsViewer = battle != null &&
           battle['battle_status'] == 'active' &&
           roomOwnerIsParticipant;
-      if (battle != null &&
+      if (battle != null && participants.length >= 2 &&
           (battle['battle_status'] == 'waiting' || battle['battle_status'] == 'active') &&
           (isParticipant || canWatchAsViewer)) {
         unawaited(_connectPkMedia(
@@ -335,11 +336,11 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     try {
       final raw = await _db.rpc('pk_join_random_queue');
       if (raw == null) {
-        setState(() { _waitingRandom = true; _battleId = null; _battle = null; _ignoreLatestBattle = false; });
+        setState(() { _waitingRandom = true; _randomSearchStartedAt = DateTime.now(); _battleId = null; _battle = null; _ignoreLatestBattle = false; });
         _message('Searching for a random PK opponent. You can leave the queue at any time.');
       } else {
         final id = raw is num ? raw.toInt() : int.parse(raw.toString());
-        setState(() { _battleId = id; _waitingRandom = false; _ignoreLatestBattle = false; });
+        setState(() { _battleId = id; _waitingRandom = false; _randomSearchStartedAt = null; _ignoreLatestBattle = false; });
         await _load();
       }
     } catch (e) {
@@ -351,12 +352,18 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
 
   Future<void> _pollRandomQueue() async {
     if (!_waitingRandom || _busy || _refreshing) return;
+    final started = _randomSearchStartedAt;
+    if (started != null && DateTime.now().difference(started) >= const Duration(seconds: 30)) {
+      await _leaveRandomQueue();
+      if (mounted) _message('No Random PK host was found in 30 seconds. You can search again.');
+      return;
+    }
     try {
       final raw = await _db.rpc('pk_join_random_queue');
       if (raw != null) {
         final id = raw is num ? raw.toInt() : int.parse(raw.toString());
         if (!mounted) return;
-        setState(() { _battleId = id; _waitingRandom = false; });
+        setState(() { _battleId = id; _waitingRandom = false; _randomSearchStartedAt = null; });
         await _load();
       }
     } catch (_) {}
@@ -365,7 +372,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   Future<void> _leaveRandomQueue() async {
     try {
       await _db.rpc('pk_leave_random_queue');
-      if (mounted) setState(() => _waitingRandom = false);
+      if (mounted) setState(() { _waitingRandom = false; _randomSearchStartedAt = null; });
       _message('Random PK queue left.');
     } catch (e) { _message('Could not leave queue: $e'); }
   }
@@ -790,8 +797,10 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final brand = (settings['brand_name'] ?? '').toString();
     final max = (battle['max_participants'] as num?)?.toInt() ?? 2;
     final creator = (battle['created_by'] ?? '').toString() == _uid;
-    final canInvite = status == 'waiting' && creator;
-    final canStart = canInvite && _participants.length == max;
+    final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
+    final canInvite = status == 'waiting' && isParticipant && _participants.length < max;
+    final canStart = status == 'waiting' && isParticipant && _participants.length >= 2 &&
+        (battle['battle_type'] != 'friend' || _participants.length == 2);
     final remaining = _remainingSeconds;
     final teamOneScore = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 1)
         .fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
@@ -1144,7 +1153,10 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final status = (battle['battle_status'] ?? '').toString();
     final max = (battle['max_participants'] as num?)?.toInt() ?? 2;
     final creator = (battle['created_by'] ?? '').toString() == _uid;
-    final canStart = creator && status == 'waiting' && _participants.length == max;
+    final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
+    final canInvite = status == 'waiting' && isParticipant && _participants.length < max;
+    final canStart = status == 'waiting' && isParticipant && _participants.length >= 2 &&
+        (battle['battle_type'] != 'friend' || _participants.length == 2);
     final teamOneScore = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 1)
         .fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
     final teamTwoScore = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 2)
@@ -1238,7 +1250,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                     const Text('BOTH LIVE VIDEOS CONNECTED',
                       style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
                     const SizedBox(height: 7),
-                    if (creator) ...[
+                    if (canInvite) ...[
                       Row(children: [
                         Expanded(child: OutlinedButton.icon(
                           onPressed: _inviteById,
@@ -1264,7 +1276,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                       SizedBox(width: double.infinity, child: FilledButton.icon(
                         onPressed: canStart ? _startBattle : null,
                         icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text(canStart ? 'START PK MATCH' : 'WAITING FOR PLAYERS ' +
+                        label: Text(canStart ? 'START PK MATCH' : 'WAITING FOR AT LEAST 2 PLAYERS • ' +
                             _participants.length.toString() + '/' + max.toString()),
                         style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFFE94F91),
@@ -1296,7 +1308,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   Widget build(BuildContext context) {
     if (_loading) return const Scaffold(
       backgroundColor: Color(0xFF100D18),
-      body: Center(child: CircularProgressIndicator(color: Color(0xFFFFE0A0))),
+      body: Center(child: Text('ZOONL PK', style: TextStyle(
+        color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, letterSpacing: 2))),
     );
     if (_battle != null && (_battle!['battle_status'] == 'waiting' || _battle!['battle_status'] == 'active')) {
       return _buildBattleArena();
