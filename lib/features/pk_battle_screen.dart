@@ -581,8 +581,14 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       PermissionStatus? micPermission;
       PermissionStatus? cameraPermission;
       if (!spectator) {
-        micPermission = await Permission.microphone.request();
-        cameraPermission = await Permission.camera.request();
+        // The live screen already owns the active camera and microphone.
+        // Reuse only its published tracks; never request/reopen hardware for PK.
+        micPermission = widget.sourceAudioTrack == null
+            ? await Permission.microphone.status
+            : PermissionStatus.granted;
+        cameraPermission = widget.sourceVideoTrack == null
+            ? await Permission.camera.status
+            : PermissionStatus.granted;
       }
       final response = await _db.functions.invoke('livekit-token', body: {
         'pk_battle_id': battleId,
@@ -619,11 +625,9 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           } else {
             await clonedStream.dispose();
           }
-        } else if (sourceVideo == null && cameraPermission?.isGranted == true) {
-          await localParticipant?.setCameraEnabled(true,
-            cameraCaptureOptions: const CameraCaptureOptions(
-              cameraPosition: CameraPosition.front, maxFrameRate: 24));
         } else {
+          // Missing source track means no PK camera. Keep the existing Live
+          // camera untouched instead of opening a second capture session.
           await localParticipant?.setCameraEnabled(false);
         }
 
@@ -638,18 +642,18 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           } else {
             await clonedStream.dispose();
           }
-        } else if (sourceAudio == null) {
-          await localParticipant?.setMicrophoneEnabled(micPermission?.isGranted == true);
         } else {
+          // Never start a second microphone capture while the original Live
+          // broadcast owns the device.
           await localParticipant?.setMicrophoneEnabled(false);
         }
       }
 
       if (mounted) setState(() {
-        _pkMicEnabled = !spectator && micPermission?.isGranted == true &&
-            (widget.sourceAudioTrack == null || widget.sourceMicEnabled);
-        _pkCameraEnabled = !spectator && cameraPermission?.isGranted == true &&
-            (widget.sourceVideoTrack == null || widget.sourceCameraEnabled);
+        _pkMicEnabled = !spectator && widget.sourceAudioTrack != null &&
+            widget.sourceMicEnabled && micPermission?.isGranted == true;
+        _pkCameraEnabled = !spectator && widget.sourceVideoTrack != null &&
+            widget.sourceCameraEnabled && cameraPermission?.isGranted == true;
         _pkMediaError = null;
       });
     } catch (error) {
@@ -704,23 +708,21 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   Future<void> _togglePkMic() async {
-    final participant = _pkRoom?.localParticipant;
-    if (participant == null) return;
+    final track = _pkLocalAudioTrack;
+    if (track == null) return;
     final next = !_pkMicEnabled;
     try {
-      await participant.setMicrophoneEnabled(next);
+      track.mediaStreamTrack.enabled = next;
       if (mounted) setState(() => _pkMicEnabled = next);
     } catch (error) { _message('Microphone control failed: $error'); }
   }
 
   Future<void> _togglePkCamera() async {
-    final participant = _pkRoom?.localParticipant;
-    if (participant == null) return;
+    final track = _pkLocalVideoTrack;
+    if (track == null) return;
     final next = !_pkCameraEnabled;
     try {
-      await participant.setCameraEnabled(next,
-        cameraCaptureOptions: next ? const CameraCaptureOptions(
-          cameraPosition: CameraPosition.front, maxFrameRate: 24) : null);
+      track.mediaStreamTrack.enabled = next;
       if (mounted) setState(() => _pkCameraEnabled = next);
     } catch (error) { _message('Camera control failed: $error'); }
   }
