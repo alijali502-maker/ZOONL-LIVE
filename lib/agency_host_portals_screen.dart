@@ -139,61 +139,9 @@ class _OfficialAgencyPortalScreenState
       _message('This account is not assigned as an Official Top-up Agent for this agency.');
       return;
     }
-    final receiverId = TextEditingController();
-    final amount = TextEditingController();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFFF8F2FF),
-        title: const Text('Send Top-up Coins', style: TextStyle(color: Color(0xFF50366F), fontWeight: FontWeight.w900)),
-        content: SizedBox(
-          width: 420,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Official Top-up ID: ${agency['official_topup_id']} • Available stock: ${agency['topup_balance_coins']} coins',
-              style: const TextStyle(color: Color(0xFF72558D), fontWeight: FontWeight.w800, fontSize: 12)),
-            TextField(controller: receiverId, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Recipient ZOONL ID')),
-            TextField(controller: amount, keyboardType: TextInputType.number,
-              decoration: const InputDecoration(labelText: 'Coins to send')),
-          ]),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
-          FilledButton(onPressed: () {
-            final coins = int.tryParse(amount.text.trim());
-            if (receiverId.text.trim().isEmpty || coins == null || coins <= 0) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Enter a recipient ZOONL ID and a valid coin amount.')),
-              );
-              return;
-            }
-            if (coins > ((agency['topup_balance_coins'] as num?)?.toInt() ?? 0)) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('The requested amount exceeds the available Top-up stock.')),
-              );
-              return;
-            }
-            Navigator.pop(dialogContext, true);
-          }, child: const Text('SEND COINS')),
-        ],
-      ),
-    );
-    try {
-      if (confirmed != true) return;
-      final result = await Backend.client.rpc('agency_sell_topup_coins', params: {
-        'p_agency_id': agency['id'],
-        'p_receiver_zoonl_id': receiverId.text.trim(),
-        'p_coins': int.parse(amount.text.trim()),
-      });
-      final data = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
-      _message('Top-up sent to ${data['receiver_zoonl_id'] ?? receiverId.text.trim()}. Remaining stock: ${data['topup_balance_coins'] ?? 'updated'}.');
-      await _load();
-    } catch (error) {
-      _message('Top-up sale failed: $error');
-    } finally {
-      receiverId.dispose();
-      amount.dispose();
-    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const OfficialTopupAgentPortalScreen(),
+    ));
   }
 
   Future<void> _startApplication() async {
