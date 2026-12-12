@@ -92,7 +92,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     if (_waitingRandom) unawaited(_leaveRandomQueue());
     final channel = _battleChannel;
     _battleChannel = null;
-    if (channel != null) unawaited(_db.removeChannel(channel));
+    if (channel != null) unawaited(_db.removeChannel(channel).then<void>((_) {}));
     unawaited(_disconnectPkMedia());
     _opponentId.dispose();
     _brandName.dispose();
