@@ -2,7 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, CameraCaptureOptions, CameraPosition;
+import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, RemoteAudioTrack, CameraCaptureOptions, CameraPosition;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/zoonl_theme.dart';
 
@@ -49,6 +49,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   bool _pkMicEnabled = true;
   bool _pkCameraEnabled = true;
   String? _pkMediaError;
+  final Set<String> _mutedPkRemoteIds = <String>{};
 
   String? get _uid => _db.auth.currentUser?.id;
 
@@ -385,7 +386,31 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   void _onPkRoomChanged() {
+    final room = _pkRoom;
+    if (room != null && _mutedPkRemoteIds.isNotEmpty) {
+      for (final participant in room.remoteParticipants.values) {
+        if (!_mutedPkRemoteIds.contains(participant.identity)) continue;
+        for (final publication in participant.audioTrackPublications) {
+          final track = publication.track;
+          if (track is RemoteAudioTrack) track.mediaStreamTrack.enabled = false;
+        }
+      }
+    }
     if (mounted) setState(() {});
+  }
+
+  void _togglePkRemoteMute(String identity) {
+    final participant = _pkRoom?.remoteParticipants[identity];
+    if (participant == null) return;
+    final mute = !_mutedPkRemoteIds.contains(identity);
+    for (final publication in participant.audioTrackPublications) {
+      final track = publication.track;
+      if (track is RemoteAudioTrack) track.mediaStreamTrack.enabled = !mute;
+    }
+    if (mounted) setState(() {
+      if (mute) { _mutedPkRemoteIds.add(identity); }
+      else { _mutedPkRemoteIds.remove(identity); }
+    });
   }
 
   Future<void> _disconnectPkMedia() async {
@@ -435,6 +460,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     required String label,
     required VideoTrack? track,
     bool local = false,
+    bool muted = false,
+    VoidCallback? onToggleMute,
   }) {
     final profile = _profiles[userId] ?? const <String, dynamic>{};
     final avatar = (profile['avatar_url'] ?? '').toString();
@@ -456,6 +483,17 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         else
           const ColoredBox(color: Color(0xFF302044),
             child: Icon(Icons.person, color: Colors.white54, size: 52)),
+        if (!local && onToggleMute != null)
+          Positioned(top: 3, right: 3,
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+              padding: EdgeInsets.zero,
+              onPressed: onToggleMute,
+              style: IconButton.styleFrom(backgroundColor: const Color(0xCC1B1428)),
+              icon: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                color: muted ? const Color(0xFFFFB0A8) : Colors.white, size: 18),
+            )),
         Positioned(left: 7, right: 7, bottom: 7,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
@@ -491,6 +529,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           userId: participant.identity,
           label: _displayName(participant.identity),
           track: track,
+          muted: _mutedPkRemoteIds.contains(participant.identity),
+          onToggleMute: () => _togglePkRemoteMute(participant.identity),
         ));
       }
     }
