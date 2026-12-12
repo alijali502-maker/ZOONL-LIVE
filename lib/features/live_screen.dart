@@ -2645,6 +2645,31 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+  Future<void> _requestLiveCall() async {
+    final roomId = _roomId;
+    if (roomId == null || _isHost || _isGuest) return;
+    try {
+      var seatNumber = 1;
+      if (_selectedRoomType == 'audio') {
+        final available = _guestSeats.where((seat) =>
+          seat['seat_status'] == 'available' &&
+          seat['is_enabled'] != true && seat['is_locked'] != true).toList();
+        if (available.isEmpty) {
+          _showMessage('No open audio call seat is accepting requests.');
+          return;
+        }
+        seatNumber = (available.first['seat_number'] as num).toInt();
+      }
+      await _supabase.rpc('room_request_guest_call', params: <String, dynamic>{
+        'p_room_id': roomId,
+        'p_seat_number': seatNumber,
+      });
+      _showMessage('Call request sent. You will join after the host accepts.');
+    } catch (error) {
+      _showMessage('Call request failed: ${_readable(error)}');
+    }
+  }
+
   Future<void> _showGuestInviteDialog({int? initialSeatNumber}) async {
     final roomId = _roomId;
     if (roomId == null || !_isHost) return;
@@ -2677,7 +2702,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 dropdownColor: const Color(0xFF141E35),
                 isExpanded: true,
                 items: List<DropdownMenuItem<int>>.generate(
-                  6,
+                  _selectedRoomType == 'video' ? 4 : 6,
                   (index) => DropdownMenuItem<int>(
                     value: index + 1,
                     child: Text('Guest Seat ${index + 1}'),
@@ -6045,7 +6070,10 @@ class _LiveScreenState extends State<LiveScreen> {
         (icon: _cameraEnabled ? Icons.videocam_off_rounded : Icons.videocam_rounded,
           title: _cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On', run: _toggleCamera),
       (icon: Icons.message_rounded, title: 'Open Chat', run: () => _liveChatFocus.requestFocus()),
-      (icon: Icons.group_add_rounded, title: 'Guest Invitation', run: _showGuestInviteDialog),
+      if (_isHost)
+        (icon: Icons.group_add_rounded, title: 'Invite Call Guest', run: _showGuestInviteDialog)
+      else if (!_isGuest)
+        (icon: Icons.video_call_rounded, title: 'Join Host Call', run: _requestLiveCall),
     ];
     await showModalBottomSheet<void>(
       context: context,
