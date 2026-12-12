@@ -13,6 +13,7 @@ class PkBattleScreen extends StatefulWidget {
   final String currentUserId;
   final String roomId;
   final int? initialBattleId;
+  final PkMode initialMode;
   final bool canCreateBattle;
   final LocalVideoTrack? sourceVideoTrack;
   final LocalAudioTrack? sourceAudioTrack;
@@ -24,6 +25,7 @@ class PkBattleScreen extends StatefulWidget {
     required this.currentUserId,
     required this.roomId,
     this.initialBattleId,
+    this.initialMode = PkMode.friend,
     this.canCreateBattle = true,
     this.sourceVideoTrack,
     this.sourceAudioTrack,
@@ -75,6 +77,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   @override
   void initState() {
     super.initState();
+    _mode = widget.initialMode;
     _battleId = widget.initialBattleId;
     _load(silent: true);
     _poller = Timer.periodic(const Duration(seconds: 2), (_) {
@@ -772,6 +775,26 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
             color: Color(0xFF302044),
             child: Icon(Icons.person, color: Colors.white54, size: 52),
           ),
+        Positioned(left: 7, right: 7, top: 7,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+            decoration: BoxDecoration(
+              color: const Color(0xCC171222),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: const Color(0x66FFFFFF)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(
+                radius: 13,
+                backgroundColor: const Color(0xFF79658C),
+                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 15, color: Colors.white),
+              ),
+              const SizedBox(width: 6),
+              Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
+            ]),
+          )),
         Positioned(left: 7, right: 7, bottom: 7,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
@@ -1174,7 +1197,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   Widget _pkChatStrip() {
-    final recent = _pkChatMessages.reversed.take(3).toList();
+    final recent = _pkChatMessages.reversed.take(4).toList();
     if (recent.isEmpty) return const SizedBox.shrink();
     return Container(
       width: double.infinity,
@@ -1325,7 +1348,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
             crossAxisCount: 2,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
-            childAspectRatio: tiles.length <= 2 ? .42 : .88,
+            // Reference PK layout: balanced portrait video frames, not extra-tall tiles.
+            childAspectRatio: tiles.length <= 2 ? .67 : .88,
             children: tiles,
           ),
         ),
