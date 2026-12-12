@@ -4144,10 +4144,28 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<void> _toggleMicrophone() async {
     final next = !_microphoneEnabled;
     try {
-      await _lk?.localParticipant?.setMicrophoneEnabled(next);
+      final participant = _lk?.localParticipant;
+      if (participant == null) throw StateError('Live audio connection is not ready.');
+      await participant.setMicrophoneEnabled(next);
       if (mounted) setState(() => _microphoneEnabled = next);
+      if (_selectedRoomType == 'audio' && _roomId != null && _myId != null) {
+        final ownSeat = _guestSeats.where((seat) =>
+          seat['user_id']?.toString() == _myId &&
+          (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted')).toList();
+        if (ownSeat.isNotEmpty) {
+          try {
+            await _supabase.rpc('room_set_guest_audio_enabled', params: <String, dynamic>{
+              'p_seat_id': ownSeat.first['id'],
+              'p_enabled': next,
+            });
+            await _refreshGuestState();
+          } catch (error) {
+            _showMessage('Mic changed, but seat mute status could not sync: ${_readable(error)}');
+          }
+        }
+      }
     } catch (error) {
-      _showMessage('Microphone बदल नहीं सका: ${_readable(error)}');
+      _showMessage('Microphone control failed: ${_readable(error)}');
     }
   }
 
@@ -5376,7 +5394,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   final seatedUserId = seat['user_id']?.toString();
                   if (seatedUserId == _myId) {
                     _openSeatEmojiPicker(number);
-                  } else if (seatedUserId != null && seatedUserId.isNotEmpty) {
+                  } else if ((_isHost || _isGuest) && seatedUserId != null && seatedUserId.isNotEmpty) {
                     _openGiftPanel(receiverId: seatedUserId, receiverName: name);
                   }
                 }
