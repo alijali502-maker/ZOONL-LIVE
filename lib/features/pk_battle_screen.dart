@@ -50,9 +50,11 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   List<Map<String,dynamic>> _participants = [];
   List<Map<String,dynamic>> _invitations = [];
   Map<String,Map<String,dynamic>> _profiles = {};
+  Map<int, List<Map<String, dynamic>>> _pkSupportersByTeam = <int, List<Map<String, dynamic>>>{};
   String? _error;
   Room? _pkRoom;
   int? _pkRoomBattleId;
+  bool _pkRoomSpectator = false;
   bool _pkConnecting = false;
   bool _pkMicEnabled = true;
   bool _pkCameraEnabled = true;
@@ -101,9 +103,48 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           .order('joined_at', ascending: false)
           .limit(12);
       final mine = mineRaw.map((e) => Map<String,dynamic>.from(e)).toList();
+
+      // A viewer is not a PK participant. Resolve the broadcaster of the
+      // room being watched, then discover that broadcaster's active PK.
+      final roomOwnerRaw = await _db.from('live_rooms')
+          .select('owner_id')
+          .eq('id', widget.roomId)
+          .maybeSingle();
+      final roomOwnerId = (roomOwnerRaw?['owner_id'] ?? '').toString();
+      List<Map<String, dynamic>> ownerRows = [];
+      if (roomOwnerId.isNotEmpty) {
+        final ownerRaw = await _db.from('pk_participants')
+            .select('battle_id,team_number,score,status,joined_at')
+            .eq('user_id', roomOwnerId)
+            .order('joined_at', ascending: false)
+            .limit(12);
+        ownerRows = ownerRaw.map((e) => Map<String, dynamic>.from(e)).toList();
+      }
+
+      int? ownerBattleId;
+      for (final row in ownerRows) {
+        final candidateId = (row['battle_id'] as num?)?.toInt();
+        if (candidateId == null) continue;
+        final candidate = await _db.from('pk_battles')
+            .select('battle_status')
+            .eq('id', candidateId)
+            .maybeSingle();
+        final candidateStatus = (candidate?['battle_status'] ?? '').toString();
+        final isMine = mine.any((item) => (item['battle_id'] as num?)?.toInt() == candidateId);
+        if (candidateStatus == 'active' ||
+            (candidateStatus == 'waiting' && (widget.canCreateBattle || isMine))) {
+          ownerBattleId = candidateId;
+          break;
+        }
+      }
+
+      final id = _ignoreLatestBattle
+          ? null
+          : (_battleId ?? ownerBattleId ??
+              (mine.isEmpty ? null : (mine.first['battle_id'] as num).toInt()));
+
       Map<String,dynamic>? battle;
       List<Map<String,dynamic>> participants = [];
-      final id = _ignoreLatestBattle ? null : (_battleId ?? (mine.isEmpty ? null : (mine.first['battle_id'] as num).toInt()));
       if (id != null) {
         final battleRaw = await _db.from('pk_battles').select('*').eq('id', id).maybeSingle();
         if (battleRaw != null) {
@@ -125,9 +166,79 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           .limit(20);
       final invitations = inviteRaw.map((e) => Map<String,dynamic>.from(e)).toList();
 
+      final supportersByTeam = <int, List<Map<String, dynamic>>>{1: [], 2: []};
+      final supporterIds = <String>{};
+      if (battle != null && battle['battle_status'] == 'active' &&
+          participants.isNotEmpty && battle['started_at'] != null) {
+        final participantIds = participants
+            .map((p) => (p['user_id'] ?? '').toString())
+            .where((value) => value.isNotEmpty)
+            .toSet()
+            .toList();
+        final teamByReceiver = <String, int>{
+          for (final p in participants)
+            (p['user_id'] ?? '').toString(): (p['team_number'] as num?)?.toInt() ?? 1,
+        };
+        if (participantIds.isNotEmpty) {
+          final liveRoomRows = await _db.from('live_rooms')
+              .select('id,owner_id')
+              .inFilter('owner_id', participantIds)
+              .eq('is_live', true);
+          final liveRoomIds = liveRoomRows
+              .map((r) => (r['id'] ?? '').toString())
+              .where((value) => value.isNotEmpty)
+              .toSet()
+              .toList();
+          if (liveRoomIds.isNotEmpty) {
+            final startedAt = DateTime.tryParse(battle['started_at'].toString());
+            final endedAt = DateTime.tryParse((battle['ended_at'] ?? '').toString());
+            if (startedAt != null) {
+              final transactionQuery = _db.from('zoonl_live_gift_transactions')
+                  .select('sender_id,receiver_id,coins_spent,zoonl_gift_name')
+                  .inFilter('room_id', liveRoomIds)
+                  .inFilter('receiver_id', participantIds)
+                  .gte('created_at', startedAt.toIso8601String());
+              final transactionRows = endedAt == null
+                  ? await transactionQuery
+                  : await transactionQuery.lte('created_at', endedAt.toIso8601String());
+
+              final totals = <int, Map<String, Map<String, dynamic>>>{1: {}, 2: {}};
+              for (final raw in transactionRows) {
+                final tx = Map<String, dynamic>.from(raw);
+                final senderId = (tx['sender_id'] ?? '').toString();
+                final receiverId = (tx['receiver_id'] ?? '').toString();
+                final team = teamByReceiver[receiverId];
+                if (senderId.isEmpty || team == null || !totals.containsKey(team)) continue;
+                final coins = (tx['coins_spent'] as num?)?.toInt() ?? 0;
+                if (coins <= 0) continue;
+                final bucket = totals[team]!;
+                final donor = bucket.putIfAbsent(senderId, () => <String, dynamic>{
+                  'user_id': senderId,
+                  'coins': 0,
+                  'gift_count': 0,
+                  'gift_names': <String>{},
+                });
+                donor['coins'] = ((donor['coins'] as num?)?.toInt() ?? 0) + coins;
+                donor['gift_count'] = ((donor['gift_count'] as num?)?.toInt() ?? 0) + 1;
+                final giftName = (tx['zoonl_gift_name'] ?? '').toString();
+                if (giftName.isNotEmpty) (donor['gift_names'] as Set<String>).add(giftName);
+                supporterIds.add(senderId);
+              }
+              for (final team in [1, 2]) {
+                final donors = totals[team]!.values.toList()
+                  ..sort((a, b) => ((b['coins'] as num?)?.toInt() ?? 0)
+                      .compareTo((a['coins'] as num?)?.toInt() ?? 0));
+                supportersByTeam[team] = donors.take(3).toList();
+              }
+            }
+          }
+        }
+      }
+
       final ids = <String>{
         ...participants.map((e) => (e['user_id'] ?? '').toString()),
         ...invitations.map((e) => (e['inviter_id'] ?? '').toString()),
+        ...supporterIds,
       }..removeWhere((e) => e.isEmpty);
       final profiles = <String,Map<String,dynamic>>{};
       if (ids.isNotEmpty) {
@@ -139,6 +250,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           profiles[(data['user_id'] ?? '').toString()] = data;
         }
       }
+
       if (!mounted) return;
       setState(() {
         _battleId = battle == null ? null : (battle['id'] as num).toInt();
@@ -146,15 +258,28 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         _participants = participants;
         _invitations = invitations;
         _profiles = profiles;
+        _pkSupportersByTeam = supportersByTeam;
         _loading = false;
         _error = null;
       });
-      if (battle != null && (battle['battle_status'] == 'waiting' || battle['battle_status'] == 'active') &&
-          participants.any((p) => p['user_id']?.toString() == uid)) {
-        unawaited(_connectPkMedia((battle['id'] as num).toInt()));
+
+      final isParticipant = participants.any((p) => p['user_id']?.toString() == uid);
+      final roomOwnerIsParticipant = roomOwnerId.isNotEmpty &&
+          participants.any((p) => p['user_id']?.toString() == roomOwnerId);
+      final canWatchAsViewer = battle != null &&
+          battle['battle_status'] == 'active' &&
+          roomOwnerIsParticipant;
+      if (battle != null &&
+          (battle['battle_status'] == 'waiting' || battle['battle_status'] == 'active') &&
+          (isParticipant || canWatchAsViewer)) {
+        unawaited(_connectPkMedia(
+          (battle['id'] as num).toInt(),
+          spectator: !isParticipant,
+        ));
       } else {
         unawaited(_disconnectPkMedia());
       }
+
       if (battle != null && battle['battle_status'] == 'active' && _remainingSeconds == 0) {
         _finishBattle();
       }
@@ -354,74 +479,84 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     } catch (e) { _message('PK could not start: $e'); }
   }
 
-  Future<void> _connectPkMedia(int battleId) async {
-    if (_pkRoomBattleId == battleId && _pkRoom != null) return;
+  Future<void> _connectPkMedia(int battleId, {required bool spectator}) async {
+    if (_pkRoomBattleId == battleId && _pkRoom != null && _pkRoomSpectator == spectator) return;
     if (_pkConnecting) return;
     _pkConnecting = true;
     try {
       await _disconnectPkMedia();
-      final micPermission = await Permission.microphone.request();
-      final cameraPermission = await Permission.camera.request();
-      final response = await _db.functions.invoke('livekit-token',
-        body: {'pk_battle_id': battleId});
+      PermissionStatus? micPermission;
+      PermissionStatus? cameraPermission;
+      if (!spectator) {
+        micPermission = await Permission.microphone.request();
+        cameraPermission = await Permission.camera.request();
+      }
+      final response = await _db.functions.invoke('livekit-token', body: {
+        'pk_battle_id': battleId,
+        if (spectator) 'watch_room_id': widget.roomId,
+      });
       final data = Map<String, dynamic>.from(response.data as Map);
       final room = Room();
       _pkRoom = room;
       _pkRoomBattleId = battleId;
+      _pkRoomSpectator = spectator;
       room.addListener(_onPkRoomChanged);
       await room.connect(
         data['url'] as String,
         data['token'] as String,
         roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
       );
-      final localParticipant = room.localParticipant;
-      final sourceVideo = widget.sourceVideoTrack;
-      final sourceAudio = widget.sourceAudioTrack;
 
-      // Clone the already-running live tracks when the participant is
-      // broadcasting elsewhere. This avoids opening the same camera/mic
-      // hardware a second time for the PK room.
-      if (cameraPermission.isGranted && sourceVideo != null && widget.sourceCameraEnabled) {
-        final clonedStream = await sourceVideo.mediaStream.clone();
-        final clonedVideos = clonedStream.getVideoTracks();
-        if (clonedVideos.isNotEmpty) {
-          final clonedTrack = LocalVideoTrack(
-            TrackSource.camera, clonedStream, clonedVideos.first, sourceVideo.currentOptions);
-          _pkLocalVideoTrack = clonedTrack;
-          await localParticipant?.publishVideoTrack(clonedTrack);
-        } else {
-          await clonedStream.dispose();
-        }
-      } else if (sourceVideo == null && cameraPermission.isGranted) {
-        await localParticipant?.setCameraEnabled(true,
-          cameraCaptureOptions: const CameraCaptureOptions(
-            cameraPosition: CameraPosition.front, maxFrameRate: 24));
-      } else {
-        await localParticipant?.setCameraEnabled(false);
-      }
+      if (!spectator) {
+        final localParticipant = room.localParticipant;
+        final sourceVideo = widget.sourceVideoTrack;
+        final sourceAudio = widget.sourceAudioTrack;
 
-      if (micPermission.isGranted && sourceAudio != null && widget.sourceMicEnabled) {
-        final clonedStream = await sourceAudio.mediaStream.clone();
-        final clonedAudios = clonedStream.getAudioTracks();
-        if (clonedAudios.isNotEmpty) {
-          final clonedTrack = LocalAudioTrack(
-            TrackSource.microphone, clonedStream, clonedAudios.first, sourceAudio.currentOptions);
-          _pkLocalAudioTrack = clonedTrack;
-          await localParticipant?.publishAudioTrack(clonedTrack);
+        // Clone the already-running live tracks when the participant is
+        // broadcasting elsewhere. This avoids opening the same camera/mic
+        // hardware a second time for the PK room.
+        if (cameraPermission?.isGranted == true && sourceVideo != null && widget.sourceCameraEnabled) {
+          final clonedStream = await sourceVideo.mediaStream.clone();
+          final clonedVideos = clonedStream.getVideoTracks();
+          if (clonedVideos.isNotEmpty) {
+            final clonedTrack = LocalVideoTrack(
+              TrackSource.camera, clonedStream, clonedVideos.first, sourceVideo.currentOptions);
+            _pkLocalVideoTrack = clonedTrack;
+            await localParticipant?.publishVideoTrack(clonedTrack);
+          } else {
+            await clonedStream.dispose();
+          }
+        } else if (sourceVideo == null && cameraPermission?.isGranted == true) {
+          await localParticipant?.setCameraEnabled(true,
+            cameraCaptureOptions: const CameraCaptureOptions(
+              cameraPosition: CameraPosition.front, maxFrameRate: 24));
         } else {
-          await clonedStream.dispose();
+          await localParticipant?.setCameraEnabled(false);
         }
-      } else if (sourceAudio == null) {
-        await localParticipant?.setMicrophoneEnabled(micPermission.isGranted);
-      } else {
-        await localParticipant?.setMicrophoneEnabled(false);
+
+        if (micPermission?.isGranted == true && sourceAudio != null && widget.sourceMicEnabled) {
+          final clonedStream = await sourceAudio.mediaStream.clone();
+          final clonedAudios = clonedStream.getAudioTracks();
+          if (clonedAudios.isNotEmpty) {
+            final clonedTrack = LocalAudioTrack(
+              TrackSource.microphone, clonedStream, clonedAudios.first, sourceAudio.currentOptions);
+            _pkLocalAudioTrack = clonedTrack;
+            await localParticipant?.publishAudioTrack(clonedTrack);
+          } else {
+            await clonedStream.dispose();
+          }
+        } else if (sourceAudio == null) {
+          await localParticipant?.setMicrophoneEnabled(micPermission?.isGranted == true);
+        } else {
+          await localParticipant?.setMicrophoneEnabled(false);
+        }
       }
 
       if (mounted) setState(() {
-        _pkMicEnabled = micPermission.isGranted &&
-            (sourceAudio == null || widget.sourceMicEnabled);
-        _pkCameraEnabled = cameraPermission.isGranted &&
-            (sourceVideo == null || widget.sourceCameraEnabled);
+        _pkMicEnabled = !spectator && micPermission?.isGranted == true &&
+            (widget.sourceAudioTrack == null || widget.sourceMicEnabled);
+        _pkCameraEnabled = !spectator && cameraPermission?.isGranted == true &&
+            (widget.sourceVideoTrack == null || widget.sourceCameraEnabled);
         _pkMediaError = null;
       });
     } catch (error) {
@@ -511,145 +646,98 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     required String label,
     required VideoTrack? track,
     bool local = false,
-    bool muted = false,
-    VoidCallback? onToggleMute,
   }) {
     final profile = _profiles[userId] ?? const <String, dynamic>{};
     final avatar = (profile['avatar_url'] ?? '').toString();
     return Container(
-      height: 220,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: const Color(0xFF21172F),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: local ? const Color(0xFFFFD98A) : const Color(0xFF9CCED0), width: 1.5),
+        border: Border.all(
+          color: local ? const Color(0xFFFFD98A) : const Color(0xFF82D6D5),
+          width: 1.7,
+        ),
+        boxShadow: const [
+          BoxShadow(color: Color(0x55000000), blurRadius: 12, offset: Offset(0, 5)),
+        ],
       ),
       child: Stack(fit: StackFit.expand, children: [
         if (track != null)
           VideoTrackRenderer(track)
         else if (avatar.startsWith('http'))
           Image.network(avatar, fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF302044),
-              child: Icon(Icons.person, color: Colors.white54, size: 52)))
+            errorBuilder: (_, __, ___) => const ColoredBox(
+              color: Color(0xFF302044),
+              child: Icon(Icons.person, color: Colors.white54, size: 52),
+            ))
         else
-          const ColoredBox(color: Color(0xFF302044),
-            child: Icon(Icons.person, color: Colors.white54, size: 52)),
-        if (!local && onToggleMute != null)
-          Positioned(top: 3, right: 3,
-            child: IconButton(
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-              padding: EdgeInsets.zero,
-              onPressed: onToggleMute,
-              style: IconButton.styleFrom(backgroundColor: const Color(0xCC1B1428)),
-              icon: Icon(muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                color: muted ? const Color(0xFFFFB0A8) : Colors.white, size: 18),
-            )),
+          const ColoredBox(
+            color: Color(0xFF302044),
+            child: Icon(Icons.person, color: Colors.white54, size: 52),
+          ),
         Positioned(left: 7, right: 7, bottom: 7,
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-            decoration: BoxDecoration(color: const Color(0xCC1B1428), borderRadius: BorderRadius.circular(10)),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xDD171222), Color(0xAA3C2853)],
+              ),
+              borderRadius: BorderRadius.circular(10),
+            ),
             child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+              style: const TextStyle(
+                color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900,
+              )),
           )),
       ]),
     );
   }
 
-  List<Widget> _buildPkVideoTiles() {
-    final room = _pkRoom;
-    final tiles = <Widget>[
-      _pkVideoTile(
-        userId: _uid ?? widget.currentUserId,
-        label: '${widget.currentUserName} • YOU',
-        track: _localPkVideoTrack(),
-        local: true,
-      ),
-    ];
-    if (room != null) {
-      for (final participant in room.remoteParticipants.values) {
-        VideoTrack? track;
-        for (final publication in participant.videoTrackPublications) {
-          final candidate = publication.track;
-          if (publication.subscribed && candidate is VideoTrack) {
-            track = candidate;
-            break;
-          }
-        }
-        tiles.add(_pkVideoTile(
-          userId: participant.identity,
-          label: _displayName(participant.identity),
-          track: track,
-          muted: _mutedPkRemoteIds.contains(participant.identity),
-          onToggleMute: () => _togglePkRemoteMute(participant.identity),
-        ));
-      }
+  VideoTrack? _pkVideoTrackFor(String userId) {
+    if (userId == _uid) return _localPkVideoTrack();
+    final participant = _pkRoom?.remoteParticipants[userId];
+    if (participant == null) return null;
+    for (final publication in participant.videoTrackPublications) {
+      final candidate = publication.track;
+      if (publication.subscribed && candidate is VideoTrack) return candidate;
     }
-    if (tiles.length == 1 && _battle?['battle_status'] == 'waiting') {
+    return null;
+  }
+
+  List<Widget> _buildPkVideoTiles() {
+    final tiles = <Widget>[];
+    for (final participant in _participants) {
+      final userId = (participant['user_id'] ?? '').toString();
+      if (userId.isEmpty) continue;
+      final isLocal = userId == _uid;
+      final label = _displayName(userId) + (isLocal ? ' • YOU' : '');
+      tiles.add(_pkVideoTile(
+        userId: userId,
+        label: label,
+        track: _pkVideoTrackFor(userId),
+        local: isLocal,
+      ));
+    }
+    if (tiles.length < 2 && _battle?['battle_status'] == 'waiting') {
       tiles.add(Container(
-        decoration: BoxDecoration(color: const Color(0xFF241A32),
-          borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0x66FFFFFF))),
-        child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.hourglass_top_rounded, color: Color(0xFFFFE0A0), size: 34),
-          SizedBox(height: 7),
-          Text('WAITING FOR OPPONENT', textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
-        ])),
+        decoration: BoxDecoration(
+          color: const Color(0xFF241A32),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0x88FFFFFF)),
+        ),
+        child: const Center(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.hourglass_top_rounded, color: Color(0xFFFFE0A0), size: 34),
+            SizedBox(height: 7),
+            Text('WAITING FOR OPPONENT', textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
+          ],
+        )),
       ));
     }
     return tiles;
-  }
-
-  Widget _pkMediaStage() {
-    final room = _pkRoom;
-    final tiles = _buildPkVideoTiles();
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF322344),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0x88E6C47A)),
-      ),
-      child: Column(children: [
-        Row(children: [
-          const Expanded(child: Text('LIVE PK VIDEO • BOTH SIDES',
-            style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, fontSize: 11))),
-          if (_pkConnecting || room == null)
-            const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white70)),
-        ]),
-        if (_pkMediaError != null)
-          Padding(padding: const EdgeInsets.symmetric(vertical: 7),
-            child: Text('Camera connection: $_pkMediaError',
-              style: const TextStyle(color: Color(0xFFFFB5B5), fontSize: 10))),
-        const SizedBox(height: 8),
-        GridView.count(
-          crossAxisCount: 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          crossAxisSpacing: 8,
-          mainAxisSpacing: 8,
-          childAspectRatio: .78,
-          children: tiles,
-        ),
-        const SizedBox(height: 8),
-        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-          FilledButton.icon(
-            onPressed: room == null ? null : _togglePkMic,
-            icon: Icon(_pkMicEnabled ? Icons.mic : Icons.mic_off),
-            label: Text(_pkMicEnabled ? 'MUTE MIC' : 'UNMUTE MIC'),
-            style: FilledButton.styleFrom(backgroundColor: _pkMicEnabled ? const Color(0xFF6C558B) : Colors.redAccent),
-          ),
-          const SizedBox(width: 8),
-          FilledButton.icon(
-            onPressed: room == null ? null : _togglePkCamera,
-            icon: Icon(_pkCameraEnabled ? Icons.videocam : Icons.videocam_off),
-            label: Text(_pkCameraEnabled ? 'CAMERA ON' : 'CAMERA OFF'),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4D8290)),
-          ),
-        ]),
-      ]),
-    );
   }
 
   Future<void> _finishBattle() async {
@@ -902,6 +990,152 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     );
   }
 
+  Widget _pkScoreSide(String label, int score, Color color, {bool alignRight = false}) {
+    return Column(
+      crossAxisAlignment: alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7)),
+        const SizedBox(height: 2),
+        Row(mainAxisSize: MainAxisSize.min, children: [
+          Text(score.toString(), style: const TextStyle(
+            color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900,
+          )),
+          const SizedBox(width: 4),
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 15),
+        ]),
+      ],
+    );
+  }
+
+  Widget _pkMovingScoreBar(int leftScore, int rightScore) {
+    final total = leftScore + rightScore;
+    final fraction = total <= 0 ? 0.5 : leftScore / total;
+    return LayoutBuilder(builder: (context, constraints) {
+      final markerLeft = (constraints.maxWidth * fraction)
+          .clamp(2.0, constraints.maxWidth - 2.0).toDouble() - 1.5;
+      return SizedBox(
+        height: 15,
+        child: Stack(children: [
+          Positioned.fill(child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    Color(0xFFFF4E88),
+                    Color(0xFFFF8A62),
+                    Color(0xFF45D9D1),
+                    Color(0xFF438BFF),
+                  ],
+                ),
+              ),
+            ),
+          )),
+          Positioned(left: markerLeft, top: -2, bottom: -2,
+            child: Container(
+              width: 3,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(4),
+                boxShadow: const [BoxShadow(color: Color(0xCCFFFFFF), blurRadius: 5)],
+              ),
+            )),
+        ]),
+      );
+    });
+  }
+
+  Widget _pkSupporterSeat(int team, int rank) {
+    final supporters = _pkSupportersByTeam[team] ?? const <Map<String, dynamic>>[];
+    final donor = rank <= supporters.length ? supporters[rank - 1] : null;
+    final userId = (donor?['user_id'] ?? '').toString();
+    final profile = _profiles[userId] ?? const <String, dynamic>{};
+    final avatar = (profile['avatar_url'] ?? '').toString();
+    final name = donor == null
+        ? 'OPEN'
+        : (profile['display_name'] ?? profile['username'] ?? 'Supporter').toString();
+    final coins = (donor?['coins'] as num?)?.toInt() ?? 0;
+    final rankColor = rank == 1
+        ? const Color(0xFFFFD56D)
+        : rank == 2
+            ? const Color(0xFFB8D5FF)
+            : const Color(0xFFD6A58A);
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: team == 1
+              ? const [Color(0xFF60304C), Color(0xFF321D39)]
+              : const [Color(0xFF245A67), Color(0xFF1A2C45)],
+        ),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: rankColor.withOpacity(.75), width: rank == 1 ? 1.4 : .8),
+        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 5, offset: Offset(0, 2))],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Stack(alignment: Alignment.topRight, children: [
+          CircleAvatar(
+            radius: 15,
+            backgroundColor: const Color(0xFF79658C),
+            backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+            child: avatar.startsWith('http')
+                ? null
+                : const Icon(Icons.event_seat_rounded, color: Colors.white70, size: 17),
+          ),
+          Container(
+            width: 13,
+            height: 13,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: rankColor, shape: BoxShape.circle),
+            child: Text(rank.toString(), style: const TextStyle(
+              color: Color(0xFF30213C), fontSize: 8, fontWeight: FontWeight.w900,
+            )),
+          ),
+        ]),
+        const SizedBox(height: 3),
+        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 7.5, fontWeight: FontWeight.w800)),
+        Text(coins == 0 ? 'TOP ' + rank.toString() : coins.toString(),
+          maxLines: 1, style: TextStyle(color: rankColor, fontSize: 8, fontWeight: FontWeight.w900)),
+      ]),
+    );
+  }
+
+  Widget _pkSupporterTeamPanel(int team) {
+    final color = team == 1 ? const Color(0xFFFF82A8) : const Color(0xFF83E5DF);
+    return Expanded(child: Container(
+      padding: const EdgeInsets.fromLTRB(4, 6, 4, 5),
+      decoration: BoxDecoration(
+        color: const Color(0x7720172B),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: color.withOpacity(.5)),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(team == 1 ? 'TEAM 1 • TOP SUPPORTERS' : 'TEAM 2 • TOP SUPPORTERS',
+          maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color, fontSize: 7.5, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 5),
+        Row(children: [
+          for (var rank = 1; rank <= 3; rank++)
+            Expanded(child: _pkSupporterSeat(team, rank)),
+        ]),
+      ]),
+    ));
+  }
+
+  String _pkTeamName(int team) {
+    final row = _participants.where((p) => (p['team_number'] as num?)?.toInt() == team).firstOrNull;
+    if (row == null) return 'TEAM ' + team.toString();
+    return _displayName((row['user_id'] ?? '').toString());
+  }
+
   Widget _buildBattleArena() {
     final battle = _battle!;
     final status = (battle['battle_status'] ?? '').toString();
@@ -913,126 +1147,144 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final teamTwoScore = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 2)
         .fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
     final tiles = _buildPkVideoTiles();
+    final active = status == 'active';
+
     return Scaffold(
       backgroundColor: const Color(0xFF100D18),
       body: Stack(fit: StackFit.expand, children: [
         Positioned.fill(
           child: GridView.count(
-            padding: const EdgeInsets.fromLTRB(8, 86, 8, 222),
+            padding: EdgeInsets.fromLTRB(8, 76, 8, active ? 252 : 148),
             crossAxisCount: 2,
             crossAxisSpacing: 8,
             mainAxisSpacing: 8,
-            childAspectRatio: tiles.length <= 2 ? .58 : .88,
+            childAspectRatio: tiles.length <= 2 ? .62 : .88,
             children: tiles,
           ),
         ),
         Positioned(top: 0, left: 0, right: 0,
           child: SafeArea(bottom: false, child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             decoration: const BoxDecoration(
-              gradient: LinearGradient(colors: [Color(0xEE1B1428), Color(0xAA1B1428)])),
+              gradient: LinearGradient(colors: [Color(0xEE1B1428), Color(0xAA1B1428)]),
+            ),
             child: Row(children: [
-              IconButton(onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white)),
-              const Expanded(child: Text('ZOONL PK LIVE MATCH',
+              IconButton(
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              ),
+              const Expanded(child: Text('ZOONL PK MATCH',
                 style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 13, fontWeight: FontWeight.w900))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                 decoration: BoxDecoration(
-                  color: status == 'active' ? const Color(0xFF1F765C) : const Color(0xFF6C558B),
-                  borderRadius: BorderRadius.circular(18)),
-                child: Text(status.toUpperCase(), style: const TextStyle(
-                  color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
-              const SizedBox(width: 7),
-              if (status == 'active')
+                  gradient: LinearGradient(
+                    colors: active
+                        ? const [Color(0xFFED4D8B), Color(0xFF6954D8)]
+                        : const [Color(0xFF7D5BAA), Color(0xFF397F93)],
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Text(active ? 'LIVE MATCH' : 'VIDEO READY',
+                  style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+              ),
+              if (active) ...[
+                const SizedBox(width: 8),
                 Text(_countdown, style: const TextStyle(
-                  color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900)),
-            ]),
-          )),
-        ),
-        Positioned(left: 8, right: 8, bottom: 0,
-          child: SafeArea(top: false, child: Container(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 8),
-            decoration: BoxDecoration(
-              color: const Color(0xF01B1428),
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-              border: Border.all(color: const Color(0x88E6C47A)),
-              boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 18, offset: Offset(0, -5))],
-            ),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Row(children: [
-                Expanded(child: _pkScorePill('TEAM 1', teamOneScore, const Color(0xFFB99AE6))),
-                const SizedBox(width: 8),
-                Expanded(child: _pkScorePill('TEAM 2', teamTwoScore, const Color(0xFF82C9C1))),
-              ]),
-              const SizedBox(height: 8),
-              Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                FilledButton.icon(
-                  onPressed: _pkRoom == null ? null : _togglePkMic,
-                  icon: Icon(_pkMicEnabled ? Icons.mic : Icons.mic_off),
-                  label: Text(_pkMicEnabled ? 'MUTE MIC' : 'UNMUTE MIC'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _pkMicEnabled ? const Color(0xFF6C558B) : Colors.redAccent),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  onPressed: _pkRoom == null ? null : _togglePkCamera,
-                  icon: Icon(_pkCameraEnabled ? Icons.videocam : Icons.videocam_off),
-                  label: Text(_pkCameraEnabled ? 'CAMERA ON' : 'CAMERA OFF'),
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF4D8290)),
-                ),
-              ]),
-              if (status == 'waiting' && creator) ...[
-                const SizedBox(height: 8),
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(
-                    onPressed: _inviteById, icon: const Icon(Icons.tag), label: const Text('INVITE BY ID'))),
-                  const SizedBox(width: 8),
-                  Expanded(child: OutlinedButton.icon(
-                    onPressed: _inviteFriends, icon: const Icon(Icons.people_alt_rounded), label: const Text('INVITE FRIENDS'))),
-                ]),
-                SizedBox(width: double.infinity, child: FilledButton.icon(
-                  onPressed: canStart ? _startBattle : null,
-                  icon: const Icon(Icons.play_arrow_rounded),
-                  label: Text(canStart ? 'START PK MATCH' : 'WAITING FOR PLAYERS ${_participants.length}/$max'),
-                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8058A8), foregroundColor: Colors.white),
-                )),
+                  color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
               ],
-              if (status == 'waiting' && !creator)
-                const Padding(padding: EdgeInsets.only(top: 7),
-                  child: Text('Waiting for the match host to start the PK.',
-                    style: TextStyle(color: Colors.white70, fontSize: 10))),
-              if (status == 'active' && _remainingSeconds == 0)
-                SizedBox(width: double.infinity, child: FilledButton.icon(
-                  onPressed: _finishBattle, icon: const Icon(Icons.flag_rounded),
-                  label: const Text('FINISH MATCH & SAVE RESULT'))),
             ]),
           )),
         ),
+        Positioned(left: 0, right: 0, bottom: 0,
+          child: SafeArea(top: false, child: Container(
+            padding: const EdgeInsets.fromLTRB(9, 9, 9, 8),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xF62A1B3A), Color(0xF018263F), Color(0xF02C1936)],
+              ),
+              borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+              border: Border.all(color: const Color(0x99E7C77D)),
+              boxShadow: const [BoxShadow(color: Color(0x77000000), blurRadius: 18, offset: Offset(0, -5))],
+            ),
+            child: active
+                ? Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      Expanded(child: _pkScoreSide(_pkTeamName(1), teamOneScore, const Color(0xFFFF82A8))),
+                      Column(children: [
+                        const Text('TIME LEFT', style: TextStyle(
+                          color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                        Text(_countdown, style: const TextStyle(
+                          color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                      ]),
+                      Expanded(child: _pkScoreSide(_pkTeamName(2), teamTwoScore,
+                        const Color(0xFF83E5DF), alignRight: true)),
+                    ]),
+                    const SizedBox(height: 7),
+                    _pkMovingScoreBar(teamOneScore, teamTwoScore),
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      _pkSupporterTeamPanel(1),
+                      const SizedBox(width: 6),
+                      _pkSupporterTeamPanel(2),
+                    ]),
+                  ])
+                : Column(mainAxisSize: MainAxisSize.min, children: [
+                    const Text('BOTH LIVE VIDEOS CONNECTED',
+                      style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                    const SizedBox(height: 7),
+                    if (creator) ...[
+                      Row(children: [
+                        Expanded(child: OutlinedButton.icon(
+                          onPressed: _inviteById,
+                          icon: const Icon(Icons.tag_rounded),
+                          label: const Text('INVITE BY ID'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFFBDA4E5)),
+                          ),
+                        )),
+                        const SizedBox(width: 7),
+                        Expanded(child: OutlinedButton.icon(
+                          onPressed: _inviteFriends,
+                          icon: const Icon(Icons.people_alt_rounded),
+                          label: const Text('INVITE FRIENDS'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: const BorderSide(color: Color(0xFF83E5DF)),
+                          ),
+                        )),
+                      ]),
+                      const SizedBox(height: 6),
+                      SizedBox(width: double.infinity, child: FilledButton.icon(
+                        onPressed: canStart ? _startBattle : null,
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(canStart ? 'START PK MATCH' : 'WAITING FOR PLAYERS ' +
+                            _participants.length.toString() + '/' + max.toString()),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFFE94F91),
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: const Color(0xFF665878),
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      )),
+                    ] else
+                      const Text('Waiting for the PK host to start the match.',
+                        style: TextStyle(color: Colors.white70, fontSize: 10)),
+                  ]),
+          )),
+        ),
+        if (_pkConnecting)
+          const Positioned(left: 0, right: 0, top: 88,
+            child: Center(child: CircularProgressIndicator(
+              strokeWidth: 2, color: Color(0xFFFFE0A0)))),
         if (_pkMediaError != null)
-          Positioned(left: 12, right: 12, top: 92,
-            child: IgnorePointer(child: Text('Media connection: $_pkMediaError',
+          Positioned(left: 12, right: 12, top: 96,
+            child: IgnorePointer(child: Text('PK media: ' + _pkMediaError!,
               textAlign: TextAlign.center,
               style: const TextStyle(color: Color(0xFFFFB5B5), fontSize: 10)))),
-      ]),
-    );
-  }
-
-  Widget _pkScorePill(String label, int score, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: color.withOpacity(.18),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(.55)),
-      ),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(label, style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900)),
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('$score', style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
-          const SizedBox(width: 4),
-          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 16),
-        ]),
       ]),
     );
   }
