@@ -455,29 +455,6 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _logoBanner() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: AspectRatio(
-            aspectRatio: 1.45,
-            child: Image.network(
-              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg',
-              fit: BoxFit.contain,
-              alignment: Alignment.center,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (context, error, stackTrace) => const Center(
-                child: Icon(Icons.live_tv_rounded,
-                    color: Color(0xFF8B5CF6), size: 76),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _tag(String text, Color color) {
     return Container(
@@ -651,44 +628,55 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   }
 
   Widget _primaryButton(String label, VoidCallback action) {
-    return SizedBox(
-      height: 54,
-      child: ElevatedButton(
-        onPressed: _loading ? null : action,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0x00000000),
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 228),
+        child: SizedBox(
+          height: 54,
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _loading ? null : action,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF684B91),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFFF0C5FF), width: 1.5),
+              ),
+              elevation: 7,
+              shadowColor: const Color(0x887D58B4),
+            ),
+            child: _loading
+                ? const SizedBox(
+                    height: 22,
+                    width: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: Colors.white,
+                    ),
+                  )
+                : Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Image.network(
+                        'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
+                        width: 214,
+                        height: 48,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                      Text(label, style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                        shadows: [Shadow(color: Color(0xAA321044), blurRadius: 8)],
+                      )),
+                    ],
+                  ),
           ),
         ),
-        child: _loading
-            ? const SizedBox(
-                height: 22,
-                width: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
-                  color: Colors.white,
-                ),
-              )
-            : Stack(
-                alignment: Alignment.center,
-                children: [
-                  Image.network(
-                    'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
-                    width: double.infinity,
-                    height: 54,
-                    fit: BoxFit.fill,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                  Text(label, style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.1,
-                    shadows: [Shadow(color: Color(0xAA321044), blurRadius: 8)],
-                  )),
-                ],
-              ),
       ),
     );
   }
@@ -722,8 +710,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const SizedBox(height: 22),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 8),
                   if (_phoneMode) _phoneForm() else _emailForm(),
                   const SizedBox(height: 14),
                   TextButton(

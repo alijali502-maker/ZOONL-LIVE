@@ -23,10 +23,16 @@ dependencies:
   image_picker: ^1.1.2
   record: ^6.0.0
   path_provider: ^2.1.5
+  pdf: ^3.11.3
+  printing: ^5.14.3
   camera: ^0.11.0+2
   model_viewer_plus: ^1.9.3
   utd_media_client: 2.14.1
   utd_video_effects_kit: 0.16.2
+
+dependency_overrides:
+  # image 4.11.0 uses ZLibDecoder.decodeLazy, added after archive 4.0.9.
+  archive: 4.4.0
 
 dev_dependencies:
   flutter_test:

@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 import 'core/backend.dart';
+import 'core/zoonl_theme.dart';
 import 'host_verification_screen.dart';
 
 const _agencyInk = Color(0xFF2E2140);
@@ -27,6 +33,7 @@ class _OfficialAgencyPortalScreenState
   Map<String, dynamic> _dashboard = {};
   List<Map<String, dynamic>> _applications = [];
   Map<String, Map<String, dynamic>> _agencyReports = {};
+  List<Map<String, dynamic>> _agencyTopupChannels = [];
 
   @override
   void initState() {
@@ -65,9 +72,15 @@ class _OfficialAgencyPortalScreenState
       final reports = <String, Map<String, dynamic>>{};
       final monthStart = DateTime(DateTime.now().year, DateTime.now().month)
           .toIso8601String().split('T').first;
+      final ownPublic = await Backend.client.from('user_public_profiles')
+          .select('zoonl_id')
+          .eq('user_id', uid)
+          .maybeSingle();
+      final ownZoonlId = (ownPublic?['zoonl_id'] ?? '').toString();
       for (final agency in (dashboard['agencies'] as List<Map<String, dynamic>>)) {
         final agencyId = agency['id']?.toString();
         if (agencyId == null || agencyId.isEmpty) continue;
+        if ((agency['agency_zoonl_id'] ?? '').toString() != ownZoonlId) continue;
         final reportRaw = await Backend.client.rpc('get_my_agency_earning_report', params: {
           'p_agency_id': agencyId,
           'p_month_start': monthStart,
@@ -76,11 +89,29 @@ class _OfficialAgencyPortalScreenState
           reports[agencyId] = Map<String, dynamic>.from(reportRaw);
         }
       }
+      final agencyIds = (dashboard['agencies'] as List<Map<String, dynamic>>)
+          .map((agency) => agency['id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toList();
+      List<Map<String, dynamic>> topupChannels = [];
+      if (agencyIds.isNotEmpty) {
+        final channelRows = await Backend.client
+            .from('manual_topup_payment_channels')
+            .select('id,agency_id,label,country,payment_method,account_name,account_number,whatsapp_number,instructions,is_active')
+            .eq('is_active', true)
+            .order('label');
+        final allChannels = List<Map<String, dynamic>>.from(channelRows);
+        topupChannels = allChannels.where((channel) {
+          final assignedAgency = channel['agency_id']?.toString();
+          return assignedAgency == null || agencyIds.contains(assignedAgency);
+        }).toList();
+      }
       if (!mounted) return;
       setState(() {
         _dashboard = dashboard;
         _applications = appsRaw.map((e) => Map<String, dynamic>.from(e)).toList();
         _agencyReports = reports;
+        _agencyTopupChannels = topupChannels;
         _loading = false;
       });
     } catch (e) {
@@ -90,6 +121,27 @@ class _OfficialAgencyPortalScreenState
         _loading = false;
       });
     }
+  }
+
+  List<Map<String, dynamic>> _channelsForAgency(Map<String, dynamic> agency) {
+    final agencyId = agency['id']?.toString();
+    final specific = _agencyTopupChannels
+        .where((channel) => channel['agency_id']?.toString() == agencyId)
+        .toList();
+    if (specific.isNotEmpty) return specific;
+    return _agencyTopupChannels
+        .where((channel) => channel['agency_id'] == null)
+        .toList();
+  }
+
+  Future<void> _sellTopupCoins(Map<String, dynamic> agency) async {
+    if (agency['is_topup_agent'] != true) {
+      _message('This account is not assigned as an Official Top-up Agent for this agency.');
+      return;
+    }
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const OfficialTopupAgentPortalScreen(),
+    ));
   }
 
   Future<void> _startApplication() async {
@@ -293,6 +345,18 @@ class _OfficialAgencyPortalScreenState
                 padding: const EdgeInsets.all(16),
                 children: [
                   const _AgencyPortalBanner(),
+                  if (agencies.any((agency) => agency['is_topup_agent'] == true))
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: SizedBox(width: double.infinity, child: FilledButton.icon(
+                        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => const OfficialTopupAgentPortalScreen(),
+                        )),
+                        icon: const Icon(Icons.verified_user_rounded),
+                        label: const Text('OPEN OFFICIAL TOP-UP AGENT PORTAL'),
+                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8058A8), foregroundColor: Colors.white),
+                      )),
+                    ),
                   const SizedBox(height: 14),
                   if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
                   if (agencies.isEmpty && !_applications.any((app) => ['inquiry','upload_requested','documents_submitted','pending'].contains(app['application_status']))) ...[
@@ -310,6 +374,18 @@ class _OfficialAgencyPortalScreenState
                   ],
                   for (final agency in agencies) ...[
                     _OfficialAgencyIdCard(agency: agency),
+                    if (['topup', 'both'].contains((agency['agency_type'] ?? '').toString().toLowerCase())) ...[
+                      const SizedBox(height: 10),
+                      _AgencyTopupAgentCard(
+                        officialId: (agency['official_topup_id'] ?? 'Pending').toString(),
+                        balance: (agency['topup_balance_coins'] as num?)?.toInt() ?? 0,
+                        onSell: agency['is_topup_agent'] == true ? () => _sellTopupCoins(agency) : null,
+                      ),
+                      const SizedBox(height: 10),
+                      _AgencyTopupChannelCard(
+                        channels: _channelsForAgency(agency),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -328,6 +404,7 @@ class _OfficialAgencyPortalScreenState
                             label: 'GROSS ${entry.key}',
                             value: (entry.value['gross_earnings'] ?? 0).toString(),
                             icon: Icons.account_balance_wallet_outlined,
+                            currencyKind: entry.key.toLowerCase().contains('diamond') ? ZoonlCurrencyKind.diamonds : null,
                           )),
                           const SizedBox(width: 8),
                           Expanded(child: _MetricCard(
@@ -420,19 +497,869 @@ class _OfficialAgencyPortalScreenState
     List<Map<String, dynamic>> members,
     Map<String, dynamic> report,
   ) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => _AgencyControlPopup(agency: agency, members: members, report: report),
+    ));
+  }
+}
+
+
+
+class OfficialTopupAgentPortalScreen extends StatefulWidget {
+  const OfficialTopupAgentPortalScreen({super.key});
+  @override
+  State<OfficialTopupAgentPortalScreen> createState() => _OfficialTopupAgentPortalScreenState();
+}
+
+class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPortalScreen> {
+  bool loading = true;
+  String? error;
+  double coinsPerUsd = 4500;
+  List<Map<String, dynamic>> agents = [];
+  List<Map<String, dynamic>> history = [];
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  int stock(Map<String, dynamic> a) => (a['topup_balance_coins'] as num?)?.toInt() ?? 0;
+  void msg(String value) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() { loading = true; error = null; });
+    try {
+      final raw = await Backend.client.rpc('get_my_topup_agent_dashboard');
+      final d = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      final a = d['agents'] is List
+          ? (d['agents'] as List).whereType<Map>().map((x) => Map<String, dynamic>.from(x)).toList()
+          : <Map<String, dynamic>>[];
+      final h = d['history'] is List
+          ? (d['history'] as List).whereType<Map>().map((x) => Map<String, dynamic>.from(x)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      setState(() {
+        agents = a;
+        history = h;
+        coinsPerUsd = (d['coins_per_usd'] as num?)?.toDouble() ?? coinsPerUsd;
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { loading = false; error = e.toString(); });
+    }
+  }
+
+  Future<void> _contact(Map<String, dynamic> a, {bool copy = false}) async {
+    final number = (a['official_whatsapp_number'] ?? '').toString().trim();
+    final digits = number.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) { msg('Official agency WhatsApp is not configured.'); return; }
+    if (copy) {
+      await Clipboard.setData(ClipboardData(text: number));
+      msg('WhatsApp number copied.');
+      return;
+    }
+    if (!await launchUrl(Uri.parse('https://wa.me/$digits'), mode: LaunchMode.externalApplication)) {
+      msg('WhatsApp could not be opened.');
+    }
+  }
+
+  Future<void> _send(Map<String, dynamic> agent) async {
+    final id = TextEditingController();
+    final coins = TextEditingController();
+    final usd = TextEditingController();
+    final rate = coinsPerUsd > 0 ? coinsPerUsd : 4500.0;
+    Map<String, dynamic>? recipient;
+    bool searching = false;
+
+    Future<void> lookup(StateSetter update) async {
+      if (id.text.trim().length < 3) { msg('Enter a ZOONL ID first.'); return; }
+      update(() => searching = true);
+      try {
+        final row = await Backend.client.from('user_public_profiles')
+            .select('user_id,zoonl_id,display_name,username,avatar_url,country')
+            .eq('zoonl_id', id.text.trim()).maybeSingle();
+        update(() => recipient = row == null ? null : Map<String, dynamic>.from(row));
+        if (row == null) msg('No ZOONL user found for this ID.');
+      } catch (e) {
+        msg('User search failed: $e');
+      } finally {
+        update(() => searching = false);
+      }
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          backgroundColor: const Color(0xFFFFFBFF),
+          title: const Text('OFFICIAL ZOONL TOP-UP', style: TextStyle(color: Color(0xFF51366F), fontWeight: FontWeight.w900)),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('Agency: ${agent['agency_name'] ?? 'Official Agency'}', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF51366F))),
+                Text('Official Agent ID #${agent['official_topup_id']}  •  Stock: ${stock(agent)} Coins', style: const TextStyle(fontSize: 11, color: Color(0xFF806C91))),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: id,
+                  keyboardType: TextInputType.number,
+                  onChanged: (_) => setDialogState(() => recipient = null),
+                  decoration: InputDecoration(
+                    labelText: 'Recipient ZOONL ID',
+                    suffixIcon: IconButton(
+                      onPressed: searching ? null : () => lookup(setDialogState),
+                      icon: searching ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.search),
+                    ),
+                  ),
+                  onSubmitted: (_) => lookup(setDialogState),
+                ),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                  onPressed: searching ? null : () => lookup(setDialogState),
+                  icon: const Icon(Icons.person_search_rounded),
+                  label: const Text('SEARCH AND VERIFY USER'),
+                )),
+                if (recipient != null) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [Color(0xFFE8F7F4), Color(0xFFF0E9FF)]),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: const Color(0xFFB8DED8)),
+                    ),
+                    child: Row(children: [
+                      CircleAvatar(
+                        radius: 24,
+                        backgroundColor: const Color(0xFFDCD1EB),
+                        backgroundImage: (recipient!['avatar_url'] ?? '').toString().startsWith('http')
+                            ? NetworkImage(recipient!['avatar_url'].toString()) : null,
+                        child: (recipient!['avatar_url'] ?? '').toString().startsWith('http')
+                            ? null : const Icon(Icons.person, color: Color(0xFF62467F)),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text((recipient!['display_name'] ?? recipient!['username'] ?? 'ZOONL User').toString(),
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF51366F))),
+                        Text('ZOONL ID: ${recipient!['zoonl_id'] ?? id.text.trim()}', style: const TextStyle(fontSize: 11, color: Color(0xFF6C5B7A))),
+                        Text((recipient!['country'] ?? '').toString(), style: const TextStyle(fontSize: 10, color: Color(0xFF8A7C96))),
+                      ])),
+                      const Icon(Icons.verified_rounded, color: Color(0xFF299B81)),
+                    ]),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: const Color(0xFFF2EDFA), borderRadius: BorderRadius.circular(12)),
+                  child: Text('OWNER RATE  •  1 USD = ${rate.toStringAsFixed(0)} COINS',
+                    style: const TextStyle(color: Color(0xFF68478C), fontSize: 11, fontWeight: FontWeight.w900)),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: coins,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Coins to credit', prefixIcon: Icon(Icons.toll_rounded)),
+                  onChanged: (v) {
+                    final n = int.tryParse(v);
+                    setDialogState(() => usd.text = n == null || n < 0 ? '' : (n / rate).toStringAsFixed(2));
+                  },
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: usd,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'USD equivalent', prefixText: '\$ '),
+                  onChanged: (v) {
+                    final n = double.tryParse(v);
+                    setDialogState(() => coins.text = n == null || n < 0 ? '' : (n * rate).round().toString());
+                  },
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCEL')),
+            FilledButton.icon(
+              onPressed: () {
+                final n = int.tryParse(coins.text.trim());
+                if (recipient == null) { msg('Search and verify the recipient first.'); return; }
+                if (n == null || n <= 0 || n > stock(agent)) { msg('Check the coin amount and available stock.'); return; }
+                Navigator.pop(ctx, true);
+              },
+              icon: const Icon(Icons.lock_rounded),
+              label: const Text('CONFIRM TOP-UP'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      if (ok != true) return;
+      final raw = await Backend.client.rpc('agency_sell_topup_coins', params: {
+        'p_agency_id': agent['agency_id'],
+        'p_receiver_zoonl_id': id.text.trim(),
+        'p_coins': int.parse(coins.text.trim()),
+      });
+      final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      await _load();
+      if (mounted) await _showReceipt(data);
+    } catch (e) {
+      msg('Top-up failed: $e');
+    } finally {
+      id.dispose();
+      coins.dispose();
+      usd.dispose();
+    }
+  }
+
+  String _usd(dynamic value) => value is num ? '\$ ${value.toStringAsFixed(2)}' : '—';
+
+  String _receiptText(Map<String, dynamic> r) => [
+    'ZOONL LIVE • OFFICIAL TOP-UP RECEIPT',
+    'Status: ${r['status'] ?? 'COMPLETED'}',
+    'Transaction: ${r['transaction_number'] ?? '—'}',
+    'Recipient: ${r['receiver_name'] ?? 'ZOONL User'}',
+    'ZOONL ID: ${r['receiver_zoonl_id'] ?? '—'}',
+    'Coins: ${r['coins'] ?? r['coins_credited'] ?? 0}',
+    'Amount: ${_usd(r['amount_usd'])}',
+    'Rate: 1 USD = ${r['coins_per_usd'] ?? coinsPerUsd} Coins',
+    'Agency: ${r['agency_name'] ?? 'Official Agency'}',
+    'Official Agent ID: #${r['official_topup_id'] ?? '—'}',
+    'Date: ${r['created_at'] ?? DateTime.now().toIso8601String()}',
+  ].join(String.fromCharCode(10));
+
+  Future<void> _copyReceipt(Map<String, dynamic> r) async {
+    await Clipboard.setData(ClipboardData(text: _receiptText(r)));
+    msg('Official receipt details copied.');
+  }
+
+  Future<void> _saveReceipt(Map<String, dynamic> r) async {
+    final no = (r['transaction_number'] ?? 'TOPUP').toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+    final date = DateTime.tryParse((r['created_at'] ?? '').toString())?.toLocal();
+    final pdf = pw.Document();
+    final rows = <List<String>>[
+      ['Recipient name', (r['receiver_name'] ?? 'ZOONL User').toString()],
+      ['Recipient ZOONL ID', (r['receiver_zoonl_id'] ?? '—').toString()],
+      ['Coins credited', (r['coins'] ?? r['coins_credited'] ?? 0).toString()],
+      ['USD equivalent', _usd(r['amount_usd'])],
+      ['Rate snapshot', '1 USD = ${r['coins_per_usd'] ?? coinsPerUsd} Coins'],
+      ['Agency name', (r['agency_name'] ?? 'Official Agency').toString()],
+      ['Official Agent ID', '#${r['official_topup_id'] ?? '—'}'],
+      ['Transaction number', (r['transaction_number'] ?? '—').toString()],
+      ['Date', date?.toString() ?? '—'],
+      ['Status', (r['status'] ?? 'COMPLETED').toString()],
+    ];
+    pdf.addPage(pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(34),
+      build: (ctx) => pw.Center(child: pw.Container(
+        width: double.infinity,
+        padding: const pw.EdgeInsets.all(26),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: PdfColors.deepPurple, width: 2),
+          borderRadius: pw.BorderRadius.circular(16),
+        ),
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, mainAxisSize: pw.MainAxisSize.min, children: [
+          pw.Text('ZOONL LIVE', style: pw.TextStyle(fontSize: 25, fontWeight: pw.FontWeight.bold, color: PdfColors.deepPurple)),
+          pw.SizedBox(height: 5),
+          pw.Text('OFFICIAL TOP-UP RECEIPT', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)),
+          pw.SizedBox(height: 18),
+          pw.Container(padding: const pw.EdgeInsets.all(10), decoration: const pw.BoxDecoration(color: PdfColors.green50),
+            child: pw.Text('COMPLETED', style: pw.TextStyle(color: PdfColors.green800, fontWeight: pw.FontWeight.bold))),
+          pw.SizedBox(height: 16),
+          for (final row in rows) ...[
+            pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 8), child: pw.Row(children: [
+              pw.SizedBox(width: 145, child: pw.Text(row[0], style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.grey700))),
+              pw.Expanded(child: pw.Text(row[1])),
+            ])),
+            pw.Divider(color: PdfColors.grey300),
+          ],
+          pw.SizedBox(height: 16),
+          pw.Text('This receipt confirms the ZOONL LIVE coin credit recorded above.',
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+        ]),
+      )),
+    ));
+    try {
+      final bytes = await pdf.save();
+      await Printing.layoutPdf(name: 'ZOONL_LIVE_$no.pdf', onLayout: (_) async => bytes);
+    } catch (e) {
+      msg('Receipt could not be opened for saving: $e');
+    }
+  }
+
+  Widget _line(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Color(0xFF877A92), fontSize: 10))),
+      Expanded(child: Text(value, style: const TextStyle(color: Color(0xFF443251), fontSize: 11, fontWeight: FontWeight.w800))),
+    ]),
+  );
+
+  Widget _receipt(Map<String, dynamic> r) {
+    final date = DateTime.tryParse((r['created_at'] ?? '').toString())?.toLocal();
+    final avatar = (r['receiver_avatar_url'] ?? '').toString();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 11),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFFDCCCED)),
+        boxShadow: const [BoxShadow(color: Color(0x1F76519B), blurRadius: 12, offset: Offset(0, 4))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.receipt_long_rounded, color: Color(0xFF8058A8)),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('ZOONL LIVE • OFFICIAL TOP-UP', style: TextStyle(color: Color(0xFF68478C), fontSize: 10, fontWeight: FontWeight.w900))),
+          Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(color: const Color(0xFFE4F7EF), borderRadius: BorderRadius.circular(20)),
+            child: const Text('COMPLETED', style: TextStyle(color: Color(0xFF238263), fontSize: 9, fontWeight: FontWeight.w900))),
+        ]),
+        const SizedBox(height: 12),
+        Row(children: [
+          CircleAvatar(
+            radius: 23,
+            backgroundColor: const Color(0xFFDCD1EB),
+            backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+            child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF62467F)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text((r['receiver_name'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Color(0xFF3C2A4E), fontWeight: FontWeight.w900)),
+            Text('ZOONL ID: ${r['receiver_zoonl_id'] ?? '—'}', style: const TextStyle(color: Color(0xFF82748F), fontSize: 11)),
+          ])),
+          Text('+ ${r['coins'] ?? 0}', style: const TextStyle(color: Color(0xFF21866C), fontSize: 17, fontWeight: FontWeight.w900)),
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 22),
+        ]),
+        const Divider(height: 22),
+        _line('Amount', _usd(r['amount_usd'])),
+        _line('Agency', (r['agency_name'] ?? 'Official Agency').toString()),
+        _line('Agent ID', '#${r['official_topup_id'] ?? '—'}'),
+        _line('Transaction', (r['transaction_number'] ?? '—').toString()),
+        _line('Rate snapshot', '1 USD = ${r['coins_per_usd'] ?? '—'} Coins'),
+        _line('Date', date?.toString().split('.').first ?? '—'),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(onPressed: () => _copyReceipt(r), icon: const Icon(Icons.copy_rounded, size: 17), label: const Text('COPY'))),
+          const SizedBox(width: 8),
+          Expanded(child: FilledButton.icon(
+            onPressed: () => _saveReceipt(r),
+            icon: const Icon(Icons.download_rounded, size: 17),
+            label: const Text('SAVE PDF'),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7652A1), foregroundColor: Colors.white),
+          )),
+        ]),
+      ]),
+    );
+  }
+
+  Future<void> _showReceipt(Map<String, dynamic> r) async {
     await showDialog<void>(
       context: context,
-      builder: (context) => Dialog(
+      builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.all(16),
-        child: SizedBox(
-          width: 560,
-          height: MediaQuery.of(context).size.height * .78,
-          child: _AgencyControlPopup(agency: agency, members: members, report: report),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520, maxHeight: 720),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              _receipt(r),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE')),
+            ]),
+          ),
         ),
       ),
     );
   }
+
+  Widget _agent(Map<String, dynamic> a) => Container(
+    margin: const EdgeInsets.only(bottom: 14),
+    padding: const EdgeInsets.all(17),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF5E438F), Color(0xFF8D68B7), Color(0xFF39AEB0)]),
+      borderRadius: BorderRadius.circular(23),
+      border: Border.all(color: const Color(0xFFFFE8C5), width: 1.5),
+      boxShadow: const [BoxShadow(color: Color(0x33704C9B), blurRadius: 17, offset: Offset(0, 7))],
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.verified_rounded, color: Color(0xFFFFE7A9), size: 29),
+        const SizedBox(width: 8),
+        const Expanded(child: Text('ZOONL LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
+        Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+          decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFE9B9), Color(0xFFD8F6FF)]), borderRadius: BorderRadius.circular(18)),
+          child: const Text('OFFICIAL TOP-UP AGENT', style: TextStyle(color: Color(0xFF51366F), fontSize: 9, fontWeight: FontWeight.w900))),
+      ]),
+      const SizedBox(height: 14),
+      const Text('OFFICIAL AGENT NUMBER', style: TextStyle(color: Color(0xFFECE0FF), fontSize: 10, fontWeight: FontWeight.w800)),
+      Text('#${a['official_topup_id']}', style: const TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+      Text((a['agency_name'] ?? 'Official Agency').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+      Text('Agency Code: ${a['agency_code'] ?? '—'}  •  ${a['country'] ?? ''}', style: const TextStyle(color: Colors.white70, fontSize: 10)),
+      const SizedBox(height: 12),
+      Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: const Color(0x33FFFFFF), borderRadius: BorderRadius.circular(14)),
+        child: Row(children: [
+          const Icon(Icons.inventory_2_rounded, color: Color(0xFFFFE8B0), size: 26),
+          const SizedBox(width: 9),
+          const Expanded(child: Text('AVAILABLE COIN STOCK', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w800))),
+          Text(stock(a).toString(), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 23),
+        ])),
+      const SizedBox(height: 8),
+      Text('Owner rate: 1 USD = ${coinsPerUsd.toStringAsFixed(0)} Coins', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+      Row(children: [
+        Expanded(child: OutlinedButton.icon(onPressed: () => _contact(a), icon: const Icon(Icons.chat), label: const Text('WHATSAPP'),
+          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70)))),
+        IconButton(onPressed: () => _contact(a, copy: true), icon: const Icon(Icons.copy, color: Colors.white), tooltip: 'Copy WhatsApp number'),
+      ]),
+      if ((a['official_whatsapp_number'] ?? '').toString().isEmpty)
+        const Text('Official WhatsApp contact is not set by the agency owner.', style: TextStyle(color: Color(0xFFFFF0D5), fontSize: 10)),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: stock(a) > 0 ? () => _send(a) : null,
+        icon: const Icon(Icons.send),
+        label: const Text('NEW USER TOP-UP'),
+        style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFE5A8), foregroundColor: const Color(0xFF4D356A)),
+      )),
+    ]),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final today = history.where((row) {
+      final d = DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal();
+      return d != null && d.year == now.year && d.month == now.month && d.day == now.day;
+    }).toList();
+    final todayCoins = today.fold<int>(0, (sum, row) => sum + ((row['coins'] as num?)?.toInt() ?? 0));
+    final totalCoins = history.fold<int>(0, (sum, row) => sum + ((row['coins'] as num?)?.toInt() ?? 0));
+    final todayUsd = today.fold<double>(0, (sum, row) => sum + ((row['amount_usd'] as num?)?.toDouble() ?? 0));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Official Top-up Portal'),
+        actions: [IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh_rounded))],
+      ),
+      body: loading ? const Center(child: CircularProgressIndicator()) : RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFF39234F), Color(0xFF7955A0), Color(0xFF269C9C)]),
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: const [BoxShadow(color: Color(0x33734E9A), blurRadius: 16, offset: Offset(0, 6))],
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('AGENT PERFORMANCE', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+              Text('${agents.length} active assignment(s)', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Text('Global rate  •  1 USD = ${coinsPerUsd.toStringAsFixed(0)} Coins',
+                style: const TextStyle(color: Color(0xFFFFE9B9), fontWeight: FontWeight.w800, fontSize: 12)),
+            ]),
+          ),
+          if (error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline, color: Colors.red), title: const Text('Portal data could not load'), subtitle: Text(error!))),
+          const SizedBox(height: 12),
+          const Text('YOUR OFFICIAL AGENCY ASSIGNMENTS', style: TextStyle(color: Color(0xFF62467F), fontWeight: FontWeight.w900, letterSpacing: .7)),
+          const SizedBox(height: 9),
+          if (agents.isEmpty) const _AgencyInfoCard(
+            title: 'No active Top-up assignment',
+            detail: 'Your Official Top-up Agent access is not active. Contact the agency owner if this is unexpected.',
+            icon: Icons.lock_outline,
+          ),
+          for (final a in agents) _agent(a),
+          const SizedBox(height: 5),
+          const Text('TODAY’S TOP-UP ACTIVITY', style: TextStyle(color: Color(0xFF62467F), fontWeight: FontWeight.w900, letterSpacing: .7)),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(child: _MetricCard(label: 'TODAY COINS', value: todayCoins.toString(), icon: Icons.toll_rounded, currencyKind: ZoonlCurrencyKind.coins)),
+            const SizedBox(width: 8),
+            Expanded(child: _MetricCard(label: 'TODAY USD VALUE', value: '\$ ${todayUsd.toStringAsFixed(2)}', icon: Icons.payments_outlined)),
+          ]),
+          const SizedBox(height: 8),
+          _MetricCard(label: 'LIFETIME COINS CREDITED', value: totalCoins.toString(), icon: Icons.receipt_long_rounded, currencyKind: ZoonlCurrencyKind.coins),
+          const SizedBox(height: 16),
+          const Text('TRANSACTION & RECEIPT HISTORY', style: TextStyle(color: Color(0xFF62467F), fontWeight: FontWeight.w900, letterSpacing: .7)),
+          const SizedBox(height: 8),
+          if (history.isEmpty) const _AgencyInfoCard(
+            title: 'No completed top-ups yet',
+            detail: 'Completed transfers appear here with recipient identity, agency and agent number, transaction number, saved rate and PDF receipt.',
+            icon: Icons.receipt_long,
+          ),
+          for (final row in history) _receipt(row),
+        ]),
+      ),
+    );
+  }
 }
+
+
+class UserTopupHistoryScreen extends StatefulWidget {
+  const UserTopupHistoryScreen({super.key});
+  @override
+  State<UserTopupHistoryScreen> createState() => _UserTopupHistoryScreenState();
+}
+
+class _UserTopupHistoryScreenState extends State<UserTopupHistoryScreen> {
+  bool loading = true;
+  String? error;
+  String zoonlId = '';
+  String displayName = '';
+  List<Map<String, dynamic>> rows = [];
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    setState(() { loading = true; error = null; });
+    try {
+      final raw = await Backend.client.rpc('get_my_topup_history');
+      final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      final history = data['history'] is List
+          ? (data['history'] as List).whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      setState(() {
+        zoonlId = (data['zoonl_id'] ?? '').toString();
+        displayName = (data['display_name'] ?? '').toString();
+        rows = history;
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) setState(() { error = e.toString(); loading = false; });
+    }
+  }
+
+  String _usd(dynamic value) => value is num ? '\$ ${value.toStringAsFixed(2)}' : '—';
+
+  Future<void> _saveReceipt(Map<String, dynamic> row) async {
+    if (row['status'] != 'COMPLETED') return;
+    final number = (row['transaction_number'] ?? 'TOPUP').toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
+    final date = DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal();
+    final pdf = pw.Document();
+    final details = <List<String>>[
+      ['Recipient name', (row['recipient_name'] ?? displayName).toString()],
+      ['Recipient ZOONL ID', (row['recipient_zoonl_id'] ?? zoonlId).toString()],
+      ['Coins credited', (row['coins'] ?? 0).toString()],
+      ['USD equivalent', _usd(row['amount_usd'])],
+      ['Rate snapshot', '1 USD = ${row['coins_per_usd'] ?? '—'} Coins'],
+      ['Agency name', (row['agency_name'] ?? 'ZOONL LIVE').toString()],
+      ['Agency number', (row['agency_number'] ?? '—').toString()],
+      ['Official Agent ID', '#${row['official_agent_id'] ?? '—'}'],
+      ['Transaction number', (row['transaction_number'] ?? '—').toString()],
+      ['Date', date?.toString() ?? '—'],
+      ['Status', (row['status'] ?? 'COMPLETED').toString()],
+    ];
+    pdf.addPage(pw.Page(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(34),
+      build: (ctx) => pw.Center(child: pw.Container(
+        width: double.infinity,
+        padding: const pw.EdgeInsets.all(26),
+        decoration: pw.BoxDecoration(
+          border: pw.Border.all(color: PdfColors.deepPurple, width: 2),
+          borderRadius: pw.BorderRadius.circular(16),
+        ),
+        child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, mainAxisSize: pw.MainAxisSize.min, children: [
+          pw.Text('ZOONL LIVE', style: pw.TextStyle(fontSize: 25, fontWeight: pw.FontWeight.bold, color: PdfColors.deepPurple)),
+          pw.SizedBox(height: 5),
+          pw.Text('OFFICIAL TOP-UP RECEIPT', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)),
+          pw.SizedBox(height: 18),
+          pw.Container(padding: const pw.EdgeInsets.all(10), decoration: const pw.BoxDecoration(color: PdfColors.green50),
+            child: pw.Text('COMPLETED', style: pw.TextStyle(color: PdfColors.green800, fontWeight: pw.FontWeight.bold))),
+          pw.SizedBox(height: 16),
+          for (final item in details) ...[
+            pw.Padding(padding: const pw.EdgeInsets.symmetric(vertical: 8), child: pw.Row(children: [
+              pw.SizedBox(width: 150, child: pw.Text(item[0], style: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfColors.grey700))),
+              pw.Expanded(child: pw.Text(item[1])),
+            ])),
+            pw.Divider(color: PdfColors.grey300),
+          ],
+          pw.SizedBox(height: 16),
+          pw.Text('This receipt confirms the ZOONL LIVE coin credit recorded above.',
+            style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+        ]),
+      )),
+    ));
+    try {
+      final bytes = await pdf.save();
+      await Printing.layoutPdf(name: 'ZOONL_LIVE_$number.pdf', onLayout: (_) async => bytes);
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Receipt could not be saved: $e')));
+    }
+  }
+
+  Widget _receipt(Map<String, dynamic> row) {
+    final completed = row['status'] == 'COMPLETED';
+    final date = DateTime.tryParse((row['created_at'] ?? '').toString())?.toLocal();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFFFFFBF0), Color(0xFFF1ECFB), Color(0xFFE8F7F3)]),
+        borderRadius: BorderRadius.circular(17),
+        border: Border.all(color: const Color(0xFFDCCCED)),
+        boxShadow: const [BoxShadow(color: Color(0x1F76519B), blurRadius: 10, offset: Offset(0, 4))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 29),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('ZOONL LIVE • TOP-UP HISTORY', style: TextStyle(color: Color(0xFF68478C), fontWeight: FontWeight.w900, fontSize: 10))),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            decoration: BoxDecoration(
+              color: completed ? const Color(0xFFDDF5E9) : const Color(0xFFFFEFCB),
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Text((row['status'] ?? 'PENDING').toString(),
+              style: TextStyle(color: completed ? const Color(0xFF238263) : const Color(0xFF946B1E), fontSize: 9, fontWeight: FontWeight.w900)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        Text(displayName.isEmpty ? 'ZOONL ID: $zoonlId' : '$displayName • ZOONL ID: $zoonlId',
+          style: const TextStyle(color: Color(0xFF3C2A4E), fontWeight: FontWeight.w900)),
+        const SizedBox(height: 7),
+        _line('Coins', (row['coins'] ?? 0).toString()),
+        _line('USD value', _usd(row['amount_usd'])),
+        _line('Agency', (row['agency_name'] ?? 'ZOONL LIVE').toString()),
+        _line('Agency number', (row['agency_number'] ?? '—').toString()),
+        _line('Official Agent ID', '#${row['official_agent_id'] ?? '—'}'),
+        _line('Transaction', (row['transaction_number'] ?? '—').toString()),
+        _line('Rate snapshot', '1 USD = ${row['coins_per_usd'] ?? '—'} Coins'),
+        _line('Date', date?.toString().split('.').first ?? '—'),
+        if ((row['payment_reference'] ?? '').toString().isNotEmpty)
+          _line('Payment reference', row['payment_reference'].toString()),
+        if (completed) ...[
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: FilledButton.icon(
+            onPressed: () => _saveReceipt(row),
+            icon: const Icon(Icons.download_rounded),
+            label: const Text('SAVE OFFICIAL PDF SLIP'),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7652A1), foregroundColor: Colors.white),
+          )),
+        ],
+      ]),
+    );
+  }
+
+  Widget _line(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 3),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 118, child: Text(label, style: const TextStyle(color: Color(0xFF877A92), fontSize: 10))),
+      Expanded(child: Text(value, style: const TextStyle(color: Color(0xFF443251), fontSize: 11, fontWeight: FontWeight.w800))),
+    ]),
+  );
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('My Top-up History'),
+      actions: [IconButton(onPressed: loading ? null : _load, icon: const Icon(Icons.refresh_rounded))],
+    ),
+    body: loading
+        ? const Center(child: CircularProgressIndicator())
+        : RefreshIndicator(
+            onRefresh: _load,
+            child: ListView(padding: const EdgeInsets.all(16), children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF39234F), Color(0xFF7955A0), Color(0xFF269C9C)]),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('OFFICIAL COIN RECEIPTS', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
+                  Text(displayName, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                  Text('ZOONL ID: $zoonlId', style: const TextStyle(color: Color(0xFFFFE8B8), fontSize: 11)),
+                ]),
+              ),
+              if (error != null) Card(child: ListTile(title: const Text('History unavailable'), subtitle: Text(error!))),
+              const SizedBox(height: 12),
+              if (rows.isEmpty) const _AgencyInfoCard(
+                title: 'No top-up history yet',
+                detail: 'Completed agency and manual top-ups will appear here. Completed entries include an official PDF slip.',
+                icon: Icons.receipt_long_rounded,
+              ),
+              for (final row in rows) _receipt(row),
+            ]),
+          ),
+  );
+}
+
+class OfficialHostContactPanel extends StatefulWidget {
+  final String? agencyId;
+  const OfficialHostContactPanel({super.key, this.agencyId});
+  @override
+  State<OfficialHostContactPanel> createState() => _OfficialHostContactPanelState();
+}
+class _OfficialHostContactPanelState extends State<OfficialHostContactPanel> {
+  final TextEditingController _number = TextEditingController();
+  String _agencyNumber = '';
+  bool _loading = true;
+  bool _saving = false;
+  @override
+  void initState() { super.initState(); _load(); }
+  @override
+  void dispose() { _number.dispose(); super.dispose(); }
+  Future<void> _load() async {
+    try {
+      final uid = Backend.currentUserId;
+      if (uid == null) throw StateError('Sign in is required.');
+      final profile = await Backend.client.from('profiles').select('host_whatsapp_number').eq('id', uid).maybeSingle();
+      Map<String,dynamic>? agency;
+      if ((widget.agencyId ?? '').isNotEmpty) {
+        agency = await Backend.client.from('agencies').select('official_whatsapp_number').eq('id', widget.agencyId!).maybeSingle();
+      }
+      if (!mounted) return;
+      setState(() {
+        _number.text = (profile?['host_whatsapp_number'] ?? '').toString();
+        _agencyNumber = (agency?['official_whatsapp_number'] ?? '').toString();
+        _loading = false;
+      });
+    } catch (_) { if (mounted) setState(() => _loading = false); }
+  }
+  void _message(String value) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await Backend.client.rpc('set_my_host_whatsapp_number', params: {'p_number': _number.text.trim()});
+      _message('Official Host WhatsApp contact saved.');
+      await _load();
+    } catch (e) { _message('Could not save WhatsApp number: ' + e.toString()); }
+    finally { if (mounted) setState(() => _saving = false); }
+  }
+  Future<void> _open() async {
+    final number = _agencyNumber.trim().isNotEmpty ? _agencyNumber.trim() : _number.text.trim();
+    final digits = number.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) { _message('Add your WhatsApp number or ask the agency owner to register its official contact.'); return; }
+    final ok = await launchUrl(Uri.parse('https://wa.me/' + digits), mode: LaunchMode.externalApplication);
+    if (!ok) _message('WhatsApp could not be opened.');
+  }
+  @override
+  Widget build(BuildContext context) {
+    final agencyContact = _agencyNumber.trim().isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xFF6B8FD4), Color(0xFF9B83D1), Color(0xFF62C8C2)]),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFFFE8C5), width: 1.3),
+        boxShadow: const [BoxShadow(color: Color(0x22705CA0), blurRadius: 14, offset: Offset(0, 6))],
+      ),
+      child: _loading ? const Center(child: CircularProgressIndicator()) : Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(children: [
+            Icon(Icons.verified_user_rounded, color: Color(0xFFFFE7AD), size: 28),
+            SizedBox(width: 8),
+            Expanded(child: Text('ZOONL LIVE • OFFICIAL HOST', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7))),
+            Icon(Icons.shield_rounded, color: Color(0xFFFFE7AD)),
+          ]),
+          const SizedBox(height: 8),
+          Text(agencyContact ? 'OFFICIAL AGENCY WHATSAPP' : 'OFFICIAL HOST WHATSAPP',
+            style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
+          Text(agencyContact ? _agencyNumber : (_number.text.isEmpty ? 'Not added yet' : _number.text),
+            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+          OutlinedButton.icon(onPressed: _open, icon: const Icon(Icons.chat_rounded), label: const Text('OPEN WHATSAPP'),
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white70))),
+          const Divider(color: Color(0x66FFFFFF)),
+          const Text('YOUR HOST WHATSAPP NUMBER', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+          TextField(controller: _number, keyboardType: TextInputType.phone,
+            style: const TextStyle(color: Color(0xFF3D2D57), fontWeight: FontWeight.w700),
+            decoration: InputDecoration(hintText: '+971 5X XXX XXXX', filled: true, fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: FilledButton(
+            onPressed: _saving ? null : _save,
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFE7AD), foregroundColor: const Color(0xFF4B3768)),
+            child: Text(_saving ? 'SAVING…' : 'SAVE HOST CONTACT'))),
+          const Text('The agency number is shown first when available. Your own contact is optional.',
+            style: TextStyle(color: Colors.white70, fontSize: 10)),
+        ],
+      ),
+    );
+  }
+}
+
+class OfficialHostEarningsPanel extends StatefulWidget {
+  const OfficialHostEarningsPanel({super.key});
+  @override
+  State<OfficialHostEarningsPanel> createState() => _OfficialHostEarningsPanelState();
+}
+class _OfficialHostEarningsPanelState extends State<OfficialHostEarningsPanel> {
+  late Future<dynamic> _future;
+  @override
+  void initState() { super.initState(); _future = Backend.client.rpc('get_my_earning_dashboard'); }
+  String _duration(dynamic value) {
+    final m = (value as num?)?.toInt() ?? 0;
+    return (m ~/ 60).toString() + 'h ' + (m % 60).toString() + 'm';
+  }
+  @override
+  Widget build(BuildContext context) => FutureBuilder<dynamic>(
+    future: _future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator()));
+      }
+      if (snapshot.hasError || snapshot.data is! Map) {
+        return const _AgencyInfoCard(title: 'Host earnings unavailable',
+          detail: 'The earning dashboard could not be loaded. Pull to refresh the portal and try again.',
+          icon: Icons.error_outline_rounded);
+      }
+      final data = Map<String,dynamic>.from(snapshot.data as Map);
+      final earnings = data['earnings'] is List ? (data['earnings'] as List).whereType<Map>().take(10).toList() : <Map>[];
+      final live = data['daily_live'] is List ? (data['daily_live'] as List).whereType<Map>().take(10).toList() : <Map>[];
+      return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('HOST EARNINGS & LIVE HISTORY',
+          style: TextStyle(color: Color(0xFF5E467B), fontWeight: FontWeight.w900, letterSpacing: .7)),
+        const SizedBox(height: 9),
+        Row(children: [
+          Expanded(child: _MetricCard(label: 'DIAMONDS BALANCE', value: (data['diamonds_balance'] ?? 0).toString(),
+            icon: Icons.diamond_outlined, currencyKind: ZoonlCurrencyKind.diamonds)),
+          const SizedBox(width: 8),
+          Expanded(child: _MetricCard(label: 'GIFT EARNINGS', value: (data['gift_earning_diamonds'] ?? 0).toString(),
+            icon: Icons.card_giftcard, currencyKind: ZoonlCurrencyKind.diamonds)),
+        ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: _MetricCard(label: 'LIVE TIME', value: _duration(data['live_duration_minutes']), icon: Icons.timer_outlined)),
+          const SizedBox(width: 8),
+          Expanded(child: _MetricCard(label: 'VALID DAYS', value: (data['valid_days'] ?? 0).toString(), icon: Icons.calendar_month_outlined)),
+        ]),
+        const SizedBox(height: 12),
+        const Text('RECENT EARNING RECORDS', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF72548F))),
+        if (earnings.isEmpty) const _AgencyInfoCard(title: 'No earning records yet',
+          detail: 'Gift earnings appear here after the verified earning ledger posts them.', icon: Icons.receipt_long),
+        for (final row in earnings) Card(color: Colors.white, child: ListTile(
+          leading: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.diamonds, size: 27),
+          title: Text((row['event_type'] ?? 'Earning').toString() + ' • ' + (row['streamer_diamonds'] ?? 0).toString() + ' diamonds',
+            style: const TextStyle(color: Color(0xFF49365E), fontWeight: FontWeight.w800)),
+          subtitle: Text((row['created_at'] ?? row['source_date'] ?? '').toString()))),
+        const SizedBox(height: 8),
+        const Text('DAILY LIVE HISTORY', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF72548F))),
+        if (live.isEmpty) const _AgencyInfoCard(title: 'No live sessions recorded yet',
+          detail: 'Completed live sessions and valid days appear here.', icon: Icons.live_tv),
+        for (final row in live) Card(color: Colors.white, child: ListTile(
+          leading: const Icon(Icons.live_tv_rounded, color: Color(0xFF8061A8)),
+          title: Text((row['date'] ?? 'Live day').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text('Total: ' + _duration(row['total_minutes']) + ' • Longest: ' + _duration(row['longest_continuous_minutes'])),
+          trailing: Icon(row['valid_day'] == true ? Icons.verified_rounded : Icons.schedule_rounded,
+            color: row['valid_day'] == true ? Colors.green : const Color(0xFFB18A54)))),
+      ]);
+    },
+  );
+}
+
 
 class OfficialHostPortalScreen extends StatefulWidget {
   const OfficialHostPortalScreen({super.key});
@@ -584,6 +1511,12 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
               children: [
                 const _HostPortalBanner(),
                 const SizedBox(height: 14),
+                if (appStatus == 'approved') ...[
+                  OfficialHostContactPanel(agencyId: _application?['agency_id']?.toString()),
+                  const SizedBox(height: 14),
+                  const OfficialHostEarningsPanel(),
+                  const SizedBox(height: 14),
+                ],
                 _AgencyInfoCard(
                   title: 'ID Verification',
                   detail: kycApproved
@@ -690,78 +1623,196 @@ class _OfficialHostPortalScreenState extends State<OfficialHostPortalScreen> {
   }
 }
 
+
 class _AgencyControlPopup extends StatelessWidget {
   final Map<String, dynamic> agency;
   final List<Map<String, dynamic>> members;
   final Map<String, dynamic> report;
   const _AgencyControlPopup({required this.agency, required this.members, required this.report});
 
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Agency Control Center'), automaticallyImplyLeading: false,
-      actions: [IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close))]),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      _OfficialAgencyIdCard(agency: agency),
-      const SizedBox(height: 12),
-      _AgencyInfoCard(title: 'Agency identity', detail: 'This official agency identity is assigned by ZOONL LIVE. The Agency ID is also the code hosts use during registration.', icon: Icons.shield),
-      const SizedBox(height: 12),
-      const Text('MONTHLY AGENCY ACCOUNT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-      if (report['totals'] is Map) ...[
-        _MetricCard(label: 'GROSS DIAMONDS', value: '${(report['totals'] as Map)['gross_diamonds'] ?? 0}', icon: Icons.diamond_outlined),
-        _MetricCard(label: 'AGENCY COMMISSION • DIAMONDS', value: '${(report['totals'] as Map)['agency_commission_diamonds'] ?? 0}', icon: Icons.account_balance_wallet_outlined),
-        _MetricCard(label: 'HOST EARNINGS • DIAMONDS', value: '${(report['totals'] as Map)['host_earning_diamonds'] ?? 0}', icon: Icons.groups_2),
-      ] else
-        const _AgencyInfoCard(title: 'Monthly ledger', detail: 'No monthly earning records are available yet.', icon: Icons.receipt_long),
-      const SizedBox(height: 12),
-      const Text('HOST-BY-HOST DAILY AND MONTHLY HISTORY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-      for (final host in ((report['hosts'] as List?) ?? const <dynamic>[]).whereType<Map>())
-        Card(child: ListTile(
-          leading: const Icon(Icons.person, color: _agencyPurple),
-          title: Text((host['display_name'] ?? 'ZOONL Host').toString()),
-          subtitle: Text(
-            'ZOONL ID: ${host['zoonl_id'] ?? '—'} • ${host['member_status']}\n'
-            'Today: ${host['daily_diamonds'] ?? 0} Diamonds • Month gross: ${host['monthly_gross_diamonds'] ?? 0} • Agency share: ${host['monthly_agency_commission_diamonds'] ?? 0}',
-          ),
-          trailing: Text(
-            '${host['monthly_host_earning_diamonds'] ?? 0}\nDiamonds',
-            textAlign: TextAlign.end,
-            style: const TextStyle(color: _agencyPurple, fontWeight: FontWeight.w900),
-          ),
-          onTap: () {
-            final raw = host['daily_records'];
-            final records = raw is List ? raw.whereType<Map>().toList() : <Map>[];
-            showDialog<void>(
-              context: context,
-              builder: (dialogContext) => AlertDialog(
-                title: Text((host['display_name'] ?? 'ZOONL Host').toString() + ' • Daily Ledger'),
-                content: SizedBox(
-                  width: 440,
-                  child: records.isEmpty
-                      ? const Text('No daily earning records for this month.')
-                      : SingleChildScrollView(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              for (final record in records)
-                                ListTile(
-                                  title: Text((record['date'] ?? '').toString()),
-                                  subtitle: Text('Gross: ' + (record['gross_diamonds'] ?? 0).toString() +
-                                      ' • Agency: ' + (record['agency_commission_diamonds'] ?? 0).toString()),
-                                  trailing: Text((record['host_earning_diamonds'] ?? 0).toString()),
-                                ),
-                            ],
-                          ),
-                        ),
-                ),
-                actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
-              ),
-            );
-          },
-        )),
-      const SizedBox(height: 12),
-      const _AgencyInfoCard(title: 'Agency rules', detail: 'Host earnings and agency commission are attributed from approved server-side earning records. Agency-specific rates are controlled by Owner settings. The portal does not invent or locally calculate commission.', icon: Icons.rule_folder),
+  List<Map<String, dynamic>> get hosts {
+    final raw = report['hosts'];
+    if (raw is List && raw.isNotEmpty) {
+      return raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList();
+    }
+    final agencyId = agency['id']?.toString();
+    return members.where((row) => row['agency_id']?.toString() == agencyId).toList();
+  }
+
+  Map<String, dynamic> get totals =>
+      report['totals'] is Map ? Map<String, dynamic>.from(report['totals']) : <String, dynamic>{};
+
+  Widget _avatar(Map<String, dynamic> host) {
+    final url = (host['avatar_url'] ?? '').toString();
+    return CircleAvatar(
+      radius: 24,
+      backgroundColor: const Color(0xFFE8DDF3),
+      backgroundImage: url.startsWith('http') ? NetworkImage(url) : null,
+      child: url.startsWith('http') ? null : const Icon(Icons.person, color: _agencyPurple),
+    );
+  }
+
+  Widget _metric(String label, String value, IconData icon) => Container(
+    padding: const EdgeInsets.all(13),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [Color(0xFFF9F4FF), Color(0xFFEAF8F7)]),
+      borderRadius: BorderRadius.circular(15),
+      border: Border.all(color: const Color(0xFFE3D7EF)),
+    ),
+    child: Row(children: [
+      Icon(icon, color: _agencyPurple, size: 24),
+      const SizedBox(width: 9),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(color: _agencyMuted, fontSize: 9, fontWeight: FontWeight.w900)),
+        Text(value, style: const TextStyle(color: _agencyInk, fontSize: 17, fontWeight: FontWeight.w900)),
+      ])),
     ]),
   );
+
+  Future<void> _showDaily(BuildContext context, Map<String, dynamic> host) async {
+    final raw = host['daily_records'];
+    final records = raw is List ? raw.whereType<Map>().toList() : <Map>[];
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('${host['display_name'] ?? 'ZOONL Host'} • Daily Ledger'),
+        content: SizedBox(
+          width: 460,
+          child: records.isEmpty
+              ? const Text('No daily earning records are available for this month.')
+              : SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    for (final row in records)
+                      ListTile(
+                        title: Text((row['date'] ?? '').toString()),
+                        subtitle: Text('Gross: ${row['gross_diamonds'] ?? 0} • Agency: ${row['agency_commission_diamonds'] ?? 0}'),
+                        trailing: Text('${row['host_earning_diamonds'] ?? 0} Diamonds'),
+                      ),
+                  ]),
+                ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+      ),
+    );
+  }
+
+  Widget _hostCard(BuildContext context, Map<String, dynamic> host) => Card(
+    margin: const EdgeInsets.only(bottom: 9),
+    child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+      leading: _avatar(host),
+      title: Text((host['display_name'] ?? 'ZOONL Host').toString(),
+        style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900)),
+      subtitle: Text(
+        'ZOONL ID: ${host['zoonl_id'] ?? '—'} • ${(host['member_status'] ?? 'active').toString().toUpperCase()}\n'
+        'Today: ${host['daily_diamonds'] ?? 0} • Month gross: ${host['monthly_gross_diamonds'] ?? 0}',
+        style: const TextStyle(color: _agencyMuted, fontSize: 10, height: 1.45),
+      ),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text('${host['monthly_host_earning_diamonds'] ?? 0}',
+            style: const TextStyle(color: _agencyPurple, fontWeight: FontWeight.w900, fontSize: 14)),
+          const Text('HOST DIAMONDS', style: TextStyle(color: _agencyMuted, fontSize: 8, fontWeight: FontWeight.w800)),
+        ],
+      ),
+      onTap: () => _showDaily(context, host),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final hostRows = hosts;
+    final totalsMap = totals;
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Agency Control Center'),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabs: [
+              Tab(icon: Icon(Icons.dashboard_rounded), text: 'OVERVIEW'),
+              Tab(icon: Icon(Icons.groups_rounded), text: 'HOSTS'),
+              Tab(icon: Icon(Icons.analytics_rounded), text: 'EARNINGS'),
+            ],
+          ),
+        ),
+        body: TabBarView(children: [
+          ListView(padding: const EdgeInsets.all(16), children: [
+            _OfficialAgencyIdCard(agency: agency),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(15),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFF39234F), Color(0xFF7652A1), Color(0xFF36A6A6)]),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('OFFICIAL AGENCY PERFORMANCE', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                Text((agency['agency_name'] ?? 'ZOONL Agency').toString(), style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 5),
+                Text('Agency Code: ${agency['agency_code'] ?? '—'}  •  Commission: ${report['commission_percent'] ?? agency['commission_percent'] ?? '—'}%',
+                  style: const TextStyle(color: Color(0xFFFFE8B8), fontSize: 11, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            _metric('ACTIVE HOSTS', '${agency['member_count'] ?? hostRows.length}', Icons.groups_rounded),
+            const SizedBox(height: 8),
+            _metric('MONTHLY GROSS DIAMONDS', '${totalsMap['gross_diamonds'] ?? 0}', Icons.diamond_outlined),
+            const SizedBox(height: 8),
+            _metric('AGENCY COMMISSION', '${totalsMap['agency_commission_diamonds'] ?? 0}', Icons.account_balance_wallet_outlined),
+            const SizedBox(height: 8),
+            _metric('HOST EARNINGS', '${totalsMap['host_earning_diamonds'] ?? 0}', Icons.payments_outlined),
+            const SizedBox(height: 12),
+            const _AgencyInfoCard(
+              title: 'Official agency identity',
+              detail: 'The Agency ID is issued by ZOONL LIVE. Hosts use this code during registration. Earnings and commission come from the existing server-side ledger.',
+              icon: Icons.verified_user_rounded,
+            ),
+            if (agency['is_topup_agent'] == true) ...[
+              const SizedBox(height: 10),
+              _AgencyTopupAgentCard(
+                officialId: (agency['official_topup_id'] ?? 'Pending').toString(),
+                balance: (agency['topup_balance_coins'] as num?)?.toInt() ?? 0,
+                onSell: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const OfficialTopupAgentPortalScreen(),
+                )),
+              ),
+            ],
+          ]),
+          ListView(padding: const EdgeInsets.all(16), children: [
+            Text('HOST ROSTER • ${hostRows.length} MEMBERS',
+              style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            const SizedBox(height: 10),
+            if (hostRows.isEmpty)
+              const _AgencyInfoCard(title: 'No hosts in this roster', detail: 'Approved host members will appear here with their ZOONL ID and monthly performance.', icon: Icons.groups_outlined),
+            for (final host in hostRows) _hostCard(context, host),
+          ]),
+          ListView(padding: const EdgeInsets.all(16), children: [
+            Text('MONTHLY AGENCY LEDGER • ${report['month_start'] ?? ''}',
+              style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            const SizedBox(height: 10),
+            _metric('GROSS DIAMONDS', '${totalsMap['gross_diamonds'] ?? 0}', Icons.diamond_outlined),
+            const SizedBox(height: 8),
+            _metric('AGENCY COMMISSION', '${totalsMap['agency_commission_diamonds'] ?? 0}', Icons.account_balance_wallet_outlined),
+            const SizedBox(height: 8),
+            _metric('HOST NET EARNINGS', '${totalsMap['host_earning_diamonds'] ?? 0}', Icons.groups_rounded),
+            const SizedBox(height: 14),
+            const Text('HOST-BY-HOST BREAKDOWN', style: TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            const SizedBox(height: 8),
+            for (final host in hostRows) _hostCard(context, host),
+            const _AgencyInfoCard(
+              title: 'Ledger integrity',
+              detail: 'Daily and monthly values are read from the existing ZOONL earning ledger. This portal does not calculate or invent balances on the device.',
+              icon: Icons.security_rounded,
+            ),
+          ]),
+        ]),
+      ),
+    );
+  }
 }
 
 class _AgencyPortalBanner extends StatelessWidget {
@@ -885,6 +1936,106 @@ class _AgencySeal extends StatelessWidget {
   );
 }
 
+class _AgencyTopupAgentCard extends StatelessWidget {
+  final String officialId;
+  final int balance;
+  final VoidCallback? onSell;
+  const _AgencyTopupAgentCard({
+    required this.officialId,
+    required this.balance,
+    required this.onSell,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFFFE8F2), Color(0xFFE5DCFF), Color(0xFFD8F4FF)],
+      ),
+      borderRadius: BorderRadius.circular(17),
+      border: Border.all(color: const Color(0xFFE2A4E6), width: 1.5),
+      boxShadow: const [BoxShadow(color: Color(0x337D68B0), blurRadius: 12, offset: Offset(0, 4))],
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Icon(Icons.verified_rounded, color: Color(0xFF7953A5), size: 24),
+        const SizedBox(width: 7),
+        const Expanded(child: Text('OFFICIAL TOP-UP AGENT',
+          style: TextStyle(color: Color(0xFF51366F), fontWeight: FontWeight.w900, letterSpacing: .6))),
+      ]),
+      const SizedBox(height: 8),
+      Row(children: [
+        const Expanded(child: Text('Official Top-up ID', style: TextStyle(color: Color(0xFF78618F), fontSize: 11))),
+        Text(officialId, style: const TextStyle(color: Color(0xFF50366F), fontWeight: FontWeight.w900, fontSize: 16)),
+      ]),
+      const SizedBox(height: 5),
+      Row(children: [
+        const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 29),
+        const SizedBox(width: 7),
+        const Expanded(child: Text('AVAILABLE TOP-UP STOCK', style: TextStyle(color: Color(0xFF78618F), fontSize: 10, fontWeight: FontWeight.w900))),
+        Text(balance.toString(), style: const TextStyle(color: Color(0xFF50366F), fontWeight: FontWeight.w900, fontSize: 18)),
+      ]),
+      const SizedBox(height: 8),
+      SizedBox(width: double.infinity, child: FilledButton.icon(
+        onPressed: onSell,
+        icon: const Icon(Icons.send_rounded),
+        label: const Text('SEND COINS TO USER'),
+        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF7853A5), foregroundColor: Colors.white),
+      )),
+    ]),
+  );
+}
+
+class _AgencyTopupChannelCard extends StatelessWidget {
+  final List<Map<String, dynamic>> channels;
+  const _AgencyTopupChannelCard({required this.channels});
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: const Color(0xFFF7F0FF),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: const Color(0xFFBFA8F2)),
+      boxShadow: const [BoxShadow(color: Color(0x227D68B0), blurRadius: 10, offset: Offset(0, 3))],
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 30),
+        const SizedBox(width: 8),
+        const Expanded(child: Text('AGENCY TOP-UP PORTAL',
+          style: TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .6))),
+      ]),
+      const SizedBox(height: 8),
+      if (channels.isEmpty)
+        const Text('No active payment channel is assigned to this agency yet. Contact the Owner to assign one.',
+          style: TextStyle(color: _agencyMuted, fontSize: 12))
+      else
+        for (final channel in channels) ...[
+          const Divider(height: 12),
+          Text((channel['label'] ?? 'Payment channel').toString(),
+            style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900)),
+          Text('${channel['payment_method'] ?? ''} • ${channel['country'] ?? ''}',
+            style: const TextStyle(color: _agencyMuted, fontSize: 11)),
+          const SizedBox(height: 3),
+          Text('Account: ${channel['account_name'] ?? ''}',
+            style: const TextStyle(color: _agencyInk, fontSize: 12, fontWeight: FontWeight.w700)),
+          SelectableText((channel['account_number'] ?? '').toString(),
+            style: const TextStyle(color: _agencyPurple, fontSize: 13, fontWeight: FontWeight.w900)),
+          if ((channel['whatsapp_number'] ?? '').toString().isNotEmpty)
+            Text('WhatsApp: ${channel['whatsapp_number']}',
+              style: const TextStyle(color: _agencyInk, fontSize: 11)),
+          if ((channel['instructions'] ?? '').toString().isNotEmpty)
+            Text((channel['instructions'] ?? '').toString(),
+              style: const TextStyle(color: _agencyMuted, fontSize: 11)),
+        ],
+    ]),
+  );
+}
+
 class _AgencyInfoCard extends StatelessWidget {
   final String title;
   final String detail;
@@ -905,13 +2056,17 @@ class _MetricCard extends StatelessWidget {
   final String label;
   final String value;
   final IconData icon;
-  const _MetricCard({required this.label, required this.value, required this.icon});
+  final ZoonlCurrencyKind? currencyKind;
+  const _MetricCard({required this.label, required this.value, required this.icon, this.currencyKind});
   @override
   Widget build(BuildContext context) => Card(
     child: Padding(
       padding: const EdgeInsets.all(13),
       child: Row(children: [
-        Icon(icon, color: _agencyPurple),
+        if (currencyKind != null)
+          ZoonlCurrencyIcon(kind: currencyKind!, size: 30)
+        else
+          Icon(icon, color: _agencyPurple),
         const SizedBox(width: 8),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(label, style: const TextStyle(fontSize: 9, color: _agencyMuted, fontWeight: FontWeight.w800)),

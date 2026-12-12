@@ -16,6 +16,11 @@ on:
       - fix/profile-level-sticker-integrated-3d-20261208
       - fix/nav-3d-on-1252-base
       - feature/earning-diamonds-system-20261209
+      - feature/daily-star-auto-engine-20261211
+      # Keep the Star Engine feature branch on the standard analyze-test-APK pipeline.
+      # Validate Home/Profile midnight refresh and the complete Star UI integration.
+      # Validate Realtime Star updates on Home, Profile, and Live Room.
+      # Verify the full unpaginated Gift and Patti history screens.
 
 permissions:
   contents: read
@@ -51,6 +56,32 @@ jobs:
         run: |
           flutter create --platforms=android --project-name zoonl_live --org com.zoonllive /tmp/zoonl-live-scaffold
           cp -R /tmp/zoonl-live-scaffold/android "$GITHUB_WORKSPACE/android"
+
+      - name: Add Maven Central mirror for transient rate limits
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          for name in ("android/settings.gradle.kts", "android/build.gradle.kts"):
+              path = Path(name)
+              if not path.exists():
+                  continue
+              source = path.read_text()
+              matches = list(re.finditer(r"repositories\s*\{", source))
+              for match in reversed(matches):
+                  insert_at = match.end()
+                  close_at = source.find("}", insert_at)
+                  if close_at < 0:
+                      continue
+                  if mirror not in source[insert_at:close_at]:
+                      source = source[:insert_at] + "\n        " + mirror + source[insert_at:]
+              if "mavenCentral()" in source and mirror not in source:
+                  source = source.replace("mavenCentral()", mirror + "\n        mavenCentral()")
+              path.write_text(source)
+          print("Configured the Maven Central mirror in Gradle plugin and dependency repositories.")
+          PY
 
       - name: Install the supplied ZOONL LIVE launcher logo
         run: |

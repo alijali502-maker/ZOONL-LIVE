@@ -9,6 +9,7 @@ import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'login_screen.dart';
 import 'registration_completion_screen.dart';
+import 'private_inbox_screen.dart';
 import 'main.dart' as zoonl;
 
 Future<void> main() async {
@@ -209,6 +210,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                         'mode': (room['room_type'] ?? 'VIDEO').toString().toUpperCase(),
                         'isLive': room['is_live'] == true,
                         'viewerCount': room['viewer_count'] ?? 0,
+                        'posterUrl': room['poster_url'],
                         'receivedCoins': 0,
                         'giftersHistory': <dynamic>[],
                         'videoCallOpen': false,
@@ -216,7 +218,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                         'isLocked': room['is_locked'] == true,
                       }));
 
-                    return const zoonl.ZoonlMainShell();
+                    return const PrivateCallListener(child: zoonl.ZoonlMainShell());
                   },
                 );
 
@@ -260,7 +262,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
     try {
       final result = await Backend.client
           .from('live_rooms')
-          .select('id, owner_id, room_name, room_type, is_live, is_private, is_locked, viewer_count')
+          .select('id, owner_id, room_name, room_type, is_live, is_private, is_locked, viewer_count, poster_url')
           .eq('is_live', true)
           .eq('is_private', false)
           .eq('is_locked', false)

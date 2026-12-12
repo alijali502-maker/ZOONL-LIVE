@@ -252,26 +252,40 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
             _tile(Icons.flag_outlined, 'Report a problem', 'Send a report to the ZOONL safety team', _reportProblem),
           ]),
           const SizedBox(height: 6),
-          OutlinedButton(
-            onPressed: _logout,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFFF8A9C),
-              side: const BorderSide(color: Color(0xFFFF8A9C)),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
-                  width: 48,
-                  height: 38,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.logout),
+          Center(
+            child: SizedBox(
+              width: 218,
+              height: 58,
+              child: OutlinedButton(
+                onPressed: _logout,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: const Color(0xFF70558E),
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0xFFFFD98A), width: 1.4),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 5,
+                  shadowColor: const Color(0x887B55A8),
                 ),
-                const SizedBox(width: 8),
-                const Text('LOG OUT', style: TextStyle(fontWeight: FontWeight.w900)),
-              ],
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Image.network(
+                      'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
+                      width: 198,
+                      height: 50,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.logout, color: Colors.white, size: 30),
+                    ),
+                    const Text('LOG OUT', style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .7,
+                      shadows: [Shadow(color: Color(0xAA321044), blurRadius: 6)],
+                    )),
+                  ],
+                ),
+              ),
             ),
           ),
         ]),

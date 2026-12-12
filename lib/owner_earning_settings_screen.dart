@@ -20,6 +20,7 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
     'direct_host_share_percent': TextEditingController(text: '70'),
     'cashout_minimum_usd': TextEditingController(text: '50'),
     'diamonds_per_usd': TextEditingController(text: '100'),
+    'coins_per_usd': TextEditingController(text: '4500'),
     'basic_salary_target_diamonds': TextEditingController(text: '500000'),
     'basic_salary_amount': TextEditingController(text: '0'),
     'basic_salary_currency': TextEditingController(text: 'USD'),
@@ -241,6 +242,7 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
         'direct_host_share_percent': _double('direct_host_share_percent'),
         'cashout_minimum_usd': _double('cashout_minimum_usd'),
         'diamonds_per_usd': _double('diamonds_per_usd'),
+        'coins_per_usd': _double('coins_per_usd'),
         'basic_salary_target_diamonds': _int('basic_salary_target_diamonds'),
         'basic_salary_amount': _double('basic_salary_amount'),
         'basic_salary_currency': _fields['basic_salary_currency']!.text.trim().toUpperCase(),
@@ -254,6 +256,7 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
           _double('direct_host_share_percent') > 100 ||
           _double('cashout_minimum_usd') < 0 ||
           _double('diamonds_per_usd') <= 0 ||
+          _double('coins_per_usd') <= 0 ||
           _int('basic_salary_target_diamonds') < 0 ||
           _double('basic_salary_amount') < 0 ||
           settings['basic_salary_currency'] == '') {
@@ -351,6 +354,10 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                 _field('direct_host_share_percent', 'Direct / Main Branch host share (%)', decimal: true),
                 const Text('Agency host commission is controlled separately for each approved agency in the Agency Registry.', style: TextStyle(fontSize: 11, color: Colors.black54)),
                 const SizedBox(height: 16),
+                const Text('COIN PURCHASE RATE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
+                const SizedBox(height: 8),
+                _field('coins_per_usd', 'Coins per USD', decimal: true, helper: 'Global owner-controlled rate for all new top-ups. Initial rate: USD 100 = 450,000 Coins. Existing completed receipts keep their saved rate.'),
+                const SizedBox(height: 12),
                 const Text('CASH OUT AND CONVERSION', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                 const SizedBox(height: 8),
                 _field('cashout_minimum_usd', 'Minimum Cash Out (USD)', decimal: true),

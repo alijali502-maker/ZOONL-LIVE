@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'core/zoonl_theme.dart';
 
 const Color _svipRed = Color(0xFFFF173D);
 const Color _svipGold = Color(0xFFFFD47A);
@@ -110,7 +111,14 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(isSvip ? 'SVIP' : 'VVIP', style: TextStyle(color: accent, fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: 1)),
           Text('$days days membership', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-          Text('$price Coins', style: const TextStyle(color: Color(0xFFFFD779), fontSize: 16, fontWeight: FontWeight.w900)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 22),
+              const SizedBox(width: 5),
+              Text('$price Coins', style: const TextStyle(color: Color(0xFFFFD779), fontSize: 16, fontWeight: FontWeight.w900)),
+            ],
+          ),
           if (activeMembership.isNotEmpty)
             Text('ACTIVE • Expiry: ${_date(activeMembership['expires_at'])}',
               style: TextStyle(color: accent, fontSize: 10, fontWeight: FontWeight.w800)),
@@ -145,7 +153,7 @@ class _SvipStoreScreenState extends State<SvipStoreScreen> {
     body: loading ? const Center(child: CircularProgressIndicator())
       : RefreshIndicator(onRefresh: _load, child: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
-          const Icon(Icons.account_balance_wallet, color: Color(0xFFFFD779)),
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 28),
           const SizedBox(width: 8),
           Text('Wallet: $coins Coins', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
         ]),

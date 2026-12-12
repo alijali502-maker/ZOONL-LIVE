@@ -527,7 +527,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   Future<void> load() async {
     final filter = 'and(sender_id.eq.' + uid + ',receiver_id.eq.' + widget.peerId + '),and(sender_id.eq.' + widget.peerId + ',receiver_id.eq.' + uid + ')';
     try {
-      final raw = await db.from('private_messages').select('id,sender_id,receiver_id,message,created_at').or(filter).order('created_at');
+      final raw = await db.from('private_messages').select('id,sender_id,receiver_id,message,message_type,created_at').or(filter).order('created_at');
       if (mounted) setState(() { messages = List<Map<String, dynamic>>.from(raw); loading = false; });
     } catch (e) {
       if (mounted) { setState(() => loading = false); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load chat: $e'))); }
@@ -562,19 +562,41 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         ListView.builder(padding: const EdgeInsets.all(12), itemCount: messages.length, itemBuilder: (context, i) {
           final row = messages[i];
           final mine = row['sender_id'] == uid;
+          final isTopup = row['message_type'] == 'topup';
           return Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
             child: Container(
-              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-              margin: const EdgeInsets.symmetric(vertical: 4), padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-              decoration: BoxDecoration(color: mine ? const Color(0xFFDCCBFA) : Colors.white, borderRadius: BorderRadius.circular(15)),
+              constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .82),
+              margin: const EdgeInsets.symmetric(vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+              decoration: BoxDecoration(
+                color: isTopup ? null : (mine ? const Color(0xFFDCCBFA) : Colors.white),
+                gradient: isTopup ? const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFFFFF2C9), Color(0xFFECE2FF), Color(0xFFDDF5F0)],
+                ) : null,
+                border: isTopup ? Border.all(color: const Color(0xFFD3B46D), width: 1.2) : null,
+                borderRadius: BorderRadius.circular(15),
+                boxShadow: isTopup ? const [BoxShadow(color: Color(0x227A5C9A), blurRadius: 10, offset: Offset(0, 3))] : null,
+              ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(mine ? 'You' : widget.peerName, style: TextStyle(
-                  color: (mine ? mySvip : peerSvip) ? const Color(0xFFFF1744) : const Color(0xFF65566F),
-                  fontSize: 10, fontWeight: FontWeight.w900,
-                  shadows: (mine ? mySvip : peerSvip) ? const [Shadow(color: Color(0x66FF1744), blurRadius: 7)] : null,
-                )),
-                const SizedBox(height: 3),
-                Text(row['message']?.toString() ?? '', style: const TextStyle(color: Color(0xFF21182B))),
+                if (isTopup)
+                  const Row(children: [
+                    Icon(Icons.toll_rounded, color: Color(0xFF8B681E), size: 18),
+                    SizedBox(width: 6),
+                    Expanded(child: Text('ZOONL LIVE • OFFICIAL TOP-UP',
+                      style: TextStyle(color: Color(0xFF72521B), fontSize: 10, fontWeight: FontWeight.w900))),
+                    Icon(Icons.verified_rounded, color: Color(0xFF2B957D), size: 17),
+                  ])
+                else
+                  Text(mine ? 'You' : widget.peerName, style: TextStyle(
+                    color: (mine ? mySvip : peerSvip) ? const Color(0xFFFF1744) : const Color(0xFF65566F),
+                    fontSize: 10, fontWeight: FontWeight.w900,
+                    shadows: (mine ? mySvip : peerSvip) ? const [Shadow(color: Color(0x66FF1744), blurRadius: 7)] : null,
+                  )),
+                const SizedBox(height: 5),
+                Text(row['message']?.toString() ?? '',
+                  style: const TextStyle(color: Color(0xFF21182B), fontSize: 12, height: 1.35)),
               ]),
             ));
         })),

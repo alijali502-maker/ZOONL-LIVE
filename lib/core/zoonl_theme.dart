@@ -133,3 +133,31 @@ class ZoonlTheme {
     );
   }
 }
+
+
+enum ZoonlCurrencyKind { coins, diamonds }
+
+/// The shared 3D currency artwork used wherever ZOONL balances are shown.
+class ZoonlCurrencyIcon extends StatelessWidget {
+  final ZoonlCurrencyKind kind;
+  final double size;
+  const ZoonlCurrencyIcon({super.key, required this.kind, this.size = 28});
+
+  String get _asset => kind == ZoonlCurrencyKind.coins
+      ? 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822784488.png'
+      : 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822950882.png';
+
+  @override
+  Widget build(BuildContext context) => Image.network(
+        _asset,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.high,
+        errorBuilder: (_, __, ___) => Icon(
+          kind == ZoonlCurrencyKind.coins ? Icons.monetization_on_rounded : Icons.diamond_rounded,
+          size: size * .82,
+          color: kind == ZoonlCurrencyKind.coins ? const Color(0xFFFFC94A) : const Color(0xFF67D7FF),
+        ),
+      );
+}

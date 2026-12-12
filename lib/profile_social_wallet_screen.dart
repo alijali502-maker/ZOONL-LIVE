@@ -6,6 +6,7 @@ import 'profile_edit_screen.dart';
 import 'svip_store_screen.dart';
 import 'social_screens.dart';
 import 'core/zoonl_theme.dart';
+import 'agency_host_portals_screen.dart';
 import 'earnings_screen.dart';
 import 'receiver_round_level_screen.dart';
 import 'user_level_design_screen.dart';
@@ -26,6 +27,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> profile = {};
   Map<String, dynamic> publicProfile = {};
   Map<String, dynamic> wallet = {};
+  Map<String, dynamic> topupBadge = {};
+  double coinsPerUsd = 4500.0;
+  Map<String, dynamic> dailyStar = {};
+  List<Map<String, dynamic>> dailyStarRecords = <Map<String, dynamic>>[];
   Map<String, dynamic> talentLevelData = {};
   List<Map<String, dynamic>> userLevelRows = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> talentLevelRows = <Map<String, dynamic>>[];
@@ -35,6 +40,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> vvipMembership = {};
   Timer? _svipExpiryTimer;
   Timer? _vvipExpiryTimer;
+  Timer? _dailyStarResetTimer;
+  RealtimeChannel? _dailyStarChannel;
   String profileFrameUrl = '';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
@@ -51,6 +58,62 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   void initState() {
     super.initState();
     _load();
+    _scheduleDailyStarReset();
+    if (uid.isNotEmpty) {
+      _dailyStarChannel = db
+          .channel('profile-daily-star-$uid')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'broadcaster_daily_stars',
+            filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'broadcaster_id', value: uid),
+            callback: (_) => unawaited(_refreshDailyStarData()),
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'broadcaster_daily_stars',
+            filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'broadcaster_id', value: uid),
+            callback: (_) => unawaited(_refreshDailyStarData()),
+          )
+          .subscribe();
+    }
+  }
+
+  void _scheduleDailyStarReset() {
+    _dailyStarResetTimer?.cancel();
+    final now = DateTime.now().toUtc();
+    final nextMidnight = DateTime.utc(now.year, now.month, now.day + 1);
+    _dailyStarResetTimer = Timer(nextMidnight.difference(now) + const Duration(seconds: 1), () async {
+      if (!mounted) return;
+      await _refreshDailyStarData();
+      _scheduleDailyStarReset();
+    });
+  }
+
+  Future<void> _refreshDailyStarData() async {
+    final userId = uid;
+    if (userId.isEmpty) return;
+    try {
+      final todayUtc = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+      final starRow = await db.from('broadcaster_daily_stars')
+          .select('total_coins,current_star,day_utc')
+          .eq('broadcaster_id', userId)
+          .eq('day_utc', todayUtc)
+          .maybeSingle();
+      final historyRows = await db.from('daily_star_gift_records')
+          .select('gift_name,sender_name,coins_spent,total_coins_after,star_after,bonus_diamonds,day_utc,created_at')
+          .eq('broadcaster_id', userId)
+          .order('created_at', ascending: false)
+          .limit(100);
+      if (!mounted) return;
+      setState(() {
+        dailyStar = Map<String, dynamic>.from(starRow ?? {});
+        dailyStarRecords = List<Map<String, dynamic>>.from(historyRows);
+      });
+    } catch (_) {
+      // Keep the current profile visible if the midnight refresh is unavailable.
+    }
   }
 
   Future<void> _load() async {
@@ -62,8 +125,55 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     try {
       final profileRow = await db.from('profiles').select().eq('id', uid).maybeSingle();
       final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
-      final activeLiveRoom = await db.from('live_rooms').select('id').eq('owner_id', uid).eq('is_live', true).limit(1).maybeSingle();
+      final liveHeartbeatCutoff = DateTime.now().toUtc()
+          .subtract(const Duration(seconds: 90)).toIso8601String();
+      final activeSessions = await db.from('room_live_sessions')
+          .select('room_id')
+          .eq('session_status', 'live')
+          .gte('last_heartbeat_at', liveHeartbeatCutoff);
+      final activeRoomIds = (activeSessions as List)
+          .map((row) => (row as Map)['room_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      final activeLiveRoom = activeRoomIds.isEmpty
+          ? null
+          : await db.from('live_rooms')
+              .select('id')
+              .eq('owner_id', uid)
+              .eq('is_live', true)
+              .inFilter('id', activeRoomIds)
+              .limit(1)
+              .maybeSingle();
+      double loadedCoinRate = coinsPerUsd;
+      try {
+        final rateRaw = await db.rpc('get_public_zoonl_coin_rate');
+        if (rateRaw is Map) {
+          loadedCoinRate = (rateRaw['coins_per_usd'] as num?)?.toDouble() ?? loadedCoinRate;
+        }
+      } catch (_) {
+        // Keep the last verified display rate if the optional rate read is unavailable.
+      }
+      final badgeRaw = await db.rpc('get_public_topup_agent_badge', params: {'p_user_id': uid});
+      final loadedTopupBadge = badgeRaw is Map ? Map<String, dynamic>.from(badgeRaw) : <String, dynamic>{};
       final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
+      Map<String, dynamic> loadedDailyStar = <String, dynamic>{};
+      List<Map<String, dynamic>> loadedDailyStarRecords = <Map<String, dynamic>>[];
+      try {
+        final starRows = await db.from('broadcaster_daily_stars')
+            .select('total_coins,current_star,day_utc')
+            .eq('broadcaster_id', uid)
+            .eq('day_utc', DateTime.now().toUtc().toIso8601String().substring(0, 10))
+            .maybeSingle();
+        loadedDailyStar = Map<String, dynamic>.from(starRows ?? {});
+        final historyRows = await db.from('daily_star_gift_records')
+            .select('gift_name,sender_name,coins_spent,total_coins_after,star_after,bonus_diamonds,day_utc,created_at')
+            .eq('broadcaster_id', uid)
+            .order('created_at', ascending: false);
+        loadedDailyStarRecords = List<Map<String, dynamic>>.from(historyRows);
+      } catch (_) {
+        // Star history is optional presentation data and must not block Profile.
+      }
       final premiumRows = await db.from('user_prime_memberships')
           .select('id,prime_tier_id,started_at,expires_at,is_active')
           .eq('user_id', uid).inFilter('prime_tier_id', [4, 6, 7, 8, 9])
@@ -142,6 +252,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       publicProfile = Map<String, dynamic>.from(publicRow ?? {});
       publicProfile['is_live'] = activeLiveRoom != null;
       wallet = Map<String, dynamic>.from(walletRow ?? {});
+       topupBadge = loadedTopupBadge;
+       coinsPerUsd = loadedCoinRate;
+      dailyStar = loadedDailyStar;
+      dailyStarRecords = loadedDailyStarRecords;
       svipMembership = Map<String, dynamic>.from(svipRow ?? {});
       vvipMembership = Map<String, dynamic>.from(vvipRow ?? {});
       _scheduleSvipExpiry();
@@ -199,6 +313,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   void dispose() {
     _svipExpiryTimer?.cancel();
     _vvipExpiryTimer?.cancel();
+    _dailyStarResetTimer?.cancel();
+    final channel = _dailyStarChannel;
+    if (channel != null) unawaited(db.removeChannel(channel).then<void>((_) {}));
     super.dispose();
   }
 
@@ -349,81 +466,144 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final amount = TextEditingController();
     final reference = TextEditingController();
     final pickedReceipt = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (pickedReceipt == null) { _message('Select your payment receipt to continue.'); return; }
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: Row(
-        children: [
-          const Icon(Icons.monetization_on_rounded,
-              color: Color(0xFFE3A92F), size: 27),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text('COIN TOP UP • ${channel['label'] ?? 'Payment'}'),
-          ),
-        ],
-      ),
-      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          margin: const EdgeInsets.only(bottom: 10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFFFF3C4),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFE3B54D)),
-          ),
-          child: const Row(
+    if (pickedReceipt == null) {
+      _message('Select your payment receipt to continue.');
+      return;
+    }
+    double? selectedAmount;
+    final packages = <double>[3, 5, 10, 20, 50, 100, 200, 300];
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Row(
             children: [
-              Icon(Icons.monetization_on_rounded,
-                  color: Color(0xFF9A6410), size: 30),
-              SizedBox(width: 9),
-              Expanded(
-                child: Text('ZOONL COINS',
-                    style: TextStyle(
-                      color: Color(0xFF80520D),
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: .8,
-                    )),
-              ),
+              const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 30),
+              const SizedBox(width: 8),
+              Expanded(child: Text('COIN TOP UP • ${channel['label'] ?? 'Payment'}')),
             ],
           ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  margin: const EdgeInsets.only(bottom: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3C4),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: const Color(0xFFE3B54D)),
+                  ),
+                  child: const Row(
+                    children: [
+                      ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 34),
+                      SizedBox(width: 9),
+                      Expanded(
+                        child: Text('ZOONL COINS',
+                          style: TextStyle(color: Color(0xFF80520D), fontWeight: FontWeight.w900, letterSpacing: .8)),
+                      ),
+                    ],
+                  ),
+                ),
+                Text('${channel['payment_method'] ?? ''}\n${channel['account_name'] ?? ''}\n${channel['account_number'] ?? ''}\n${channel['instructions'] ?? ''}'),
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('OFFICIAL RATE  •  1 USD = ${coinsPerUsd.toStringAsFixed(0)} COINS',
+                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF72558D), fontSize: 12)),
+                ),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<double>(
+                  value: selectedAmount,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Choose USD package'),
+                  items: packages.map((value) => DropdownMenuItem<double>(
+                    value: value,
+                    child: Text('USD ${value.toStringAsFixed(0)}'),
+                  )).toList(),
+                  onChanged: (value) => setDialogState(() {
+                    selectedAmount = value;
+                    amount.text = value?.toStringAsFixed(0) ?? '';
+                  }),
+                ),
+                if (selectedAmount != null)
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [Color(0xFFE9F8F5), Color(0xFFEDE8FF)]),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'You will receive ${(selectedAmount! * coinsPerUsd).round()} Coins',
+                      style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF3D6F73)),
+                    ),
+                  ),
+                TextField(controller: reference, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(labelText: 'Payment reference')),
+                const SizedBox(height: 6),
+                const Text('Payment receipt selected. It will be uploaded securely with your request.',
+                  style: TextStyle(fontSize: 11)),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              onPressed: selectedAmount == null || reference.text.trim().length < 3
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              child: const Text('Submit'),
+            ),
+          ],
         ),
-        Text('${channel['payment_method'] ?? ''}\n${channel['account_name'] ?? ''}\n${channel['account_number'] ?? ''}\n${channel['instructions'] ?? ''}'),
-        TextField(controller: amount, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Amount USD')),
-        TextField(controller: reference, decoration: const InputDecoration(labelText: 'Payment reference')),
-        const Text('Receipt selected. It will be uploaded securely with your request.'),
-      ])),
-      actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Submit'))],
-    ));
-    if (ok != true) return;
-    final parsedAmount = double.tryParse(amount.text.trim());
-    if (parsedAmount == null || ![10,20,30,40,50,60].contains(parsedAmount)) {
-      _message('Amount must be one of: 10, 20, 30, 40, 50, 60 USD.');
+      ),
+    );
+    if (ok != true) {
+      amount.dispose();
+      reference.dispose();
+      return;
+    }
+    if (selectedAmount == null || !packages.contains(selectedAmount)) {
+      _message('Choose one of the available USD packages.');
+      amount.dispose();
+      reference.dispose();
       return;
     }
     if (reference.text.trim().length < 3 || reference.text.trim().length > 120) {
       _message('Payment reference must be 3 to 120 characters.');
+      amount.dispose();
+      reference.dispose();
       return;
     }
     try {
       final ext = pickedReceipt.name.contains('.') ? pickedReceipt.name.split('.').last.toLowerCase() : 'jpg';
-      final receiptPath = '$uid/${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final receiptPath = '${uid}/${DateTime.now().millisecondsSinceEpoch}.$ext';
       await db.storage.from('topup-receipts-private').upload(
-        receiptPath, File(pickedReceipt.path),
+        receiptPath,
+        File(pickedReceipt.path),
         fileOptions: FileOptions(contentType: pickedReceipt.mimeType ?? 'image/jpeg', upsert: false),
       );
-      await db.rpc('submit_manual_topup_request', params: {
+      final result = await db.rpc('submit_manual_topup_request', params: {
         'p_payment_channel_id': channel['id'],
-        'p_amount_usd': parsedAmount,
+        'p_amount_usd': selectedAmount,
         'p_payment_reference': reference.text.trim(),
         'p_receipt_path': receiptPath,
       });
-      _message('Top-up request submitted for review.');
-    } catch (e) { _message('Top-up request failed: $e'); }
+      final data = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+      _message('Top-up request submitted: ${data['coins'] ?? (selectedAmount! * coinsPerUsd).round()} Coins for USD ${selectedAmount!.toStringAsFixed(2)}. Pending review.');
+    } catch (e) {
+      _message('Top-up request failed: $e');
+    } finally {
+      amount.dispose();
+      reference.dispose();
+    }
   }
 
   Future<void> _openTopUpOptions() async {
-    if (channels.isEmpty) {
+    if (channels.isEmpty && topupBadge.isEmpty) {
       _message('No active top-up channels are configured.');
       return;
     }
@@ -453,6 +633,31 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 },
               ),
             )),
+
+            if (topupBadge.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFF6D4BA1), Color(0xFF9B70C8), Color(0xFF54BFC2)]),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFFFE8C5), width: 1.2),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.verified_user_rounded, color: Color(0xFFFFE8B0), size: 30),
+                  title: const Text('OFFICIAL TOP-UP AGENT PORTAL',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                  subtitle: Text('Official Agent ID #' + (topupBadge['official_topup_id'] ?? '').toString() + ' • View stock, WhatsApp and full history',
+                    style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                  trailing: const Icon(Icons.chevron_right, color: Colors.white),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => const OfficialTopupAgentPortalScreen(),
+                    ));
+                  },
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -490,8 +695,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 child: Image.network(
                   imageUrl,
                   fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.account_balance_wallet_rounded,
-                    size: 38, color: Color(0xFF8B5CF6)),
+                  errorBuilder: (_, __, ___) => const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 40),
                 ),
               ),
               const SizedBox(width: 13),
@@ -519,6 +723,259 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
 
   void _message(String value) {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
+  }
+
+  static const List<int> _dailyStarThresholds = <int>[
+    10000, 50000, 200000, 1000000, 2000000,
+  ];
+
+  String _dailyStarTierTitle(int star) => switch (star) {
+    3 => 'Rising Star',
+    4 => 'Big Star',
+    5 => 'Super Star',
+    _ => '$star Star',
+  };
+
+  // Use the exact Star artwork uploaded to the existing public bucket.
+  String _dailyStarBadgeFile(int star) => switch (star.clamp(0, 5).toInt()) {
+    0 => '1796937204433.png',
+    1 => '1796936987508.png',
+    2 => '1796936991702.png',
+    3 => '1796936999923.png',
+    4 => '1796937232074.png',
+    _ => '1796937003763.png',
+  };
+
+  String _dailyStarPattiFile(int star) => switch (star.clamp(1, 5).toInt()) {
+    1 => '1796936898729.png',
+    2 => '1796936974459.png',
+    3 => '1796936979709.png',
+    4 => '1796936982770.png',
+    _ => '1796936970545.png',
+  };
+
+  String _dailyStarAssetUrl(String fileName) =>
+      db.storage.from('zoonl-live-cosmetics').getPublicUrl('Room star/$fileName');
+
+  Widget _dailyStarProfileCard() {
+    final star = ((dailyStar['current_star'] as num?)?.toInt() ?? 0).clamp(0, 5).toInt();
+    final coins = (dailyStar['total_coins'] as num?)?.toInt() ?? 0;
+    final target = star >= 5 ? _dailyStarThresholds.last : _dailyStarThresholds[star];
+    final previous = star == 0 ? 0 : _dailyStarThresholds[star - 1];
+    final progress = star >= 5
+        ? 1.0
+        : ((coins - previous) / (target - previous)).clamp(0.0, 1.0).toDouble();
+    final remaining = (target - coins).clamp(0, target);
+    return GestureDetector(
+      onTap: _showDailyStarProfileHistory,
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF35233E), Color(0xFF1C2039), Color(0xFF30203B)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFFFD66E).withOpacity(.65)),
+          boxShadow: const [
+            BoxShadow(color: Color(0x33201032), blurRadius: 12, offset: Offset(0, 5)),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('DAILY STAR • AUTO PROGRESS',
+                    style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: .6)),
+                ),
+                const Icon(Icons.history_rounded, color: Colors.white70, size: 18),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                SizedBox(
+                  width: 112,
+                  height: 42,
+                  child: ColorFiltered(
+                    colorFilter: star == 0
+                        ? const ColorFilter.matrix(<double>[
+                            .2126,.7152,.0722,0,0,
+                            .2126,.7152,.0722,0,0,
+                            .2126,.7152,.0722,0,0,
+                            0,0,0,1,0,
+                          ])
+                        : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
+                    child: Image.network(
+                      _dailyStarAssetUrl(_dailyStarPattiFile(star == 0 ? 1 : star)),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(star >= 3 ? '$star STAR • ${_dailyStarTierTitle(star).toUpperCase()}' : '$star STAR',
+                        style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
+                      const SizedBox(height: 3),
+                      Text(
+                        star == 5 ? '2,000,000 coins reached' : '${remaining.toString()} coins to ${star + 1} Star',
+                        style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 6),
+                      Text('${coins.toString()} / ${target.toString()} daily coins',
+                        style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+
+              ],
+            ),
+            const SizedBox(height: 10),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 7,
+                backgroundColor: Colors.white24,
+                valueColor: const AlwaysStoppedAnimation(Color(0xFFFFD66E)),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(star == 5 ? 'MAXIMUM STAR REACHED' : '${(progress * 100).round()}% COMPLETE',
+                  style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800)),
+                if (star == 5)
+                  const Text('GENIE ENTRANCE UNLOCKED',
+                    style: TextStyle(color: Color(0xFFD7A8FF), fontSize: 9, fontWeight: FontWeight.w900)),
+                if (star < 5)
+                  const Text('VIEW GIFT HISTORY  ›',
+                    style: TextStyle(color: Color(0xFFFFD66E), fontSize: 9, fontWeight: FontWeight.w900)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showDailyStarProfileHistory() async {
+    final todayCoins = (dailyStar['total_coins'] as num?)?.toInt() ?? 0;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF171321),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .82,
+          child: Column(
+            children: [
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('DAILY STAR • COMPLETE GIFT HISTORY',
+                  style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 14)),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  children: [
+                    const Text('PATTI PROGRESS • TODAY (UTC)',
+                      style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11)),
+                    const SizedBox(height: 7),
+                    for (var index = 0; index < _dailyStarThresholds.length; index++)
+                      Builder(builder: (context) {
+                        final milestone = _dailyStarThresholds[index];
+                        final completed = todayCoins >= milestone;
+                        final left = (milestone - todayCoins).clamp(0, milestone);
+                        final tier = index + 1;
+                        return Container(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF292137),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: completed ? const Color(0xFFFFD66E) : Colors.white12),
+                          ),
+                          child: Row(
+                            children: [
+                              SizedBox(
+                                width: 82, height: 28,
+                                child: ColorFiltered(
+                                  colorFilter: completed
+                                      ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
+                                      : const ColorFilter.matrix(<double>[
+                                          .2126,.7152,.0722,0,0,
+                                          .2126,.7152,.0722,0,0,
+                                          .2126,.7152,.0722,0,0,
+                                          0,0,0,1,0,
+                                        ]),
+                                  child: Image.network(
+                                    _dailyStarAssetUrl(_dailyStarPattiFile(tier)),
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('${_dailyStarTierTitle(tier)} • ${milestone.toString()} Coins',
+                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                                    Text(completed ? 'Completed today' : '${left.toString()} coins remaining',
+                                      style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                                  ],
+                                ),
+                              ),
+
+                            ],
+                          ),
+                        );
+                      }),
+                    const SizedBox(height: 12),
+                    const Text('GIFT RECORDS • ALL DAYS',
+                      style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11)),
+                    if (dailyStarRecords.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(20),
+                        child: Center(child: Text('No gift history yet.', style: TextStyle(color: Colors.white70))),
+                      ),
+                    for (final row in dailyStarRecords)
+                      Builder(builder: (context) {
+                        final time = DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal();
+                        final bonus = (row['bonus_diamonds'] as num?)?.toInt() ?? 0;
+                        return ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD66E)),
+                          title: Text('${row['gift_name']} • ${row['coins_spent']} Coins',
+                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800)),
+                          subtitle: Text(
+                            '${row['sender_name']} → ${profile['display_name'] ?? 'Host'} • ${row['day_utc']} • ${time == null ? '' : time.toString().substring(11, 16)} • Total ${row['total_coins_after']} • ${row['star_after']} Star',
+                            style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                          trailing: Text(bonus > 0 ? '+${bonus} Diamonds' : 'Logged',
+                            style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   @override
@@ -577,6 +1034,17 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                         errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                       ),
                     ),
+                  if (topupBadge.isNotEmpty)
+                    Positioned(right: 2, bottom: 4, child: Container(
+                      width: 30, height: 30,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFFFE1A8), Color(0xFFB88AE8), Color(0xFF8BD9E8)]),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                        boxShadow: const [BoxShadow(color: Color(0x887B55A8), blurRadius: 8)],
+                      ),
+                      child: const Icon(Icons.verified_rounded, color: Color(0xFF50366F), size: 19),
+                    )),
                 ],
               ),
             ),
@@ -599,6 +1067,18 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 : svipMembership.isNotEmpty
                     ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)] : null)),
           Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
+          if (topupBadge.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(colors: [Color(0xFFFFE3AD), Color(0xFFE6D2FF), Color(0xFFC8F0FF)]),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFFFF1D4), width: 1.2),
+              ),
+              child: Text('OFFICIAL TOP-UP AGENT • ID ${topupBadge['official_topup_id']}',
+                style: const TextStyle(color: Color(0xFF51366F), fontSize: 10, fontWeight: FontWeight.w900)),
+            ),
           Builder(builder: (context) {
             final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
             final joined = DateTime.tryParse(profile['created_at']?.toString() ?? '');
@@ -681,17 +1161,17 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               ),
               if ((profile['vip_tier'] ?? '').toString().isNotEmpty)
                 _levelPill('VIP', profile['vip_tier'], const Color(0xFFF08AC8)),
-              if (svipMembership.isNotEmpty)
-                Tooltip(message: 'SVIP membership active', child: Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png',
-                  width: 34, height: 34, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Text('SVIP', style: TextStyle(color: Color(0xFFC9A0FF), fontWeight: FontWeight.w900, fontSize: 10)),
-                )),
               if (vvipMembership.isNotEmpty)
                 Tooltip(message: 'VVIP membership active', child: Image.network(
                   'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
-                  width: 38, height: 38, fit: BoxFit.contain,
+                  width: 42, height: 42, fit: BoxFit.contain,
                   errorBuilder: (_, __, ___) => const Text('VVIP', style: TextStyle(color: Color(0xFFFF806F), fontWeight: FontWeight.w900, fontSize: 10)),
+                ))
+              else if (svipMembership.isNotEmpty)
+                Tooltip(message: 'SVIP membership active', child: Image.network(
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png',
+                  width: 40, height: 40, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Text('SVIP', style: TextStyle(color: Color(0xFFC9A0FF), fontWeight: FontWeight.w900, fontSize: 10)),
                 )),
             ],
           ),
@@ -706,13 +1186,24 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             ),
         ]),
       ),
-      const SizedBox(height: 14),
       _profileMoneyCard(
         title: 'TOP UP',
         subtitle: 'Add ZOONL Coins',
         value: (wallet['coins'] ?? profile['coins'] ?? 0).toString(),
         imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822784488.png',
         onTap: _openTopUpOptions,
+      ),
+      const SizedBox(height: 5),
+      Align(
+        alignment: Alignment.centerRight,
+        child: TextButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const UserTopupHistoryScreen(),
+          )),
+          icon: const Icon(Icons.receipt_long_rounded, size: 17),
+          label: const Text('TOP-UP HISTORY & RECEIPTS'),
+          style: TextButton.styleFrom(foregroundColor: const Color(0xFFBFA8F2)),
+        ),
       ),
       const SizedBox(height: 10),
       _profileMoneyCard(
@@ -739,7 +1230,21 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           _profileFolder(Icons.inventory_2_rounded, 'My Bag', const Color(0xFF35AFA8),
             () => _openCosmeticCatalog(bagOnly: true),
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_my_bag.jpeg.png'),
-          _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
+          if (topupBadge.isNotEmpty)
+             _profileFolder(Icons.business_rounded, 'Agency Portal', const Color(0xFFB98BE8),
+               () => Navigator.of(context).push(MaterialPageRoute<void>(
+                 builder: (_) => const OfficialAgencyPortalScreen(),
+               ))),
+           if (topupBadge.isNotEmpty)
+             _profileFolder(Icons.verified_user_rounded, 'Top-up Agent Portal', const Color(0xFF55AFA8),
+               () => Navigator.of(context).push(MaterialPageRoute<void>(
+                 builder: (_) => const OfficialTopupAgentPortalScreen(),
+               ))),
+           _profileFolder(Icons.live_tv_rounded, 'Host Portal', const Color(0xFF6F9ED5),
+             () => Navigator.of(context).push(MaterialPageRoute<void>(
+               builder: (_) => const OfficialHostPortalScreen(),
+             ))),
+           _profileFolder(Icons.workspace_premium_rounded, 'My Level', const Color(0xFFE4A94E),
             () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
               builder: (_) => const UserLevelDesignScreen(),
             )),
@@ -774,7 +1279,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             width: 30,
             height: 30,
             fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.monetization_on_rounded, color: Color(0xFFFFC94A), size: 22),
+            errorBuilder: (_, __, ___) => const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 26),
           ),
           SizedBox(width: 7),
           Text('COIN TOP UP',
@@ -787,11 +1292,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       ),
       if (channels.isEmpty) const Text('No active top-up channels are configured.', style: TextStyle(color: Colors.white70))
       else ...channels.map((c) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: Color(0xFFFFE7A1),
-          child: Icon(Icons.monetization_on_rounded,
-              color: Color(0xFF9A6410)),
-        ),
+        leading: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 34),
         title: Text(c['label'].toString(), style: const TextStyle(color: ZoonlTheme.textPrimary)),
         subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
         trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne), onTap: () => _topUp(c)))),
@@ -799,9 +1300,30 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       _section('SVIP / VVIP MEMBERSHIPS'),
       Card(
         color: const Color(0xFF321C46),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF9D5CBF))),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE7A9E8), width: 1.6)),
         child: ListTile(
-          leading: const Icon(Icons.workspace_premium_rounded, color: Color(0xFFC9A0FF), size: 34),
+          leading: Container(
+            width: 62,
+            height: 54,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFFFE2EF), Color(0xFFE0D1FF), Color(0xFFCFF2FF)],
+              ),
+              borderRadius: BorderRadius.circular(15),
+              border: Border.all(color: const Color(0xFFE7A9E8), width: 1.5),
+              boxShadow: const [
+                BoxShadow(color: Color(0x557B55A8), blurRadius: 10, offset: Offset(0, 3)),
+              ],
+            ),
+            child: Image.network(
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFF9B5AC5), size: 34),
+            ),
+          ),
           title: const Text('SVIP & VVIP Store',
             style: TextStyle(color: Color(0xFFFFD7E2), fontWeight: FontWeight.w900)),
           subtitle: Text('SVIP: ${svipMembership.isEmpty ? 'Not active' : 'Active'} • VVIP: ${vvipMembership.isEmpty ? 'Not active' : 'Active'}',
@@ -811,6 +1333,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             .then((_) => _load()),
         ),
       ),
+      const SizedBox(height: 14),
+      _dailyStarProfileCard(),
     ])));
   }
 
@@ -1191,7 +1715,7 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
             labelText: 'Coin price',
-            prefixIcon: Icon(Icons.monetization_on_rounded),
+            prefixIcon: ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 24),
           ),
         ),
         actions: [
@@ -1447,7 +1971,7 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
                                     )
                                   : FilledButton.icon(
                                       onPressed: busy || mediaMissing ? null : () => _itemAction(item),
-                                      icon: const Icon(Icons.monetization_on_rounded),
+                                      icon: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 24),
                                       label: Text(mediaMissing
                                           ? 'Design pending'
                                           : (item['coin_price'] as num? ?? 0) <= 0

@@ -11,6 +11,7 @@ import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, Vide
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'agency_host_portals_screen.dart';
+import 'core/zoonl_theme.dart';
 import 'host_verification_screen.dart';
 
 class InboxScreen extends StatefulWidget {
@@ -234,18 +235,26 @@ class _InboxScreenState extends State<InboxScreen> {
   Widget build(BuildContext context) {
     final unread = _notifications.where((n) => n['is_read'] != true).length;
     return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: RefreshIndicator(
+      backgroundColor: ZoonlTheme.background,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF7F0FF), Color(0xFFE8F8FF), Color(0xFFFFF0F5)],
+          ),
+        ),
+        child: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
           children: [
             Row(children: [
-              const Expanded(child: Text('INBOX', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Colors.white))),
-              IconButton(onPressed: _load, icon: const Icon(Icons.refresh, color: Colors.white)),
+              const Expanded(child: Text('INBOX', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: const Color(0xFF50366F)))),
+              IconButton(onPressed: _load, icon: const Icon(Icons.refresh, color: Color(0xFF684B91))),
               IconButton(onPressed: () => setState(() => _showNotifications = !_showNotifications),
                 icon: Stack(clipBehavior: Clip.none, children: [
-                  const Icon(Icons.notifications_active_outlined, color: Colors.white),
+                  const Icon(Icons.notifications_active_outlined, color: Color(0xFF684B91)),
                   if (unread > 0) Positioned(right: -7, top: -6, child: Container(
                     padding: const EdgeInsets.all(3),
                     decoration: const BoxDecoration(color: Colors.red, shape: BoxShape.circle),
@@ -255,51 +264,51 @@ class _InboxScreenState extends State<InboxScreen> {
             ]),
             TextField(
               controller: _search,
-              style: const TextStyle(color: Colors.white),
+              style: const TextStyle(color: Color(0xFF50366F)),
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _startByZoonlId(),
               decoration: InputDecoration(
                 hintText: 'Start a chat with ZOONL ID',
-                hintStyle: const TextStyle(color: Colors.white54),
-                prefixIcon: const Icon(Icons.search, color: Colors.white70),
-                suffixIcon: IconButton(onPressed: _startByZoonlId, icon: const Icon(Icons.arrow_forward, color: Colors.white)),
-                filled: true, fillColor: const Color(0x553D5364),
+                hintStyle: const TextStyle(color: Color(0xFF9A83B6)),
+                prefixIcon: const Icon(Icons.search, color: Color(0xFF8063A6)),
+                suffixIcon: IconButton(onPressed: _startByZoonlId, icon: const Icon(Icons.arrow_forward, color: Color(0xFF684B91))),
+                filled: true, fillColor: const Color(0xEFFFFFFF),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
               ),
             ),
             const SizedBox(height: 12),
             if (_showNotifications) ...[
-              const Text('NOTIFICATIONS', style: TextStyle(color: Color(0xFFFFD98A), fontWeight: FontWeight.w900)),
+              const Text('NOTIFICATIONS', style: TextStyle(color: Color(0xFF684B91), fontWeight: FontWeight.w900)),
               for (final n in _notifications)
                 Card(
-                  color: const Color(0xFF263746),
+                  color: const Color(0xFFF1E9FC),
                   child: ListTile(
-                    leading: Icon((n['is_read'] == true) ? Icons.notifications_none : Icons.notifications_active, color: const Color(0xFFFFD98A)),
-                    title: Text((n['title'] ?? 'Notification').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                    subtitle: Text((n['body'] ?? '').toString(), style: const TextStyle(color: Colors.white70)),
+                    leading: Icon((n['is_read'] == true) ? Icons.notifications_none : Icons.notifications_active, color: const Color(0xFF8B65B5)),
+                    title: Text((n['title'] ?? 'Notification').toString(), style: const TextStyle(color: Color(0xFF50366F), fontWeight: FontWeight.w800)),
+                    subtitle: Text((n['body'] ?? '').toString(), style: const TextStyle(color: Color(0xFF76618D))),
                     onTap: () => _openNotification(n),
                   ),
                 ),
-              const Divider(color: Colors.white24),
+              const Divider(color: Color(0xFFD9C7ED)),
             ],
-            const Text('CHATS', style: TextStyle(color: Color(0xFFFFD98A), fontWeight: FontWeight.w900)),
+            const Text('CHATS', style: TextStyle(color: Color(0xFF684B91), fontWeight: FontWeight.w900)),
             if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
-            if (_error != null) ListTile(title: Text(_error!, style: const TextStyle(color: Colors.white)), trailing: TextButton(onPressed: _load, child: const Text('Retry'))),
+            if (_error != null) ListTile(title: Text(_error!, style: const TextStyle(color: Color(0xFF684B91))), trailing: TextButton(onPressed: _load, child: const Text('Retry'))),
             if (!_loading && _rows.isEmpty && _error == null)
-              const Padding(padding: EdgeInsets.all(30), child: Text('No conversations yet. Search a ZOONL ID above or open a user profile to start a message.', textAlign: TextAlign.center, style: TextStyle(color: Colors.white70))),
+              const Padding(padding: EdgeInsets.all(30), child: Text('No conversations yet. Search a ZOONL ID above or open a user profile to start a message.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF76618D)))),
             for (final row in _rows)
               Card(
-                color: const Color(0xCC263746),
+                color: const Color(0xEFFFFFFF),
                 child: ListTile(
                   leading: Stack(children: [
                     CircleAvatar(radius: 25, backgroundImage: (row['avatar_url'] is String && (row['avatar_url'] as String).startsWith('http')) ? NetworkImage(row['avatar_url']) : null,
                       child: row['avatar_url'] == null ? const Icon(Icons.person, color: Colors.white) : null),
                     if (row['is_online'] == true) Positioned(right: 0,bottom: 0,child: Container(width: 12,height: 12,decoration: BoxDecoration(color: Colors.greenAccent,shape: BoxShape.circle,border: Border.all(color: Colors.white,width: 1.5)))),
                   ]),
-                  title: Text((row['display_name'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white,fontWeight: FontWeight.w800)),
-                  subtitle: Text('ID: ${row['zoonl_id']}  •  ${row['is_online'] == true ? 'Online' : 'Offline'}\n${_preview(row)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70)),
+                  title: Text((row['display_name'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Color(0xFF50366F),fontWeight: FontWeight.w800)),
+                  subtitle: Text('ID: ${row['zoonl_id']}  •  ${row['is_online'] == true ? 'Online' : 'Offline'}\n${_preview(row)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF76618D))),
                   isThreeLine: true,
-                  trailing: (row['unread_count'] as int? ?? 0) > 0 ? CircleAvatar(radius: 12,backgroundColor: Colors.red,child: Text('${row['unread_count']}',style: const TextStyle(color: Colors.white,fontSize: 11))) : const Icon(Icons.chevron_right,color: Colors.white70),
+                  trailing: (row['unread_count'] as int? ?? 0) > 0 ? CircleAvatar(radius: 12,backgroundColor: Colors.red,child: Text('${row['unread_count']}',style: const TextStyle(color: Colors.white,fontSize: 11))) : const Icon(Icons.chevron_right,color: Color(0xFF8063A6)),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrivateChatScreen(
                     peerId: row['other_id'].toString(),
                     peerName: row['display_name'].toString(),
@@ -310,6 +319,7 @@ class _InboxScreenState extends State<InboxScreen> {
               ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -333,12 +343,13 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   List<Map<String, dynamic>> _messages = [];
   bool _sending = false;
   bool _online = false;
+  bool _isFriend = false;
+  String? _myAvatar;
   bool _recording = false;
   DateTime? _recordStarted;
   final AudioRecorder _recorder = AudioRecorder();
   final ImagePicker _picker = ImagePicker();
   final Map<String, String> _mediaUrls = {};
-  final Set<String> _handledCallIds = {};
   RealtimeChannel? _channel;
 
   @override
@@ -346,18 +357,14 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     super.initState();
     _load();
     _loadPresence();
+    _loadFriendStatus();
+    _loadMyAvatar();
     final myId = _db.auth.currentUser?.id;
     _channel = _db.channel('chat-$myId-${widget.peerId}')
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_messages',
         callback: (_) => _load(silent: true))
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'user_presence',
         callback: (_) => _loadPresence())
-      ..onPostgresChanges(event: PostgresChangeEvent.insert, schema: 'public', table: 'private_call_requests',
-        filter: myId == null ? null : PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'callee_id', value: myId),
-        callback: (payload) {
-          final row = payload.newRecord;
-          if (row['caller_id'] == widget.peerId && row['call_status'] == 'ringing') _incomingCall(Map<String,dynamic>.from(row));
-        })
       ..subscribe();
   }
 
@@ -370,11 +377,42 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     super.dispose();
   }
 
+  Future<void> _loadMyAvatar() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final publicProfile = await _db.from('user_public_profiles')
+          .select('avatar_url')
+          .eq('user_id', uid)
+          .maybeSingle();
+      final profile = await _db.from('profiles')
+          .select('avatar_url')
+          .eq('id', uid)
+          .maybeSingle();
+      final avatar = (publicProfile?['avatar_url'] ?? profile?['avatar_url'])?.toString();
+      if (mounted) setState(() => _myAvatar = avatar);
+    } catch (_) {}
+  }
+
   Future<void> _loadPresence() async {
     try {
       final p = await _db.from('user_presence').select('is_online').eq('user_id', widget.peerId).maybeSingle();
       if (mounted) setState(() => _online = p?['is_online'] == true);
     } catch (_) {}
+  }
+
+  Future<void> _loadFriendStatus() async {
+    final myId = _db.auth.currentUser?.id;
+    if (myId == null) return;
+    try {
+      final friendship = await _db.from('friendships')
+          .select('id')
+          .or('and(user_one.eq.$myId,user_two.eq.${widget.peerId}),and(user_one.eq.${widget.peerId},user_two.eq.$myId)')
+          .maybeSingle();
+      if (mounted) setState(() => _isFriend = friendship != null);
+    } catch (_) {
+      if (mounted) setState(() => _isFriend = false);
+    }
   }
 
   Future<void> _load({bool silent = false}) async {
@@ -391,7 +429,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         final id = m['id']?.toString();
         if (path != null && path.isNotEmpty && id != null && !_mediaUrls.containsKey(id)) {
           try {
-            _mediaUrls[id] = await _db.storage.from('private-chat-media').createSignedUrl(path, 3600);
+            _mediaUrls[id] = await _db.storage.from('private-chat-media').createSignedUrl(path, 86400);
           } catch (_) {}
         }
       }
@@ -421,37 +459,6 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('Message could not be sent.')));
     } finally {
       if (mounted) setState(() => _sending = false);
-    }
-  }
-
-  Future<void> _incomingCall(Map<String, dynamic> call) async {
-    final id = call['id']?.toString() ?? '';
-    if (id.isEmpty || !_handledCallIds.add(id) || !mounted) return;
-    final video = call['call_type'] == 'video';
-    final accepted = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: Text(video ? 'Incoming video call' : 'Incoming audio call'),
-        content: Text('${widget.peerName} is calling you.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Decline')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Answer')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    try {
-      await _db.from('private_call_requests').update({
-        'call_status': accepted == true ? 'accepted' : 'rejected',
-        if (accepted == true) 'answered_at': DateTime.now().toUtc().toIso8601String(),
-      }).eq('id', id).eq('callee_id', _db.auth.currentUser!.id);
-      if (accepted == true && mounted) {
-        await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
-          callId: id, peerName: widget.peerName, callType: video ? 'video' : 'audio')));
-      }
-    } catch (_) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not answer this call.')));
     }
   }
 
@@ -491,11 +498,17 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
           callId: callId, peerName: widget.peerName, callType: type)));
       } else {
-        await _db.from('private_call_requests').update({
-          'call_status': status == 'rejected' ? 'cancelled' : 'missed',
-          'ended_at': DateTime.now().toUtc().toIso8601String(),
-        }).eq('id', callId);
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : 'No answer.')));
+        if (status == 'missed') {
+          await _db.from('private_call_requests').update({
+            'call_status': 'missed',
+            'ended_at': DateTime.now().toUtc().toIso8601String(),
+          }).eq('id', callId);
+        }
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(status == 'rejected' ? 'Call declined.' : status == 'missed' ? 'No answer.' : status == 'unreachable' ? 'Call service or network could not connect.' : 'Call ended.')),
+          );
+        }
       }
     } on PostgrestException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message.contains('friends') ? 'Audio and video calls are available to friends only.' : 'Call could not start.')));
@@ -519,7 +532,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     try {
       final ext = file.name.contains('.') ? file.name.split('.').last.toLowerCase() : (type == 'video' ? 'mp4' : 'jpg');
       final safeExt = RegExp(r'^[a-z0-9]{2,5}$').hasMatch(ext) ? ext : (type == 'video' ? 'mp4' : type == 'audio' ? 'm4a' : 'jpg');
-      final mime = type == 'video' ? 'video/mp4' : type == 'audio' ? 'audio/mp4' : safeExt == 'png' ? 'image/png' : safeExt == 'webp' ? 'image/webp' : 'image/jpeg';
+      final mime = type == 'video' ? 'video/mp4' : type == 'audio' ? 'audio/m4a' : safeExt == 'png' ? 'image/png' : safeExt == 'webp' ? 'image/webp' : 'image/jpeg';
       path = '$uid/${widget.peerId}/${DateTime.now().microsecondsSinceEpoch}.$safeExt';
       await _db.storage.from('private-chat-media').uploadBinary(path, await file.readAsBytes(),
         fileOptions: FileOptions(contentType: mime, upsert: false));
@@ -572,13 +585,46 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     ])));
   }
 
+  Future<void> _refreshMediaUrl(Map<String, dynamic> message) async {
+    final id = message['id']?.toString();
+    final path = message['media_path']?.toString();
+    if (id == null || path == null || path.isEmpty) return;
+    try {
+      final url = await _db.storage.from('private-chat-media').createSignedUrl(path, 86400);
+      if (mounted) setState(() => _mediaUrls[id] = url);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This voice note or attachment could not be loaded.')),
+        );
+      }
+    }
+  }
+
   Widget _mediaContent(Map<String, dynamic> message) {
     final type = (message['message_type'] ?? 'text').toString();
     final url = _mediaUrls[message['id']?.toString()];
-    if (url == null) return Text(type == 'audio' ? 'Voice note' : type == 'video' ? 'Video' : type == 'image' ? 'Photo' : (message['message'] ?? '').toString(), style: const TextStyle(color: Colors.white));
+    if (url == null) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(type == 'audio' ? Icons.graphic_eq : type == 'video' ? Icons.videocam : Icons.image,
+            color: Colors.white),
+        const SizedBox(width: 7),
+        Text(type == 'audio' ? 'Voice note not loaded' : type == 'video' ? 'Video not loaded' : 'Photo not loaded',
+            style: const TextStyle(color: Colors.white, fontSize: 12)),
+        TextButton(
+          onPressed: () => _refreshMediaUrl(message),
+          child: const Text('LOAD', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10)),
+        ),
+      ]);
+    }
     if (type == 'image') return ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 220, fit: BoxFit.cover));
     if (type == 'video') return SizedBox(width: 230, child: _ChatVideo(url: url));
-    if (type == 'audio') return _ChatAudio(url: url);
+    if (type == 'audio') {
+      return _ChatAudio(
+        url: url,
+        durationMs: (message['media_duration_ms'] as num?)?.toInt(),
+      );
+    }
     return Text((message['message'] ?? '').toString(), style: const TextStyle(color: Colors.white));
   }
 
@@ -586,7 +632,10 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   Widget build(BuildContext context) {
     final uid = _db.auth.currentUser?.id;
     return Scaffold(
+      backgroundColor: ZoonlTheme.background,
       appBar: AppBar(
+        backgroundColor: const Color(0xFFEFE5FF),
+        foregroundColor: const Color(0xFF50366F),
         title: Row(
           children: [
             CircleAvatar(
@@ -601,7 +650,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                   Text(widget.peerName, style: const TextStyle(fontSize: 15)),
                   Text(
                     'ID: ${widget.peerZoonlId} • ${_online ? "Online" : "Offline"}',
-                    style: const TextStyle(fontSize: 10, color: Colors.white70),
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF8C78A5)),
                   ),
                 ],
               ),
@@ -609,19 +658,29 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'Audio call (friends only)',
-            onPressed: () => _startCall('audio'),
-            icon: const Icon(Icons.call),
-          ),
-          IconButton(
-            tooltip: 'Video call (friends only)',
-            onPressed: () => _startCall('video'),
-            icon: const Icon(Icons.videocam),
-          ),
+          if (_isFriend) ...[
+            IconButton(
+              tooltip: 'Audio call',
+              onPressed: () => _startCall('audio'),
+              icon: const Icon(Icons.call),
+            ),
+            IconButton(
+              tooltip: 'Video call',
+              onPressed: () => _startCall('video'),
+              icon: const Icon(Icons.videocam),
+            ),
+          ],
         ],
       ),
-      body: Column(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF7F0FF), Color(0xFFE8F8FF), Color(0xFFFFF0F5)],
+          ),
+        ),
+        child: Column(
         children: [
           Expanded(
             child: ListView.builder(
@@ -631,31 +690,74 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
               itemBuilder: (context, index) {
                 final message = _messages[index];
                 final mine = message['sender_id'] == uid;
-                return Align(
-                  alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(vertical: 4),
-                    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-                    constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .78),
-                    decoration: BoxDecoration(
-                      color: mine ? const Color(0xFF476B82) : const Color(0xFF293B4A),
-                      borderRadius: BorderRadius.circular(17),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        _mediaContent(message),
-                        if (mine)
-                          Text(
-                            message['read_at'] != null
-                                ? 'Read'
-                                : message['delivered_at'] != null
-                                    ? 'Delivered'
-                                    : 'Sent',
-                            style: const TextStyle(color: Colors.white60, fontSize: 9),
-                          ),
+                final avatarUrl = mine ? _myAvatar : widget.peerAvatar;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (!mine) ...[
+                        CircleAvatar(
+                          radius: 16,
+                          backgroundColor: const Color(0xFFDCCCF7),
+                          backgroundImage: avatarUrl != null && avatarUrl.startsWith('http') ? NetworkImage(avatarUrl) : null,
+                          child: avatarUrl == null || !avatarUrl.startsWith('http')
+                              ? const Icon(Icons.person, size: 17, color: Color(0xFF6C5793)) : null,
+                        ),
+                        const SizedBox(width: 7),
                       ],
-                    ),
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: mine
+                                  ? const [Color(0xFF497F8A), Color(0xFF5575A5)]
+                                  : const [Color(0xFF7055A5), Color(0xFF8066B5)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(17),
+                              topRight: const Radius.circular(17),
+                              bottomLeft: Radius.circular(mine ? 17 : 5),
+                              bottomRight: Radius.circular(mine ? 5 : 17),
+                            ),
+                            border: Border.all(color: const Color(0xFFD9C7F4), width: .8),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x22765AA8), blurRadius: 8, offset: Offset(0, 3)),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              _mediaContent(message),
+                              if (mine)
+                                Text(
+                                  message['read_at'] != null
+                                      ? 'Read'
+                                      : message['delivered_at'] != null
+                                          ? 'Delivered'
+                                          : 'Sent',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 9),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (mine) ...[
+                        const SizedBox(width: 7),
+                        CircleAvatar(
+                          radius: 16,
+                          backgroundColor: const Color(0xFFDCCCF7),
+                          backgroundImage: avatarUrl != null && avatarUrl.startsWith('http') ? NetworkImage(avatarUrl) : null,
+                          child: avatarUrl == null || !avatarUrl.startsWith('http')
+                              ? const Icon(Icons.person, size: 17, color: Color(0xFF6C5793)) : null,
+                        ),
+                      ],
+                    ],
                   ),
                 );
               },
@@ -670,7 +772,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                   IconButton(
                     onPressed: _sending ? null : _showAttachmentOptions,
                     tooltip: 'Attach photo or video',
-                    icon: const Icon(Icons.attach_file),
+                    icon: const Icon(Icons.attach_file, color: Color(0xFF684B91)),
                   ),
                   Expanded(
                     child: TextField(
@@ -692,19 +794,20 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                   IconButton(
                     onPressed: _sending ? null : _toggleVoiceNote,
                     tooltip: _recording ? 'Stop and send voice note' : 'Record voice note',
-                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic_none),
+                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic_none, color: _recording ? Colors.red : const Color(0xFF684B91)),
                   ),
                   IconButton(
                     onPressed: _sending ? null : _send,
                     icon: _sending
                         ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.send),
+                        : const Icon(Icons.send, color: Color(0xFF684B91)),
                   ),
                 ],
               ),
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -713,28 +816,187 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
 
 class _ChatAudio extends StatefulWidget {
   final String url;
-  const _ChatAudio({required this.url});
+  final int? durationMs;
+  const _ChatAudio({required this.url, this.durationMs});
   @override
   State<_ChatAudio> createState() => _ChatAudioState();
 }
+
 class _ChatAudioState extends State<_ChatAudio> {
   late final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<PlayerState>? _stateSubscription;
+  StreamSubscription<Duration?>? _durationSubscription;
+  StreamSubscription<Duration>? _positionSubscription;
   bool _playing = false;
+  bool _loading = true;
+  String? _error;
+  Duration _position = Duration.zero;
+  Duration? _duration;
+
   @override
-  void initState() { super.initState(); _player.playerStateStream.listen((s) { if (mounted) setState(() => _playing = s.playing); }); }
-  @override
-  void dispose() { _player.dispose(); super.dispose(); }
-  Future<void> _toggle() async {
-    try {
-      if (_playing) { await _player.pause(); }
-      else { await _player.setUrl(widget.url); await _player.play(); }
-    } catch (_) {}
+  void initState() {
+    super.initState();
+    _stateSubscription = _player.playerStateStream.listen((state) {
+      if (!mounted) return;
+      setState(() {
+        _playing = state.playing;
+        if (state.processingState == ProcessingState.completed) {
+          _position = Duration.zero;
+        }
+      });
+    });
+    _durationSubscription = _player.durationStream.listen((value) {
+      if (mounted && value != null) setState(() => _duration = value);
+    });
+    _positionSubscription = _player.positionStream.listen((value) {
+      if (mounted) setState(() => _position = value);
+    });
+    _prepare();
   }
+
+  Future<void> _prepare() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      await _player.stop();
+      final duration = await _player.setUrl(widget.url);
+      if (!mounted) return;
+      setState(() {
+        _duration = duration ?? (widget.durationMs == null
+            ? null
+            : Duration(milliseconds: widget.durationMs!));
+        _loading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _loading = false;
+        _error = 'Voice note unavailable';
+      });
+    }
+  }
+
+  String _time(Duration value) {
+    final seconds = value.inSeconds;
+    final minutes = seconds ~/ 60;
+    final remainder = seconds % 60;
+    final padded = remainder < 10 ? '0$remainder' : '$remainder';
+    return '$minutes:$padded';
+  }
+
+  Future<void> _toggle() async {
+    if (_loading || _error != null) return;
+    try {
+      if (_playing) {
+        await _player.pause();
+      } else {
+        if (_player.processingState == ProcessingState.completed) {
+          await _player.seek(Duration.zero);
+        }
+        await _player.play();
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not play voice note');
+    }
+  }
+
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-    IconButton(onPressed: _toggle, icon: Icon(_playing ? Icons.pause_circle : Icons.play_circle, color: Colors.white)),
-    const Text('Voice note', style: TextStyle(color: Colors.white)),
-  ]);
+  void dispose() {
+    _stateSubscription?.cancel();
+    _durationSubscription?.cancel();
+    _positionSubscription?.cancel();
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _duration ??
+        (widget.durationMs == null ? Duration.zero : Duration(milliseconds: widget.durationMs!));
+    final totalMs = total.inMilliseconds;
+    final progress = totalMs <= 0
+        ? 0.0
+        : (_position.inMilliseconds / totalMs).clamp(0.0, 1.0);
+    final bars = <double>[8, 14, 10, 20, 13, 24, 16, 11, 21, 15, 25, 12, 18, 9, 22, 14, 19, 10, 23, 13];
+    return SizedBox(
+      width: 250,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: _loading || _error != null ? null : _toggle,
+            icon: _loading
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                : Icon(_playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                    size: 34, color: const Color(0xFFFFD98A)),
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _error ?? 'Voice note',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < bars.length; i++)
+                      Container(
+                        width: 3,
+                        height: bars[i],
+                        decoration: BoxDecoration(
+                          color: i / bars.length <= progress
+                              ? const Color(0xFFFFD98A)
+                              : Colors.white54,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(_time(_position),
+                        style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                    Text(_time(total),
+                        style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                  ],
+                ),
+                if (totalMs > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 2,
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                        overlayShape: SliderComponentShape.noOverlay,
+                        activeTrackColor: const Color(0xFFFFD98A),
+                        inactiveTrackColor: Colors.white24,
+                        thumbColor: const Color(0xFFFFD98A),
+                      ),
+                      child: Slider(
+                        min: 0,
+                        max: totalMs.toDouble(),
+                        value: _position.inMilliseconds.clamp(0, totalMs).toDouble(),
+                        onChanged: _loading || _error != null
+                            ? null
+                            : (value) => _player.seek(Duration(milliseconds: value.round())),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ChatVideo extends StatefulWidget {
@@ -761,6 +1023,187 @@ class _ChatVideoState extends State<_ChatVideo> {
 }
 
 
+class PrivateCallListener extends StatefulWidget {
+  final Widget child;
+  const PrivateCallListener({super.key, required this.child});
+
+  @override
+  State<PrivateCallListener> createState() => _PrivateCallListenerState();
+}
+
+class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsBindingObserver {
+  final SupabaseClient _db = Supabase.instance.client;
+  final Set<String> _handledCallIds = {};
+  RealtimeChannel? _callChannel;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _activeUid;
+  bool _showingCallDialog = false;
+  String? _activeCallId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _attach(_db.auth.currentUser?.id);
+    _authSubscription = _db.auth.onAuthStateChange.listen((state) {
+      unawaited(_attach(state.session?.user.id));
+    });
+  }
+
+  Future<void> _attach(String? uid) async {
+    if (_activeUid == uid) {
+      if (uid != null) unawaited(_loadPendingCalls(uid));
+      return;
+    }
+    _activeUid = uid;
+    final previous = _callChannel;
+    _callChannel = null;
+    if (previous != null) {
+      try { await _db.removeChannel(previous); } catch (_) {}
+    }
+    if (uid == null || !mounted) return;
+
+    _callChannel = _db.channel('global-private-calls-$uid')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'private_call_requests',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'callee_id',
+          value: uid,
+        ),
+        callback: (payload) {
+          final row = Map<String, dynamic>.from(payload.newRecord);
+          if (row['call_status'] == 'ringing') {
+            unawaited(_handleIncomingCall(row, uid));
+          }
+        },
+      )
+      ..subscribe();
+    unawaited(_loadPendingCalls(uid));
+  }
+
+  Future<void> _loadPendingCalls(String uid) async {
+    try {
+      final rows = await _db.from('private_call_requests')
+          .select('id,caller_id,callee_id,call_status,call_type')
+          .eq('callee_id', uid)
+          .eq('call_status', 'ringing')
+          .order('created_at', ascending: false)
+          .limit(5);
+      for (final raw in rows) {
+        if (!mounted) return;
+        await _handleIncomingCall(Map<String, dynamic>.from(raw), uid);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _handleIncomingCall(Map<String, dynamic> call, String uid) async {
+    final callId = (call['id'] ?? '').toString();
+    final callerId = (call['caller_id'] ?? '').toString();
+    if (!mounted || callId.isEmpty || callerId.isEmpty ||
+        call['call_status'] != 'ringing' || !_handledCallIds.add(callId)) return;
+    if (_showingCallDialog || _activeCallId != null) {
+      try {
+        await _db.from('private_call_requests').update({
+          'call_status': 'unreachable',
+          'ended_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', callId).eq('callee_id', uid).eq('call_status', 'ringing');
+      } catch (_) {}
+      return;
+    }
+
+    _showingCallDialog = true;
+    var callerName = 'ZOONL User';
+    try {
+      final publicProfile = await _db.from('user_public_profiles')
+          .select('display_name,username')
+          .eq('user_id', callerId)
+          .maybeSingle();
+      callerName = (publicProfile?['display_name'] ??
+          publicProfile?['username'] ?? callerName).toString();
+    } catch (_) {}
+
+    if (!mounted) {
+      _showingCallDialog = false;
+      return;
+    }
+    final video = call['call_type'] == 'video';
+    final answer = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFFF8F3FF),
+        title: Text(video ? 'Incoming video call' : 'Incoming audio call',
+          style: const TextStyle(color: Color(0xFF49366F), fontWeight: FontWeight.w900)),
+        content: Text('$callerName is calling you.',
+          style: const TextStyle(color: Color(0xFF51476A))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('DECLINE')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('ANSWER')),
+        ],
+      ),
+    );
+    _showingCallDialog = false;
+    if (!mounted) return;
+
+    try {
+      final latest = await _db.from('private_call_requests')
+          .select('call_status')
+          .eq('id', callId)
+          .eq('callee_id', uid)
+          .maybeSingle();
+      if (latest?['call_status'] != 'ringing') return;
+
+      final updated = await _db.from('private_call_requests').update({
+        'call_status': answer == true ? 'accepted' : 'rejected',
+        if (answer == true) 'answered_at': DateTime.now().toUtc().toIso8601String(),
+        if (answer != true) 'ended_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', callId).eq('callee_id', uid).eq('call_status', 'ringing')
+        .select('id').maybeSingle();
+      if (answer == true && updated != null && mounted) {
+        _activeCallId = callId;
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => _PrivateCallScreen(
+            callId: callId,
+            peerName: callerName,
+            callType: video ? 'video' : 'audio',
+          ),
+        ));
+        _activeCallId = null;
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not answer this call.')),
+        );
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _activeUid != null) {
+      unawaited(_loadPendingCalls(_activeUid!));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _authSubscription?.cancel();
+    final channel = _callChannel;
+    if (channel != null) unawaited(_db.removeChannel(channel));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 class _PrivateCallScreen extends StatefulWidget {
   final String callId;
   final String peerName;
@@ -773,13 +1216,43 @@ class _PrivateCallScreen extends StatefulWidget {
 class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   final SupabaseClient _db = Supabase.instance.client;
   Room? _room;
+  RealtimeChannel? _callStateChannel;
   bool _connecting = true;
+  bool _ending = false;
   String? _error;
   bool _muted = false;
   bool _cameraOn = true;
 
   @override
-  void initState() { super.initState(); _connect(); }
+  void initState() { super.initState(); _watchCallStatus(); _connect(); }
+
+  void _watchCallStatus() {
+    _callStateChannel = _db.channel('private-call-state-${widget.callId}')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.update,
+        schema: 'public',
+        table: 'private_call_requests',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'id',
+          value: widget.callId,
+        ),
+        callback: (payload) {
+          final status = payload.newRecord['call_status']?.toString() ?? '';
+          if (['ended', 'rejected', 'missed', 'unreachable'].contains(status)) {
+            unawaited(_closeFromRemote());
+          }
+        },
+      )
+      ..subscribe();
+  }
+
+  Future<void> _closeFromRemote() async {
+    if (_ending || !mounted || _error != null) return;
+    _ending = true;
+    await _room?.disconnect();
+    if (mounted) Navigator.of(context).pop();
+  }
 
   Future<void> _connect() async {
     try {
@@ -798,8 +1271,22 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
         await room.localParticipant?.setCameraEnabled(true);
       }
       if (mounted) setState(() { _connecting = false; _error = null; });
-    } catch (_) {
-      if (mounted) setState(() { _connecting = false; _error = 'Could not connect to the private call. Check network and call permissions.'; });
+    } catch (error) {
+      final detail = error.toString().toLowerCase();
+      final message = detail.contains('server configuration incomplete')
+          ? 'The private-call service needs its LiveKit configuration checked.'
+          : detail.contains('friends only')
+              ? 'Private calls are available to friends only.'
+              : detail.contains('unauthorized')
+                  ? 'Please sign in again before starting a call.'
+                  : 'Call connection failed. Check your network and microphone or camera permission.';
+      if (mounted) setState(() { _connecting = false; _error = message; });
+      try {
+        await _db.from('private_call_requests').update({
+          'call_status': 'unreachable',
+          'ended_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', widget.callId).eq('call_status', 'accepted');
+      } catch (_) {}
     }
   }
 
@@ -838,6 +1325,8 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   }
 
   Future<void> _end() async {
+    if (_ending) return;
+    _ending = true;
     try {
       await _db.from('private_call_requests').update({
         'call_status': 'ended',
@@ -852,6 +1341,8 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   void dispose() {
     _room?.removeListener(_changed);
     _room?.disconnect();
+    final channel = _callStateChannel;
+    if (channel != null) unawaited(_db.removeChannel(channel));
     super.dispose();
   }
 
@@ -860,18 +1351,18 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
     final remote = _remoteVideo();
     final local = _localVideo();
     return Scaffold(
-      backgroundColor: const Color(0xFF101820),
+      backgroundColor: const Color(0xFFEFE5FA),
       appBar: AppBar(title: Text(widget.callType == 'video' ? 'Video call' : 'Audio call')),
       body: Stack(children: [
         Positioned.fill(child: Container(
-          color: const Color(0xFF182A38),
+          color: const Color(0xFF8B72AA),
           child: widget.callType == 'video' && remote != null
             ? VideoTrackRenderer(remote)
             : Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52)),
                 const SizedBox(height: 12),
-                Text(widget.peerName, style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800)),
-                Text(_connecting ? 'Connecting…' : _error ?? 'Connected', style: const TextStyle(color: Colors.white70)),
+                Text(widget.peerName, style: const TextStyle(color: Color(0xFF50366F), fontSize: 20, fontWeight: FontWeight.w800)),
+                Text(_connecting ? 'Connecting…' : _error ?? 'Connected', style: const TextStyle(color: Color(0xFF5E4A78))),
               ])),
         )),
         if (widget.callType == 'video' && local != null)

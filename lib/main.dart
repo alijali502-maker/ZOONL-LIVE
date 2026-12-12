@@ -1934,622 +1934,178 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     );
   }
 
-  Widget _buildLiveSection() {
-    final Map<String, dynamic>? activeStreamer =
-        _findStreamer('VIDEO');
-
-    if (activeStreamer == null) {
-      return _emptyState(
-        'No video streamer available',
-        'Live streamers will appear here when supplied by the server or added to the TEST session.',
-      );
-    }
-
-    final Map<String, dynamic> crownInfo =
-        store.resolveStreamerCrownOrDemon(
-      (activeStreamer['receivedCoins'] as num?)?.toInt() ?? 0,
-    );
-
-    final Map<String, dynamic> starInfo = store.resolveColorStar(
-      (store.currentUser['sentCoins'] as num?)?.toInt() ?? 0,
-    );
-
-    final List<dynamic> allGifters =
-        (activeStreamer['giftersHistory'] as List<dynamic>?) ??
-            <dynamic>[];
-
-    final List<dynamic> filteredGifters = allGifters
-        .where(
-          (dynamic gifter) =>
-              gifter is Map && gifter['period'] == historyPeriod,
-        )
+  Future<List<Map<String, dynamic>>> _loadActiveRooms(String roomType) async {
+    final cutoff = DateTime.now().toUtc()
+        .subtract(const Duration(seconds: 90)).toIso8601String();
+    final sessions = await Backend.client
+        .from('room_live_sessions')
+        .select('room_id')
+        .eq('session_status', 'live')
+        .gte('last_heartbeat_at', cutoff);
+    final ids = (sessions as List)
+        .map((row) => (row as Map)['room_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet()
         .toList();
+    if (ids.isEmpty) return <Map<String, dynamic>>[];
+    final rows = await Backend.client
+        .from('live_rooms')
+        .select('id,owner_id,room_name,room_type,viewer_count,is_private,is_locked,poster_url')
+        .eq('is_live', true)
+        .eq('room_type', roomType)
+        .eq('is_private', false)
+        .eq('is_locked', false)
+        .inFilter('id', ids)
+        .order('created_at', ascending: false)
+        .limit(30);
+    return (rows as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title:
-              '${activeStreamer['name']} (ID: ${activeStreamer['userId']}) • ${crownInfo['title']}',
-          trailing: _buildThreeDotModerationButton(
-            activeStreamer,
-            activeStreamer['userId'].toString(),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Wrap(
-                spacing: 6,
-                children: <String>[
-                  'DAILY',
-                  'WEEKLY',
-                  'MONTHLY',
-                ].map((String period) {
-                  return ChoiceChip(
-                    label: Text(period),
-                    selected: historyPeriod == period,
-                    onSelected: (_) {
-                      setState(() => historyPeriod = period);
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Top 10 & All Senders ($historyPeriod): '
-                '${filteredGifters.take(10).map((dynamic g) => '${g['name']} (${g['coins']})').join(', ')}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF8B5CF6),
-                ),
-              ),
-              const Divider(height: 18),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    flex: 2,
-                    child: Container(
-                      height: 170,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAF5FF),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: const Color(0xFF8B5CF6),
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment:
-                            MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          Text(
-                            'Streamer Live (${camMuted ? "Cam Off" : "Cam On"} • ${micMuted ? "Mic Off" : "Mic On"})',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text('Color Star: ${starInfo['label']}'),
-                          Row(
-                            mainAxisAlignment:
-                                MainAxisAlignment.spaceEvenly,
-                            children: <Widget>[
-                              IconButton(
-                                icon: Icon(
-                                  micMuted
-                                      ? Icons.mic_off
-                                      : Icons.mic,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    micMuted = !micMuted;
-                                  });
-                                },
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  camMuted
-                                      ? Icons.videocam_off
-                                      : Icons.videocam,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    camMuted = !camMuted;
-                                  });
-                                },
-                              ),
-                              Switch(
-                                value:
-                                    activeStreamer['videoCallOpen'] == true,
-                                onChanged: (bool value) {
-                                  if (store.isLiveMode) {
-                                    _showMessage(
-                                      'Call settings require server authorization.',
-                                    );
-                                    return;
-                                  }
-                                  activeStreamer['videoCallOpen'] = value;
-                                  store.refresh();
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+  Widget _activeRoomList(String roomType) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _loadActiveRooms(roomType),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _emptyState('Live rooms unavailable', 'Please refresh and try again.');
+        }
+        final rooms = snapshot.data ?? <Map<String, dynamic>>[];
+        if (rooms.isEmpty) {
+          return _emptyState(
+            roomType == 'audio' ? 'No active audio rooms' : 'No one is live right now',
+            'Only currently active rooms appear here.',
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: rooms.map((room) {
+            final roomId = room['id'].toString();
+            final title = (room['room_name'] ?? 'ZOONL LIVE').toString();
+            final count = (room['viewer_count'] as num?)?.toInt() ?? 0;
+            return InkWell(
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => LiveScreen(
+                    userName: (store.currentUser['name'] ?? 'ZOONL User').toString(),
+                    userId: (store.currentUser['id'] ?? '').toString(),
+                    joinRoomId: roomId,
+                    roomType: roomType,
                   ),
-                  const SizedBox(width: 8),
-                  if (activeStreamer['videoCallOpen'] == true)
-                    Expanded(
-                      flex: 1,
-                      child: Container(
-                        height: 170,
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF7F2FF),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: const Color(0xFF35C6D0),
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            const Text(
-                              'Side Guest',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.white70,
-                              ),
-                            ),
-                            Text(
-                              '${activeStreamer['guestName'] ?? 'No Guest'}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                            DropdownButton<String>(
-                              isExpanded: true,
-                              value: <String>['VIDEO', 'AUDIO']
-                                      .contains(
-                                activeStreamer['guestCallMode'],
-                              )
-                                  ? activeStreamer['guestCallMode']
-                                      as String
-                                  : 'VIDEO',
-                              items: const <DropdownMenuItem<String>>[
-                                DropdownMenuItem<String>(
-                                  value: 'VIDEO',
-                                  child: Text('Video Call'),
-                                ),
-                                DropdownMenuItem<String>(
-                                  value: 'AUDIO',
-                                  child: Text('Audio Call'),
-                                ),
-                              ],
-                              onChanged: (String? value) {
-                                if (value == null ||
-                                    store.isLiveMode) {
-                                  return;
-                                }
-                                activeStreamer['guestCallMode'] = value;
-                                store.refresh();
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'VIP Beauty Filter Controls',
-                style: TextStyle(
-                  color: Color(0xFF8B5CF6),
-                  fontWeight: FontWeight.bold,
                 ),
               ),
-              Slider(
-                value: skinSmooth,
-                onChanged: (double value) {
-                  setState(() => skinSmooth = value);
-                },
+              borderRadius: BorderRadius.circular(16),
+              child: _luxuryCard(
+                title: title,
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(13),
+                      child: SizedBox(
+                        width: 66,
+                        height: 66,
+                        child: (room['poster_url'] ?? '').toString().startsWith('http')
+                            ? Image.network(
+                                room['poster_url'].toString(),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  decoration: const BoxDecoration(
+                                    gradient: LinearGradient(colors: [Color(0xFFDCCBFA), Color(0xFFC6EBF5)]),
+                                  ),
+                                  child: Icon(roomType == 'audio' ? Icons.headphones_rounded : Icons.videocam_rounded,
+                                      color: const Color(0xFF72519B), size: 30),
+                                ),
+                              )
+                            : Container(
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(colors: [Color(0xFFDCCBFA), Color(0xFFC6EBF5)]),
+                                ),
+                                child: Icon(roomType == 'audio' ? Icons.headphones_rounded : Icons.videocam_rounded,
+                                    color: const Color(0xFF72519B), size: 30),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text('$count viewers', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    const Icon(Icons.circle, color: Colors.redAccent, size: 9),
+                    const SizedBox(width: 5),
+                    const Text('LIVE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+                  ],
+                ),
               ),
-              Slider(
-                value: faceSize,
-                onChanged: (double value) {
-                  setState(() => faceSize = value);
-                },
-              ),
-              Slider(
-                value: eyeSize,
-                onChanged: (double value) {
-                  setState(() => eyeSize = value);
-                },
-              ),
-              Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  Chip(label: Text('Lens: $eyeLens')),
-                  Chip(label: Text('Eye Color: $eyeColor')),
-                  Chip(label: Text('Makeup: $makeupPreset')),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _buildGiftControls(activeStreamer),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildGiftControls(Map<String, dynamic> streamer) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        const Text(
-          'Original Gift System',
-          style: TextStyle(
-            color: Color(0xFF8B5CF6),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text('Available Coins: ${store.currentUser['coins'] ?? 0}'),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            _giftButton(streamer, 'Golden Rose', 100),
-            _giftButton(streamer, 'Golden Heart', 300),
-            _giftButton(streamer, 'Diamond Heart', 1500),
-            _giftButton(streamer, 'Royal Castle', 85000),
-          ],
-        ),
-        if (store.isLiveMode)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text(
-              'LIVE MODE: Gifts require a verified server transaction. No local balance will be changed.',
-              style: TextStyle(
-                color: Colors.orangeAccent,
-                fontSize: 11,
-              ),
-            ),
-          )
-        else
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text(
-              'TEST MODE: Gift transactions update only this test session.',
-              style: TextStyle(
-                color: Color(0xFF8B5CF6),
-                fontSize: 11,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _giftButton(
-    Map<String, dynamic> streamer,
-    String giftName,
-    int coins,
-  ) {
-    return OutlinedButton(
-      onPressed: () async {
-        if (!store.isLiveMode) {
-          final bool sent = store.sendGift(
-            streamer: streamer,
-            giftName: giftName,
-            giftCoins: coins,
-          );
-          _showMessage(
-            sent
-                ? '$giftName sent in TEST mode.'
-                : 'Insufficient test Coins or invalid test session.',
-          );
-          return;
-        }
-
-        final String roomId = (streamer['roomId'] ?? '').toString();
-        if (roomId.isEmpty) {
-          _showMessage('This streamer has no active Supabase live room.');
-          return;
-        }
-
-        try {
-          final gift = await Backend.client
-              .from('gifts')
-              .select('id, coin_price')
-              .eq('gift_name', giftName)
-              .eq('is_active', true)
-              .maybeSingle();
-
-          if (gift == null) {
-            _showMessage('$giftName is not in the active Supabase gift catalog.');
-            return;
-          }
-
-          final result = await Backend.client.rpc(
-            'send_live_gift',
-            params: <String, dynamic>{
-              'p_gift_id': gift['id'],
-              'p_room_id': roomId,
-              'p_quantity': 1,
-            },
-          );
-
-          final wallet = await Backend.client
-              .from('wallets')
-              .select('coins, diamonds')
-              .eq('user_id', Backend.currentUserId!)
-              .maybeSingle();
-
-          if (wallet != null) {
-            store.currentUser['coins'] =
-                (wallet['coins'] as num?)?.toInt() ?? 0;
-            store.currentUser['diamonds'] =
-                (wallet['diamonds'] as num?)?.toInt() ?? 0;
-            store.refresh();
-          }
-          _showMessage('$giftName sent successfully from the Supabase wallet.');
-        } catch (error) {
-          _showMessage('Gift failed: $error');
-        }
+            );
+          }).toList(),
+        );
       },
-      child: Text('$giftName • $coins'),
     );
   }
+
+  Widget _buildLiveSection() => _activeRoomList('video');
 
   Widget _buildPkSection() {
-    final int slots = pkModeSelected == '6P'
-        ? 6
-        : pkModeSelected == '4GRID'
-            ? 4
-            : pkModeSelected == '3P'
-                ? 3
-                : 2;
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title: 'PK Battle Arena',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Wrap(
-                spacing: 8,
-                children: <String>[
-                  '6P',
-                  '3P',
-                  '2P',
-                  'TRAIN',
-                  '4GRID',
-                ].map((String mode) {
-                  return ChoiceChip(
-                    label: Text(mode),
-                    selected: pkModeSelected == mode,
-                    onSelected: (_) {
-                      setState(() => pkModeSelected = mode);
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              Text('Selected PK Mode: $pkModeSelected'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: List<Widget>.generate(slots, (int index) {
-                  return Container(
-                    width: 140,
-                    height: 80,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF5FF),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFF8B5CF6),
-                      ),
-                    ),
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: Backend.client
+          .from('pk_battles')
+          .select('id,battle_type,battle_status,duration_minutes,max_participants,started_at')
+          .inFilter('battle_status', ['active', 'live', 'started'])
+          .order('started_at', ascending: false)
+          .limit(20)
+          .then((rows) => (rows as List)
+              .map((row) => Map<String, dynamic>.from(row as Map))
+              .toList()),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _emptyState(
+            'PK status unavailable',
+            'Active PK battles could not be checked. Please refresh.',
+          );
+        }
+        final battles = snapshot.data ?? <Map<String, dynamic>>[];
+        if (battles.isEmpty) {
+          return _emptyState(
+            'No active PK battle',
+            'PK will appear here only after a real battle has started.',
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: battles.map((battle) {
+            final type = (battle['battle_type'] ?? 'PK').toString();
+            final duration = (battle['duration_minutes'] as num?)?.toInt() ?? 0;
+            final participants = (battle['max_participants'] as num?)?.toInt() ?? 0;
+            return _luxuryCard(
+              title: 'LIVE PK BATTLE • $type',
+              child: Row(
+                children: [
+                  const Icon(Icons.sports_martial_arts_rounded, color: Color(0xFFE6C47A), size: 30),
+                  const SizedBox(width: 12),
+                  Expanded(
                     child: Text(
-                      'Slot ${index + 1} ($pkModeSelected)',
+                      duration > 0
+                          ? '$duration min • $participants participants'
+                          : '$participants participants',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                  );
-                }),
+                  ),
+                  const Icon(Icons.circle, color: Colors.redAccent, size: 9),
+                  const SizedBox(width: 5),
+                  const Text('LIVE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+                ],
               ),
-              const SizedBox(height: 8),
-              const Text(
-                'PK invitations, live score sync and participant connections require the live-room service.',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+            );
+          }).toList(),
+        );
+      },
     );
   }
 
-  Widget _buildAudioSection() {
-    final Map<String, dynamic>? audioRoom =
-        _findStreamer('AUDIO');
-
-    if (audioRoom == null) {
-      return _emptyState(
-        'No audio room available',
-        'Audio rooms will appear here when supplied by the server or added to a TEST session.',
-      );
-    }
-
-    final List<Map<String, dynamic>> seats =
-        (audioRoom['seats'] as List<dynamic>? ?? <dynamic>[])
-            .whereType<Map>()
-            .map(
-              (Map seat) => Map<String, dynamic>.from(seat),
-            )
-            .toList();
-
-    final List<dynamic> requests =
-        audioRoom['pendingCallRequests'] as List<dynamic>? ??
-            <dynamic>[];
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title:
-              '${audioRoom['name']} • Audio Room (${seats.length} Seats)',
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              IconButton(
-                icon: const Icon(
-                  Icons.add_circle,
-                  color: Color(0xFF8B5CF6),
-                ),
-                onPressed: () {
-                  if (store.isLiveMode) {
-                    _showMessage(
-                      'Audio seat changes require server authorization.',
-                    );
-                    return;
-                  }
-                  audioRoom['plusOpen'] =
-                      audioRoom['plusOpen'] != true;
-                  store.refresh();
-                },
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.phone_in_talk,
-                  color: Color(0xFF00E676),
-                ),
-                onPressed: () {
-                  if (store.isLiveMode) {
-                    _showMessage(
-                      'Call requests require the live-room service.',
-                    );
-                    return;
-                  }
-                  audioRoom['callRequestOpen'] =
-                      audioRoom['callRequestOpen'] != true;
-                  store.refresh();
-                },
-              ),
-            ],
-          ),
-          child: Column(
-            children: <Widget>[
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                ),
-                itemCount: seats.length,
-                itemBuilder: (_, int index) {
-                  final Map<String, dynamic> seat = seats[index];
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF5FF),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white24),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        const Icon(
-                          Icons.headset_mic,
-                          color: Color(0xFF8B5CF6),
-                        ),
-                        Text(
-                          'Seat ${seat['seat']}',
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        Text(
-                          '${seat['name']}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              ...requests.map((dynamic request) {
-                if (request is! Map) {
-                  return const SizedBox.shrink();
-                }
-
-                return ListTile(
-                  title: Text(
-                    'Call Join Request: ${request['name']}',
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      IconButton(
-                        icon: const Icon(
-                          Icons.check_circle,
-                          color: Colors.greenAccent,
-                        ),
-                        onPressed: () {
-                          if (store.isLiveMode) {
-                            _showMessage(
-                              'Accepting a call requires server verification.',
-                            );
-                            return;
-                          }
-                          final List<dynamic> current =
-                              audioRoom['pendingCallRequests']
-                                  as List<dynamic>;
-                          current.remove(request);
-                          _showMessage(
-                            'TEST request accepted locally.',
-                          );
-                          store.refresh();
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.cancel,
-                          color: Colors.redAccent,
-                        ),
-                        onPressed: () {
-                          if (store.isLiveMode) return;
-                          (audioRoom['pendingCallRequests']
-                                  as List<dynamic>)
-                              .remove(request);
-                          store.refresh();
-                        },
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildAudioSection() => _activeRoomList('audio');
 
   Widget _buildVipHubSection() {
     return ListView(
@@ -2672,11 +2228,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                       width: 34,
                       height: 34,
                       fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.monetization_on_rounded,
-                        color: Color(0xFF8A570B),
-                        size: 27,
-                      ),
+                      errorBuilder: (_, __, ___) => const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 30),
                     ),
                     const SizedBox(width: 9),
                     Text('$coins',
