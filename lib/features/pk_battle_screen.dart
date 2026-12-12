@@ -1337,8 +1337,9 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   Widget _pkRankingTeamHeader(int team) {
-    final user = _participants.where((p) =>
-      (p['team_number'] as num?)?.toInt() == team).firstOrNull;
+    final teamRows = _participants.where((p) =>
+      (p['team_number'] as num?)?.toInt() == team).toList();
+    final user = teamRows.isEmpty ? null : teamRows.first;
     final uid = (user?['user_id'] ?? '').toString();
     final profile = _profiles[uid] ?? const <String, dynamic>{};
     final avatar = (profile['avatar_url'] ?? '').toString();
