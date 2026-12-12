@@ -69,7 +69,7 @@ jobs:
                   continue
               source = path.read_text()
               if mirror not in source and "mavenCentral()" in source:
-                  source = source.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+                  source = source.replace("mavenCentral()", mirror + "\n        mavenCentral()")
                   path.write_text(source)
           print("Configured a public Maven Central mirror before the standard Central repository.")
           PY
