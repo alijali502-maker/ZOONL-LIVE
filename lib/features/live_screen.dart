@@ -617,6 +617,7 @@ class _LiveScreenState extends State<LiveScreen> {
   String _hostDisplayName = '';
   String _hostZoonlId = '';
   String? _hostAvatarUrl;
+  String? _myAvatarUrl;
   bool _isTrustedOwner = false;
   bool get _canUsePrivateRooms => _isTrustedOwner || _hostLevel >= 10;
 
@@ -1150,6 +1151,16 @@ class _LiveScreenState extends State<LiveScreen> {
     } catch (error) {
       _showMessage('Star history could not load: ${_readable(error)}');
     }
+  }
+
+  Future<void> _loadMyAvatar() async {
+    final uid = _myId;
+    if (uid == null) return;
+    try {
+      final profile = await _supabase.from('user_public_profiles')
+          .select('avatar_url').eq('user_id', uid).maybeSingle();
+      if (mounted) setState(() => _myAvatarUrl = profile?['avatar_url']?.toString());
+    } catch (_) {}
   }
 
   Future<void> _loadHostIdentity(String userId) async {
@@ -1708,6 +1719,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
     _isGuest = data['is_guest'] == true;
     _guestSeatId = data['seat_id']?.toString();
+    if (_isGuest) unawaited(_loadMyAvatar());
     _guestAudioAllowed = _isHost || data['can_use_audio'] == true;
     _microphoneEnabled = data['audio_enabled'] == true;
     _guestVideoAllowed = _selectedRoomType == 'video' &&
@@ -2815,8 +2827,8 @@ class _LiveScreenState extends State<LiveScreen> {
           else
             CircleAvatar(
               backgroundColor: const Color(0xFF34234D),
-              backgroundImage: (_myAvatar ?? '').startsWith('http')
-                  ? NetworkImage(_myAvatar!) : null,
+              backgroundImage: (_myAvatarUrl ?? '').startsWith('http')
+                  ? NetworkImage(_myAvatarUrl!) : null,
               child: (_myAvatar ?? '').startsWith('http') ? null :
                 const Icon(Icons.person, color: Colors.white, size: 34),
             ),
