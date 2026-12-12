@@ -2036,6 +2036,116 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
+  Future<void> _setGuestCallOpen(bool open) async {
+    final roomId = _roomId, myId = _myId;
+    if (!_isHost || roomId == null || myId == null) return;
+    try {
+      await _supabase.from('live_rooms').update({'guest_call_open': open}).eq('id', roomId).eq('owner_id', myId);
+      if (mounted) setState(() => _guestCallOpen = open);
+      await _refreshGuestState();
+    } catch (error) { _showMessage('Call setting failed: ${_readable(error)}'); }
+  }
+
+  Future<void> _respondToCallRequest(Map<String, dynamic> request, bool accept) async {
+    try {
+      await _supabase.rpc('room_respond_guest_call', params: <String, dynamic>{'p_request_id':request['id'],'p_accept':accept});
+      await _refreshGuestState();
+      _showMessage(accept ? 'Call request accepted.' : 'Call request declined.');
+    } catch (error) { _showMessage('Call request failed: ${_readable(error)}'); }
+  }
+
+  Future<void> _showCallFriendPicker() async {
+    final roomId = _roomId, uid = _myId;
+    if (!_isHost || roomId == null || uid == null) return;
+    try {
+      final edges = await _supabase.from('friendships').select('user_one,user_two').or('user_one.eq.$uid,user_two.eq.$uid');
+      final ids = <String>{};
+      for (final edge in edges as List) {
+        final row = Map<String,dynamic>.from(edge);
+        final other = row['user_one']?.toString()==uid ? row['user_two']?.toString() : row['user_one']?.toString();
+        if (other != null && other.isNotEmpty) ids.add(other);
+      }
+      if (ids.isEmpty) { _showMessage('Your ZOONL Friend list is empty.'); return; }
+      final rows = await _supabase.from('user_public_profiles').select('user_id,display_name,username,avatar_url,zoonl_id').inFilter('user_id',ids.toList()).order('display_name');
+      final friends = List<Map<String,dynamic>>.from((rows as List).map((e)=>Map<String,dynamic>.from(e as Map)));
+      if (!mounted) return;
+      await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF241832),
+        shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
+        builder:(sheetContext)=>SafeArea(child:SizedBox(height:math.min(MediaQuery.of(sheetContext).size.height*.58,430),
+          child:Column(children:[
+            const Padding(padding:EdgeInsets.all(14),child:Text('INVITE ZOONL FRIEND TO CALL',style:TextStyle(color:Color(0xFFFFE0A0),fontWeight:FontWeight.w900))),
+            Expanded(child:ListView.builder(itemCount:friends.length,itemBuilder:(_,i){
+              final friend=friends[i]; final avatar=(friend['avatar_url']??'').toString();
+              return ListTile(dense:true,leading:CircleAvatar(backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,child:avatar.startsWith('http')?null:const Icon(Icons.person)),
+                title:Text((friend['display_name']??friend['username']??'Friend').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+                subtitle:Text('ZOONL ID: ${friend['zoonl_id']??'Not set'}',style:const TextStyle(color:Colors.white60,fontSize:10)),
+                trailing:const Icon(Icons.video_call_rounded,color:Color(0xFFFFD36A)),
+                onTap:() async {
+                  final target=(friend['zoonl_id']??'').toString();
+                  if(target.isEmpty){_showMessage('This friend has no ZOONL ID.');return;}
+                  final used=_guestSeats.where((s)=>s['seat_status']=='occupied'||s['seat_status']=='muted').map((s)=>(s['seat_number'] as num?)?.toInt()??0).toSet();
+                  final max=_selectedRoomType=='video'?4:_audioSeatCapacity;
+                  final seat=List<int>.generate(max,(n)=>n+1).firstWhere((n)=>!used.contains(n),orElse:()=>0);
+                  if(seat==0){_showMessage('All call seats are full.');return;}
+                  try{
+                    await _supabase.rpc('room_invite_guest',params:<String,dynamic>{'p_room_id':roomId,'p_target_zoonl_id':target,'p_seat_number':seat,'p_video_enabled':_selectedRoomType=='video','p_audio_enabled':true});
+                    if(sheetContext.mounted)Navigator.pop(sheetContext);
+                    _showMessage('Call invitation sent.');
+                  }catch(error){_showMessage('Call invite failed: ${_readable(error)}');}
+                });
+            })),
+          ]))));
+    } catch(error) { _showMessage('Friend list failed: ${_readable(error)}'); }
+  }
+
+  Future<void> _openCallControlPanel() async {
+    await _refreshGuestState();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF241832),
+      shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
+      builder:(sheetContext)=>StatefulBuilder(builder:(context,setSheetState)=>SafeArea(child:Padding(
+        padding:const EdgeInsets.fromLTRB(14,12,14,16),
+        child:SizedBox(height:math.min(MediaQuery.of(context).size.height*.62,470),
+          child:Column(children:[
+            Container(width:40,height:4,decoration:BoxDecoration(color:Colors.white38,borderRadius:BorderRadius.circular(5))),
+            const SizedBox(height:12),
+            Row(children:[
+              const Expanded(child:Text('LIVE CALL',style:TextStyle(color:Color(0xFFFFE0A0),fontWeight:FontWeight.w900,fontSize:15))),
+              if(_isHost) Switch.adaptive(value:_guestCallOpen,onChanged:(v)async{await _setGuestCallOpen(v);if(sheetContext.mounted)setSheetState((){});}),
+              Text(_guestCallOpen?'OPEN':'CLOSED',style:const TextStyle(color:Colors.white70,fontSize:10,fontWeight:FontWeight.w800)),
+            ]),
+            if(_isHost)...[
+              Align(alignment:Alignment.centerLeft,child:Text('JOIN REQUESTS • ${_pendingCallRequests.length}',style:const TextStyle(color:Color(0xFFFFE0A0),fontSize:10,fontWeight:FontWeight.w900))),
+              const SizedBox(height:6),
+              Expanded(child:_pendingCallRequests.isEmpty
+                ? const Center(child:Text('No call requests yet.',style:TextStyle(color:Colors.white60)))
+                : ListView.builder(itemCount:_pendingCallRequests.length,itemBuilder:(_,i){
+                    final req=_pendingCallRequests[i]; final avatar=(req['avatar_url']??'').toString();
+                    return ListTile(dense:true,
+                      leading:CircleAvatar(backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,child:avatar.startsWith('http')?null:const Icon(Icons.person)),
+                      title:Text((req['display_name']??req['username']??'Viewer').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
+                      subtitle:Text('Call request • Seat ${req['seat_number']}',style:const TextStyle(color:Colors.white60,fontSize:10)),
+                      trailing:Wrap(children:[
+                        IconButton(onPressed:()async{await _respondToCallRequest(req,false);if(sheetContext.mounted)setSheetState((){});},icon:const Icon(Icons.close,color:Colors.redAccent)),
+                        IconButton(onPressed:()async{await _respondToCallRequest(req,true);if(sheetContext.mounted)setSheetState((){});},icon:const Icon(Icons.check_circle,color:Color(0xFF62E6B5))),
+                      ]));
+                  })),
+              SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:(){Navigator.pop(sheetContext);_showCallFriendPicker();},icon:const Icon(Icons.person_add_alt_1),label:const Text('INVITE ZOONL FRIEND'))),
+            ] else ...[
+              const Spacer(),
+              Text(_guestCallOpen?'Host is accepting call requests.':'Host has closed call requests.',style:const TextStyle(color:Colors.white70)),
+              const SizedBox(height:12),
+              SizedBox(width:double.infinity,child:FilledButton.icon(
+                onPressed:!_guestCallOpen||_isGuest?null:(){Navigator.pop(sheetContext);_requestLiveCall();},
+                icon:const Icon(Icons.video_call_rounded),label:const Text('REQUEST TO JOIN CALL'))),
+              const Spacer(),
+            ],
+          ]),
+        ),
+      )))),
+    );
+  }
+
   Future<void> _refreshGuestState() async {
     final roomId = _roomId;
     final myId = _myId;
