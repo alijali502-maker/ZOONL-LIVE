@@ -2467,7 +2467,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final invitationId = (invitation['id'] as num?)?.toInt();
     final battleId = (invitation['battle_id'] as num?)?.toInt();
     final inviterId = (invitation['inviter_id'] ?? '').toString();
-    if (!mounted || !_isHost || !_isLive || _roomId == null || _pkInviteDialogShown ||
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true || !_isHost || !_isLive || _roomId == null || _pkInviteDialogShown ||
         invitationId == null || battleId == null || !_handledPkInvitationIds.add(invitationId)) return;
     _pkInviteDialogShown = true;
     var inviterName = 'A ZOONL host';
@@ -3648,6 +3648,7 @@ class _LiveScreenState extends State<LiveScreen> {
         ),
       ),
     );
+    if (mounted) unawaited(_checkPendingPkInvitations());
   }
 
   Future<void> _showPrivacySettings() async {
