@@ -57,6 +57,23 @@ jobs:
           flutter create --platforms=android --project-name zoonl_live --org com.zoonllive /tmp/zoonl-live-scaffold
           cp -R /tmp/zoonl-live-scaffold/android "$GITHUB_WORKSPACE/android"
 
+      - name: Add Maven Central mirror for transient rate limits
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          for name in ("android/settings.gradle.kts", "android/build.gradle.kts"):
+              path = Path(name)
+              if not path.exists():
+                  continue
+              source = path.read_text()
+              if mirror not in source and "mavenCentral()" in source:
+                  source = source.replace("mavenCentral()", mirror + "\\n        mavenCentral()")
+                  path.write_text(source)
+          print("Configured a public Maven Central mirror before the standard Central repository.")
+          PY
+
       - name: Install the supplied ZOONL LIVE launcher logo
         run: |
           set -euo pipefail
