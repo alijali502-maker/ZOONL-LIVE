@@ -3547,6 +3547,16 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Future<void> _openPkBattle() async {
     if (!_isLive || _selectedRoomType != 'video' || _roomId == null) return;
+    LocalVideoTrack? sourceVideoTrack;
+    LocalAudioTrack? sourceAudioTrack;
+    for (final publication in _lk?.localParticipant?.videoTrackPublications ?? const []) {
+      final track = publication.track;
+      if (track is LocalVideoTrack) { sourceVideoTrack = track; break; }
+    }
+    for (final publication in _lk?.localParticipant?.audioTrackPublications ?? const []) {
+      final track = publication.track;
+      if (track is LocalAudioTrack) { sourceAudioTrack = track; break; }
+    }
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => PkBattleScreen(
@@ -3554,6 +3564,10 @@ class _LiveScreenState extends State<LiveScreen> {
           currentUserId: widget.userId,
           roomId: _roomId!,
           canCreateBattle: _isHost,
+          sourceVideoTrack: sourceVideoTrack,
+          sourceAudioTrack: sourceAudioTrack,
+          sourceCameraEnabled: _cameraEnabled,
+          sourceMicEnabled: _microphoneEnabled,
         ),
       ),
     );
