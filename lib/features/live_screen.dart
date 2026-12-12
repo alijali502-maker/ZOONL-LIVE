@@ -15,6 +15,7 @@ import 'package:livekit_client/livekit_client.dart'
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer, VideoPlayerController;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:just_audio/just_audio.dart' show AudioPlayer;
 
 import 'pk_battle_screen.dart';
@@ -5775,64 +5776,202 @@ class _LiveScreenState extends State<LiveScreen> {
     );
   }
 
-  List<Widget> _hostControls() {
-    return [
-      if (_selectedRoomType == 'audio')
-        _control(icon: Icons.wallpaper, label: 'Theme', onTap: _openAudioThemePicker),
-      if (_selectedRoomType == 'audio')
-        _control(icon: _microphoneEnabled ? Icons.mic : Icons.mic_off,
-            label: _microphoneEnabled ? 'Mute' : 'Unmute', onTap: _toggleMicrophone),
-      if (_selectedRoomType == 'video')
-        _control(icon: Icons.auto_awesome, label: 'Filter', onTap: _openLiveFilterSettings),
-      _imageControl(
-          label: 'Gifts',
-          assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
-          onTap: _openGiftPanel,
-        ),
-      _control(
-        icon: Icons.stars,
-        label: 'Stars & History',
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute<void>(
-            builder: (_) => const StreamerProgressScreen(),
+  String _liveShareText() {
+    final roomId = _roomId ?? '';
+    final roomName = _roomName.isNotEmpty ? _roomName : _hostDisplayName;
+    return 'Join my ZOONL LIVE broadcast: $roomName\\nRoom ID: $roomId\\nOpen ZOONL LIVE to watch.';
+  }
+
+  Future<void> _shareLiveToWhatsApp() async {
+    final text = Uri.encodeComponent(_liveShareText());
+    final uri = Uri.parse('https://wa.me/?text=$text');
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened) _showMessage('WhatsApp share could not be opened.');
+    } catch (error) {
+      _showMessage('WhatsApp share failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _shareLiveToFriends() async {
+    final uid = _myId;
+    if (uid == null || _roomId == null) return;
+    try {
+      final edges = await _supabase.from('friendships')
+          .select('user_one,user_two')
+          .or('user_one.eq.$uid,user_two.eq.$uid');
+      final friendIds = <String>{};
+      for (final edge in edges as List) {
+        final row = Map<String, dynamic>.from(edge);
+        final other = row['user_one']?.toString() == uid
+            ? row['user_two']?.toString() : row['user_one']?.toString();
+        if (other != null && other.isNotEmpty) friendIds.add(other);
+      }
+      if (friendIds.isEmpty) {
+        _showMessage('Your ZOONL Friend list is empty.');
+        return;
+      }
+      final profiles = await _supabase.from('user_public_profiles')
+          .select('user_id,display_name,username,avatar_url,zoonl_id')
+          .inFilter('user_id', friendIds.toList())
+          .order('display_name');
+      final friends = List<Map<String, dynamic>>.from(
+          (profiles as List).map((e) => Map<String, dynamic>.from(e)));
+      if (!mounted) return;
+      final selected = <String>{};
+      final confirmed = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFF241832),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setSheetState) => SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(14, 12, 14,
+                14 + MediaQuery.of(context).viewInsets.bottom),
+              child: SizedBox(
+                height: math.min(MediaQuery.of(context).size.height * .68, 520),
+                child: Column(children: [
+                  Container(width: 40, height: 4,
+                    decoration: BoxDecoration(color: Colors.white38,
+                      borderRadius: BorderRadius.circular(5))),
+                  const SizedBox(height: 12),
+                  const Text('SHARE TO ZOONL FRIENDS',
+                    style: TextStyle(color: Color(0xFFFFE0A0),
+                      fontWeight: FontWeight.w900, fontSize: 14)),
+                  const SizedBox(height: 8),
+                  Expanded(child: ListView.builder(
+                    itemCount: friends.length,
+                    itemBuilder: (_, index) {
+                      final friend = friends[index];
+                      final id = friend['user_id'].toString();
+                      final avatar = friend['avatar_url']?.toString() ?? '';
+                      final name = (friend['display_name'] ??
+                        friend['username'] ?? 'ZOONL Friend').toString();
+                      return CheckboxListTile(
+                        value: selected.contains(id),
+                        activeColor: const Color(0xFFB66BE8),
+                        checkColor: Colors.white,
+                        title: Text(name, style: const TextStyle(color: Colors.white)),
+                        subtitle: Text('ID ${friend['zoonl_id'] ?? 'Pending'}',
+                          style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                        secondary: CircleAvatar(
+                          backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                          child: avatar.startsWith('http') ? null :
+                            const Icon(Icons.person, color: Colors.white)),
+                        onChanged: (value) => setSheetState(() {
+                          if (value == true) { selected.add(id); }
+                          else { selected.remove(id); }
+                        }),
+                      );
+                    },
+                  )),
+                  SizedBox(width: double.infinity, child: FilledButton.icon(
+                    onPressed: selected.isEmpty ? null :
+                      () => Navigator.pop(sheetContext, true),
+                    icon: const Icon(Icons.send_rounded),
+                    label: Text('SHARE TO INBOX (${selected.length})'),
+                  )),
+                ]),
+              ),
+            ),
           ),
         ),
-      ),
-      if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma, label: 'PK Battle', onTap: _openPkBattle),
-      if (_selectedRoomType == 'video') ...[
-        _control(icon: _privateRoom || _lockedRoom ? Icons.lock : Icons.lock_open,
-            label: 'Privacy', onTap: _showPrivacySettings),
-        _control(icon: Icons.person_add_alt_1, label: 'Invite', onTap: _showPrivateRoomInvite),
-        _control(icon: _microphoneEnabled ? Icons.mic : Icons.mic_off,
-            label: 'Microphone', onTap: _toggleMicrophone),
-        _control(icon: Icons.flip_camera_android, label: 'Flip Camera', onTap: _flipLiveCamera),
-        _control(icon: _cameraEnabled ? Icons.videocam : Icons.videocam_off,
-            label: 'Camera', onTap: _toggleCamera),
-        _control(icon: Icons.chat, label: 'Chat', onTap: () => _liveChatFocus.requestFocus()),
-        _control(icon: Icons.person_add_alt_1, label: 'Guest', onTap: _showGuestInviteDialog),
-      ],
+      );
+      if (confirmed != true || selected.isEmpty) return;
+      final message = _liveShareText();
+      await _supabase.from('private_messages').insert(selected.map((friendId) => {
+        'sender_id': uid,
+        'receiver_id': friendId,
+        'message': message,
+        'message_type': 'text',
+      }).toList());
+      _showMessage('Live shared to ${selected.length} ZOONL Friend inbox(es).');
+    } catch (error) {
+      _showMessage('Friend sharing failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _showMoreToolsSheet() async {
+    final actions = <({IconData icon, String title, VoidCallback run})>[
       if (_selectedRoomType == 'audio')
-        PopupMenuButton<String>(
-          tooltip: 'Tools',
-          color: const Color(0xFF302044),
-          icon: const Icon(Icons.more_horiz_rounded, color: Color(0xFF6A4A82), size: 28),
-          onSelected: (value) {
-            switch (value) {
-              case 'privacy': _showPrivacySettings(); break;
-              case 'invite': _showPrivateRoomInvite(); break;
-              case 'mic': _toggleMicrophone(); break;
-              case 'messages': _liveChatFocus.requestFocus(); break;
-              case 'guest': _showGuestInviteDialog(); break;
-            }
-          },
-          itemBuilder: (context) => const [
-            PopupMenuItem(value: 'privacy', child: Text('Room Privacy')),
-            PopupMenuItem(value: 'invite', child: Text('Invite User')),
-            PopupMenuItem(value: 'mic', child: Text('Microphone')),
-            PopupMenuItem(value: 'messages', child: Text('Messages')),
-            PopupMenuItem(value: 'guest', child: Text('Guest Invitations')),
-          ],
+        (icon: Icons.wallpaper_rounded, title: 'Audio Theme', run: _openAudioThemePicker),
+      (icon: _microphoneEnabled ? Icons.mic_off_rounded : Icons.mic_rounded,
+        title: _microphoneEnabled ? 'Mute Microphone' : 'Unmute Microphone',
+        run: _toggleMicrophone),
+      if (_selectedRoomType == 'video')
+        (icon: Icons.auto_awesome_rounded, title: 'Beauty Filter', run: _openLiveFilterSettings),
+      if (_selectedRoomType == 'video')
+        (icon: Icons.sports_mma_rounded, title: 'PK Battle', run: _openPkBattle),
+      (icon: Icons.stars_rounded, title: 'Stars & History',
+        run: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
+          builder: (_) => const StreamerProgressScreen()))),
+      (icon: Icons.share_rounded, title: 'Share to ZOONL Friends', run: _shareLiveToFriends),
+      (icon: Icons.chat_rounded, title: 'WhatsApp Share', run: _shareLiveToWhatsApp),
+      (icon: Icons.shield_rounded, title: 'Room Privacy', run: _showPrivacySettings),
+      (icon: Icons.person_add_alt_1_rounded, title: 'Invite Viewer', run: _showPrivateRoomInvite),
+      if (_selectedRoomType == 'video')
+        (icon: Icons.flip_camera_android_rounded, title: 'Flip Camera', run: _flipLiveCamera),
+      if (_selectedRoomType == 'video')
+        (icon: _cameraEnabled ? Icons.videocam_off_rounded : Icons.videocam_rounded,
+          title: _cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On', run: _toggleCamera),
+      (icon: Icons.message_rounded, title: 'Open Chat', run: () => _liveChatFocus.requestFocus()),
+      (icon: Icons.group_add_rounded, title: 'Guest Invitation', run: _showGuestInviteDialog),
+    ];
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF241832),
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 40, height: 4,
+              decoration: BoxDecoration(color: Colors.white38,
+                borderRadius: BorderRadius.circular(5))),
+            const SizedBox(height: 12),
+            const Text('MORE LIVE TOOLS', style: TextStyle(
+              color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Flexible(child: ListView(
+              shrinkWrap: true,
+              children: actions.map((item) => ListTile(
+                dense: true,
+                leading: Icon(item.icon, color: const Color(0xFFE4C8FF)),
+                title: Text(item.title, style: const TextStyle(color: Colors.white)),
+                trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  item.run();
+                },
+              )).toList(),
+            )),
+          ]),
         ),
+      ),
+    );
+  }
+
+  List<Widget> _hostControls() {
+    return [
+      _imageControl(
+        label: 'Gifts',
+        assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
+        onTap: _openGiftPanel,
+      ),
+      _control(
+        icon: Icons.group_add_rounded,
+        label: 'Call',
+        onTap: _showGuestInviteDialog,
+      ),
+      _control(
+        icon: Icons.more_horiz_rounded,
+        label: 'More',
+        onTap: _showMoreToolsSheet,
+      ),
       _control(
         icon: Icons.call_end,
         label: 'End Live',
@@ -5845,14 +5984,17 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Widget> _viewerControls() {
     if (_isGuest) {
       return [
-        if (_selectedRoomType == 'video')
-          _control(icon: Icons.sports_mma_rounded, label: 'PK Match', onTap: _openPkBattle),
+        _imageControl(
+          label: 'Gifts',
+          assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
+          onTap: _openGiftPanel,
+        ),
         if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
             row['user_id']?.toString() == _myId &&
             row['seat_status'] == 'occupied'))
           _control(
             icon: Icons.emoji_emotions_rounded,
-            label: 'Emoji Folder',
+            label: 'Emoji',
             onTap: () {
               final ownSeat = _guestSeats.firstWhere((row) =>
                   row['user_id']?.toString() == _myId &&
@@ -5860,57 +6002,21 @@ class _LiveScreenState extends State<LiveScreen> {
               _openSeatEmojiPicker((ownSeat['seat_number'] as num).toInt());
             },
           ),
-        _imageControl(
-          label: 'Gifts',
-          assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
-          onTap: _openGiftPanel,
-        ),
-        _control(
-          icon: Icons.chat,
-          label: 'Chat',
-          onTap: () => _liveChatFocus.requestFocus(),
-        ),
-        if (_guestAudioAllowed)
-          _control(
-          icon: _microphoneEnabled ? Icons.mic : Icons.mic_off,
-          label: 'Mic',
-          onTap: _toggleMicrophone,
-        ),
-        if (_selectedRoomType == 'video' && _guestVideoAllowed)
-          _control(icon: Icons.flip_camera_android, label: 'Flip', onTap: _flipLiveCamera),
-        if (_selectedRoomType == 'video' && _guestVideoAllowed)
-          _control(
-            icon: _cameraEnabled ? Icons.videocam : Icons.videocam_off,
-            label: 'Camera',
-            onTap: _toggleCamera,
-          ),
-        _control(
-          icon: Icons.exit_to_app,
-          label: 'Leave Guest',
-          color: Colors.red,
-          onTap: _leaveViewer,
-        ),
+        _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
+        _control(icon: Icons.exit_to_app, label: 'Leave',
+          color: Colors.red, onTap: _leaveViewer),
       ];
     }
     return [
-      if (_selectedRoomType == 'video')
-        _control(icon: Icons.sports_mma_rounded, label: 'PK Match', onTap: _openPkBattle),
       _imageControl(
-          label: 'Gifts',
-          assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
-          onTap: _openGiftPanel,
-        ),
-      _control(
-        icon: Icons.chat,
-        label: 'Chat',
-        onTap: () => _liveChatFocus.requestFocus(),
+        label: 'Gifts',
+        assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png',
+        onTap: _openGiftPanel,
       ),
-      _control(
-        icon: Icons.exit_to_app,
-        label: 'Leave',
-        color: Colors.red,
-        onTap: _leaveViewer,
-      ),
+      _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
+      _control(icon: Icons.exit_to_app, label: 'Leave',
+        color: Colors.red, onTap: _leaveViewer),
     ];
   }
+
 }
