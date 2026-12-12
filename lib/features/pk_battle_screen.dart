@@ -55,6 +55,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   Map<String,dynamic>? _battle;
   List<Map<String,dynamic>> _participants = [];
   List<Map<String,dynamic>> _invitations = [];
+  List<Map<String,dynamic>> _pkChatMessages = [];
   Map<String,Map<String,dynamic>> _profiles = {};
   Map<int, List<Map<String, dynamic>>> _pkSupportersByTeam = <int, List<Map<String, dynamic>>>{};
   String? _error;
@@ -179,6 +180,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
 
       final supportersByTeam = <int, List<Map<String, dynamic>>>{1: [], 2: []};
       final supporterIds = <String>{};
+      final chatMessages = <Map<String, dynamic>>[];
       if (battle != null && battle['battle_status'] == 'active' &&
           participants.isNotEmpty && battle['started_at'] != null) {
         final participantIds = participants
@@ -202,6 +204,22 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
               .toList();
           if (liveRoomIds.isNotEmpty) {
             final startedAt = DateTime.tryParse(battle['started_at'].toString());
+            if (startedAt != null) {
+              try {
+                final chatRows = await _db.from('chat_messages')
+                    .select('room_id,sender_id,message,created_at')
+                    .inFilter('room_id', liveRoomIds)
+                    .gte('created_at', startedAt.toIso8601String())
+                    .order('created_at', ascending: true)
+                    .limit(30);
+                for (final row in chatRows) {
+                  final chat = Map<String, dynamic>.from(row);
+                  chatMessages.add(chat);
+                  final sender = (chat['sender_id'] ?? '').toString();
+                  if (sender.isNotEmpty) supporterIds.add(sender);
+                }
+              } catch (_) {}
+            }
             final endedAt = DateTime.tryParse((battle['ended_at'] ?? '').toString());
             if (startedAt != null) {
               final transactionQuery = _db.from('zoonl_live_gift_transactions')
@@ -268,6 +286,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         _battle = battle;
         _participants = participants;
         _invitations = invitations;
+        _pkChatMessages = chatMessages;
         _profiles = profiles;
         _pkSupportersByTeam = supportersByTeam;
         _loading = false;
@@ -1144,6 +1163,39 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     );
   }
 
+  Widget _pkChatStrip() {
+    final recent = _pkChatMessages.reversed.take(3).toList();
+    if (recent.isEmpty) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0x5520172B),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0x447EBCD0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text('LIVE CHAT • BOTH SIDES',
+            style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 8, fontWeight: FontWeight.w900)),
+          for (final row in recent)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                '${_displayName((row['sender_id'] ?? '').toString())}: ${(row['message'] ?? '').toString()}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w600),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _pkSupporterSeat(int team, int rank) {
     final supporters = _pkSupportersByTeam[team] ?? const <Map<String, dynamic>>[];
     final donor = rank <= supporters.length ? supporters[rank - 1] : null;
@@ -1331,6 +1383,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                       const SizedBox(width: 6),
                       _pkSupporterTeamPanel(2),
                     ]),
+                    _pkChatStrip(),
                   ])
                 : status == 'completed'
                   ? Column(mainAxisSize: MainAxisSize.min, children: [
