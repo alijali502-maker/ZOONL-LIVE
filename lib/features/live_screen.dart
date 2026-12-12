@@ -2055,7 +2055,14 @@ class _LiveScreenState extends State<LiveScreen> {
         } else {
           final mySeat = rows.where((seat) =>
               seat['user_id']?.toString() == myId &&
-              seat['seat_status'] == 'occupied').toList();
+              (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted')).toList();
+          if (mySeat.isNotEmpty && mySeat.first['is_host_muted'] == true &&
+              _microphoneEnabled) {
+            try {
+              await _lk?.localParticipant?.setMicrophoneEnabled(false);
+              if (mounted) setState(() => _microphoneEnabled = false);
+            } catch (_) {}
+          }
           if (mySeat.isNotEmpty && mounted && !_audioSeatConnecting) {
             final id = mySeat.first['id']?.toString();
             if (!_isGuest || _guestSeatId != id) {
