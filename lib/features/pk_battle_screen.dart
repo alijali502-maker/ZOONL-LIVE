@@ -88,6 +88,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   @override
   void dispose() {
     _poller?.cancel();
+    if (_waitingRandom) unawaited(_leaveRandomQueue());
     final channel = _battleChannel;
     _battleChannel = null;
     if (channel != null) unawaited(_db.removeChannel(channel));
@@ -400,7 +401,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       } else {
         final id = raw is num ? raw.toInt() : int.parse(raw.toString());
         setState(() { _battleId = id; _waitingRandom = false; _randomSearchStartedAt = null; _ignoreLatestBattle = false; });
-        await _load();
+        await _load(silent: true);
       }
     } catch (e) {
       _message('Random matchmaking failed: $e');
@@ -417,13 +418,14 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       if (mounted) _message('No Random PK host was found in 30 seconds. You can search again.');
       return;
     }
+    if (mounted) setState(() {});
     try {
       final raw = await _db.rpc('pk_join_random_queue');
       if (raw != null) {
         final id = raw is num ? raw.toInt() : int.parse(raw.toString());
         if (!mounted) return;
         setState(() { _battleId = id; _waitingRandom = false; _randomSearchStartedAt = null; });
-        await _load();
+        await _load(silent: true);
       }
     } catch (_) {}
   }
@@ -453,7 +455,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     try {
       await _db.rpc('pk_invite_user', params: {'p_battle_id': _battleId, 'p_target_zoonl_id': id});
       _message('PK invitation sent to ZOONL ID ' + id + '.');
-      await _load();
+      await _load(silent: true);
     } catch (e) { _message('Invitation failed: $e'); }
   }
 
@@ -520,7 +522,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         } catch (_) {}
       }
       _message('Sent ' + sent.toString() + ' PK invitation(s).');
-      await _load();
+      await _load(silent: true);
     } catch (e) { _message('Friend list could not load: $e'); }
   }
 
@@ -532,7 +534,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       final id = raw is num ? raw.toInt() : int.tryParse(raw.toString());
       if (accept && id != null) setState(() { _battleId = id; _ignoreLatestBattle = false; });
       _message(accept ? 'PK invitation accepted.' : 'PK invitation declined.');
-      await _load();
+      await _load(silent: true);
     } catch (e) { _message('Invitation response failed: $e'); }
   }
 
@@ -541,7 +543,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     try {
       final result = await _db.rpc('pk_start_battle', params: {'p_battle_id': _battleId});
       _message(result.toString());
-      await _load();
+      await _load(silent: true);
     } catch (e) { _message('PK could not start: $e'); }
   }
 
@@ -836,7 +838,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     try {
       final result = await _db.rpc('pk_finish_battle', params: {'p_battle_id': _battleId});
       _message(result.toString());
-      await _load();
+      await _load(silent: true);
     } catch (e) { _message('PK result could not be saved: $e'); }
     finally { _finishing = false; }
   }
@@ -1106,42 +1108,40 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
 
   Widget _pkMovingScoreBar(int leftScore, int rightScore) {
     final total = leftScore + rightScore;
-    final fraction = total <= 0 ? 0.5 : leftScore / total;
-    return LayoutBuilder(builder: (context, constraints) {
-      final markerLeft = (constraints.maxWidth * fraction)
-          .clamp(2.0, constraints.maxWidth - 2.0).toDouble() - 1.5;
-      return SizedBox(
-        height: 15,
+    final leftFraction = total <= 0 ? .5 : (leftScore / total).clamp(0.0, 1.0).toDouble();
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        height: 16,
         child: Stack(children: [
-          Positioned.fill(child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: [
-                    Color(0xFFFF4E88),
-                    Color(0xFFFF8A62),
-                    Color(0xFF45D9D1),
-                    Color(0xFF438BFF),
-                  ],
+          const Positioned.fill(child: ColoredBox(color: Color(0xFF3FAFB2))),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: leftFraction,
+              heightFactor: 1,
+              child: const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [Color(0xFFFF4E88), Color(0xFFFF9A69)]),
                 ),
               ),
             ),
-          )),
-          Positioned(left: markerLeft, top: -2, bottom: -2,
+          ),
+          Align(
+            alignment: Alignment(leftFraction * 2 - 1, 0),
             child: Container(
               width: 3,
+              height: 20,
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(4),
                 boxShadow: const [BoxShadow(color: Color(0xCCFFFFFF), blurRadius: 5)],
               ),
-            )),
+            ),
+          ),
         ]),
-      );
-    });
+      ),
+    );
   }
 
   Widget _pkSupporterSeat(int team, int rank) {
@@ -1338,7 +1338,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                         _battle?['winner_user_id'] == null ? 'PK RESULT • TIE' :
                           ((_participants.any((p) => p['user_id']?.toString() == _uid &&
                             (p['team_number'] as num?)?.toInt() == ((_battle?['settings'] as Map?)?['winner_team_number'] as num?)?.toInt()))
-                            ? 'VICTORY!' : 'MATCH RESULT'),
+                            ? '🏆 VICTORY!' : 'DEFEAT'),
                         style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 19, fontWeight: FontWeight.w900),
                       ),
                       const SizedBox(height: 5),
@@ -1391,19 +1391,6 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                           ),
                         )),
                       ]),
-                      const SizedBox(height: 6),
-                      SizedBox(width: double.infinity, child: FilledButton.icon(
-                        onPressed: canStart ? _startBattle : null,
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text(canStart ? 'START PK MATCH' : 'WAITING FOR AT LEAST 2 PLAYERS • ' +
-                            _participants.length.toString() + '/' + max.toString()),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFFE94F91),
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: const Color(0xFF665878),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      )),
                     ],
                     if (isParticipant) ...[
                       const SizedBox(height: 6),
