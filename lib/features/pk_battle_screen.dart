@@ -12,6 +12,7 @@ class PkBattleScreen extends StatefulWidget {
   final String currentUserName;
   final String currentUserId;
   final String roomId;
+  final int? initialBattleId;
   final bool canCreateBattle;
   final LocalVideoTrack? sourceVideoTrack;
   final LocalAudioTrack? sourceAudioTrack;
@@ -22,6 +23,7 @@ class PkBattleScreen extends StatefulWidget {
     required this.currentUserName,
     required this.currentUserId,
     required this.roomId,
+    this.initialBattleId,
     this.canCreateBattle = true,
     this.sourceVideoTrack,
     this.sourceAudioTrack,
@@ -69,6 +71,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   @override
   void initState() {
     super.initState();
+    _battleId = widget.initialBattleId;
     _load(silent: true);
     _poller = Timer.periodic(const Duration(seconds: 2), (_) {
       if (_waitingRandom) {
