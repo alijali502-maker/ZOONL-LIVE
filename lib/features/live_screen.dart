@@ -5041,7 +5041,7 @@ class _LiveScreenState extends State<LiveScreen> {
         ),        const SizedBox(height: 5),
         Text(
           label,
-          style: const TextStyle(color: Color(0xFF5A4774), fontSize: 11, fontWeight: FontWeight.w800),
+          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
         ),
       ],
     );
@@ -6187,8 +6187,6 @@ class _LiveScreenState extends State<LiveScreen> {
         run: _toggleMicrophone),
       if (_selectedRoomType == 'video')
         (icon: Icons.auto_awesome_rounded, title: 'Beauty Filter', run: _openLiveFilterSettings),
-      if (_selectedRoomType == 'video')
-        (icon: Icons.sports_mma_rounded, title: 'PK Battle', run: _openPkBattle),
       (icon: Icons.stars_rounded, title: 'Stars & History',
         run: () => Navigator.of(context).push<void>(MaterialPageRoute<void>(
           builder: (_) => const StreamerProgressScreen()))),
@@ -6202,8 +6200,6 @@ class _LiveScreenState extends State<LiveScreen> {
         (icon: _cameraEnabled ? Icons.videocam_off_rounded : Icons.videocam_rounded,
           title: _cameraEnabled ? 'Turn Camera Off' : 'Turn Camera On', run: _toggleCamera),
       (icon: Icons.message_rounded, title: 'Open Chat', run: () => _liveChatFocus.requestFocus()),
-      if (_isHost || (_guestCallOpen && !_isGuest))
-        (icon: Icons.video_call_rounded, title: 'Call Requests', run: _openCallControlPanel),
     ];
     await showModalBottomSheet<void>(
       context: context,
@@ -6245,7 +6241,7 @@ class _LiveScreenState extends State<LiveScreen> {
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
       _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: () => _liveChatFocus.requestFocus()),
-      _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
+      _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
       if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma_rounded, label: 'PK', onTap: _openPkBattle),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.call_end, label: 'End', color: Colors.red, onTap: _endLive),
