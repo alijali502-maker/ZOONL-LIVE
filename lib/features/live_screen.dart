@@ -4745,7 +4745,7 @@ class _LiveScreenState extends State<LiveScreen> {
     unawaited(_closeChannel());
     final pkInviteChannel = _pkInviteChannel;
     _pkInviteChannel = null;
-    if (pkInviteChannel != null) unawaited(_supabase.removeChannel(pkInviteChannel));
+    if (pkInviteChannel != null) unawaited(_supabase.removeChannel(pkInviteChannel).then<void>((_) {}));
     unawaited(_disconnectLiveKit());
 
     _guestPoller?.cancel();
