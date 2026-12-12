@@ -57,6 +57,39 @@ class ZoonlAuthGate extends StatefulWidget {
 }
 
 class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
+  final Map<String, Future<Map<String, dynamic>?>> _profileLoads = {};
+  final Map<String, Future<bool>> _ownerLoads = {};
+  final Map<String, Future<_HomeData>> _homeLoads = {};
+
+  Future<Map<String, dynamic>?> _profileFuture(String uid) =>
+      _profileLoads.putIfAbsent(uid, () => _loadProfile(uid));
+
+  Future<bool> _ownerFuture(String uid) =>
+      _ownerLoads.putIfAbsent(uid, (_) => _loadOwnerStatus());
+
+  Future<_HomeData> _homeFuture(String uid) =>
+      _homeLoads.putIfAbsent(uid, () => _loadHomeData(uid));
+
+  Widget _bootLoading() => const Scaffold(
+    backgroundColor: Colors.transparent,
+    body: Center(
+      child: SizedBox(
+        width: 190,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('ZOONL LIVE', style: TextStyle(
+              color: Color(0xFF8058A8), fontSize: 20,
+              fontWeight: FontWeight.w900, letterSpacing: 2,
+            )),
+            SizedBox(height: 14),
+            LinearProgressIndicator(minHeight: 2, color: Color(0xFF9A76C2)),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<AuthState>(
@@ -71,15 +104,11 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
         }
 
         return FutureBuilder<Map<String, dynamic>?>(
-          future: _loadProfile(user.id),
+          future: _profileFuture(user.id),
           builder: (context, profileSnapshot) {
             if (profileSnapshot.connectionState ==
                 ConnectionState.waiting) {
-              return const Scaffold(
-                body: Center(
-                  child: CircularProgressIndicator(),
-                ),
-              );
+              return _bootLoading();
             }
 
             if (profileSnapshot.hasError ||
@@ -124,12 +153,10 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
             // Owner status is checked asynchronously by the trusted
             // Supabase function. Never grant Owner from a client-editable ID.
             return FutureBuilder<bool>(
-              future: _loadOwnerStatus(),
+              future: _ownerFuture(user.id),
               builder: (context, ownerSnapshot) {
                 if (ownerSnapshot.connectionState == ConnectionState.waiting) {
-                  return const Scaffold(
-                    body: Center(child: CircularProgressIndicator()),
-                  );
+                  return _bootLoading();
                 }
 
                 final bool isOwner = ownerSnapshot.data == true;
@@ -162,12 +189,10 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                 }
 
                 return FutureBuilder<_HomeData>(
-                  future: _loadHomeData(user.id),
+                  future: _homeFuture(user.id),
                   builder: (context, homeSnapshot) {
                     if (homeSnapshot.connectionState == ConnectionState.waiting) {
-                      return const Scaffold(
-                        body: Center(child: CircularProgressIndicator()),
-                      );
+                      return _bootLoading();
                     }
 
                     final home = homeSnapshot.data ?? _HomeData.empty();
@@ -302,12 +327,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   ) async {
     final client = Backend.client;
 
-    var trustedOwner = false;
-    try {
-      trustedOwner = await client.rpc('is_zoonl_owner') == true;
-    } catch (_) {
-      // Fail closed. A public ID never substitutes for the Owner RPC.
-    }
+    final trustedOwner = await _ownerFuture(authUserId);
 
     Map<String, dynamic>? profile = await client
         .from('profiles')
