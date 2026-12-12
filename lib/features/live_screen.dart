@@ -3743,11 +3743,16 @@ class _LiveScreenState extends State<LiveScreen> {
     var sendingInvite = false;
     String? friendError;
     final searchController = TextEditingController();
+    var initialFriendLoadStarted = false;
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true,
       backgroundColor: const Color(0xFF21152F),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
+        if (!initialFriendLoadStarted) {
+          initialFriendLoadStarted = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) { if (sheetContext.mounted) unawaited(loadFriends()); });
+        }
         Future<void> loadFriends() async {
           if (loadingFriends || friends.isNotEmpty) return;
           loadingFriends = true;
