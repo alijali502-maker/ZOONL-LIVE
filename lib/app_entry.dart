@@ -65,7 +65,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
       _profileLoads.putIfAbsent(uid, () => _loadProfile(uid));
 
   Future<bool> _ownerFuture(String uid) =>
-      _ownerLoads.putIfAbsent(uid, (_) => _loadOwnerStatus());
+      _ownerLoads.putIfAbsent(uid, () => _loadOwnerStatus());
 
   Future<_HomeData> _homeFuture(String uid) =>
       _homeLoads.putIfAbsent(uid, () => _loadHomeData(uid));
