@@ -266,7 +266,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                 final donors = totals[team]!.values.toList()
                   ..sort((a, b) => ((b['coins'] as num?)?.toInt() ?? 0)
                       .compareTo((a['coins'] as num?)?.toInt() ?? 0));
-                supportersByTeam[team] = donors.take(3).toList();
+                supportersByTeam[team] = donors.take(5).toList();
               }
             }
           }
@@ -1289,9 +1289,109 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     );
   }
 
+  Future<void> _showPkFansRanking() async {
+    final teams = [1, 2];
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => Dialog(
+        backgroundColor: const Color(0xFF29262F),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 28),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 560),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 8, 10),
+              child: Row(children: [
+                const Icon(Icons.chevron_left_rounded, color: Colors.white70),
+                const Expanded(child: Text('CURRENT PK FANS RANKING',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900))),
+                IconButton(onPressed: () => Navigator.pop(dialogContext),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white70)),
+              ]),
+            ),
+            Row(children: [
+              Expanded(child: _pkRankingTeamHeader(1)),
+              const Padding(padding: EdgeInsets.symmetric(horizontal: 5),
+                child: Text('VS', style: TextStyle(color: Color(0xFFFF83A8), fontSize: 24, fontWeight: FontWeight.w900))),
+              Expanded(child: _pkRankingTeamHeader(2)),
+            ]),
+            const SizedBox(height: 8),
+            Flexible(child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 14),
+              children: [
+                for (var rank = 1; rank <= 5; rank++)
+                  Row(children: [
+                    Expanded(child: _pkRankingFanRow(1, rank)),
+                    const SizedBox(width: 6),
+                    Expanded(child: _pkRankingFanRow(2, rank)),
+                  ]),
+              ],
+            )),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _pkRankingTeamHeader(int team) {
+    final user = _participants.where((p) =>
+      (p['team_number'] as num?)?.toInt() == team).firstOrNull;
+    final uid = (user?['user_id'] ?? '').toString();
+    final profile = _profiles[uid] ?? const <String, dynamic>{};
+    final avatar = (profile['avatar_url'] ?? '').toString();
+    final color = team == 1 ? const Color(0xFFFF83A8) : const Color(0xFF83DDE5);
+    return Column(children: [
+      CircleAvatar(radius: 23, backgroundColor: const Color(0xFF51465B),
+        backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+        child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white70)),
+      const SizedBox(height: 4),
+      Text(uid.isEmpty ? 'TEAM $team' : _displayName(uid),
+        maxLines: 1, overflow: TextOverflow.ellipsis,
+        style: TextStyle(color: color, fontWeight: FontWeight.w900, fontSize: 10)),
+    ]);
+  }
+
+  Widget _pkRankingFanRow(int team, int rank) {
+    final fans = _pkSupportersByTeam[team] ?? const <Map<String, dynamic>>[];
+    final fan = rank <= fans.length ? fans[rank - 1] : null;
+    final uid = (fan?['user_id'] ?? '').toString();
+    final profile = _profiles[uid] ?? const <String, dynamic>{};
+    final avatar = (profile['avatar_url'] ?? '').toString();
+    final name = fan == null ? 'Vacant spots' :
+      (profile['display_name'] ?? profile['username'] ?? 'Supporter').toString();
+    final coins = (fan?['coins'] as num?)?.toInt() ?? 0;
+    return Container(
+      margin: const EdgeInsets.only(top: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 7),
+      decoration: BoxDecoration(color: const Color(0xFF38343E),
+        borderRadius: BorderRadius.circular(11)),
+      child: Row(children: [
+        Text(rank.toString(), style: TextStyle(
+          color: rank == 1 ? const Color(0xFFFFD36A) : Colors.white70,
+          fontWeight: FontWeight.w900, fontSize: 11)),
+        const SizedBox(width: 5),
+        CircleAvatar(radius: 15, backgroundColor: const Color(0xFF655D6C),
+          backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+          child: avatar.startsWith('http') ? null : const Icon(Icons.event_seat_rounded, color: Colors.white70, size: 16)),
+        const SizedBox(width: 5),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+          Text(coins == 0 ? ' ' : '$coins coins',
+            style: const TextStyle(color: Color(0xFFFFD36A), fontSize: 8, fontWeight: FontWeight.w800)),
+        ])),
+      ]),
+    );
+  }
+
   Widget _pkSupporterTeamPanel(int team) {
     final color = team == 1 ? const Color(0xFFFF82A8) : const Color(0xFF83E5DF);
-    return Expanded(child: Container(
+    return Expanded(child: GestureDetector(
+      onTap: _showPkFansRanking,
+      child: Container(
       padding: const EdgeInsets.fromLTRB(4, 6, 4, 5),
       decoration: BoxDecoration(
         color: const Color(0x7720172B),
@@ -1308,7 +1408,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
             Expanded(child: _pkSupporterSeat(team, rank)),
         ]),
       ]),
-    ));
+    )));
   }
 
   String _pkTeamName(int team) {
