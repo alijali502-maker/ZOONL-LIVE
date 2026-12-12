@@ -3549,8 +3549,10 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
-  Future<void> _openGiftPanel() async {
+  Future<void> _openGiftPanel({String? receiverId, String? receiverName}) async {
     final roomId = _roomId;
+    final giftReceiverId = receiverId ?? _roomOwnerId;
+    final giftReceiverName = receiverName ?? (_hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host');
     if (roomId == null || !_isLive || _giftLoading) return;
     setState(() => _giftLoading = true);
     try {
@@ -3599,13 +3601,13 @@ class _LiveScreenState extends State<LiveScreen> {
           final visible = category == 'ALL' ? _giftCatalog : _giftCatalog.where((g) => (g['catalog_section'] ?? 'GENERAL').toString() == category).toList();
           Future<void> sendSelectedGift() async {
             final gift = selectedGift;
-            if (gift == null || sending || _isHost) return;
+            if (gift == null || sending || giftReceiverId == null) return;
             setSheetState(() => sending = true);
             try {
               final senderId = _myId;
-              final receiverId = _roomOwnerId;
-              if (senderId == null || receiverId == null) {
-                throw StateError('Sender or live host account is unavailable.');
+              final receiverId = giftReceiverId;
+              if (senderId == null || receiverId == null || senderId == receiverId) {
+                throw StateError('Choose another active room participant as the gift recipient.');
               }
               var sentCount = 0;
               var spentCoins = 0;
@@ -3634,7 +3636,8 @@ class _LiveScreenState extends State<LiveScreen> {
                 'sound_url': gift['sound_url'],
                 'broadcast_duration_sec': gift['broadcast_duration_sec'],
                 'sender_name': widget.userName,
-                'receiver_name': _hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host',
+                'receiver_name': giftReceiverName,
+                'receiver_id': receiverId,
                 'quantity': sentCount,
                 'total_coins': spentCoins,
               });
@@ -3642,7 +3645,7 @@ class _LiveScreenState extends State<LiveScreen> {
               _addGiftAnnouncement(
                 senderId: senderId,
                 senderName: widget.userName,
-                receiverName: _hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host',
+                receiverName: giftReceiverName,
                 giftName: (gift['gift_name'] ?? 'Gift').toString(),
                 quantity: sentCount,
               );
@@ -3664,7 +3667,7 @@ class _LiveScreenState extends State<LiveScreen> {
             height: MediaQuery.of(context).size.height * .78,
             child: Column(children: [
               Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-                const Expanded(child: Text('ALL LIVE GIFTS', style: TextStyle(color: Color(0xFFB9AEFF), fontWeight: FontWeight.w900, fontSize: 17))),
+                Expanded(child: Text('GIFTS FOR ${giftReceiverName.toUpperCase()}', style: const TextStyle(color: Color(0xFFB9AEFF), fontWeight: FontWeight.w900, fontSize: 15))),
                 if (_isTrustedOwner)
                   TextButton.icon(
                     onPressed: () => Navigator.of(sheetContext).push<void>(
@@ -3842,7 +3845,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 ]),
                 const SizedBox(width: 10),
                 FilledButton.icon(
-                  onPressed: sending || _isHost || selectedGift == null ? null : sendSelectedGift,
+                  onPressed: sending || selectedGift == null || giftReceiverId == null || giftReceiverId == _myId ? null : sendSelectedGift,
                   icon: sending
                       ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
                       : const Icon(Icons.card_giftcard, size: 16),
@@ -4033,6 +4036,9 @@ class _LiveScreenState extends State<LiveScreen> {
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: Colors.white70,
                               fontSize: 12, fontWeight: FontWeight.w700)),
+                          const SizedBox(height: 3),
+                          Text('${_formatCompactGiftCoins((gift['total_coins'] as num?)?.toInt() ?? 0)} COINS',
+                            style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 12, fontWeight: FontWeight.w900)),
                         ]),
                       ),
                     ),
@@ -4986,9 +4992,11 @@ class _LiveScreenState extends State<LiveScreen> {
         if (_selectedRoomType == 'audio') Positioned(left: 12,right: 12,top: 150,child:_audioSeatStage()),
         if ((_isHost && _guestSeats.any((seat)=>seat['seat_status']=='occupied')) || _isGuest)
           Positioned(right:12,top:165,child:_guestMiniOverlay()),
-        if (_giftBanner != null && _selectedRoomType == 'video') Positioned.fill(child:_liveGiftBanner()),
-        if (_giftBanner != null && _selectedRoomType == 'audio') Positioned(left: 12, right: 12, top: 104, child: _audioGiftTicker()),
-        if (_chatEnabled) Positioned(left:10,right:10,bottom:8,
+        if (_giftBanner != null) Positioned.fill(child: _liveGiftBanner()),
+        if (_chatEnabled) Positioned(
+          left: _selectedRoomType == 'audio' ? 0 : 10,
+          right: _selectedRoomType == 'audio' ? 0 : 10,
+          bottom: 0,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? math.min(88, MediaQuery.of(context).size.height * .14) : math.min(190, MediaQuery.of(context).size.height * .28)),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -5015,9 +5023,11 @@ class _LiveScreenState extends State<LiveScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xD63F285A),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: const Color(0x99D9B6FF)),
+                  color: const Color(0xE63F285A),
+                  borderRadius: _selectedRoomType == 'audio' ? BorderRadius.zero : BorderRadius.circular(20),
+                  border: _selectedRoomType == 'audio'
+                      ? const Border(top: BorderSide(color: Color(0x99D9B6FF), width: 1.2))
+                      : Border.all(color: const Color(0x99D9B6FF)),
                 ),
                 child: Row(children: [
                   Expanded(
@@ -5166,40 +5176,55 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Widget _audioLuxuryChair({required bool active, required bool locked}) {
-    return SizedBox(
-      width: 57, height: 56,
-      child: Stack(alignment: Alignment.center, children: [
-        Positioned(top: 2, left: 12, right: 12, height: 31,
+    final shell = active
+        ? const [Color(0xFFFFE6A5), Color(0xFFCC8A45), Color(0xFF80502C)]
+        : const [Color(0xFFE7D9FF), Color(0xFFAD91D7), Color(0xFF675080)];
+    final cushion = active
+        ? const [Color(0xFFFFF0C5), Color(0xFFE0A65C), Color(0xFFAD6D37)]
+        : const [Color(0xFFF5EDFF), Color(0xFFC9B4EA), Color(0xFF8D73B3)];
+    return SizedBox(width: 64, height: 62, child: Stack(alignment: Alignment.center, children: [
+      Positioned(bottom: 2, left: 13, right: 13, height: 6,
+        child: DecoratedBox(decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          gradient: const LinearGradient(colors: [Color(0xFF5B3A2B), Color(0xFFD6B078), Color(0xFF5B3A2B)]),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 4, offset: Offset(0, 2))],
+        ))),
+      Positioned(top: 2, left: 12, right: 12, height: 39,
+        child: DecoratedBox(decoration: BoxDecoration(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(19), bottom: Radius.circular(12)),
+          gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: shell),
+          border: Border.all(color: const Color(0xFFFFEBC4), width: 1.3),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 7, offset: Offset(0, 3))],
+        ), child: Padding(padding: const EdgeInsets.only(top: 5, left: 5, right: 5),
           child: DecoratedBox(decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(13),
-            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: active
-                ? const [Color(0xFFFFE5A0), Color(0xFFB87532), Color(0xFF70401E)]
-                : const [Color(0xFFE3D2FF), Color(0xFF9B7BC8), Color(0xFF594274)]),
-            border: Border.all(color: const Color(0xFFFFE8B3), width: 1.3),
-            boxShadow: const [BoxShadow(color: Color(0x77000000), blurRadius: 7, offset: Offset(0, 3))],
-          )),
-        ),
-        Positioned(bottom: 9, left: 7, right: 7, height: 23,
-          child: DecoratedBox(decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(10),
-            gradient: LinearGradient(colors: active
-              ? const [Color(0xFFFFD77C), Color(0xFF8A5524)]
-              : const [Color(0xFFD5C0F2), Color(0xFF80639F)]),
-            border: Border.all(color: const Color(0xFFFFE8B3), width: 1.2),
-          )),
-        ),
-        Positioned(bottom: 2, left: 12, right: 12, height: 7,
-          child: DecoratedBox(decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
-            gradient: const LinearGradient(colors: [Color(0xFFFFE7B0), Color(0xFF80552E)]),
-          )),
-        ),
-        if (locked && !active)
-          const Positioned(top: 0, right: 1,
-            child: Icon(Icons.lock_rounded, color: Colors.white, size: 13)),
-      ]),
-    );
+            gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: cushion),
+            border: Border.all(color: const Color(0x77FFFFFF)),
+          ))))),
+      Positioned(bottom: 8, left: 3, width: 13, height: 27,
+        child: DecoratedBox(decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(9), gradient: LinearGradient(colors: shell),
+          border: Border.all(color: const Color(0xFFFFEBC4), width: 1),
+          boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 2))],
+        ))),
+      Positioned(bottom: 8, right: 3, width: 13, height: 27,
+        child: DecoratedBox(decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(9), gradient: LinearGradient(colors: shell),
+          border: Border.all(color: const Color(0xFFFFEBC4), width: 1),
+          boxShadow: const [BoxShadow(color: Color(0x55000000), blurRadius: 4, offset: Offset(0, 2))],
+        ))),
+      Positioned(bottom: 8, left: 11, right: 11, height: 20,
+        child: DecoratedBox(decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: cushion),
+          border: Border.all(color: const Color(0xFFFFEBC4), width: 1.2),
+          boxShadow: const [BoxShadow(color: Color(0x66000000), blurRadius: 5, offset: Offset(0, 2))],
+        ))),
+      Positioned(top: 8, left: 23, right: 23, height: 3,
+        child: DecoratedBox(decoration: BoxDecoration(borderRadius: BorderRadius.circular(5), color: const Color(0x99FFFFFF)))),
+      if (locked && !active) const Positioned(top: 0, right: 0,
+        child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
+    ]));
   }
 
   // Audio-room seat UI is backed by the room seat snapshot RPC.
@@ -5272,8 +5297,14 @@ class _LiveScreenState extends State<LiveScreen> {
             return SizedBox(width: 67, child: Column(mainAxisSize: MainAxisSize.min, children: [
               InkWell(
                 onTap: active
-                  ? (_isGuest && seat['user_id']?.toString() == _myId
-                      ? () => _openSeatEmojiPicker(number) : null)
+                  ? () {
+                      final seatedUserId = seat['user_id']?.toString();
+                      if (seatedUserId == _myId) {
+                        _openSeatEmojiPicker(number);
+                      } else if (_selectedRoomType == 'audio' && seatedUserId != null && seatedUserId.isNotEmpty) {
+                        _openGiftPanel(receiverId: seatedUserId, receiverName: name);
+                      }
+                    }
                   : (_isHost || locked ? null : () => _joinAudioSeat(number, request: !enabled)),
                 child: Stack(alignment: Alignment.center, children: [
                   if (active && avatar.startsWith('http'))
@@ -5295,6 +5326,9 @@ class _LiveScreenState extends State<LiveScreen> {
               const SizedBox(height: 3),
               Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+              if (active && (seat['zoonl_id'] ?? '').toString().isNotEmpty)
+                Text('ID ${seat['zoonl_id']}', maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFFE5D8FF), fontSize: 7, fontWeight: FontWeight.w700)),
               if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
                 Text(seat['prime_badge'].toString().toUpperCase(),
                   style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900)),
@@ -5350,6 +5384,9 @@ class _LiveScreenState extends State<LiveScreen> {
     return [
       if (_selectedRoomType == 'audio')
         _control(icon: Icons.wallpaper, label: 'Theme', onTap: _openAudioThemePicker),
+      if (_selectedRoomType == 'audio')
+        _control(icon: _microphoneEnabled ? Icons.mic : Icons.mic_off,
+            label: _microphoneEnabled ? 'Mute' : 'Unmute', onTap: _toggleMicrophone),
       if (_selectedRoomType == 'video')
         _control(icon: Icons.auto_awesome, label: 'Filter', onTap: _openLiveFilterSettings),
       _imageControl(
