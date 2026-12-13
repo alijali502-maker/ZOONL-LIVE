@@ -4333,6 +4333,12 @@ Future<void> _disconnectLiveKit() async {
         await audio.play();
       }
       if (!mounted) return;
+      if (video != null || audio != null) {
+        Future<void>.delayed(const Duration(seconds: 2), () async {
+          try { await video?.pause(); } catch (_) {}
+          try { await audio?.stop(); } catch (_) {}
+        });
+      }
       await showDialog<void>(
         context: context,
         barrierColor: const Color(0xCC101020),
@@ -4566,11 +4572,16 @@ Future<void> _disconnectLiveKit() async {
                   ),
                   child: Row(children: [
                     SizedBox(width: 76, height: 100,
-                      child: ((selectedGift!['image_url'] ?? selectedGift!['preview_url'] ?? '').toString().isNotEmpty)
-                        ? _LiveGiftMedia(url: (selectedGift!['image_url'] ?? selectedGift!['preview_url']).toString(), size: 76)
-                        : ((selectedGift!['animation_url'] ?? '').toString().isNotEmpty)
-                            ? _LiveGiftMedia(url: selectedGift!['animation_url'].toString(), size: 76)
-                            : const Icon(Icons.card_giftcard, color: Colors.white, size: 44)),
+                      child: (() {
+                        final thumb = (selectedGift!['image_url'] ?? selectedGift!['preview_url'] ?? '').toString();
+                        final path = Uri.tryParse(thumb)?.path.toLowerCase() ?? thumb.toLowerCase();
+                        final isVideo = path.endsWith('.mp4') || path.endsWith('.webm') ||
+                            path.endsWith('.mov') || path.endsWith('.m4v');
+                        return thumb.isNotEmpty && !isVideo
+                            ? Image.network(thumb, width: 76, height: 100, fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Colors.white, size: 44))
+                            : const Icon(Icons.card_giftcard, color: Colors.white, size: 44);
+                      })()),
                     const SizedBox(width: 10),
                     Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -4597,6 +4608,9 @@ Future<void> _disconnectLiveKit() async {
                     final gift = visible[index];
                     final imageUrl = (gift['image_url'] ?? gift['preview_url'] ?? '').toString().trim();
                     final animationUrl = (gift['animation_url'] ?? '').toString().trim();
+                    final imagePath = Uri.tryParse(imageUrl)?.path.toLowerCase() ?? imageUrl.toLowerCase();
+                    final imageIsVideo = imagePath.endsWith('.mp4') || imagePath.endsWith('.webm') ||
+                        imagePath.endsWith('.mov') || imagePath.endsWith('.m4v');
                     return InkWell(
                       onTap: sending ? null : () {
                         setSheetState(() => selectedGift = gift);
@@ -4615,10 +4629,9 @@ Future<void> _disconnectLiveKit() async {
                           Expanded(child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              if (imageUrl.isNotEmpty)
-                                _LiveGiftMedia(url: imageUrl, size: 94)
-                              else if (animationUrl.isNotEmpty)
-                                _LiveGiftMedia(url: animationUrl, size: 94)
+                              if (imageUrl.isNotEmpty && !imageIsVideo)
+                                Image.network(imageUrl, width: 94, height: 94, fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFFFD98A)))
                               else
                                 Container(
                                   width: double.infinity,
@@ -4819,65 +4832,66 @@ Future<void> _disconnectLiveKit() async {
 
   Widget _liveGiftBanner() {
     final gift = _giftBanner ?? <String, dynamic>{};
-    final media = (gift['media_url'] ?? gift['image_url'] ?? '').toString().trim();
-    final screen = MediaQuery.of(context).size;
-    final mediaSize = math.min(screen.width * .94, screen.height * .68)
-        .clamp(180.0, 520.0).toDouble();
+    final image = (gift['image_url'] ?? '').toString().trim();
+    final path = Uri.tryParse(image)?.path.toLowerCase() ?? image.toLowerCase();
+    final imageIsVideo = path.endsWith('.mp4') || path.endsWith('.webm') ||
+        path.endsWith('.mov') || path.endsWith('.m4v');
+    final sender = (gift['sender_name'] ?? 'Viewer').toString();
+    final receiver = (gift['receiver_name'] ?? 'Host').toString();
     return IgnorePointer(
-      child: SizedBox.expand(
-        child: ColoredBox(
-          color: const Color(0x66705B92),
-          child: Stack(
-            alignment: Alignment.center,
+      child: Align(
+        alignment: const Alignment(0, -0.02),
+        child: Container(
+          width: double.infinity,
+          constraints: const BoxConstraints(minHeight: 78, maxHeight: 88),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xF02D2148), Color(0xF06C4C91), Color(0xF02D2148)],
+              begin: Alignment.centerLeft, end: Alignment.centerRight,
+            ),
+            border: const Border.symmetric(
+              horizontal: BorderSide(color: Color(0xFFFFD98A), width: 1.2),
+            ),
+            boxShadow: const [
+              BoxShadow(color: Color(0x88000000), blurRadius: 16, offset: Offset(0, 4)),
+            ],
+          ),
+          child: Row(
             children: [
-              if (media.isNotEmpty)
-                TweenAnimationBuilder<double>(
-                  tween: Tween(begin: .72, end: 1),
-                  duration: const Duration(milliseconds: 520),
-                  curve: Curves.easeOutBack,
-                  builder: (context, scale, child) => Transform.scale(                    scale: scale,
-                    child: child,
-                  ),
-                  child: _LiveGiftMedia(url: media, size: mediaSize),
-                )
-              else
-                Icon(Icons.card_giftcard, size: mediaSize * .48,
-                    color: Colors.white),
-              Positioned(
-                left: 18,
-                right: 18,
-                bottom: MediaQuery.of(context).padding.bottom + 94,
-                child: Center(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(30),
-                    child: BackdropFilter(
-                      filter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xCC614B7D),
-                          borderRadius: BorderRadius.circular(30),
-                          border: Border.all(color: const Color(0xFFEAD4FF), width: 1.1),
-                        ),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Text((gift['gift_name'] ?? 'Live Gift').toString(),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white,
-                              fontSize: 17, fontWeight: FontWeight.w900)),
-                          const SizedBox(height: 3),
-                          Text('${gift['sender_name'] ?? 'Viewer'}  →  ${gift['receiver_name'] ?? 'Host'}  •  ×${gift['quantity'] ?? 1}',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white70,
-                              fontSize: 12, fontWeight: FontWeight.w700)),
-                          const SizedBox(height: 3),
-                          Text('${_formatCompactGiftCoins((gift['total_coins'] as num?)?.toInt() ?? 0)} COINS',
-                            style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 12, fontWeight: FontWeight.w900)),
-                        ]),
-                      ),
-                    ),
-                  ),
+              Container(
+                width: 58, height: 58,
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: const Color(0x33FFFFFF),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFFE3A0), width: 1),
+                ),
+                child: image.isNotEmpty && !imageIsVideo
+                    ? Image.network(image, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Color(0xFFFFE39A), size: 32))
+                    : const Icon(Icons.card_giftcard, color: Color(0xFFFFE39A), size: 32),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${gift['gift_name'] ?? 'ZOONL LIVE Gift'}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
+                    const SizedBox(height: 3),
+                    Text('$sender  →  $receiver  •  ×${gift['quantity'] ?? 1}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFFECE2FF), fontSize: 11, fontWeight: FontWeight.w700)),
+                  ],
                 ),
               ),
+              const SizedBox(width: 8),
+              Text('${_formatCompactGiftCoins((gift['total_coins'] as num?)?.toInt() ?? 0)}\nCOINS',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 10, height: 1.2, fontWeight: FontWeight.w900)),
             ],
           ),
         ),
