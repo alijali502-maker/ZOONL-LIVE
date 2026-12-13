@@ -6491,7 +6491,7 @@ Future<void> _disconnectLiveKit() async {
   List<Widget> _hostControls() {
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
-      _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: () => _liveChatFocus.requestFocus()),
+      _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: _openLiveChatComposer),
       _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
       if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma_rounded, label: 'PK', onTap: _openPkBattle),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
@@ -6503,7 +6503,7 @@ Future<void> _disconnectLiveKit() async {
     if (_isGuest) {
       return [
         _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
-        _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: () => _liveChatFocus.requestFocus()),
+        _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: _openLiveChatComposer),
         if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
             row['user_id']?.toString() == _myId && row['seat_status'] == 'occupied'))
           _control(icon: Icons.emoji_emotions_rounded, label: 'Emoji', onTap: () {
@@ -6517,7 +6517,7 @@ Future<void> _disconnectLiveKit() async {
     }
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
-      _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: () => _liveChatFocus.requestFocus()),
+      _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: _openLiveChatComposer),
       if (_guestCallOpen) _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
