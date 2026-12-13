@@ -1261,7 +1261,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 onDelete: () => _deleteVideo(video),
               );
             },
-          );
+          ),
+      ],
+    );
   }
 
   @override
