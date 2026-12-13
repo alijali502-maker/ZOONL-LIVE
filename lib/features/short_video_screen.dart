@@ -35,11 +35,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   static const Color _ink = Color(0xFF160F25);
   static const Color _panel = Color(0xFF281B3C);
   static const Color _gold = Color(0xFFFFD58A);
-  static const List<String> _filters = <String>[
-    'Natural', 'Soft Glow', 'Vivid', 'Cinema', 'Warm', 'Sunset',
-    'Cool', 'Ice', 'Rose', 'Peach', 'Mint', 'Lavender', 'Mono',
-  ];
-
   final ImagePicker _picker = ImagePicker();
   final TextEditingController _caption = TextEditingController();
   final PageController _feedPager = PageController();
@@ -867,52 +862,58 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('1. BEAUTY & FILTERS', style: TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.w900)),
           const SizedBox(height: 9),
-          SizedBox(height: 76, child: ListView.separated(
-            scrollDirection: Axis.horizontal, itemCount: _filters.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 8),
-            itemBuilder: (context, index) {
-              final filter = _filters[index];
-              final active = filter == _selectedFilter;
-              const swatches = <String, List<Color>>{
-                'Natural': [Color(0xFF9F8EAB), Color(0xFF4B3A5D)],
-                'Soft Glow': [Color(0xFFFFD3C5), Color(0xFFB66F9B)],
-                'Vivid': [Color(0xFFFFC85A), Color(0xFF8E4AB8)],
-                'Cinema': [Color(0xFF6C9FC6), Color(0xFF302D58)],
-                'Warm': [Color(0xFFFFA45C), Color(0xFF8A4B48)],
-                'Sunset': [Color(0xFFFF806B), Color(0xFF6A3A78)],
-                'Cool': [Color(0xFF70BFFF), Color(0xFF38558C)],
-                'Ice': [Color(0xFFB8E6FF), Color(0xFF5875A7)],
-                'Rose': [Color(0xFFFF78B7), Color(0xFF874C8D)],
-                'Peach': [Color(0xFFFFB58D), Color(0xFF9D6178)],
-                'Mint': [Color(0xFF78D9B2), Color(0xFF397A79)],
-                'Lavender': [Color(0xFFB69AFF), Color(0xFF5A4B8D)],
-                'Mono': [Color(0xFFB8BEC8), Color(0xFF555B68)],
-              };
-              return InkWell(
-                onTap: _recording ? null : () => _applyFilter(filter),
-                borderRadius: BorderRadius.circular(13),
-                child: Container(width: 82, decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: swatches[filter]!),
-                  borderRadius: BorderRadius.circular(13),
-                  border: Border.all(color: active ? _gold : Colors.white24, width: active ? 2 : 1)),
-                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(active ? Icons.check_circle : Icons.auto_awesome, color: Colors.white, size: 21),
-                    const SizedBox(height: 5),
-                    Text(filter, textAlign: TextAlign.center, maxLines: 1,
-                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
-                  ]),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF49315F), Color(0xFF29203F), Color(0xFF1D1930)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0x88D9B7FF)),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Icon(Icons.auto_awesome_rounded, color: _gold, size: 22),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('FULL BEAUTY & EFFECTS LIBRARY',
+                  style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  decoration: BoxDecoration(color: const Color(0x44E6C47A), borderRadius: BorderRadius.circular(20)),
+                  child: const Text('46+ LOOKS', style: TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900)),
                 ),
-              );
-            },
-          )),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            onPressed: track == null || _recording ? null : _openRealEffects,
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8F5FD2),
-              foregroundColor: Colors.white, minimumSize: const Size.fromHeight(46),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-            icon: const Icon(Icons.face_retouching_natural),
-            label: const Text('OPEN REAL MAKEUP & FACE EFFECTS'),
+              ]),
+              const SizedBox(height: 7),
+              const Text(
+                'Open the native effects studio to choose each effect individually. Your selected effects are applied to the processed camera recording.',
+                style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.35),
+              ),
+              const SizedBox(height: 10),
+              Wrap(spacing: 6, runSpacing: 6, children: const [
+                _EffectsCategoryPill(icon: Icons.face_retouching_natural, label: 'BEAUTY'),
+                _EffectsCategoryPill(icon: Icons.palette_outlined, label: 'FILTERS'),
+                _EffectsCategoryPill(icon: Icons.brush_rounded, label: 'MAKEUP'),
+                _EffectsCategoryPill(icon: Icons.emoji_emotions_rounded, label: 'FACE STICKERS'),
+              ]),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: track == null || _recording ? null : _openRealEffects,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF9B63D6),
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(46),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                  ),
+                  icon: const Icon(Icons.tune_rounded),
+                  label: const Text('OPEN COMPLETE EFFECTS STUDIO',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11)),
+                ),
+              ),
+            ]),
           ),
           const SizedBox(height: 9),
           _beautySlider('Skin smoothing', _smoothing, (v) => _applyBeauty(smoothing: v)),
@@ -1146,6 +1147,28 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       ])),
     );
   }
+}
+
+
+class _EffectsCategoryPill extends StatelessWidget {
+  const _EffectsCategoryPill({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+    decoration: BoxDecoration(
+      color: const Color(0x442D2442),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: Colors.white24),
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icon, color: const Color(0xFFFFD58A), size: 13),
+      const SizedBox(width: 5),
+      Text(label, style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+    ]),
+  );
 }
 
 class _ShortFeedTile extends StatefulWidget {
