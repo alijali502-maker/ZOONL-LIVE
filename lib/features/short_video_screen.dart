@@ -1009,7 +1009,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
               ),
               const SizedBox(width: 8),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('CREATE A SHORT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                const Text('RECORD SHORT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .8)),
                 Text(_recording ? 'Recording  •  ${_time(_recordSeconds)}' : 'Full-screen camera studio',
                   style: const TextStyle(color: Colors.white70, fontSize: 11)),
               ])),
@@ -1244,6 +1244,74 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     ]);
   }
 
+  Future<void> _openCreateOptions() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _panel,
+      isScrollControlled: false,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 38,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white30,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Create a Short',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ListTile(
+                leading: const Icon(Icons.videocam_rounded, color: Color(0xFF8DE7E0)),
+                title: const Text('Record a video', style: TextStyle(color: Colors.white)),
+                subtitle: const Text('Open the camera from the Shorts feed', style: TextStyle(color: Colors.white60)),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  if (!mounted) return;
+                  setState(() => _tab = 0);
+                  unawaited(_openCamera());
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.video_library_rounded, color: Color(0xFF8DE7E0)),
+                title: const Text('Upload a video', style: TextStyle(color: Colors.white)),
+                subtitle: const Text('Choose a video from your phone', style: TextStyle(color: Colors.white60)),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  if (mounted) unawaited(_pickVideo());
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.photo_library_rounded, color: Color(0xFF8DE7E0)),
+                title: const Text('Upload a photo', style: TextStyle(color: Colors.white)),
+                subtitle: const Text('Choose a photo from your phone', style: TextStyle(color: Colors.white60)),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  if (mounted) unawaited(_pickPhoto());
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildFeed() {
     return Stack(
       fit: StackFit.expand,
@@ -1258,10 +1326,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
             const SizedBox(height: 6),
             const Text('Create the first Short.', style: TextStyle(color: Colors.white70, fontSize: 11)),
             const SizedBox(height: 14),
-            FilledButton.icon(onPressed: () async {
-              setState(() => _tab = 0);
-              await _openCamera();
-            }, icon: const Icon(Icons.add), label: const Text('CREATE SHORT')),
+            FilledButton.icon(
+              onPressed: _openCreateOptions,
+              icon: const Icon(Icons.add),
+              label: const Text('CREATE SHORT'),
+            ),
           ]))
         else
           PageView.builder(
@@ -1287,6 +1356,25 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 onDelete: () => _deleteVideo(video),
               );
             },
+          ),
+        if (!_feedLoading)
+          Positioned(
+            right: 16,
+            bottom: 18,
+            child: SafeArea(
+              top: false,
+              child: FloatingActionButton.extended(
+                heroTag: 'shorts_feed_create_button',
+                onPressed: _openCreateOptions,
+                backgroundColor: const Color(0xFF7658D6),
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text(
+                  'Create',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
           ),
       ],
     );
