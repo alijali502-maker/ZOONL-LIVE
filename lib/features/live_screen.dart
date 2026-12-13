@@ -10,7 +10,6 @@ import '../camera_studio/zoonl_beauty_track_processor.dart';
 import '../event_control_screen.dart';
 import '../streamer_progress_screen.dart';
 import '../core/zoonl_theme.dart';
-import 'package:camera/camera.dart';
 import 'package:livekit_client/livekit_client.dart'
     show Room, RoomOptions, VideoTrack, VideoTrackRenderer, VideoViewFit, LocalVideoTrack, LocalAudioTrack, LocalVideoTrackExt, CameraPosition, CameraCaptureOptions;
 import 'package:permission_handler/permission_handler.dart';
@@ -541,8 +540,8 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _chatEnabled = true;
   bool _hostSeen = false;
   late String _selectedRoomType = widget.roomType;
-  CameraController? _previewCamera;
-  List<CameraDescription> _availableCameras = <CameraDescription>[];
+  LocalVideoTrack? _previewVideoTrack;
+  ZoonlBeautyTrackProcessor? _previewBeautyProcessor;
   bool _previewLoading = false;
   bool _frontCamera = true;
   String? _previewError;
@@ -1310,55 +1309,90 @@ class _LiveScreenState extends State<LiveScreen> {
   Future<void> _initializePreviewCamera() async {
     if (!mounted || !_isHost || _isLive || _busy || _selectedRoomType != 'video' || _previewLoading) return;
     setState(() { _previewLoading = true; _previewError = null; });
-    CameraController? next;
+    LocalVideoTrack? nextTrack;
+    ZoonlBeautyTrackProcessor? nextProcessor;
     try {
       final permission = await Permission.camera.request();
       if (!permission.isGranted) throw StateError('Camera permission is required.');
-      _availableCameras = await availableCameras();
-      if (_availableCameras.isEmpty) throw StateError('No camera found.');
-      final direction = _frontCamera ? CameraLensDirection.front : CameraLensDirection.back;
-      final description = _availableCameras.firstWhere(
-        (item) => item.lensDirection == direction,
-        orElse: () => _availableCameras.first,
-      );
-      next = CameraController(description, ResolutionPreset.high, enableAudio: false);
-      await next.initialize();
+      nextProcessor = _createLiveBeautyProcessor();
+      nextTrack = await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
+        cameraPosition: _frontCamera ? CameraPosition.front : CameraPosition.back,
+        maxFrameRate: 24,
+        processor: nextProcessor,
+      ));
       if (!mounted || _busy || _isLive || _selectedRoomType != 'video') {
-        await next.dispose();
+        await nextTrack.stop();
+        nextTrack.dispose();
+        await nextProcessor.dispose();
         return;
       }
-      final old = _previewCamera;
-      _previewCamera = next;
-      next = null;
-      await old?.dispose();
+      final oldTrack = _previewVideoTrack;
+      final oldProcessor = _previewBeautyProcessor;
+      _previewVideoTrack = nextTrack;
+      _previewBeautyProcessor = nextProcessor;
+      nextTrack = null;
+      nextProcessor = null;
+      if (oldTrack != null) {
+        try { await oldTrack.stop(); } catch (_) {}
+        try { oldTrack.dispose(); } catch (_) {}
+      }
+      if (oldProcessor != null) {
+        try { await oldProcessor.dispose(); } catch (_) {}
+      }
+      final active = _previewBeautyProcessor;
+      if (active != null && !active.hasActiveProcessedTrack) {
+        _previewError = active.diagnostic ?? 'Native beauty processing is not active on this device.';
+        _showMessage('Camera preview is ready, but Beauty is not active: ' + _previewError!);
+      }
     } catch (error) {
-      await next?.dispose();
+      try { await nextTrack?.stop(); } catch (_) {}
+      try { nextTrack?.dispose(); } catch (_) {}
+      try { await nextProcessor?.dispose(); } catch (_) {}
       if (mounted) _previewError = error.toString();
     } finally {
       if (mounted) setState(() => _previewLoading = false);
     }
   }
 
-  Future<void> _disposePreviewCamera() async {
-    final old = _previewCamera;
-    _previewCamera = null;
-    if (old != null) {
-      try { await old.dispose(); } catch (_) {}
+  Future<void> _disposePreviewCamera({bool keepProcessor = false}) async {
+    final oldTrack = _previewVideoTrack;
+    final oldProcessor = _previewBeautyProcessor;
+    _previewVideoTrack = null;
+    _previewBeautyProcessor = null;
+    if (keepProcessor && oldProcessor != null) {
+      final previous = _liveBeautyProcessor;
+      _liveBeautyProcessor = oldProcessor;
+      if (previous != null && !identical(previous, oldProcessor)) {
+        try { await previous.dispose(); } catch (_) {}
+      }
+    }
+    if (oldTrack != null) {
+      try { await oldTrack.stop(); } catch (_) {}
+      try { oldTrack.dispose(); } catch (_) {}
+    }
+    if (oldProcessor != null && !keepProcessor) {
+      try { await oldProcessor.dispose(); } catch (_) {}
     }
   }
 
   Future<void> _flipPreviewCamera() async {
-    if (_availableCameras.length < 2) {
-      _showMessage('इस डिवाइस पर दूसरा Camera उपलब्ध नहीं है।');
+    final track = _previewVideoTrack;
+    if (track == null) {
+      _showMessage('Camera preview is not ready yet.');
       return;
     }
-    setState(() {
-      _frontCamera = !_frontCamera;
-      // Keep the LiveKit camera direction identical to the preview selection.
-      _frontLiveCamera = _frontCamera;
-    });
-    await _disposePreviewCamera();
-    await _initializePreviewCamera();
+    try {
+      final nextPosition = _frontCamera ? CameraPosition.back : CameraPosition.front;
+      await track.setCameraPosition(nextPosition);
+      if (mounted) {
+        setState(() {
+          _frontCamera = !_frontCamera;
+          _frontLiveCamera = _frontCamera;
+        });
+      }
+    } catch (error) {
+      _showMessage('Camera switch failed: ' + _readable(error));
+    }
   }
 
   ColorFilter get _selectedPreviewColorFilter {
@@ -1508,7 +1542,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _showMessage('GO LIVE से पहले Room Poster चुनें।');
         return;
       }
-      if (_previewCamera?.value.isInitialized != true) {
+      if (_previewVideoTrack == null) {
         _showMessage('पहले Camera Preview तैयार होने दें।');
         return;
       }
@@ -1546,7 +1580,7 @@ class _LiveScreenState extends State<LiveScreen> {
       if (_selectedRoomType == 'video') {
         // Carry the exact preview lens into the LiveKit capture session.
         _frontLiveCamera = _frontCamera;
-        await _disposePreviewCamera();
+        await _disposePreviewCamera(keepProcessor: true);
       }
       // Close any old room of mine that is stuck as live.
       await _supabase
@@ -1708,6 +1742,9 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+  ZoonlBeautyTrackProcessor? get _activeBeautyProcessor =>
+      _isLive ? _liveBeautyProcessor : _previewBeautyProcessor;
+
   ZoonlBeautyTrackProcessor _createLiveBeautyProcessor() {
     final look = _previewFilter;
     final strength = _filterStrength;
@@ -1834,7 +1871,7 @@ Future<void> _disconnectLiveKit() async {
         _guestAudioAllowed && _microphoneEnabled,
       );
       if (_selectedRoomType == 'video') {
-        final beautyProcessor = _createLiveBeautyProcessor();
+        final beautyProcessor = _liveBeautyProcessor ?? _createLiveBeautyProcessor();
         _liveBeautyProcessor = beautyProcessor;
         await room.localParticipant?.setCameraEnabled(
           _guestVideoAllowed && _cameraEnabled,
@@ -5093,11 +5130,8 @@ Future<void> _disconnectLiveKit() async {
                       // LiveKit already renders the native processed track.
                       // Do not stack a second preview tint on top of it.
                       VideoTrackRenderer(_activeVideoTrack()!)
-                    else if (_previewCamera != null && _previewCamera!.value.isInitialized)
-                      ColorFiltered(
-                        colorFilter: _filterThumbnailEffect(selected),
-                        child: CameraPreview(_previewCamera!),
-                      )
+                    else if (_previewVideoTrack != null)
+                      VideoTrackRenderer(_previewVideoTrack!)
                     else
                       const ColoredBox(
                         color: Color(0xFF21152F),
@@ -5124,12 +5158,12 @@ Future<void> _disconnectLiveKit() async {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(
-                          onPressed: _liveBeautyProcessor == null || !_liveBeautyProcessor!.hasActiveProcessedTrack
+                          onPressed: _activeBeautyProcessor == null || !_activeBeautyProcessor!.hasActiveProcessedTrack
                               ? null
                               : () async {
                                   Navigator.of(context).pop();
                                   await Future<void>.delayed(Duration.zero);
-                                  final processor = _liveBeautyProcessor;
+                                  final processor = _activeBeautyProcessor;
                                   if (processor != null && processor.hasActiveProcessedTrack) {
                                     await VideoEffectsSheet.show(
                                       this.context,
@@ -5148,7 +5182,7 @@ Future<void> _disconnectLiveKit() async {
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 9, childAspectRatio: .82),
                       itemBuilder: (context, index) {
                         final filter = _previewFilters[index];
-                        final camera = _previewCamera;
+                        final previewTrack = _previewVideoTrack;
                         final tint = switch (filter) {
                           'Warm' => const Color(0xFFFFA45C), 'Sunset' => const Color(0xFFFF806B),
                           'Cool' => const Color(0xFF70BFFF), 'Rose' => const Color(0xFFFF78B7),
@@ -5167,8 +5201,8 @@ Future<void> _disconnectLiveKit() async {
                             child: Column(children: [
                               Expanded(child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
                                 child: Stack(fit: StackFit.expand, children: [
-                                  if (camera != null && camera.value.isInitialized)
-                                    ColorFiltered(colorFilter: _filterThumbnailEffect(filter), child: CameraPreview(camera))
+                                  if (previewTrack != null)
+                                    VideoTrackRenderer(previewTrack)
                                   else
                                     DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [tint, const Color(0xFFA28AC6), const Color(0xFF6A9CAD)])),
                                       child: const Center(child: Icon(Icons.face_retouching_natural, color: Colors.white, size: 32))),
@@ -5203,21 +5237,21 @@ Future<void> _disconnectLiveKit() async {
                             textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 11)),
                           const SizedBox(height: 12),
                           FilledButton.icon(
-                            onPressed: _liveBeautyProcessor == null || !_liveBeautyProcessor!.hasActiveProcessedTrack
+                            onPressed: _activeBeautyProcessor == null || !_activeBeautyProcessor!.hasActiveProcessedTrack
                                 ? null
                                 : () async {
                                     Navigator.of(context).pop();
                                     await Future<void>.delayed(Duration.zero);
                                     await VideoEffectsSheet.show(
                                       this.context,
-                                      processor: _liveBeautyProcessor!.effects,
+                                      processor: _activeBeautyProcessor!.effects,
                                       heightFactor: .84,
                                     );
                                   },
                             icon: Icon(tab == 'Makeup' ? Icons.brush : Icons.auto_awesome),
                             label: Text(tab == 'Makeup' ? 'OPEN REAL MAKEUP' : 'OPEN REAL AR EFFECTS'),
                           ),
-                          if (_liveBeautyProcessor == null)
+                          if (_activeBeautyProcessor == null || !_activeBeautyProcessor!.hasActiveProcessedTrack)
                             const Text('Start video Live first. These controls apply to the outgoing processed camera.',
                               textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 10)),
                         ])))),
@@ -5241,7 +5275,17 @@ Future<void> _disconnectLiveKit() async {
                           _previewFilter=selected; _filterStrength=strength; _beautySmoothing=smoothing;
                           _beautyWhitening=whitening; _beautyGlow=glow; _beautyWarmth=warmth; _filterConfirmed=true;
                         });
-                        if (liveNow) await _updateLiveBeautyProcessor(look: selected, strength: strength);
+                        if (liveNow) {
+                          await _updateLiveBeautyProcessor(look: selected, strength: strength);
+                        } else {
+                          final previewProcessor = _previewBeautyProcessor;
+                          if (previewProcessor != null && previewProcessor.hasActiveProcessedTrack) {
+                            await previewProcessor.update(
+                              look: selected, intensity: strength, smoothing: smoothing,
+                              whitening: whitening, glow: glow, warmth: warmth,
+                            );
+                          }
+                        }
                         if (sheetContext.mounted) Navigator.of(sheetContext).pop();
                         _showMessage(liveNow ? 'Beauty settings applied to live camera.' : 'Beauty settings saved for your next live.');
                       } catch (error) {
@@ -5385,9 +5429,7 @@ Future<void> _disconnectLiveKit() async {
         params: <String, dynamic>{'p_seat_id': _guestSeatId},
       ).then((_) {}).catchError((_) {}));
     }
-    final preview = _previewCamera;
-    _previewCamera = null;
-    if (preview != null) unawaited(preview.dispose());
+    unawaited(_disposePreviewCamera());
     _titleController.dispose();
     _messageController.dispose();
     _liveChatFocus.dispose();
@@ -5505,7 +5547,7 @@ Future<void> _disconnectLiveKit() async {
 
 
   Widget _buildCameraPreviewPanel() {
-    final camera = _previewCamera;
+    final previewTrack = _previewVideoTrack;
     return Container(
       height: 330,
       width: double.infinity,
@@ -5518,11 +5560,8 @@ Future<void> _disconnectLiveKit() async {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          if (camera != null && camera.value.isInitialized)
-            ColorFiltered(
-              colorFilter: _selectedPreviewColorFilter,
-              child: CameraPreview(camera),
-            )
+          if (previewTrack != null)
+            VideoTrackRenderer(previewTrack)
           else
             Center(
               child: Column(
@@ -5581,15 +5620,12 @@ Future<void> _disconnectLiveKit() async {
   }
 
   Widget _buildStartScreen() {
-    final camera = _previewCamera;
+    final previewTrack = _previewVideoTrack;
     return LayoutBuilder(builder: (context, constraints) => Stack(
       fit: StackFit.expand,
       children: [
-        if (_selectedRoomType == 'video' && camera != null && camera.value.isInitialized)
-          ColorFiltered(
-            colorFilter: _selectedPreviewColorFilter,
-            child: SizedBox.expand(child: CameraPreview(camera)),
-          )
+        if (_selectedRoomType == 'video' && previewTrack != null)
+          SizedBox.expand(child: VideoTrackRenderer(previewTrack))
         else if (_selectedRoomType == 'audio')
           _AudioRoomThemeBackdrop(
             themeCode: _audioThemeCode,
@@ -5635,7 +5671,7 @@ Future<void> _disconnectLiveKit() async {
             ),
           ]),
         ),
-        if (_selectedRoomType == 'video' && (camera == null || !camera.value.isInitialized))
+        if (_selectedRoomType == 'video' && previewTrack == null)
           Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.camera_alt_outlined, size: 52, color: Colors.white),
             const SizedBox(height: 10),
@@ -5718,8 +5754,8 @@ Future<void> _disconnectLiveKit() async {
                               clipBehavior: Clip.antiAlias,
                               child: Column(children: [
                                 Expanded(child: ClipRect(child: Stack(fit: StackFit.expand, children: [
-                                  if (camera != null && camera.value.isInitialized)
-                                    ColorFiltered(colorFilter: _filterThumbnailEffect(filter), child: CameraPreview(camera))
+                                  if (previewTrack != null)
+                                    VideoTrackRenderer(previewTrack)
                                   else
                                     ColoredBox(color: tint.withOpacity(.45), child: const Icon(Icons.face, color: Colors.white, size: 28)),
                                   if (active) const Positioned(right: 3, top: 3, child: Icon(Icons.check_circle, color: Color(0xFFE6C47A), size: 15)),
