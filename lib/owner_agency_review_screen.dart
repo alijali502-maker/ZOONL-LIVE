@@ -403,7 +403,12 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
           Wrap(children: [
             _status('Type', row['agency_type']),
             _status('Commission', '${row['commission_percent']}%'),
-            _status('Active hosts', row['active_hosts']),
+            if ((row['agency_type'] ?? '').toString().toLowerCase() != 'topup')
+              _status('Active hosts', row['active_hosts']),
+            if (['topup', 'both'].contains((row['agency_type'] ?? '').toString().toLowerCase())) ...[
+              _status('Top-up agents', row['active_topup_agents']),
+              _status('Top-up stock • Coins', row['topup_stock_coins']),
+            ],
             _status('Country', row['country']),
           ]),
           for (final entry in earnings.entries)
