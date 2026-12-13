@@ -216,6 +216,49 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     );
   }
 
+  Future<void> _selectFilter(String filter) async {
+    if (_selectedFilter == filter) return;
+    setState(() => _selectedFilter = filter);
+    final processor = _processor;
+    if (processor != null && processor.hasActiveProcessedTrack) {
+      await processor.update(
+        look: _selectedFilter,
+        intensity: .75,
+        smoothing: _smoothing,
+        whitening: _whitening,
+        glow: _glow,
+        warmth: _warmth,
+      );
+    }
+  }
+
+  Widget _filterChoices() {
+    const filters = <String>[
+      'Natural', 'Vivid', 'Cinema', 'Warm', 'Sunset', 'Cool',
+      'Ice', 'Rose', 'Peach', 'Mint', 'Lavender', 'Soft Glow', 'Mono',
+    ];
+    return Wrap(
+      spacing: 7,
+      runSpacing: 7,
+      children: filters.map((filter) => ChoiceChip(
+        label: Text(filter),
+        selected: _selectedFilter == filter,
+        onSelected: _uploading ? null : (_) => _selectFilter(filter),
+        selectedColor: const Color(0xFF9B63D6),
+        backgroundColor: const Color(0xFF38294B),
+        labelStyle: TextStyle(
+          color: _selectedFilter == filter ? Colors.white : Colors.white70,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+        ),
+        side: BorderSide(
+          color: _selectedFilter == filter ? _gold : Colors.white24,
+        ),
+        showCheckmark: false,
+      )).toList(),
+    );
+  }
+
   Future<void> _openRealEffects() async {
     final processor = _processor;
     if (processor == null || !processor.hasActiveProcessedTrack) {
@@ -901,6 +944,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
               ),
             ]),
           ),
+          const SizedBox(height: 10),
+          const Text('LIVE + SHORT CAMERA FILTERS',
+            style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 7),
+          _filterChoices(),
           const SizedBox(height: 9),
           _beautySlider('Skin smoothing', _smoothing, (v) => _applyBeauty(smoothing: v)),
           _beautySlider('Skin brightness', _whitening, (v) => _applyBeauty(whitening: v)),
@@ -962,6 +1010,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
             : player != null && player.value.isInitialized
                 ? AspectRatio(aspectRatio: player.value.aspectRatio, child: VideoPlayer(player))
                 : const Center(child: CircularProgressIndicator(color: _gold))),
+      if (_isPhoto) ...[
+        const SizedBox(height: 10),
+        const Text('PHOTO FILTER', style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 7),
+        _filterChoices(),
+      ],
       if (!_isPhoto && player != null && player.value.isInitialized) ...[
         const SizedBox(height: 10),
         Row(children: [
