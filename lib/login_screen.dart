@@ -88,6 +88,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _displayName = TextEditingController();
   final _firstName = TextEditingController();
   final _lastName = TextEditingController();
   final _country = TextEditingController();
@@ -135,6 +136,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   bool _validateRegistrationDetails() {
     if (!_register) return true;
+    if (_displayName.text.trim().isEmpty) {
+      _show('Username / Display Name भरें।');
+      return false;
+    }
     if (_firstName.text.trim().isEmpty) {
       _show('First Name भरें।');
       return false;
@@ -159,13 +164,13 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   }
 
   Map<String, dynamic> _registrationMetadata() {
+    final displayName = _displayName.text.trim();
     final firstName = _firstName.text.trim();
     final lastName = _lastName.text.trim();
     return {
+      if (displayName.isNotEmpty) 'display_name': displayName,
       if (firstName.isNotEmpty) 'first_name': firstName,
       if (lastName.isNotEmpty) 'last_name': lastName,
-      if ('$firstName $lastName'.trim().isNotEmpty)
-        'display_name': '$firstName $lastName'.trim(),
       if (_register) ...{
         'country': _selectedCountry.name,
         'country_code': _countryIsoCode,
@@ -198,6 +203,13 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        TextField(
+          controller: _displayName,
+          textCapitalization: TextCapitalization.words,
+          style: const TextStyle(color: Color(0xFF2D2140)),
+          decoration: _input('Username / Display Name', Icons.badge_outlined),
+        ),
+        const SizedBox(height: 12),
         TextField(
           controller: _firstName,
           textCapitalization: TextCapitalization.words,
@@ -821,6 +833,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _displayName.dispose();
     _firstName.dispose();
     _lastName.dispose();
     _country.dispose();
