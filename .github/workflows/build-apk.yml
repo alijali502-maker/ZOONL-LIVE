@@ -267,7 +267,7 @@ jobs:
           if marker not in content:
               if "plugins {" not in content:
                   raise SystemExit("native_video_editor Gradle plugins block was not found.")
-              content = content.replace("plugins {", 'plugins {\\n    ' + marker, 1)
+              content = content.replace("plugins {", 'plugins {\n    ' + marker, 1)
               target.write_text(content)
           print(f"Applied Kotlin Android plugin to {target}")
           PY
