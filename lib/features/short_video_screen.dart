@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
 import 'package:image_picker/image_picker.dart';
 import 'package:livekit_client/livekit_client.dart'
@@ -418,7 +419,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         'video_url': url,
         'caption': _caption.text.trim(),
         'filter_name': _isPhoto ? 'Photo • $_selectedFilter' : _selectedFilter,
-        'duration_seconds': duration,
+        'duration_seconds': _isPhoto ? 1 : duration,
+        'media_type': _isPhoto ? 'photo' : 'video',
         'is_public': true,
         'likes_count': 0,
         'is_filter_baked': _isPhoto || _recordedWithBeauty,
@@ -454,7 +456,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     setState(() => _feedLoading = true);
     try {
       final rows = await _db.from('short_videos')
-          .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,likes_count,created_at,is_filter_baked')
+          .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,created_at,is_filter_baked')
           .eq('is_public', true).order('created_at', ascending: false).limit(80);
       final videos = List<Map<String, dynamic>>.from(rows);
       final ids = videos.map((row) => row['user_id'].toString()).toSet().toList();
@@ -496,6 +498,132 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       });
     } catch (error) {
       _message('Like could not be saved: $error');
+    }
+  }
+
+  Future<void> _openComments(Map<String, dynamic> video) async {
+    final controller = TextEditingController();
+    final videoId = video['id'].toString();
+
+    Future<List<Map<String, dynamic>>> loadComments() async {
+      final rows = await _db.from('short_video_comments')
+          .select('id,user_id,comment,created_at')
+          .eq('video_id', videoId)
+          .order('created_at', ascending: true)
+          .limit(100);
+      final items = List<Map<String, dynamic>>.from(rows);
+      final ids = items.map((row) => row['user_id'].toString()).toSet().toList();
+      final profiles = ids.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await _db.from('profiles')
+          .select('id,display_name,username,avatar_url').inFilter('id', ids));
+      final byId = <String, Map<String, dynamic>>{
+        for (final profile in profiles) profile['id'].toString(): profile,
+      };
+      for (final item in items) {
+        final profile = byId[item['user_id'].toString()] ?? <String, dynamic>{};
+        item['author_name'] = profile['display_name'] ?? profile['username'] ?? 'ZOONL User';
+        item['author_avatar'] = profile['avatar_url'];
+      }
+      return items;
+    }
+
+    try {
+      var comments = await loadComments();
+      if (!mounted) { controller.dispose(); return; }
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: _panel,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        builder: (sheetContext) => StatefulBuilder(
+          builder: (context, setSheetState) => SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .72,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(16, 14, 16, 12 + MediaQuery.of(context).viewInsets.bottom),
+                child: Column(children: [
+                  Row(children: [
+                    const Expanded(child: Text('COMMENTS', style: TextStyle(
+                      color: _gold, fontWeight: FontWeight.w900, letterSpacing: .8))),
+                    IconButton(onPressed: () => Navigator.of(sheetContext).pop(),
+                      icon: const Icon(Icons.close, color: Colors.white70)),
+                  ]),
+                  Expanded(
+                    child: comments.isEmpty
+                        ? const Center(child: Text('No comments yet. Start the conversation.',
+                            style: TextStyle(color: Colors.white54, fontSize: 12)))
+                        : ListView.separated(
+                            itemCount: comments.length,
+                            separatorBuilder: (_, __) => const Divider(color: Colors.white12),
+                            itemBuilder: (context, index) {
+                              final item = comments[index];
+                              final avatar = item['author_avatar']?.toString() ?? '';
+                              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                CircleAvatar(radius: 16,
+                                  backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                                  child: avatar.startsWith('http') ? null :
+                                    const Icon(Icons.person, color: Colors.white70, size: 17)),
+                                const SizedBox(width: 9),
+                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                  Text(item['author_name']?.toString() ?? 'ZOONL User',
+                                    style: const TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w800)),
+                                  const SizedBox(height: 3),
+                                  Text(item['comment']?.toString() ?? '',
+                                    style: const TextStyle(color: Colors.white, fontSize: 12)),
+                                ])),
+                              ]);
+                            },
+                          ),
+                  ),
+                  Row(children: [
+                    Expanded(child: TextField(
+                      controller: controller,
+                      maxLength: 300,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        hintText: 'Write a comment…',
+                        hintStyle: const TextStyle(color: Colors.white38),
+                        filled: true,
+                        fillColor: const Color(0xFF1B1428),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      ),
+                    )),
+                    const SizedBox(width: 8),
+                    IconButton.filled(
+                      onPressed: () async {
+                        final message = controller.text.trim();
+                        if (message.isEmpty) return;
+                        try {
+                          await _db.from('short_video_comments').insert({
+                            'video_id': videoId,
+                            'user_id': _userId,
+                            'comment': message,
+                          });
+                          controller.clear();
+                          final refreshed = await loadComments();
+                          if (sheetContext.mounted) setSheetState(() => comments = refreshed);
+                        } catch (error) {
+                          _message('Comment could not be sent: $error');
+                        }
+                      },
+                      style: IconButton.styleFrom(backgroundColor: const Color(0xFF8E61D8)),
+                      icon: const Icon(Icons.send_rounded, color: Colors.white),
+                    ),
+                  ]),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
+    } catch (error) {
+      _message('Comments could not load: $error');
+    } finally {
+      controller.dispose();
     }
   }
 
@@ -741,8 +869,17 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       onPageChanged: (index) => setState(() => _activeFeedIndex = index),
       itemBuilder: (context, index) {
         final video = _feed[index];
-        return _ShortFeedTile(key: ValueKey(video['id']), video: video,
-          active: index == _activeFeedIndex, onLike: () => _toggleLike(video));
+        return _ShortFeedTile(
+          key: ValueKey(video['id']),
+          video: video,
+          active: index == _activeFeedIndex,
+          onLike: () => _toggleLike(video),
+          onComments: () => _openComments(video),
+          onShare: () async {
+            await Clipboard.setData(ClipboardData(text: video['video_url'].toString()));
+            _message('Short link copied.');
+          },
+        );
       },
     );
   }
@@ -782,10 +919,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
 }
 
 class _ShortFeedTile extends StatefulWidget {
-  const _ShortFeedTile({super.key, required this.video, required this.active, required this.onLike});
+  const _ShortFeedTile({super.key, required this.video, required this.active, required this.onLike, required this.onComments, required this.onShare});
   final Map<String, dynamic> video;
   final bool active;
   final VoidCallback onLike;
+  final VoidCallback onComments;
+  final VoidCallback onShare;
 
   @override
   State<_ShortFeedTile> createState() => _ShortFeedTileState();
@@ -797,6 +936,8 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   bool _failed = false;
 
   bool get _isPhoto {
+    final type = widget.video['media_type']?.toString();
+    if (type != null) return type == 'photo';
     final path = widget.video['storage_path']?.toString().toLowerCase() ?? '';
     return path.endsWith('.png') || path.endsWith('.jpg') || path.endsWith('.jpeg') || path.endsWith('.webp');
   }
@@ -890,6 +1031,14 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                 color: liked ? const Color(0xFFFF6E9A) : Colors.white, size: 25))),
           const SizedBox(height: 4),
           Text('$count', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 16),
+          InkWell(onTap: widget.onComments, borderRadius: BorderRadius.circular(30),
+            child: const CircleAvatar(radius: 23, backgroundColor: Color(0xAA21152F),
+              child: Icon(Icons.mode_comment_outlined, color: Colors.white, size: 22))),
+          const SizedBox(height: 16),
+          InkWell(onTap: widget.onShare, borderRadius: BorderRadius.circular(30),
+            child: const CircleAvatar(radius: 23, backgroundColor: Color(0xAA21152F),
+              child: Icon(Icons.share_rounded, color: Colors.white, size: 21))),
         ])),
         if (!_isPhoto && _controller?.value.isPlaying == false && !_loading && !_failed)
           const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 56)),
