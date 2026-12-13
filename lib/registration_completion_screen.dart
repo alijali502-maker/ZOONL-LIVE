@@ -24,6 +24,7 @@ class RegistrationCompletionScreen extends StatefulWidget {
 
 class _RegistrationCompletionScreenState
     extends State<RegistrationCompletionScreen> {
+  late final TextEditingController _displayName;
   late final TextEditingController _firstName;
   late final TextEditingController _lastName;
   late final TextEditingController _country;
@@ -54,6 +55,7 @@ class _RegistrationCompletionScreenState
         .toString()
         .trim();
     final nameParts = fullName.split(RegExp(r'\s+')).where((part) => part.isNotEmpty).toList();
+    _displayName = TextEditingController(text: fullName);
     _firstName = TextEditingController(
       text: (widget.initialProfile['first_name'] ??
               metadata['first_name'] ??
@@ -107,6 +109,7 @@ class _RegistrationCompletionScreenState
 
   @override
   void dispose() {
+    _displayName.dispose();
     _firstName.dispose();
     _lastName.dispose();
     _country.dispose();
@@ -259,13 +262,14 @@ class _RegistrationCompletionScreenState
 
   Future<void> _save() async {
     if (_saving) return;
-    if (_firstName.text.trim().isEmpty ||
+    if (_displayName.text.trim().isEmpty ||
+        _firstName.text.trim().isEmpty ||
         _lastName.text.trim().isEmpty ||
         _country.text.trim().isEmpty ||
         (_countryCode == null || _countryCode!.isEmpty) ||
         _dateOfBirth.text.isEmpty ||
         (_gender != 'Male' && _gender != 'Female')) {
-      _show('First Name, Last Name, detected Country, Date of Birth and Gender are required.');
+      _show('Username, First Name, Last Name, detected Country, Date of Birth and Gender are required.');
       return;
     }
 
@@ -275,7 +279,7 @@ class _RegistrationCompletionScreenState
       final updates = <String, dynamic>{
         'first_name': _firstName.text.trim(),
         'last_name': _lastName.text.trim(),
-        'display_name': '${_firstName.text.trim()} ${_lastName.text.trim()}'.trim(),
+        'display_name': _displayName.text.trim(),
         'country': _country.text.trim(),
         'country_code': _countryCode,
         if (_callingCode != null && _callingCode!.isNotEmpty)
@@ -406,6 +410,13 @@ class _RegistrationCompletionScreenState
                     ),
                   ),
                   const SizedBox(height: 24),
+                  TextField(
+                    controller: _displayName,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(color: Color(0xFF4C302C)),
+                    decoration: _decoration('Username / Display Name', Icons.badge_outlined),
+                  ),
+                  const SizedBox(height: 12),
                   TextField(
                     controller: _firstName,
                     textCapitalization: TextCapitalization.words,
