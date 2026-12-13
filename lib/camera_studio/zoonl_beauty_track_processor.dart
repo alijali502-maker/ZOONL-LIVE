@@ -178,23 +178,29 @@ class ZoonlBeautyTrackProcessor
   }
 
   String? _filterKey(String label) {
-    const candidates = <String, String>{
-      'Vivid': 'vivid',
-      'Cinema': 'cinema',
-      'Warm': 'warm',
-      'Sunset': 'golden_hour',
-      'Cool': 'cool',
-      'Ice': 'ice',
-      'Rose': 'rose',
-      'Peach': 'peach',
-      'Mint': 'mint',
-      'Lavender': 'lavender',
-      'Mono': 'noir_bw',
-    };
-    final candidate = candidates[label];
-    if (candidate == null) return null;
+    final normalized = label.trim().toLowerCase();
+    if (normalized.isEmpty || normalized == 'natural' || normalized == 'none') {
+      return null;
+    }
+
+    // Resolve against the installed 0.16.2 catalog instead of assuming that
+    // hand-written display labels are native LUT keys.
     for (final filter in VideoEffectsFilters.all) {
-      if (filter.key == candidate) return candidate;
+      if (filter.key.toLowerCase() == normalized ||
+          filter.label.trim().toLowerCase() == normalized) {
+        return filter.key;
+      }
+    }
+
+    const legacyAliases = <String, String>{
+      'sunset': 'golden_hour',
+      'mono': 'noir_bw',
+      'soft glow': 'clean_girl',
+    };
+    final alias = legacyAliases[normalized];
+    if (alias == null) return null;
+    for (final filter in VideoEffectsFilters.all) {
+      if (filter.key == alias) return filter.key;
     }
     return null;
   }
