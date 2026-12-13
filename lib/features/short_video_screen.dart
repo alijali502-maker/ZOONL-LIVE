@@ -1,6 +1,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -337,6 +338,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     if (!_isPhoto && _mediaPath != null) {
       final player = VideoPlayerController.file(File(_mediaPath!));
       await player.initialize();
+      if (player.value.duration.inMilliseconds < 1000) {
+        await player.dispose();
+        _message('A Short must be at least one second long.');
+        return;
+      }
       await player.setLooping(true);
       _trimStart = 0;
       _trimEnd = player.value.duration.inMilliseconds / 1000.0;
@@ -454,10 +460,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         speedMultiplier: _speed,
       ),
       onProgress: (progress) {
-        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0));
+        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
       },
     );
-    _preparedDurationSeconds = outputSeconds.round().clamp(1, 60);
+    _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
     if (_musicPath == null) return editedPath;
     final mixedPath = '${directory.path}/zoonl_short_mix_${DateTime.now().microsecondsSinceEpoch}.mp4';
     if (mounted) setState(() => _exportProgress = 0);
@@ -537,7 +543,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
           fileOptions: const FileOptions(contentType: 'video/mp4', cacheControl: '3600', upsert: false));
       }
       final url = storage.getPublicUrl(storagePath);
-      final duration = uploadIsPhoto ? 1 : _preparedDurationSeconds.clamp(1, 60);
+      final duration = uploadIsPhoto ? 1 : _preparedDurationSeconds.clamp(1, 60).toInt();
       await _db.from('short_videos').insert(<String, dynamic>{
         'user_id': userId,
         'storage_path': storagePath,
@@ -545,12 +551,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         'caption': _caption.text.trim(),
         'filter_name': uploadIsPhoto
             ? 'Photo • $_selectedFilter'
-            : (_recordedWithBeauty ? _selectedFilter : 'Edited • $_selectedFilter'),
+            : (_recordedWithBeauty ? _selectedFilter : (_musicPath != null ? 'Original + Music' : 'Original')),
         'duration_seconds': duration,
         'media_type': uploadIsPhoto ? 'photo' : 'video',
         'is_public': true,
         'likes_count': 0,
-        'is_filter_baked': uploadIsPhoto || _recordedWithBeauty,
+        'is_filter_baked': _isPhoto || _recordedWithBeauty,
       });
       _caption.clear();
       await _musicPlayer.stop();
@@ -795,7 +801,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       padding: const EdgeInsets.only(top: 5),
       child: Row(children: [
         SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10))),
-        Expanded(child: Slider(value: value.clamp(0.0, 1.0), onChanged: _recording ? null : onChanged,
+        Expanded(child: Slider(value: value.clamp(0.0, 1.0).toDouble(), onChanged: _recording ? null : onChanged,
           activeColor: const Color(0xFFCE9BFF), inactiveColor: Colors.white12)),
         SizedBox(width: 34, child: Text('${(value * 100).round()}%', textAlign: TextAlign.end,
           style: const TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w800))),
@@ -960,10 +966,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
             Padding(
               padding: const EdgeInsets.only(left: 5),
               child: _pill('${speed}×', active: _speed == speed, onTap: () async {
-                final maxSource = (60 * speed).toDouble();
+                final sourceDuration = player.value.duration.inMilliseconds / 1000.0;
+                final maxSource = math.min(sourceDuration, 60 * speed);
                 setState(() {
                   _speed = speed;
-                  if (_trimEnd - _trimStart > maxSource) _trimEnd = (_trimStart + maxSource).clamp(_trimStart + 1, player.value.duration.inMilliseconds / 1000.0);
+                  if (_trimStart >= maxSource - 1) _trimStart = 0;
+                  if (_trimEnd > maxSource) _trimEnd = maxSource;
+                  if (_trimEnd - _trimStart < 1) _trimEnd = math.min(maxSource, _trimStart + 1);
                 });
                 await player.setPlaybackSpeed(speed);
               }),
@@ -974,10 +983,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
           style: const TextStyle(color: Colors.white70, fontSize: 11)),
         RangeSlider(
           min: 0,
-          max: player.value.duration.inMilliseconds / 1000.0,
+          max: math.max(1.0, player.value.duration.inMilliseconds / 1000.0),
           values: RangeValues(
-            _trimStart.clamp(0, player.value.duration.inMilliseconds / 1000.0 - 1),
-            _trimEnd.clamp(1, player.value.duration.inMilliseconds / 1000.0),
+            _trimStart.clamp(0.0, math.max(1.0, player.value.duration.inMilliseconds / 1000.0) - 1).toDouble(),
+            _trimEnd.clamp(1.0, math.max(1.0, player.value.duration.inMilliseconds / 1000.0)).toDouble(),
           ),
           onChanged: (range) {
             if (range.end - range.start < 1) return;
