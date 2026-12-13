@@ -5869,7 +5869,7 @@ Future<void> _disconnectLiveKit() async {
                     SizedBox(
                       height: 46,
                       child: ElevatedButton.icon(
-                        onPressed: _busy || (_selectedRoomType == 'video' && camera?.value.isInitialized != true) ? null : _startLive,
+                        onPressed: _busy || (_selectedRoomType == 'video' && _previewVideoTrack == null) ? null : _startLive,
                         icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.wifi_tethering),
                         label: Text(_busy ? 'CONNECTING' : 'GO LIVE'),
                         style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE8D8FF), foregroundColor: const Color(0xFF563D78)),
