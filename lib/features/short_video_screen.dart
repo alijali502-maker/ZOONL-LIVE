@@ -460,7 +460,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         speedMultiplier: _speed,
       ),
       onProgress: (progress) {
-        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
+        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble().toDouble());
       },
     );
     _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
@@ -475,7 +475,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         replaceExistingAudio: false,
       ),
       onProgress: (progress) {
-        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0));
+        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
       },
     );
   }
@@ -499,7 +499,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         frameRate: 30,
       ),
       onProgress: (progress) {
-        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0));
+        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
       },
     );
     _preparedDurationSeconds = 15;
