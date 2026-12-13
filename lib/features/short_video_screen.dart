@@ -250,6 +250,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted && _recording) {
           setState(() => _recordSeconds = _recordWatch?.elapsed.inSeconds ?? 0);
+          if (_recordSeconds >= 60) unawaited(_stopRecording());
         }
       });
     } catch (error) {
@@ -302,10 +303,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     }
   }
 
-  Future<void> _pickPhoto() async {
+  Future<void> _pickPhoto({ImageSource source = ImageSource.gallery}) async {
     await _disposeCamera();
     try {
-      final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 100);
+      final file = await _picker.pickImage(source: source, imageQuality: 100);
       if (file == null) { if (mounted && _tab == 0) unawaited(_openCamera()); return; }
       _mediaPath = file.path;
       _photoBytes = await file.readAsBytes();
@@ -394,12 +395,16 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     String? storagePath;
     try {
       final objectId = DateTime.now().microsecondsSinceEpoch.toString();
-      final ext = _isPhoto ? 'png' : 'mp4';
+      final sourceExt = path.split('.').last.toLowerCase();
+      final ext = _isPhoto ? 'png' : (sourceExt.isEmpty ? 'mp4' : sourceExt);
       storagePath = '$userId/$objectId.$ext';
       final storage = _db.storage.from('zoonl-shorts');
       if (_isPhoto) {
         final source = _photoBytes ?? await File(path).readAsBytes();
         final filtered = await _bakePhotoFilter(source);
+        if (filtered.length > 100 * 1024 * 1024) {
+          throw StateError('Photo is larger than the 100 MB upload limit.');
+        }
         await storage.uploadBinary(storagePath, filtered,
           fileOptions: const FileOptions(contentType: 'image/png', cacheControl: '3600', upsert: false));
       } else {
@@ -407,8 +412,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         if (await file.length() > 100 * 1024 * 1024) {
           throw StateError('Video is larger than the 100 MB upload limit.');
         }
+        final mime = switch (ext) {
+          'mov' => 'video/quicktime',
+          'm4v' => 'video/x-m4v',
+          'webm' => 'video/webm',
+          _ => 'video/mp4',
+        };
         await storage.upload(storagePath, file,
-          fileOptions: const FileOptions(contentType: 'video/mp4', cacheControl: '3600', upsert: false));
+          fileOptions: FileOptions(contentType: mime, cacheControl: '3600', upsert: false));
       }
       final url = storage.getPublicUrl(storagePath);
       var duration = _isPhoto ? 0 : (_editorPlayer?.value.duration.inSeconds ?? _recordSeconds);
@@ -775,9 +786,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         Expanded(child: _actionButton(icon: Icons.photo_library_rounded, label: 'IMPORT VIDEO',
           color: const Color(0xFF6F9EEB), onTap: _recording ? null : _pickVideo)),
         const SizedBox(width: 8),
-        Expanded(child: _actionButton(icon: Icons.image_rounded, label: 'IMPORT PHOTO',
+        Expanded(child: _actionButton(icon: Icons.image_rounded, label: 'GALLERY PHOTO',
           color: const Color(0xFFE17BB0), onTap: _recording ? null : _pickPhoto)),
       ]),
+      const SizedBox(height: 8),
+      _actionButton(icon: Icons.camera_alt_rounded, label: 'TAKE A PHOTO',
+        color: const Color(0xFFB96EAA), onTap: _recording ? null : () => _pickPhoto(source: ImageSource.camera)),
       const SizedBox(height: 9),
       _actionButton(
         icon: _recording ? Icons.stop_circle_rounded : Icons.fiber_manual_record_rounded,
