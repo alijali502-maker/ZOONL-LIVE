@@ -8,7 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
 import 'package:image_picker/image_picker.dart';
 import 'package:livekit_client/livekit_client.dart'
-    show CameraCaptureOptions, CameraPosition, LocalVideoTrack, VideoTrackRenderer;
+    show CameraCaptureOptions, CameraPosition, LocalVideoTrack, LocalVideoTrackExt, VideoTrackRenderer;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -53,6 +53,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   bool _frontCamera = true;
   bool _showEditor = false;
   bool _isPhoto = false;
+  bool _recordedWithBeauty = false;
   String _selectedFilter = 'Natural';
   String? _mediaPath;
   Uint8List? _photoBytes;
@@ -275,6 +276,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       files.sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
       _mediaPath = files.first.path;
       _isPhoto = false;
+      _recordedWithBeauty = true;
       await _openEditor();
     } catch (error) {
       _message('Recording could not be saved: $error');
@@ -291,6 +293,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _mediaPath = file.path;
       _photoBytes = null;
       _isPhoto = false;
+      _recordedWithBeauty = false;
       await _openEditor();
     } catch (error) {
       _message('Video could not be selected: $error');
@@ -306,6 +309,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _mediaPath = file.path;
       _photoBytes = await file.readAsBytes();
       _isPhoto = true;
+      _recordedWithBeauty = false;
       await _openEditor();
     } catch (error) {
       _message('Photo could not be selected: $error');
@@ -417,7 +421,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         'duration_seconds': duration,
         'is_public': true,
         'likes_count': 0,
-        'is_filter_baked': _isPhoto || _recordWatch != null,
+        'is_filter_baked': _isPhoto || _recordedWithBeauty,
       });
       _caption.clear();
       await _editorPlayer?.pause();
@@ -429,6 +433,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         _mediaPath = null;
         _photoBytes = null;
         _recordWatch = null;
+        _recordedWithBeauty = false;
         _recordSeconds = 0;
         _tab = 1;
       });
@@ -680,7 +685,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20),
           border: Border.all(color: _gold.withOpacity(.55))),
         child: _isPhoto && _photoBytes != null
-            ? Image.memory(_photoBytes!, fit: BoxFit.contain)
+            ? ColorFiltered(colorFilter: ColorFilter.matrix(_photoMatrix(_selectedFilter)), child: Image.memory(_photoBytes!, fit: BoxFit.contain))
             : player != null && player.value.isInitialized
                 ? AspectRatio(aspectRatio: player.value.aspectRatio, child: VideoPlayer(player))
                 : const Center(child: CircularProgressIndicator(color: _gold))),
