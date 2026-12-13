@@ -935,7 +935,14 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
     ),
     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        const Icon(Icons.verified_rounded, color: Color(0xFFFFE7A9), size: 29),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.network(
+            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_wallet.jpeg.png',
+            width: 42, height: 42, fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(Icons.verified_rounded, color: Color(0xFFFFE7A9), size: 29),
+          ),
+        ),
         const SizedBox(width: 8),
         const Expanded(child: Text('ZOONL LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1.2))),
         Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
@@ -1001,12 +1008,23 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
               borderRadius: BorderRadius.circular(22),
               boxShadow: const [BoxShadow(color: Color(0x33734E9A), blurRadius: 16, offset: Offset(0, 6))],
             ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('AGENT PERFORMANCE', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
-              Text('${agents.length} active assignment(s)', style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
-              Text('Global rate  •  1 USD = ${coinsPerUsd.toStringAsFixed(0)} Coins',
-                style: const TextStyle(color: Color(0xFFFFE9B9), fontWeight: FontWeight.w800, fontSize: 12)),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(18),
+                child: Image.network(
+                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_wallet.jpeg.png',
+                  width: 76, height: 76, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 54),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('ZOONL LIVE • OFFICIAL TOP-UP', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                Text('${agents.length} active assignment(s)', style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                Text('Owner rate • 1 USD = ${coinsPerUsd.toStringAsFixed(0)} Coins',
+                  style: const TextStyle(color: Color(0xFFFFE9B9), fontWeight: FontWeight.w800, fontSize: 12)),
+              ])),
             ]),
           ),
           if (error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline, color: Colors.red), title: const Text('Portal data could not load'), subtitle: Text(error!))),
@@ -1894,15 +1912,22 @@ class _HostPortalBanner extends StatelessWidget {
       gradient: const LinearGradient(colors: [Color(0xFF3B2A50), Color(0xFF9277B4)]),
       borderRadius: BorderRadius.circular(20),
     ),
-    child: const Row(children: [
-      _AgencySeal(size: 66),
-      SizedBox(width: 14),
-      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    child: Row(children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Image.network(
+          'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_tab_live.jpeg.png',
+          width: 66, height: 66, fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) => const _AgencySeal(size: 66),
+        ),
+      ),
+      const SizedBox(width: 14),
+      const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('ZOONL LIVE', style: TextStyle(color: Colors.white70, fontSize: 11, letterSpacing: 2)),
         SizedBox(height: 4),
         Text('OFFICIAL HOST PORTAL', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17)),
         SizedBox(height: 4),
-        Text('Registration • Verification • Agency identity', style: TextStyle(color: Colors.white70, fontSize: 10)),
+        Text('Host identity • Live performance • Earnings ledger', style: TextStyle(color: Colors.white70, fontSize: 10)),
       ])),
     ]),
   );
