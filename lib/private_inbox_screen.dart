@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -500,6 +501,60 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     }
   }
 
+  Uint8List _ringbackWaveBytes() {
+    const sampleRate = 8000;
+    const durationSeconds = 6;
+    const totalSamples = sampleRate * durationSeconds;
+    final bytes = ByteData(44 + totalSamples * 2);
+    void writeAscii(int offset, String value) {
+      for (var i = 0; i < value.length; i++) {
+        bytes.setUint8(offset + i, value.codeUnitAt(i));
+      }
+    }
+    writeAscii(0, 'RIFF');
+    bytes.setUint32(4, 36 + totalSamples * 2, Endian.little);
+    writeAscii(8, 'WAVE');
+    writeAscii(12, 'fmt ');
+    bytes.setUint32(16, 16, Endian.little);
+    bytes.setUint16(20, 1, Endian.little);
+    bytes.setUint16(22, 1, Endian.little);
+    bytes.setUint32(24, sampleRate, Endian.little);
+    bytes.setUint32(28, sampleRate * 2, Endian.little);
+    bytes.setUint16(32, 2, Endian.little);
+    bytes.setUint16(34, 16, Endian.little);
+    writeAscii(36, 'data');
+    bytes.setUint32(40, totalSamples * 2, Endian.little);
+    for (var i = 0; i < totalSamples; i++) {
+      final seconds = i / sampleRate;
+      var sample = 0.0;
+      if (seconds < 2.0) {
+        final fade = math.min(1.0, math.min(seconds / 0.02, (2.0 - seconds) / 0.02));
+        sample = (math.sin(2 * math.pi * 440 * seconds) +
+                math.sin(2 * math.pi * 480 * seconds)) *
+            0.5 * 0.13 * fade;
+      }
+      bytes.setInt16(44 + i * 2, (sample * 32767).round(), Endian.little);
+    }
+    return bytes.buffer.asUint8List();
+  }
+
+  Future<AudioPlayer?> _startSoftRingback() async {
+    final player = AudioPlayer();
+    try {
+      final directory = await getTemporaryDirectory();
+      final file = File('\${directory.path}/zoonl_soft_ringback.wav');
+      await file.writeAsBytes(_ringbackWaveBytes(), flush: true);
+      await player.setFilePath(file.path);
+      await player.setVolume(0.18);
+      await player.setLoopMode(LoopMode.one);
+      unawaited(player.play());
+      return player;
+    } catch (_) {
+      await player.dispose();
+      return null;
+    }
+  }
+
   Future<void> _startCall(String type) async {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return;
@@ -526,17 +581,21 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         final initialStatus = initial['call_status']?.toString() ?? '';
         if (initialStatus != 'ringing' && !completer.isCompleted) completer.complete(initialStatus);
       } catch (_) {}
-      if (!completer.isCompleted) { try { await FlutterRingtonePlayer().playRingtone(volume: 0.85); } catch (_) {} }
+      AudioPlayer? ringbackPlayer;
+      if (!completer.isCompleted) {
+        ringbackPlayer = await _startSoftRingback();
+      }
       String status;
       try {
         status = await completer.future.timeout(const Duration(seconds: 45), onTimeout: () => 'missed');
       } finally {
-        try { await FlutterRingtonePlayer().stop(); } catch (_) {}
+        await ringbackPlayer?.stop();
+        await ringbackPlayer?.dispose();
         await _db.removeChannel(channel);
       }
       if (status == 'accepted' && mounted) {
         await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _PrivateCallScreen(
-          callId: callId, peerName: widget.peerName, callType: type)));
+          callId: callId, peerName: widget.peerName, peerAvatar: widget.peerAvatar, callType: type)));
       } else {
         if (status == 'missed') {
           await _db.from('private_call_requests').update({
@@ -1151,8 +1210,26 @@ class _ChatAudioState extends State<_ChatAudio> {
             onPressed: _loading || _error != null ? null : _toggle,
             icon: _loading
                 ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                : Icon(_playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
-                    size: 34, color: const Color(0xFFFFD98A)),
+                : Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF35C9C0), Color(0xFF477FE8)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(13),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x5535AFC6), blurRadius: 9, offset: Offset(0, 3)),
+                      ],
+                    ),
+                    child: Icon(
+                      _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                      size: 25,
+                      color: Colors.white,
+                    ),
+                  ),
           ),
           const SizedBox(width: 5),
           Expanded(
@@ -1175,7 +1252,7 @@ class _ChatAudioState extends State<_ChatAudio> {
                         height: bars[i],
                         decoration: BoxDecoration(
                           color: i / bars.length <= progress
-                              ? const Color(0xFFFFD98A)
+                              ? const Color(0xFF70E0D2)
                               : Colors.white54,
                           borderRadius: BorderRadius.circular(4),
                         ),
@@ -1381,13 +1458,23 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
 
     _showingCallDialog = true;
     var callerName = 'ZOONL User';
+    String? callerAvatar;
     try {
       final publicProfile = await _db.from('user_public_profiles')
-          .select('display_name,username')
+          .select('display_name,username,avatar_url')
           .eq('user_id', callerId)
           .maybeSingle();
       callerName = (publicProfile?['display_name'] ??
           publicProfile?['username'] ?? callerName).toString();
+      callerAvatar = publicProfile?['avatar_url']?.toString();
+      if (callerAvatar == null || callerAvatar.isEmpty) {
+        final profile = await _db.from('profiles')
+            .select('display_name,username,avatar_url')
+            .eq('id', callerId)
+            .maybeSingle();
+        callerName = (profile?['display_name'] ?? profile?['username'] ?? callerName).toString();
+        callerAvatar = profile?['avatar_url']?.toString();
+      }
     } catch (_) {}
 
     if (!mounted) {
@@ -1405,8 +1492,23 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
         backgroundColor: const Color(0xFFF8F3FF),
         title: Text(video ? 'Incoming video call' : 'Incoming audio call',
           style: const TextStyle(color: Color(0xFF49366F), fontWeight: FontWeight.w900)),
-        content: Text('$callerName is calling you.',
-          style: const TextStyle(color: Color(0xFF51476A))),
+        content: Row(
+          children: [
+            CircleAvatar(
+              radius: 27,
+              backgroundColor: const Color(0xFFE5DDF7),
+              backgroundImage: callerAvatar != null && callerAvatar.startsWith('http')
+                  ? NetworkImage(callerAvatar) : null,
+              child: callerAvatar == null || !callerAvatar.startsWith('http')
+                  ? const Icon(Icons.person_rounded, color: Color(0xFF68539A), size: 28) : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text('$callerName is calling you.',
+                  style: const TextStyle(color: Color(0xFF51476A), fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('DECLINE')),
@@ -1441,6 +1543,7 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
           builder: (_) => _PrivateCallScreen(
             callId: callId,
             peerName: callerName,
+            peerAvatar: callerAvatar,
             callType: video ? 'video' : 'audio',
           ),
         ));
@@ -1478,8 +1581,9 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
 class _PrivateCallScreen extends StatefulWidget {
   final String callId;
   final String peerName;
+  final String? peerAvatar;
   final String callType;
-  const _PrivateCallScreen({required this.callId, required this.peerName, required this.callType});
+  const _PrivateCallScreen({required this.callId, required this.peerName, this.peerAvatar, required this.callType});
   @override
   State<_PrivateCallScreen> createState() => _PrivateCallScreenState();
 }
@@ -1642,8 +1746,15 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
           child: widget.callType == 'video' && remote != null
             ? VideoTrackRenderer(remote)
             : Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52)),
-                const SizedBox(height: 12),
+                CircleAvatar(
+                  radius: 54,
+                  backgroundColor: const Color(0xFFD9EAF8),
+                  backgroundImage: widget.peerAvatar != null && widget.peerAvatar!.startsWith('http')
+                      ? NetworkImage(widget.peerAvatar!) : null,
+                  child: widget.peerAvatar == null || !widget.peerAvatar!.startsWith('http')
+                      ? const Icon(Icons.person_rounded, size: 56, color: Color(0xFF526A9A)) : null,
+                ),
+                const SizedBox(height: 14),
                 Text(widget.peerName, style: const TextStyle(color: Color(0xFF50366F), fontSize: 20, fontWeight: FontWeight.w800)),
                 Text(_connecting ? 'Connecting…' : _error ?? 'Connected', style: const TextStyle(color: Color(0xFF5E4A78))),
               ])),
@@ -1651,6 +1762,26 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
         if (widget.callType == 'video' && local != null)
           Positioned(right: 14, top: 14, width: 104, height: 150,
             child: ClipRRect(borderRadius: BorderRadius.circular(12), child: VideoTrackRenderer(local))),
+        if (widget.callType == 'video')
+          Positioned(left: 14, top: 14, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xCC17243D),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: const Color(0x667BD8E8)),
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(
+                radius: 17,
+                backgroundImage: widget.peerAvatar != null && widget.peerAvatar!.startsWith('http')
+                    ? NetworkImage(widget.peerAvatar!) : null,
+                child: widget.peerAvatar == null || !widget.peerAvatar!.startsWith('http')
+                    ? const Icon(Icons.person_rounded, size: 18) : null,
+              ),
+              const SizedBox(width: 8),
+              Text(widget.peerName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            ]),
+          )),
         if (_error != null)
           Positioned(left: 18,right: 18,bottom: 110,child: Text(_error!,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white))),
         Positioned(left:0,right:0,bottom:24,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
