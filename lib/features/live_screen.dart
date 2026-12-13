@@ -5177,7 +5177,7 @@ Future<void> _disconnectLiveKit() async {
                           ),
                         );
                       },
-                    ))
+                    ))])
                   : tab == 'Beauty'
                     ? ListView(children: [
                         _beautySliderRow('Skin Smoothing', smoothing, (v) => setSheetState(() => smoothing=v), Icons.face_retouching_natural),
