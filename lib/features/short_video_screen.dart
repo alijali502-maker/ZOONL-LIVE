@@ -5,6 +5,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:native_video_editor/native_video_editor.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
 import 'package:image_picker/image_picker.dart';
@@ -39,6 +42,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   final ImagePicker _picker = ImagePicker();
   final TextEditingController _caption = TextEditingController();
   final PageController _feedPager = PageController();
+  final AudioPlayer _musicPlayer = AudioPlayer();
 
   LocalVideoTrack? _cameraTrack;
   ZoonlBeautyTrackProcessor? _processor;
@@ -46,6 +50,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   VideoPlayerController? _editorPlayer;
   Timer? _recordTimer;
   Stopwatch? _recordWatch;
+  String? _musicPath;
+  String? _musicName;
+  double _trimStart = 0;
+  double _trimEnd = 60;
+  double _speed = 1;
+  double _exportProgress = 0;
+  int _preparedDurationSeconds = 0;
 
   bool _cameraLoading = false;
   bool _recording = false;
@@ -97,6 +108,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     _caption.dispose();
     _feedPager.dispose();
     _editorPlayer?.dispose();
+    unawaited(_musicPlayer.dispose());
     unawaited(_disposeCamera());
     super.dispose();
   }
@@ -326,6 +338,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final player = VideoPlayerController.file(File(_mediaPath!));
       await player.initialize();
       await player.setLooping(true);
+      _trimStart = 0;
+      _trimEnd = player.value.duration.inMilliseconds / 1000.0;
+      _speed = 1;
+      await player.setPlaybackSpeed(1);
       _editorPlayer = player;
       await player.play();
     }
@@ -383,6 +399,107 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     }
   }
 
+  Future<void> _pickMusic() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.audio,
+        allowMultiple: false,
+        withData: false,
+      );
+      if (result == null || result.files.isEmpty) return;
+      final selected = result.files.single;
+      final path = selected.path;
+      if (path == null || !File(path).existsSync()) {
+        _message('This audio file is not available locally. Choose a downloaded audio file.');
+        return;
+      }
+      await _musicPlayer.stop();
+      await _musicPlayer.setFilePath(path);
+      await _musicPlayer.setLoopMode(LoopMode.one);
+      if (!mounted) return;
+      setState(() {
+        _musicPath = path;
+        _musicName = selected.name;
+      });
+      await _musicPlayer.play();
+    } catch (error) {
+      _message('Music could not be selected: $error');
+    }
+  }
+
+  Future<void> _removeMusic() async {
+    await _musicPlayer.stop();
+    if (mounted) setState(() {
+      _musicPath = null;
+      _musicName = null;
+    });
+  }
+
+  Future<String> _exportVideoForPublish(String inputPath) async {
+    final duration = _trimEnd - _trimStart;
+    if (duration < 1) throw StateError('Select at least one second of video.');
+    final outputSeconds = duration / _speed;
+    if (outputSeconds > 60.0) {
+      throw StateError('At this speed, the edited Short would exceed the 60-second limit. Shorten the selected clip.');
+    }
+    final directory = await getTemporaryDirectory();
+    final outputPath = '${directory.path}/zoonl_short_edit_${DateTime.now().microsecondsSinceEpoch}.mp4';
+    if (mounted) setState(() { _exportProgress = 0; _uploading = true; });
+    final editedPath = await NativeVideoEditor.processVideo(
+      VideoEditRequest(
+        inputPath: inputPath,
+        outputPath: outputPath,
+        trimStart: Duration(milliseconds: (_trimStart * 1000).round()),
+        trimEnd: Duration(milliseconds: (_trimEnd * 1000).round()),
+        speedMultiplier: _speed,
+      ),
+      onProgress: (progress) {
+        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0));
+      },
+    );
+    _preparedDurationSeconds = outputSeconds.round().clamp(1, 60);
+    if (_musicPath == null) return editedPath;
+    final mixedPath = '${directory.path}/zoonl_short_mix_${DateTime.now().microsecondsSinceEpoch}.mp4';
+    if (mounted) setState(() => _exportProgress = 0);
+    return NativeVideoEditor.mergeAudioIntoVideo(
+      AudioMergeRequest(
+        inputVideoPath: editedPath,
+        audioPath: _musicPath!,
+        outputPath: mixedPath,
+        replaceExistingAudio: false,
+      ),
+      onProgress: (progress) {
+        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0));
+      },
+    );
+  }
+
+  Future<String> _exportPhotoWithMusic(Uint8List filteredPhoto) async {
+    final audioPath = _musicPath;
+    if (audioPath == null) throw StateError('Choose a music track first.');
+    final directory = await getTemporaryDirectory();
+    final photoPath = '${directory.path}/zoonl_short_photo_${DateTime.now().microsecondsSinceEpoch}.png';
+    final outputPath = '${directory.path}/zoonl_short_photo_music_${DateTime.now().microsecondsSinceEpoch}.mp4';
+    await File(photoPath).writeAsBytes(filteredPhoto, flush: true);
+    if (mounted) setState(() { _exportProgress = 0; _uploading = true; });
+    final result = await NativeVideoEditor.composeImageWithAudio(
+      ImageVideoComposeRequest(
+        imagePath: photoPath,
+        audioPath: audioPath,
+        outputPath: outputPath,
+        targetWidth: 720,
+        targetHeight: 1280,
+        audioDurationMs: 15000,
+        frameRate: 30,
+      ),
+      onProgress: (progress) {
+        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0));
+      },
+    );
+    _preparedDurationSeconds = 15;
+    return result;
+  }
+
   Future<void> _publishMedia() async {
     final userId = _userId;
     final path = _mediaPath;
@@ -391,52 +508,52 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       return;
     }
     if (_uploading) return;
-    setState(() => _uploading = true);
+    setState(() { _uploading = true; _exportProgress = 0; });
     String? storagePath;
     try {
+      final sourceBytes = _isPhoto ? (_photoBytes ?? await File(path).readAsBytes()) : null;
+      final filteredPhoto = _isPhoto ? await _bakePhotoFilter(sourceBytes!) : null;
+      final uploadIsPhoto = _isPhoto && _musicPath == null;
+      final uploadPath = _isPhoto
+          ? (_musicPath == null ? path : await _exportPhotoWithMusic(filteredPhoto!))
+          : await _exportVideoForPublish(path);
       final objectId = DateTime.now().microsecondsSinceEpoch.toString();
-      final sourceExt = path.split('.').last.toLowerCase();
-      final ext = _isPhoto ? 'png' : (sourceExt.isEmpty ? 'mp4' : sourceExt);
+      final ext = uploadIsPhoto ? 'png' : 'mp4';
       storagePath = '$userId/$objectId.$ext';
       final storage = _db.storage.from('zoonl-shorts');
-      if (_isPhoto) {
-        final source = _photoBytes ?? await File(path).readAsBytes();
-        final filtered = await _bakePhotoFilter(source);
+      if (uploadIsPhoto) {
+        final filtered = filteredPhoto!;
         if (filtered.length > 100 * 1024 * 1024) {
           throw StateError('Photo is larger than the 100 MB upload limit.');
         }
         await storage.uploadBinary(storagePath, filtered,
           fileOptions: const FileOptions(contentType: 'image/png', cacheControl: '3600', upsert: false));
       } else {
-        final file = File(path);
+        final file = File(uploadPath);
         if (await file.length() > 100 * 1024 * 1024) {
-          throw StateError('Video is larger than the 100 MB upload limit.');
+          throw StateError('Edited video is larger than the 100 MB upload limit.');
         }
-        final mime = switch (ext) {
-          'mov' => 'video/quicktime',
-          'm4v' => 'video/x-m4v',
-          'webm' => 'video/webm',
-          _ => 'video/mp4',
-        };
         await storage.upload(storagePath, file,
-          fileOptions: FileOptions(contentType: mime, cacheControl: '3600', upsert: false));
+          fileOptions: const FileOptions(contentType: 'video/mp4', cacheControl: '3600', upsert: false));
       }
       final url = storage.getPublicUrl(storagePath);
-      var duration = _isPhoto ? 0 : (_editorPlayer?.value.duration.inSeconds ?? _recordSeconds);
-      if (!_isPhoto && duration < 1) duration = 1;
+      final duration = uploadIsPhoto ? 1 : _preparedDurationSeconds.clamp(1, 60);
       await _db.from('short_videos').insert(<String, dynamic>{
         'user_id': userId,
         'storage_path': storagePath,
         'video_url': url,
         'caption': _caption.text.trim(),
-        'filter_name': _isPhoto ? 'Photo • $_selectedFilter' : _selectedFilter,
-        'duration_seconds': _isPhoto ? 1 : duration,
-        'media_type': _isPhoto ? 'photo' : 'video',
+        'filter_name': uploadIsPhoto
+            ? 'Photo • $_selectedFilter'
+            : (_recordedWithBeauty ? _selectedFilter : 'Edited • $_selectedFilter'),
+        'duration_seconds': duration,
+        'media_type': uploadIsPhoto ? 'photo' : 'video',
         'is_public': true,
         'likes_count': 0,
-        'is_filter_baked': _isPhoto || _recordedWithBeauty,
+        'is_filter_baked': uploadIsPhoto || _recordedWithBeauty,
       });
       _caption.clear();
+      await _musicPlayer.stop();
       await _editorPlayer?.pause();
       await _editorPlayer?.dispose();
       _editorPlayer = null;
@@ -447,6 +564,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         _photoBytes = null;
         _recordWatch = null;
         _recordedWithBeauty = false;
+        _musicPath = null;
+        _musicName = null;
+        _preparedDurationSeconds = 0;
         _recordSeconds = 0;
         _tab = 1;
       });
@@ -458,7 +578,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       }
       _message('Upload failed: $error');
     } finally {
-      if (mounted) setState(() => _uploading = false);
+      if (mounted) setState(() { _uploading = false; _exportProgress = 0; });
     }
   }
 
@@ -834,17 +954,69 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       if (!_isPhoto && player != null && player.value.isInitialized) ...[
         const SizedBox(height: 10),
         Row(children: [
-          const Text('Preview speed', style: TextStyle(color: Colors.white70, fontSize: 11)),
+          const Text('Speed', style: TextStyle(color: Colors.white70, fontSize: 11)),
           const Spacer(),
-          _pill('0.5×', active: player.value.playbackSpeed == .5, onTap: () => player.setPlaybackSpeed(.5)),
-          const SizedBox(width: 5),
-          _pill('1×', active: player.value.playbackSpeed == 1, onTap: () => player.setPlaybackSpeed(1)),
-          const SizedBox(width: 5),
-          _pill('1.5×', active: player.value.playbackSpeed == 1.5, onTap: () => player.setPlaybackSpeed(1.5)),
+          for (final speed in <double>[.5, .75, 1, 1.5, 2])
+            Padding(
+              padding: const EdgeInsets.only(left: 5),
+              child: _pill('${speed}×', active: _speed == speed, onTap: () async {
+                final maxSource = (60 * speed).toDouble();
+                setState(() {
+                  _speed = speed;
+                  if (_trimEnd - _trimStart > maxSource) _trimEnd = (_trimStart + maxSource).clamp(_trimStart + 1, player.value.duration.inMilliseconds / 1000.0);
+                });
+                await player.setPlaybackSpeed(speed);
+              }),
+            ),
         ]),
-        const Text('Playback speed changes this preview only; export-speed editing is not enabled yet.',
-          style: TextStyle(color: Colors.white38, fontSize: 10)),
+        const SizedBox(height: 6),
+        Text('Trim  ${_time(_trimStart.round())}  to  ${_time(_trimEnd.round())}',
+          style: const TextStyle(color: Colors.white70, fontSize: 11)),
+        RangeSlider(
+          min: 0,
+          max: player.value.duration.inMilliseconds / 1000.0,
+          values: RangeValues(
+            _trimStart.clamp(0, player.value.duration.inMilliseconds / 1000.0 - 1),
+            _trimEnd.clamp(1, player.value.duration.inMilliseconds / 1000.0),
+          ),
+          onChanged: (range) {
+            if (range.end - range.start < 1) return;
+            setState(() { _trimStart = range.start; _trimEnd = range.end; });
+            player.seekTo(Duration(milliseconds: (range.start * 1000).round()));
+          },
+        ),
+        Text('Export duration: ${((_trimEnd - _trimStart) / _speed).round()} sec',
+          style: const TextStyle(color: Colors.white38, fontSize: 10)),
       ],
+      const SizedBox(height: 12),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white12)),
+        child: Row(children: [
+          const Icon(Icons.music_note_rounded, color: _gold, size: 22),
+          const SizedBox(width: 9),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(_musicName ?? 'Add your own music',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+            const Text('Choose audio you own or are licensed to use.',
+              style: TextStyle(color: Colors.white54, fontSize: 9)),
+          ])),
+          if (_musicPath != null) ...[
+            IconButton(onPressed: () async {
+              if (_musicPlayer.playing) { await _musicPlayer.pause(); }
+              else { await _musicPlayer.play(); }
+              if (mounted) setState(() {});
+            }, icon: Icon(_musicPlayer.playing ? Icons.pause_circle : Icons.play_circle,
+              color: Colors.white, size: 27)),
+            IconButton(onPressed: _removeMusic,
+              icon: const Icon(Icons.close, color: Colors.white70)),
+          ],
+          TextButton(onPressed: _uploading ? null : _pickMusic,
+            child: const Text('ADD MUSIC')),
+        ]),
+      ),
       const SizedBox(height: 12),
       TextField(controller: _caption, maxLength: 180,
         style: const TextStyle(color: Colors.white),
@@ -855,8 +1027,16 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
           filled: true, fillColor: _panel,
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
       const SizedBox(height: 8),
+      if (_uploading) ...[
+        const SizedBox(height: 10),
+        LinearProgressIndicator(value: _exportProgress == 0 ? null : _exportProgress,
+          color: const Color(0xFFCE9BFF), backgroundColor: Colors.white12),
+        const SizedBox(height: 6),
+        Text('Preparing media  ${(_exportProgress * 100).round()}%',
+          style: const TextStyle(color: Colors.white54, fontSize: 10)),
+      ],
       _actionButton(icon: Icons.cloud_upload_rounded,
-        label: _uploading ? 'UPLOADING…' : 'PUBLISH SHORT',
+        label: _uploading ? 'PREPARING / UPLOADING…' : 'PUBLISH SHORT',
         color: const Color(0xFF8E61D8), onTap: _uploading ? null : _publishMedia, height: 54),
       const SizedBox(height: 8),
       const Text('Publish only media you own or have permission to share. Use audio you created or are licensed to use.',
