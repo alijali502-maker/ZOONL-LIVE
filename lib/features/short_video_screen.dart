@@ -13,7 +13,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
 import 'package:image_picker/image_picker.dart';
 import 'package:livekit_client/livekit_client.dart'
-    show CameraCaptureOptions, CameraPosition, LocalVideoTrack, LocalVideoTrackExt, VideoTrackRenderer;
+    show CameraCaptureOptions, CameraPosition, LocalVideoTrack, LocalVideoTrackExt, VideoTrackRenderer, VideoViewFit;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -82,6 +82,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     unawaited(_loadFeed());
     unawaited(_openCamera());
   }
@@ -107,6 +108,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     _recordTimer?.cancel();
     _caption.dispose();
     _feedPager.dispose();
@@ -136,6 +138,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final micPermission = await Permission.microphone.request();
       if (!micPermission.isGranted) throw StateError('Microphone permission is required.');
 
+      final position = _frontCamera ? CameraPosition.front : CameraPosition.back;
       nextProcessor = ZoonlBeautyTrackProcessor(
         look: _selectedFilter,
         intensity: .75,
@@ -144,21 +147,44 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         glow: _glow,
         warmth: _warmth,
       );
-      if (!nextProcessor.effects.isSupported) {
-        throw StateError('Native beauty engine is not supported on this device.');
+
+      // A native-effects failure must never prevent the camera itself from
+      // opening. Try the processed track first, then fall back to a plain
+      // camera track so recording and gallery workflows remain available.
+      if (nextProcessor.effects.isSupported) {
+        try {
+          nextTrack = await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
+            cameraPosition: position,
+            maxFrameRate: 30,
+            processor: nextProcessor,
+          ));
+          if (!nextProcessor.hasActiveProcessedTrack) {
+            await nextTrack.stop();
+            nextTrack.dispose();
+            nextTrack = null;
+            await nextProcessor.dispose();
+            nextProcessor = null;
+          }
+        } catch (_) {
+          try { await nextTrack?.stop(); nextTrack?.dispose(); } catch (_) {}
+          nextTrack = null;
+          try { await nextProcessor.dispose(); } catch (_) {}
+          nextProcessor = null;
+        }
+      } else {
+        await nextProcessor.dispose();
+        nextProcessor = null;
       }
-      nextTrack = await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
-        cameraPosition: _frontCamera ? CameraPosition.front : CameraPosition.back,
+
+      nextTrack ??= await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
+        cameraPosition: position,
         maxFrameRate: 30,
-        processor: nextProcessor,
       ));
-      if (!nextProcessor.hasActiveProcessedTrack) {
-        throw StateError(nextProcessor.diagnostic ?? 'Beauty engine returned no processed camera track.');
-      }
+
       if (!mounted) {
         await nextTrack.stop();
         nextTrack.dispose();
-        await nextProcessor.dispose();
+        await nextProcessor?.dispose();
         return;
       }
       _cameraTrack = nextTrack;
@@ -166,6 +192,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       nextTrack = null;
       nextProcessor = null;
       setState(() {});
+      if (_processor == null) {
+        _message('Camera is ready. Native effects are unavailable on this device.');
+      }
     } catch (error) {
       try { await nextTrack?.stop(); nextTrack?.dispose(); } catch (_) {}
       try { await nextProcessor?.dispose(); } catch (_) {}
@@ -233,29 +262,37 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Widget _filterChoices() {
-    const filters = <String>[
-      'Natural', 'Vivid', 'Cinema', 'Warm', 'Sunset', 'Cool',
-      'Ice', 'Rose', 'Peach', 'Mint', 'Lavender', 'Soft Glow', 'Mono',
+    final filters = <String>[
+      'Natural',
+      ...VideoEffectsFilters.all.map((filter) => filter.label),
     ];
-    return Wrap(
-      spacing: 7,
-      runSpacing: 7,
-      children: filters.map((filter) => ChoiceChip(
-        label: Text(filter),
-        selected: _selectedFilter == filter,
-        onSelected: _uploading ? null : (_) => _selectFilter(filter),
-        selectedColor: const Color(0xFF9B63D6),
-        backgroundColor: const Color(0xFF38294B),
-        labelStyle: TextStyle(
-          color: _selectedFilter == filter ? Colors.white : Colors.white70,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
-        side: BorderSide(
-          color: _selectedFilter == filter ? _gold : Colors.white24,
-        ),
-        showCheckmark: false,
-      )).toList(),
+    return SizedBox(
+      height: 40,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: filters.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 7),
+        itemBuilder: (context, index) {
+          final filter = filters[index];
+          final selected = _selectedFilter == filter;
+          return ChoiceChip(
+            label: Text(filter),
+            selected: selected,
+            onSelected: _uploading ? null : (_) => _selectFilter(filter),
+            selectedColor: const Color(0xFF7658D6),
+            backgroundColor: const Color(0xCC21172E),
+            labelStyle: TextStyle(
+              color: Colors.white,
+              fontSize: 10,
+              fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+            ),
+            side: BorderSide(
+              color: selected ? const Color(0xFF8DE7E0) : Colors.white24,
+            ),
+            showCheckmark: false,
+          );
+        },
+      ),
     );
   }
 
@@ -273,9 +310,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Future<void> _startRecording() async {
+    final cameraTrack = _cameraTrack;
     final processor = _processor;
-    if (_cameraTrack == null || processor == null || !processor.hasActiveProcessedTrack) {
-      _message('Processed camera is not ready.');
+    if (cameraTrack == null) {
+      _message('Camera is not ready yet.');
+      return;
+    }
+    final sourceTrack = processor?.processedTrack ?? cameraTrack.mediaStreamTrack;
+    if (sourceTrack == null) {
+      _message('Camera video track is not available.');
       return;
     }
     try {
@@ -284,7 +327,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final recorder = webrtc.MediaRecorder();
       await recorder.start(
         path,
-        videoTrack: processor.processedTrack,
+        videoTrack: sourceTrack,
         audioChannel: Platform.isAndroid ? webrtc.RecorderAudioChannel.INPUT : null,
       );
       _recorder = recorder;
@@ -678,6 +721,48 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     }
   }
 
+  Future<void> _deleteVideo(Map<String, dynamic> video) async {
+    final userId = _userId;
+    if (userId == null || video['user_id']?.toString() != userId) {
+      _message('You can only delete your own Short.');
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Delete this Short?'),
+        content: const Text('This will remove the video from the feed and delete its uploaded file.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('CANCEL')),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE05272)),
+            child: const Text('DELETE'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final storagePath = video['storage_path']?.toString() ?? '';
+      if (storagePath.isNotEmpty) {
+        await _db.storage.from('zoonl-shorts').remove(<String>[storagePath]);
+      }
+      await _db.from('short_videos')
+          .delete()
+          .eq('id', video['id'])
+          .eq('user_id', userId);
+      if (!mounted) return;
+      setState(() {
+        _feed.removeWhere((row) => row['id'].toString() == video['id'].toString());
+        _activeFeedIndex = _feed.isEmpty ? 0 : _activeFeedIndex.clamp(0, _feed.length - 1);
+      });
+      _message('Short deleted.');
+    } catch (error) {
+      _message('Could not delete this Short: $error');
+    }
+  }
+
   Future<void> _openComments(Map<String, dynamic> video) async {
     final controller = TextEditingController();
     final videoId = video['id'].toString();
@@ -851,137 +936,125 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
 
   Widget _buildStudio() {
     final track = _cameraTrack;
-    return ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
-      Container(
-        height: 390,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: _gold.withOpacity(.65), width: 1.2),
-          boxShadow: const [BoxShadow(color: Color(0x553C1F61), blurRadius: 20, offset: Offset(0, 8))]),
-        child: Stack(fit: StackFit.expand, children: [
-          if (track != null) VideoTrackRenderer(track)
-          else const DecoratedBox(
-            decoration: BoxDecoration(gradient: LinearGradient(
-              begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF50366F), Color(0xFF1A1429), Color(0xFF33244D)])),
-            child: Center(child: Icon(Icons.camera_alt_rounded, color: Colors.white54, size: 58))),
-          if (_cameraLoading) const Center(child: CircularProgressIndicator(color: _gold)),
-          if (track == null && !_cameraLoading)
-            Center(child: FilledButton.icon(onPressed: _openCamera,
-              icon: const Icon(Icons.camera_alt), label: const Text('START CAMERA'))),
-          Positioned(top: 12, left: 12, child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
-            decoration: BoxDecoration(color: const Color(0xCC21152F), borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _gold.withOpacity(.8))),
-            child: Text(_recording ? '● REC  ${_time(_recordSeconds)}' : 'ZOONL CREATOR STUDIO',
-              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)))),
-          Positioned(top: 8, right: 8, child: IconButton.filled(
-            onPressed: _recording ? null : _flipCamera,
-            style: IconButton.styleFrom(backgroundColor: const Color(0xCC21152F)),
-            icon: const Icon(Icons.flip_camera_android, color: Colors.white))),
-          if (_recording) const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
-            decoration: BoxDecoration(border: Border.fromBorderSide(BorderSide(color: Color(0xFFFF5C7A), width: 4)))))),
-        ]),
-      ),
-      const SizedBox(height: 13),
-      Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.white12)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('1. BEAUTY & FILTERS', style: TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 9),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
+    return LayoutBuilder(builder: (context, constraints) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: Color(0xFF090812)),
+          if (track != null)
+            VideoTrackRenderer(track, fit: VideoViewFit.cover)
+          else
+            const DecoratedBox(
+              decoration: BoxDecoration(gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF49315F), Color(0xFF29203F), Color(0xFF1D1930)],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0x88D9B7FF)),
+                colors: [Color(0xFF50366F), Color(0xFF1A1429), Color(0xFF33244D)],
+              )),
+              child: Center(child: Icon(Icons.camera_alt_rounded, color: Colors.white54, size: 58)),
             ),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                const Icon(Icons.auto_awesome_rounded, color: _gold, size: 22),
-                const SizedBox(width: 8),
-                const Expanded(child: Text('FULL BEAUTY & EFFECTS LIBRARY',
-                  style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                  decoration: BoxDecoration(color: const Color(0x44E6C47A), borderRadius: BorderRadius.circular(20)),
-                  child: const Text('46+ LOOKS', style: TextStyle(color: _gold, fontSize: 8, fontWeight: FontWeight.w900)),
-                ),
-              ]),
-              const SizedBox(height: 7),
-              const Text(
-                'Open the native effects studio to choose each effect individually. Your selected effects are applied to the processed camera recording.',
-                style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.35),
+          if (_cameraLoading)
+            const Center(child: CircularProgressIndicator(color: Color(0xFF8DE7E0))),
+          if (track == null && !_cameraLoading)
+            Center(child: FilledButton.icon(
+              onPressed: _openCamera,
+              icon: const Icon(Icons.camera_alt_rounded),
+              label: const Text('START CAMERA'),
+            )),
+          Positioned(
+            top: MediaQuery.of(context).padding.top + 8,
+            left: 12,
+            right: 12,
+            child: Row(children: [
+              IconButton.filledTonal(
+                onPressed: () async {
+                  if (_recording) await _stopRecording();
+                  await _disposeCamera();
+                  if (mounted) setState(() => _tab = 1);
+                  await _loadFeed();
+                },
+                icon: const Icon(Icons.arrow_back_rounded),
+                tooltip: 'For You',
               ),
-              const SizedBox(height: 10),
-              Wrap(spacing: 6, runSpacing: 6, children: const [
-                _EffectsCategoryPill(icon: Icons.face_retouching_natural, label: 'BEAUTY'),
-                _EffectsCategoryPill(icon: Icons.palette_outlined, label: 'FILTERS'),
-                _EffectsCategoryPill(icon: Icons.brush_rounded, label: 'MAKEUP'),
-                _EffectsCategoryPill(icon: Icons.emoji_emotions_rounded, label: 'STICKERS & AR'),
-              ]),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: track == null || _recording ? null : _openRealEffects,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF9B63D6),
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size.fromHeight(46),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-                  ),
-                  icon: const Icon(Icons.tune_rounded),
-                  label: const Text('OPEN COMPLETE EFFECTS STUDIO',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11)),
-                ),
+              const SizedBox(width: 8),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('CREATE A SHORT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                Text(_recording ? 'Recording  •  ${_time(_recordSeconds)}' : 'Full-screen camera studio',
+                  style: const TextStyle(color: Colors.white70, fontSize: 11)),
+              ])),
+              IconButton.filledTonal(
+                onPressed: _recording ? null : _flipCamera,
+                icon: const Icon(Icons.flip_camera_android_rounded),
+                tooltip: 'Flip camera',
               ),
             ]),
           ),
-          const SizedBox(height: 10),
-          const Text('LIVE + SHORT CAMERA FILTERS',
-            style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 7),
-          _filterChoices(),
-          const SizedBox(height: 9),
-          _beautySlider('Skin smoothing', _smoothing, (v) => _applyBeauty(smoothing: v)),
-          _beautySlider('Skin brightness', _whitening, (v) => _applyBeauty(whitening: v)),
-          _beautySlider('Soft glow', _glow, (v) => _applyBeauty(glow: v)),
-          _beautySlider('Warm tone', (_warmth + 1) / 2, (v) => _applyBeauty(warmth: v * 2 - 1)),
-        ]),
-      ),
-      const SizedBox(height: 13),
-      const Text('2. CREATE', style: TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.w900)),
-      const SizedBox(height: 8),
-      Row(children: [
-        Expanded(child: _actionButton(icon: Icons.photo_library_rounded, label: 'IMPORT VIDEO',
-          color: const Color(0xFF6F9EEB), onTap: _recording ? null : _pickVideo)),
-        const SizedBox(width: 8),
-        Expanded(child: _actionButton(icon: Icons.image_rounded, label: 'GALLERY PHOTO',
-          color: const Color(0xFFE17BB0), onTap: _recording ? null : _pickPhoto)),
-      ]),
-      const SizedBox(height: 8),
-      _actionButton(icon: Icons.camera_alt_rounded, label: 'TAKE A PHOTO',
-        color: const Color(0xFFB96EAA), onTap: _recording ? null : () => _pickPhoto(source: ImageSource.camera)),
-      const SizedBox(height: 9),
-      _actionButton(
-        icon: _recording ? Icons.stop_circle_rounded : Icons.fiber_manual_record_rounded,
-        label: _recording ? 'STOP & EDIT  •  ${_time(_recordSeconds)}' : 'RECORD SHORT VIDEO',
-        color: _recording ? const Color(0xFFE44F73) : const Color(0xFFB65FE2),
-        onTap: track == null || _cameraLoading ? null : (_recording ? _stopRecording : _startRecording),
-        height: 54,
-      ),
-      const SizedBox(height: 8),
-      const Text(
-        'Camera recordings use the same native face-aware processor as Live. Imported videos remain original; imported photos receive the selected colour filter before upload.',
-        style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.4)),
-    ]);
+          if (_recording)
+            const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
+              decoration: BoxDecoration(border: Border.fromBorderSide(BorderSide(color: Color(0xFFFF5C7A), width: 3))),
+            ))),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(14, 18, 14, MediaQuery.of(context).padding.bottom + 16),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x00100B19), Color(0xE6100B19), Color(0xF5100B19)],
+                ),
+              ),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('FILTERS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                const SizedBox(height: 7),
+                _filterChoices(),
+                const SizedBox(height: 9),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: _recording ? null : _pickVideo,
+                    icon: const Icon(Icons.video_library_rounded, size: 18),
+                    label: const Text('VIDEO'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                  )),
+                  const SizedBox(width: 7),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: _recording ? null : _pickPhoto,
+                    icon: const Icon(Icons.photo_library_rounded, size: 18),
+                    label: const Text('PHOTO'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                  )),
+                  const SizedBox(width: 7),
+                  IconButton.filledTonal(
+                    onPressed: track == null || _recording ? null : _openRealEffects,
+                    tooltip: 'Effects studio',
+                    icon: const Icon(Icons.auto_awesome_rounded),
+                  ),
+                ]),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  height: 54,
+                  child: FilledButton.icon(
+                    onPressed: track == null || _cameraLoading ? null : (_recording ? _stopRecording : _startRecording),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _recording ? const Color(0xFFE44F73) : const Color(0xFF7658D6),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    ),
+                    icon: Icon(_recording ? Icons.stop_rounded : Icons.fiber_manual_record_rounded),
+                    label: Text(
+                      _recording ? 'STOP RECORDING  •  ${_time(_recordSeconds)}' : 'RECORD SHORT VIDEO',
+                      style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .3),
+                    ),
+                  ),
+                ),
+              ]),
+            ),
+          ),
+        ],
+      );
+    });
   }
 
   Widget _buildEditor() {
@@ -1122,69 +1195,43 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Widget _buildFeed() {
-    if (_feedLoading) return const Center(child: CircularProgressIndicator(color: _gold));
-    if (_feed.isEmpty) {
-      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.video_library_outlined, color: _gold, size: 54),
-        const SizedBox(height: 12),
-        const Text('No Shorts yet', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 6),
-        const Text('Create the first Short in Creator Studio.', style: TextStyle(color: Colors.white54, fontSize: 11)),
-        const SizedBox(height: 14),
-        FilledButton.icon(onPressed: () => setState(() => _tab = 0),
-          icon: const Icon(Icons.add), label: const Text('CREATE SHORT')),
-      ]));
-    }
-    return PageView.builder(
-      controller: _feedPager, scrollDirection: Axis.vertical, itemCount: _feed.length,
-      onPageChanged: (index) => setState(() => _activeFeedIndex = index),
-      itemBuilder: (context, index) {
-        final video = _feed[index];
-        return _ShortFeedTile(
-          key: ValueKey(video['id']),
-          video: video,
-          active: index == _activeFeedIndex,
-          onLike: () => _toggleLike(video),
-          onComments: () => _openComments(video),
-          onShare: () async {
-            await Clipboard.setData(ClipboardData(text: video['video_url'].toString()));
-            _message('Short link copied.');
-          },
-        );
-      },
-    );
-  }
-
-  @override
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (_feedLoading)
+          const Center(child: CircularProgressIndicator(color: Color(0xFF8DE7E0)))
+        else if (_feed.isEmpty)
+          Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.video_library_outlined, color: Color(0xFF8DE7E0), size: 54),
+            const SizedBox(height: 12),
+            const Text('No Shorts yet', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 6),
+            const Text('Create the first Short.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+            const SizedBox(height: 14),
+            FilledButton.icon(onPressed: () async {
+              setState(() => _tab = 0);
+              await _openCamera();
+            }, icon: const Icon(Icons.add), label: const Text('CREATE SHORT')),
+          ]))
+        else
+          PageView.builder(
+            controller: _feedPager,
+            scrollDirection: Axis.vertical,
+            itemCount: _feed.length,
+            onPageChanged: (index) => setState(() => _activeFeedIndex = index),
+            itemBuilder: (context, index) {
+              final video = _feed[index];
+              return _ShortFeedTile(
+                key: ValueKey(video['id']),
+                video: video,
+                active: index == _activeFeedIndex,
+                canDelete: video['user_id']?.toString(  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _ink,
-      body: SafeArea(child: Column(children: [
-        Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-          child: Row(children: [
-            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('ZOONL SHORTS', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: .7)),
-              Text('Create • Edit • Share', style: TextStyle(color: Colors.white54, fontSize: 10)),
-            ])),
-            IconButton(onPressed: _loadFeed, tooltip: 'Refresh feed',
-              icon: const Icon(Icons.refresh_rounded, color: Colors.white70)),
-          ])),
-        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
-          Expanded(child: _pill('CREATOR STUDIO', active: _tab == 0, onTap: () async {
-            setState(() => _tab = 0);
-            if (!_showEditor) await _openCamera();
-          })),
-          const SizedBox(width: 8),
-          Expanded(child: _pill('FOR YOU', active: _tab == 1, onTap: () async {
-            if (_recording) await _stopRecording();
-            await _disposeCamera();
-            setState(() => _tab = 1);
-            await _loadFeed();
-          })),
-        ])),
-        const SizedBox(height: 8),
-        Expanded(child: _showEditor ? _buildEditor() : (_tab == 0 ? _buildStudio() : _buildFeed())),
-      ])),
+      body: _showEditor
+          ? SafeArea(child: _buildEditor())
+          : (_tab == 0 ? _buildStudio() : _buildFeed()),
     );
   }
 }
@@ -1212,12 +1259,23 @@ class _EffectsCategoryPill extends StatelessWidget {
 }
 
 class _ShortFeedTile extends StatefulWidget {
-  const _ShortFeedTile({super.key, required this.video, required this.active, required this.onLike, required this.onComments, required this.onShare});
+  const _ShortFeedTile({
+    super.key,
+    required this.video,
+    required this.active,
+    required this.canDelete,
+    required this.onLike,
+    required this.onComments,
+    required this.onShare,
+    required this.onDelete,
+  });
   final Map<String, dynamic> video;
   final bool active;
+  final bool canDelete;
   final VoidCallback onLike;
   final VoidCallback onComments;
   final VoidCallback onShare;
+  final VoidCallback onDelete;
 
   @override
   State<_ShortFeedTile> createState() => _ShortFeedTileState();
@@ -1270,12 +1328,11 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     final count = (widget.video['likes_count'] as num?)?.toInt() ?? 0;
     final avatar = widget.video['author_avatar']?.toString() ?? '';
     return Container(
-      margin: const EdgeInsets.fromLTRB(2, 2, 2, 8),
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: const Color(0xFF21172E), borderRadius: BorderRadius.circular(18)),
+      decoration: const BoxDecoration(color: Color(0xFF090812)),
       child: Stack(fit: StackFit.expand, children: [
         if (_isPhoto)
-          Image.network(url, fit: BoxFit.contain,
+          Image.network(url, fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.white54, size: 42)))
         else if (_failed)
           const Center(child: Icon(Icons.error_outline, color: Colors.white54, size: 42))
@@ -1332,6 +1389,12 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
           InkWell(onTap: widget.onShare, borderRadius: BorderRadius.circular(30),
             child: const CircleAvatar(radius: 23, backgroundColor: Color(0xAA21152F),
               child: Icon(Icons.share_rounded, color: Colors.white, size: 21))),
+          if (widget.canDelete) ...[
+            const SizedBox(height: 16),
+            InkWell(onTap: widget.onDelete, borderRadius: BorderRadius.circular(30),
+              child: const CircleAvatar(radius: 23, backgroundColor: Color(0xCC8D2948),
+                child: Icon(Icons.delete_outline_rounded, color: Colors.white, size: 22))),
+          ],
         ])),
         if (!_isPhoto && _controller?.value.isPlaying == false && !_loading && !_failed)
           const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 56)),
