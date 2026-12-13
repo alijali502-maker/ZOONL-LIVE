@@ -16,7 +16,7 @@ on:
       - fix/profile-level-sticker-integrated-3d-20261208
       - fix/nav-3d-on-1252-base
       - feature/earning-diamonds-system-20261209
-      # The feature branch remains manual-dispatch only until its changes are approved for an APK build.
+      - feature/daily-star-auto-engine-20261211
 
 permissions:
   contents: read
