@@ -51,6 +51,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   VideoPlayerController? _editorPlayer;
   Timer? _recordTimer;
   Stopwatch? _recordWatch;
+  String? _recordingPath;
   String? _musicPath;
   String? _musicName;
   double _trimStart = 0;
@@ -263,6 +264,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         audioChannel: Platform.isAndroid ? webrtc.RecorderAudioChannel.INPUT : null,
       );
       _recorder = recorder;
+      _recordingPath = path;
       _recordWatch = Stopwatch()..start();
       setState(() { _recording = true; _recordSeconds = 0; });
       _recordTimer?.cancel();
@@ -290,12 +292,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         _message('Record for at least one second before editing.');
         return;
       }
-      final dir = await getTemporaryDirectory();
-      final files = await dir.list().where((entity) =>
-          entity.path.contains('zoonl_short_') && entity.path.endsWith('.mp4')).toList();
-      if (files.isEmpty) throw StateError('Recorded file was not found.');
-      files.sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
-      _mediaPath = files.first.path;
+      final recordedPath = _recordingPath;
+      _recordingPath = null;
+      if (recordedPath == null || !File(recordedPath).existsSync()) {
+        throw StateError('Recorded file was not found.');
+      }
+      if (await File(recordedPath).length() < 1024) {
+        throw StateError('The recorded video is empty or incomplete.');
+      }
+      _mediaPath = recordedPath;
       _isPhoto = false;
       _recordedWithBeauty = true;
       await _disposeCamera();
