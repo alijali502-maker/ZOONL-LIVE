@@ -702,6 +702,9 @@ class ZoonlMainShell extends StatefulWidget {
 class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObserver {
   final ZoonlStore store = ZoonlStore.instance;
   Timer? _presenceTimer;
+  bool _restrictionLoading = true;
+  bool _accountRestricted = false;
+  String? _restrictionReason;
 
   int topTabIndex = 0;
   int bottomIndex = 0;
@@ -714,6 +717,30 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     store.addListener(_onStoreChanged);
     _startPresenceHeartbeat();
     _touchPresence();
+    _checkAccountRestriction();
+  }
+
+  Future<void> _checkAccountRestriction() async {
+    final uid = Backend.currentUserId;
+    if (uid == null) {
+      if (mounted) setState(() => _restrictionLoading = false);
+      return;
+    }
+    try {
+      final row = await Backend.client
+          .from('zoonl_user_restrictions')
+          .select('is_active,reason')
+          .eq('user_id', uid)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _accountRestricted = row?['is_active'] == true;
+        _restrictionReason = row?['reason']?.toString();
+        _restrictionLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _restrictionLoading = false);
+    }
   }
 
   void _startPresenceHeartbeat() {
@@ -735,6 +762,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     if (state == AppLifecycleState.resumed) {
       _startPresenceHeartbeat();
       _touchPresence();
+      _checkAccountRestriction();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
@@ -757,6 +785,47 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
+    if (_restrictionLoading && Backend.currentUserId != null) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFFFF7FC),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_accountRestricted) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFFFF7FC),
+        appBar: AppBar(title: const Text('ZOONL LIVE Account Status')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_outline_rounded, size: 54, color: Color(0xFF7652A1)),
+                const SizedBox(height: 14),
+                const Text(
+                  'ACCOUNT PERMANENTLY RESTRICTED',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  (_restrictionReason ?? '').trim().isEmpty
+                      ? 'Your account access has been restricted by ZOONL LIVE moderation.'
+                      : 'Reason: $_restrictionReason',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'If you believe this is an error, contact official ZOONL LIVE support.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     final Map<String, dynamic>? welcome = store.pendingNewIdWelcome;
     final isShortVideoFullScreen = bottomIndex == 0 && topTabIndex == 1;
     final completeBody = ZoonlCompleteBody(
