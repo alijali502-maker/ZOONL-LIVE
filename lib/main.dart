@@ -757,47 +757,54 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, dynamic>? welcome =
-        store.pendingNewIdWelcome;
+    final Map<String, dynamic>? welcome = store.pendingNewIdWelcome;
+    final isShortVideoFullScreen = bottomIndex == 0 && topTabIndex == 1;
+    final completeBody = ZoonlCompleteBody(
+      topTabIndex: topTabIndex,
+      bottomIndex: bottomIndex,
+      onSwitchToLive: () {
+        setState(() {
+          bottomIndex = 0;
+          topTabIndex = 2;
+        });
+      },
+      onExitShortVideo: () {
+        setState(() {
+          bottomIndex = 0;
+          topTabIndex = 0;
+        });
+      },
+    );
 
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFFFFF7FC),
       body: Stack(
         children: <Widget>[
-          SafeArea(
-            child: Column(
-              children: <Widget>[
-                _buildModeBanner(),
-                if (store.activeGlobalGiftBanner != null)
-                  _buildGlobalGiftBanner(
-                    store.activeGlobalGiftBanner!,
-                  ),
-                if (bottomIndex == 0 && topTabIndex != 1) _buildTopActionBar(),
-                if (bottomIndex == 0 && topTabIndex != 1) _buildTopSectionTabs(),
-                Expanded(
-                  child: ZoonlCompleteBody(
-                    topTabIndex: topTabIndex,
-                    bottomIndex: bottomIndex,
-                    onSwitchToLive: () {
-                      setState(() {
-                        bottomIndex = 0;
-                        topTabIndex = 2;
-                      });
-                    },
-                  ),
-                ),
-              ],
+          if (isShortVideoFullScreen)
+            Positioned.fill(child: completeBody)
+          else
+            SafeArea(
+              child: Column(
+                children: <Widget>[
+                  _buildModeBanner(),
+                  if (store.activeGlobalGiftBanner != null)
+                    _buildGlobalGiftBanner(store.activeGlobalGiftBanner!),
+                  if (bottomIndex == 0 && topTabIndex != 1) _buildTopActionBar(),
+                  if (bottomIndex == 0 && topTabIndex != 1) _buildTopSectionTabs(),
+                  Expanded(child: completeBody),
+                ],
+              ),
             ),
-          ),
-          Positioned(
-            right: 12,
-            bottom: 110,
-            child: _buildFloatingAdminFriendBubble(),
-          ),
+          if (!isShortVideoFullScreen)
+            Positioned(
+              right: 12,
+              bottom: 110,
+              child: _buildFloatingAdminFriendBubble(),
+            ),
           if (welcome != null) _buildNewIdWelcomeOverlay(welcome),
         ],
       ),
-      bottomNavigationBar: _buildBottomBar(),
+      bottomNavigationBar: isShortVideoFullScreen ? null : _buildBottomBar(),
     );
   }
 
@@ -1648,12 +1655,14 @@ class ZoonlCompleteBody extends StatefulWidget {
   final int topTabIndex;
   final int bottomIndex;
   final VoidCallback onSwitchToLive;
+  final VoidCallback onExitShortVideo;
 
   const ZoonlCompleteBody({
     super.key,
     required this.topTabIndex,
     required this.bottomIndex,
     required this.onSwitchToLive,
+    required this.onExitShortVideo,
   });
 
   @override
@@ -1777,7 +1786,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       case 0:
         return const ShortVideoScreen();
       case 1:
-        return const ShortVideoScreen(followingOnly: true);
+        return ShortVideoScreen(followingOnly: true, onExitFullScreen: widget.onExitShortVideo);
       case 2:
         return _buildLiveSection();
       case 3:

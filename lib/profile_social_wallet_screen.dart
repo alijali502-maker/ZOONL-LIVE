@@ -10,6 +10,7 @@ import 'agency_host_portals_screen.dart';
 import 'earnings_screen.dart';
 import 'receiver_round_level_screen.dart';
 import 'user_level_design_screen.dart';
+import 'role_portals_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
 
@@ -23,6 +24,7 @@ class ProfileSocialWalletScreen extends StatefulWidget {
 class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   final SupabaseClient db = Supabase.instance.client;
   bool loading = true;
+  bool isOwner = false;
   String? error;
   Map<String, dynamic> profile = {};
   Map<String, dynamic> publicProfile = {};
@@ -151,6 +153,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         db.from('user_follows').select('following_id').eq('follower_id', uid),
         db.from('manual_topup_payment_channels').select().eq('is_active', true),
         db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending'),
+        (() async {
+          try { return await db.rpc('is_zoonl_owner'); }
+          catch (_) { return false; }
+        })(),
       ]);
       final profileRow = initialRows[0] as Map<String, dynamic>?;
       final publicRow = initialRows[1] as Map<String, dynamic>?;
@@ -163,6 +169,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final followingRows = initialRows[8] as List;
       final channelRows = initialRows[9] as List;
       final requestRows = initialRows[10] as List;
+      final loadedOwner = initialRows[11] == true;
       double loadedCoinRate = coinsPerUsd;
       if (rateRaw is Map) {
         loadedCoinRate = (rateRaw['coins_per_usd'] as num?)?.toDouble() ?? loadedCoinRate;
@@ -272,6 +279,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       publicProfile['is_live'] = activeLiveRoom != null;
       wallet = Map<String, dynamic>.from(walletRow ?? {});
        topupBadge = loadedTopupBadge;
+       isOwner = loadedOwner;
        coinsPerUsd = loadedCoinRate;
       dailyStar = loadedDailyStar;
       dailyStarRecords = loadedDailyStarRecords;
@@ -1223,6 +1231,32 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             ),
         ]),
       ),
+      if (isOwner) ...[
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF55377C), Color(0xFF7C59A5), Color(0xFF329F9B)]),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFFFE4B1), width: 1.3),
+            boxShadow: const [BoxShadow(color: Color(0x33704C9B), blurRadius: 14, offset: Offset(0, 5))],
+          ),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+            leading: const CircleAvatar(
+              backgroundColor: Color(0xFFFFE7B6),
+              child: Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF55377C)),
+            ),
+            title: const Text('OWNER MANAGEMENT CENTER',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+            subtitle: const Text('Platform controls • Agencies • Users • Top-ups • Security',
+              style: TextStyle(color: Colors.white70, fontSize: 10)),
+            trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const RolePortalGateScreen(),
+            )),
+          ),
+        ),
+      ],
       _profileMoneyCard(
         title: 'TOP UP',
         subtitle: 'Add ZOONL Coins',

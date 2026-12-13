@@ -12,20 +12,19 @@ import 'package:native_video_editor/native_video_editor.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
 import 'package:image_picker/image_picker.dart';
-import 'package:livekit_client/livekit_client.dart'
-    show CameraCaptureOptions, CameraPosition, LocalVideoTrack, LocalVideoTrackExt, VideoTrackRenderer, VideoViewFit;
+import 'package:utd_media_client/utd_media_client.dart' as utd;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 
-import '../camera_studio/zoonl_beauty_track_processor.dart';
 import '../core/backend.dart';
 
 class ShortVideoScreen extends StatefulWidget {
-  const ShortVideoScreen({super.key, this.followingOnly = false});
+  const ShortVideoScreen({super.key, this.followingOnly = false, this.onExitFullScreen});
   final bool followingOnly;
+  final VoidCallback? onExitFullScreen;
 
   @override
   State<ShortVideoScreen> createState() => _ShortVideoScreenState();
@@ -41,8 +40,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   final PageController _feedPager = PageController();
   final AudioPlayer _musicPlayer = AudioPlayer();
 
-  LocalVideoTrack? _cameraTrack;
-  ZoonlBeautyTrackProcessor? _processor;
+  utd.LocalVideoTrack? _cameraTrack;
+  VideoEffectsProcessor? _processor;
+  final webrtc.RTCVideoRenderer _cameraRenderer = webrtc.RTCVideoRenderer();
+  bool _cameraRendererInitialized = false;
   webrtc.MediaRecorder? _recorder;
   VideoPlayerController? _editorPlayer;
   Timer? _recordTimer;
@@ -64,6 +65,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   bool _showEditor = false;
   bool _isPhoto = false;
   bool _recordedWithBeauty = false;
+  bool _recordingUsedBeauty = false;
   String? _beautyError;
   String _selectedFilter = 'Natural';
   String? _mediaPath;
@@ -115,7 +117,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     _feedPager.dispose();
     _editorPlayer?.dispose();
     unawaited(_musicPlayer.dispose());
-    unawaited(_disposeCamera());
+    unawaited(_disposeCamera().whenComplete(() async {
+      if (_cameraRendererInitialized) await _cameraRenderer.dispose();
+    }));
     super.dispose();
   }
 
@@ -131,77 +135,68 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   Future<void> _openCamera() async {
     if (_cameraLoading || _cameraTrack != null || !mounted || _showEditor || _tab != 0) return;
     setState(() => _cameraLoading = true);
-    LocalVideoTrack? nextTrack;
-    ZoonlBeautyTrackProcessor? nextProcessor;
+    utd.LocalVideoTrack? nextTrack;
+    VideoEffectsProcessor? nextProcessor;
     try {
       final cameraPermission = await Permission.camera.request();
       if (!cameraPermission.isGranted) throw StateError('Camera permission is required.');
       final micPermission = await Permission.microphone.request();
       if (!micPermission.isGranted) throw StateError('Microphone permission is required.');
 
-      final position = _frontCamera ? CameraPosition.front : CameraPosition.back;
-      nextProcessor = ZoonlBeautyTrackProcessor(
-        look: _selectedFilter,
-        intensity: .75,
-        smoothing: _smoothing,
-        whitening: _whitening,
-        glow: _glow,
-        warmth: _warmth,
-      );
+      if (!_cameraRendererInitialized) {
+        await _cameraRenderer.initialize();
+        _cameraRendererInitialized = true;
+      }
+      final position = _frontCamera ? utd.CameraPosition.front : utd.CameraPosition.back;
+      nextProcessor = VideoEffectsProcessor.create();
 
-      // A native-effects failure must never prevent the camera itself from
-      // opening. Try the processed track first, then fall back to a plain
-      // camera track so recording and gallery workflows remain available.
-      if (nextProcessor.effects.isSupported) {
+      // The effects kit and camera track now use the same UTD media engine.
+      // A native-effects failure must not stop plain camera recording.
+      if (nextProcessor.isSupported) {
         try {
-          nextTrack = await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
+          nextTrack = await utd.LocalVideoTrack.createCameraTrack(utd.CameraCaptureOptions(
             cameraPosition: position,
             maxFrameRate: 30,
             processor: nextProcessor,
           ));
-          if (!nextProcessor.hasActiveProcessedTrack) {
-            await nextTrack.stop();
-            nextTrack.dispose();
-            nextTrack = null;
-            await nextProcessor?.dispose();
-            nextProcessor = null;
-          }
-        } catch (_) {
-          try { await nextTrack?.stop(); nextTrack?.dispose(); } catch (_) {}
-          nextTrack = null;
-          try { await nextProcessor?.dispose(); } catch (_) {}
+          await _applyProcessorSettings(nextProcessor);
+          _beautyError = nextProcessor.processedTrack == null
+              ? 'The native effects engine did not provide a processed camera track.'
+              : null;
+        } catch (error) {
+          _beautyError = 'Native effects could not attach: $error';
+          try { nextProcessor.dispose(); } catch (_) {}
           nextProcessor = null;
         }
       } else {
-        await nextProcessor?.dispose();
+        _beautyError = 'Native video effects are not supported on this device.';
+        try { nextProcessor.dispose(); } catch (_) {}
         nextProcessor = null;
       }
 
-      nextTrack ??= await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
+      nextTrack ??= await utd.LocalVideoTrack.createCameraTrack(utd.CameraCaptureOptions(
         cameraPosition: position,
         maxFrameRate: 30,
       ));
 
       if (!mounted) {
         await nextTrack.stop();
-        nextTrack.dispose();
-        await nextProcessor?.dispose();
+        await nextTrack.dispose();
+        nextProcessor?.dispose();
         return;
       }
+      _cameraRenderer.srcObject = nextTrack.mediaStream;
       _cameraTrack = nextTrack;
       _processor = nextProcessor;
       nextTrack = null;
       nextProcessor = null;
       setState(() {});
-      if (_processor == null) {
-        _beautyError = 'Native effects are unavailable on this device.';
-        _message('Camera is ready, but Beauty is not active: ' + _beautyError!);
-      } else {
-        _beautyError = null;
+      if (_beautyError != null) {
+        _message('Camera is ready. Beauty filters are unavailable: $_beautyError');
       }
     } catch (error) {
-      try { await nextTrack?.stop(); nextTrack?.dispose(); } catch (_) {}
-      try { await nextProcessor?.dispose(); } catch (_) {}
+      try { await nextTrack?.stop(); await nextTrack?.dispose(); } catch (_) {}
+      try { nextProcessor?.dispose(); } catch (_) {}
       _message('Camera could not start: $error');
     } finally {
       if (mounted) setState(() => _cameraLoading = false);
@@ -213,12 +208,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     final processor = _processor;
     _cameraTrack = null;
     _processor = null;
+    if (_cameraRendererInitialized) _cameraRenderer.srcObject = null;
     if (track != null) {
       try { await track.stop(); } catch (_) {}
-      try { track.dispose(); } catch (_) {}
+      try { await track.dispose(); } catch (_) {}
     }
     if (processor != null) {
-      try { await processor.dispose(); } catch (_) {}
+      try { processor.dispose(); } catch (_) {}
     }
     if (mounted) setState(() {});
   }
@@ -227,11 +223,31 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     final track = _cameraTrack;
     if (track == null || _recording) return;
     try {
-      await track.setCameraPosition(_frontCamera ? CameraPosition.back : CameraPosition.front);
+      await track.restartTrack(utd.CameraCaptureOptions(cameraPosition: _frontCamera ? utd.CameraPosition.back : utd.CameraPosition.front, maxFrameRate: 30, processor: _processor));
+      if (_cameraRendererInitialized) _cameraRenderer.srcObject = track.mediaStream;
       if (mounted) setState(() => _frontCamera = !_frontCamera);
     } catch (error) {
       _message('Camera switch failed: $error');
     }
+  }
+
+  Future<void> _applyProcessorSettings(VideoEffectsProcessor processor) async {
+    await processor.setEnabled(true);
+    String? filterKey;
+    for (final filter in VideoEffectsFilters.all) {
+      if (filter.label.trim().toLowerCase() == _selectedFilter.trim().toLowerCase() ||
+          filter.key.trim().toLowerCase() == _selectedFilter.trim().toLowerCase()) {
+        filterKey = filter.key;
+        break;
+      }
+    }
+    if (filterKey != null) {
+      await processor.setFilter(filterKey, intensity: .75);
+    }
+    await processor.setSmoothing(_smoothing.clamp(0.0, 1.0));
+    await processor.setWhitening(_whitening.clamp(0.0, 1.0));
+    await processor.setGlow(_glow.clamp(0.0, 1.0));
+    await processor.setSkinToneShift(_warmth.clamp(-1.0, 1.0));
   }
 
   Future<void> _applyBeauty({double? smoothing, double? whitening, double? glow, double? warmth}) async {
@@ -243,25 +259,21 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     });
     final processor = _processor;
     if (processor == null) return;
-    await processor.update(
-      look: _selectedFilter, intensity: .75, smoothing: _smoothing,
-      whitening: _whitening, glow: _glow, warmth: _warmth,
-    );
+    await _applyProcessorSettings(processor);
   }
 
   Future<void> _selectFilter(String filter) async {
     if (_selectedFilter == filter) return;
     setState(() => _selectedFilter = filter);
     final processor = _processor;
-    if (processor != null && processor.hasActiveProcessedTrack) {
-      await processor.update(
-        look: _selectedFilter,
-        intensity: .75,
-        smoothing: _smoothing,
-        whitening: _whitening,
-        glow: _glow,
-        warmth: _warmth,
-      );
+    if (processor != null && processor.processedTrack != null) {
+      try {
+        await _applyProcessorSettings(processor);
+      } catch (error) {
+        _message('Filter could not be applied: $error');
+      }
+    } else {
+      _message(_beautyError ?? 'Native filter engine is not active on this camera.');
     }
   }
 
@@ -302,12 +314,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
 
   Future<void> _openRealEffects() async {
     final processor = _processor;
-    if (processor == null || !processor.hasActiveProcessedTrack) {
-      _message('Beauty engine is not active: ' + (processor?.diagnostic ?? _beautyError ?? 'Start the camera and check native effects support.'));
+    if (processor == null || processor.processedTrack == null) {
+      _message(_beautyError ?? 'Beauty engine is not active. Start the camera again and check effects support.');
       return;
     }
     try {
-      await VideoEffectsSheet.show(context, processor: processor.effects, heightFactor: .84);
+      await VideoEffectsSheet.show(context, processor: processor, heightFactor: .84);
     } catch (error) {
       _message('Beauty effects could not open: $error');
     }
@@ -320,14 +332,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _message('Camera is not ready yet.');
       return;
     }
-    if (processor == null || !processor.hasActiveProcessedTrack) {
-      _message('Recording is paused because the Beauty engine is not active. Start the camera again and check the effects status.');
-      return;
-    }
-    final sourceTrack = processor.processedTrack;
-    if (sourceTrack == null) {
-      _message('Camera video track is not available.');
-      return;
+    final sourceTrack = processor?.processedTrack ?? cameraTrack.mediaStreamTrack;
+    _recordingUsedBeauty = processor?.processedTrack != null;
+    if (!_recordingUsedBeauty) {
+      _message('Beauty filters are unavailable. Recording will continue without effects.');
     }
     try {
       final dir = await getTemporaryDirectory();
@@ -377,7 +385,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       }
       _mediaPath = recordedPath;
       _isPhoto = false;
-      _recordedWithBeauty = true;
+      _recordedWithBeauty = _recordingUsedBeauty;
       await _disposeCamera();
       await _openEditor();
     } catch (error) {
@@ -973,8 +981,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Color(0xFF090812)),
-          if (track != null)
-            VideoTrackRenderer(track, fit: VideoViewFit.cover)
+          if (track != null && _cameraRendererInitialized)
+            webrtc.RTCVideoView(
+              _cameraRenderer,
+              objectFit: webrtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
+            )
           else
             const DecoratedBox(
               decoration: BoxDecoration(gradient: LinearGradient(
@@ -1061,7 +1072,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: track == null || _recording || _processor?.hasActiveProcessedTrack != true
+                    onPressed: track == null || _recording || _processor?.processedTrack == null
                         ? null
                         : _openRealEffects,
                     icon: const Icon(Icons.face_retouching_natural_rounded),
@@ -1073,7 +1084,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                     ),
                   ),
                 ),
-                if (track != null && _processor == null)
+                if (track != null && _beautyError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
                     child: Text(
@@ -1356,6 +1367,23 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 onDelete: () => _deleteVideo(video),
               );
             },
+          ),
+        if (widget.onExitFullScreen != null)
+          Positioned(
+            left: 12,
+            top: 12,
+            child: SafeArea(
+              bottom: false,
+              child: IconButton.filledTonal(
+                tooltip: 'Back to Home',
+                onPressed: widget.onExitFullScreen,
+                icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                style: IconButton.styleFrom(
+                  backgroundColor: const Color(0xAA21152F),
+                  foregroundColor: Colors.white,
+                ),
+              ),
+            ),
           ),
         if (!_feedLoading)
           Positioned(

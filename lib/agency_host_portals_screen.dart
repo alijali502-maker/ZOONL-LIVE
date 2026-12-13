@@ -704,10 +704,19 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
         'p_coins': int.parse(coins.text.trim()),
       });
       final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      if (data['success'] != true || (data['status'] ?? '').toString().toUpperCase() != 'COMPLETED') {
+        throw StateError('The server did not confirm a completed top-up.');
+      }
       await _load();
-      if (mounted) await _showReceipt(data);
+      if (mounted) {
+        final credited = (data['coins_credited'] ?? data['coins'] ?? 0).toString();
+        final recipientName = (data['receiver_name'] ?? 'ZOONL User').toString();
+        final transaction = (data['transaction_number'] ?? '').toString();
+        msg('TOP-UP COMPLETED • $credited Coins credited to $recipientName • $transaction');
+        await _showReceipt(data);
+      }
     } catch (e) {
-      msg('Top-up failed: $e');
+      await _showTopupFailure(e);
     } finally {
       id.dispose();
       coins.dispose();
@@ -716,6 +725,39 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
   }
 
   String _usd(dynamic value) => value is num ? '\$ ${value.toStringAsFixed(2)}' : '—';
+
+  String _friendlyTopupError(Object error) {
+    final raw = error.toString().toUpperCase();
+    if (raw.contains('AUTH_REQUIRED')) return 'Your session has expired. Sign in again and retry.';
+    if (raw.contains('INVALID_TOPUP_AMOUNT')) return 'Enter a valid coin amount.';
+    if (raw.contains('RECIPIENT_ZOONL_ID_REQUIRED')) return 'Enter the recipient ZOONL ID.';
+    if (raw.contains('COIN_RATE_UNAVAILABLE')) return 'The current coin rate is unavailable. Contact the Owner.';
+    if (raw.contains('TOPUP_AGENT_ACCESS_REQUIRED')) return 'This Top-up Agent access is not active. Contact the agency Owner.';
+    if (raw.contains('INSUFFICIENT_TOPUP_STOCK')) return 'The agency does not have enough coin stock for this transfer.';
+    if (raw.contains('RECIPIENT_ZOONL_ID_NOT_FOUND')) return 'No account was found for that ZOONL ID. Check the ID and search again.';
+    if (raw.contains('CANNOT_TOPUP_SELF')) return 'An agent cannot top up their own account.';
+    return 'We could not confirm this transaction. Check transaction history before retrying to avoid a duplicate top-up.';
+  }
+
+  Future<void> _showTopupFailure(Object error) async {
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFFFFFBFF),
+        title: const Row(children: [
+          Icon(Icons.error_outline_rounded, color: Color(0xFFB42332)),
+          SizedBox(width: 8),
+          Expanded(child: Text('TOP-UP NOT COMPLETED', style: TextStyle(color: Color(0xFF8B2632), fontWeight: FontWeight.w900, fontSize: 15))),
+        ]),
+        content: Text(
+          _friendlyTopupError(error),
+          style: const TextStyle(color: Color(0xFF4C3A52), height: 1.4),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
+      ),
+    );
+  }
 
   String _receiptText(Map<String, dynamic> r) => [
     'ZOONL LIVE • OFFICIAL TOP-UP RECEIPT',
@@ -802,6 +844,9 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
   Widget _receipt(Map<String, dynamic> r) {
     final date = DateTime.tryParse((r['created_at'] ?? '').toString())?.toLocal();
     final avatar = (r['receiver_avatar_url'] ?? '').toString();
+    final status = (r['status'] ?? 'UNKNOWN').toString().toUpperCase();
+    final completed = status == 'COMPLETED';
+    final statusColor = completed ? const Color(0xFF238263) : status.contains('REJECT') || status.contains('NOT') ? const Color(0xFFB42332) : const Color(0xFF946B1E);
     return Container(
       margin: const EdgeInsets.only(bottom: 11),
       padding: const EdgeInsets.all(14),
@@ -817,8 +862,8 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
           const SizedBox(width: 8),
           const Expanded(child: Text('ZOONL LIVE • OFFICIAL TOP-UP', style: TextStyle(color: Color(0xFF68478C), fontSize: 10, fontWeight: FontWeight.w900))),
           Container(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(color: const Color(0xFFE4F7EF), borderRadius: BorderRadius.circular(20)),
-            child: const Text('COMPLETED', style: TextStyle(color: Color(0xFF238263), fontSize: 9, fontWeight: FontWeight.w900))),
+            decoration: BoxDecoration(color: statusColor.withOpacity(.12), borderRadius: BorderRadius.circular(20)),
+            child: Text(status, style: TextStyle(color: statusColor, fontSize: 9, fontWeight: FontWeight.w900))),
         ]),
         const SizedBox(height: 12),
         Row(children: [
@@ -837,6 +882,7 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
           const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 22),
         ]),
         const Divider(height: 22),
+        _line('Status', status),
         _line('Amount', _usd(r['amount_usd'])),
         _line('Agency', (r['agency_name'] ?? 'Official Agency').toString()),
         _line('Agent ID', '#${r['official_topup_id'] ?? '—'}'),
