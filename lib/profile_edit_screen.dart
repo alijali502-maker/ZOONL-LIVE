@@ -209,7 +209,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           .update({
             'display_name': _nameController.text.trim(),
             'bio': _bioController.text.trim(),
-            'country': _countryController.text.trim(),
+            
             'avatar_url': _avatarController.text.trim(),
             'profile_background_url': _backgroundController.text.trim().isEmpty ? null : _backgroundController.text.trim(),
             'updated_at':
@@ -474,6 +474,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 controller: _countryController,
                 hint: 'अपना देश लिखें',
                 maxLength: 80,
+                readOnly: true,
                 validator: (value) {
                   if (value == null ||
                       value.trim().isEmpty) {
