@@ -1384,6 +1384,16 @@ class _OfficialHostEarningsPanelState extends State<OfficialHostEarningsPanel> {
       final data = Map<String,dynamic>.from(snapshot.data as Map);
       final earnings = data['earnings'] is List ? (data['earnings'] as List).whereType<Map>().take(10).toList() : <Map>[];
       final live = data['daily_live'] is List ? (data['daily_live'] as List).whereType<Map>().take(10).toList() : <Map>[];
+      final diamondsPerUsd = (data['diamonds_per_usd'] as num?)?.toDouble() ?? 0;
+      final diamondBalance = (data['diamonds_balance'] as num?)?.toDouble() ?? 0;
+      final giftDiamonds = (data['gift_earning_diamonds'] as num?)?.toDouble() ?? 0;
+      final minimumUsd = (data['cashout_minimum_usd'] as num?)?.toDouble() ?? 0;
+      final requiredDays = (data['valid_days_required'] as num?)?.toInt() ?? 0;
+      final validDays = (data['valid_days'] as num?)?.toInt() ?? 0;
+      final minimumLiveMinutes = (data['minimum_continuous_live_minutes'] as num?)?.toInt() ?? 0;
+      String usdEstimate(double diamonds) => diamondsPerUsd > 0
+          ? '\$ ${(diamonds / diamondsPerUsd).toStringAsFixed(2)}'
+          : 'Rate unavailable';
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('HOST EARNINGS & LIVE HISTORY',
           style: TextStyle(color: Color(0xFF5E467B), fontWeight: FontWeight.w900, letterSpacing: .7)),
@@ -1399,8 +1409,20 @@ class _OfficialHostEarningsPanelState extends State<OfficialHostEarningsPanel> {
         Row(children: [
           Expanded(child: _MetricCard(label: 'LIVE TIME', value: _duration(data['live_duration_minutes']), icon: Icons.timer_outlined)),
           const SizedBox(width: 8),
-          Expanded(child: _MetricCard(label: 'VALID DAYS', value: (data['valid_days'] ?? 0).toString(), icon: Icons.calendar_month_outlined)),
+          Expanded(child: _MetricCard(label: 'VALID DAYS', value: validDays.toString(), icon: Icons.calendar_month_outlined)),
         ]),
+        const SizedBox(height: 8),
+        Row(children: [
+          Expanded(child: _MetricCard(label: 'DIAMOND BALANCE VALUE', value: usdEstimate(diamondBalance), icon: Icons.account_balance_wallet_outlined)),
+          const SizedBox(width: 8),
+          Expanded(child: _MetricCard(label: 'GIFT EARNINGS VALUE', value: usdEstimate(giftDiamonds), icon: Icons.payments_outlined)),
+        ]),
+        const SizedBox(height: 8),
+        _AgencyInfoCard(
+          title: 'EARNING & LIVE REQUIREMENTS',
+          detail: 'Estimated diamond conversion only, not a confirmed cashout balance. Minimum threshold: ${minimumUsd.toStringAsFixed(2)} USD. Valid live days: $validDays / $requiredDays. Minimum continuous live session: ${_duration(minimumLiveMinutes)}. Eligibility and any payout remain subject to server-side adult identity and approval checks.',
+          icon: Icons.info_outline_rounded,
+        ),
         const SizedBox(height: 12),
         const Text('RECENT EARNING RECORDS', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF72548F))),
         if (earnings.isEmpty) const _AgencyInfoCard(title: 'No earning records yet',
