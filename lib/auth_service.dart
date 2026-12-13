@@ -44,7 +44,6 @@ class AuthService {
     required String email,
     required String password,
     String? fullName,
-    OtpChannel channel = OtpChannel.sms,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
 
@@ -70,6 +69,7 @@ class AuthService {
     required String phone,
     bool shouldCreateUser = false,
     String? fullName,
+    OtpChannel channel = OtpChannel.sms,
   }) async {
     final normalizedPhone = phone.trim();
 
