@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:country_picker/country_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -23,12 +24,14 @@ class RegistrationCompletionScreen extends StatefulWidget {
 
 class _RegistrationCompletionScreenState
     extends State<RegistrationCompletionScreen> {
-  late final TextEditingController _name;
+  late final TextEditingController _firstName;
+  late final TextEditingController _lastName;
   late final TextEditingController _country;
   late final TextEditingController _dateOfBirth;
   final ImagePicker _imagePicker = ImagePicker();
 
   String? _countryCode;
+  String? _callingCode;
   String? _gender;
   Uint8List? _avatarBytes;
   String? _avatarExtension;
@@ -42,12 +45,25 @@ class _RegistrationCompletionScreenState
   void initState() {
     super.initState();
     final metadata = widget.user.userMetadata ?? <String, dynamic>{};
-    _name = TextEditingController(
-      text: (widget.initialProfile['display_name'] ??
-              metadata['full_name'] ??
-              metadata['name'] ??
-              widget.user.email?.split('@').first ??
-              '')
+    final fullName = (widget.initialProfile['display_name'] ??
+            metadata['display_name'] ??
+            metadata['full_name'] ??
+            metadata['name'] ??
+            widget.user.email?.split('@').first ??
+            '')
+        .toString()
+        .trim();
+    final nameParts = fullName.split(RegExp(r'\\s+')).where((part) => part.isNotEmpty).toList();
+    _firstName = TextEditingController(
+      text: (widget.initialProfile['first_name'] ??
+              metadata['first_name'] ??
+              (nameParts.isNotEmpty ? nameParts.first : ''))
+          .toString(),
+    );
+    _lastName = TextEditingController(
+      text: (widget.initialProfile['last_name'] ??
+              metadata['last_name'] ??
+              (nameParts.length > 1 ? nameParts.skip(1).join(' ') : ''))
           .toString(),
     );
     _country = TextEditingController(
@@ -59,6 +75,18 @@ class _RegistrationCompletionScreenState
         ?.toString()
         .trim()
         .toUpperCase();
+    _callingCode = (widget.initialProfile['calling_code'] ??
+            metadata['calling_code'])
+        ?.toString()
+        .trim();
+    if ((_callingCode == null || _callingCode!.isEmpty) &&
+        _countryCode != null &&
+        _countryCode!.isNotEmpty) {
+      final parsedCountry = CountryParser.tryParseCountryCode(_countryCode!);
+      if (parsedCountry != null) {
+        _callingCode = '+${parsedCountry.phoneCode}';
+      }
+    }
     _dateOfBirth = TextEditingController(
       text: (widget.initialProfile['date_of_birth'] ??
               metadata['date_of_birth'] ??
@@ -79,7 +107,8 @@ class _RegistrationCompletionScreenState
 
   @override
   void dispose() {
-    _name.dispose();
+    _firstName.dispose();
+    _lastName.dispose();
     _country.dispose();
     _dateOfBirth.dispose();
     super.dispose();
@@ -116,6 +145,8 @@ class _RegistrationCompletionScreenState
           _country.text = countryName;
         }
         _countryCode = code;
+        final country = CountryParser.tryParseCountryCode(code);
+        _callingCode = country == null ? null : '+${country.phoneCode}';
       });
     } catch (error) {
       if (!mounted) return;
@@ -187,7 +218,7 @@ class _RegistrationCompletionScreenState
     final current = DateTime.tryParse(_dateOfBirth.text);
     final picked = await showDatePicker(
       context: context,
-      initialDate: current ?? DateTime(now.year - 18, now.month, now.day),
+      initialDate: current ?? now,
       firstDate: DateTime(1900),
       lastDate: now,
       helpText: 'SELECT DATE OF BIRTH',
@@ -228,12 +259,13 @@ class _RegistrationCompletionScreenState
 
   Future<void> _save() async {
     if (_saving) return;
-    if (_name.text.trim().isEmpty ||
+    if (_firstName.text.trim().isEmpty ||
+        _lastName.text.trim().isEmpty ||
         _country.text.trim().isEmpty ||
         (_countryCode == null || _countryCode!.isEmpty) ||
         _dateOfBirth.text.isEmpty ||
         (_gender != 'Male' && _gender != 'Female')) {
-      _show('Name, detected Country, Date of Birth and Gender are required.');
+      _show('First Name, Last Name, detected Country, Date of Birth and Gender are required.');
       return;
     }
 
@@ -241,9 +273,13 @@ class _RegistrationCompletionScreenState
     try {
       final avatarUrl = await _uploadAvatar();
       final updates = <String, dynamic>{
-        'display_name': _name.text.trim(),
+        'first_name': _firstName.text.trim(),
+        'last_name': _lastName.text.trim(),
+        'display_name': '${_firstName.text.trim()} ${_lastName.text.trim()}'.trim(),
         'country': _country.text.trim(),
         'country_code': _countryCode,
+        if (_callingCode != null && _callingCode!.isNotEmpty)
+          'calling_code': _callingCode,
         'date_of_birth': _dateOfBirth.text,
         'gender': _gender,
         'registration_completed': true,
@@ -371,10 +407,17 @@ class _RegistrationCompletionScreenState
                   ),
                   const SizedBox(height: 24),
                   TextField(
-                    controller: _name,
+                    controller: _firstName,
                     textCapitalization: TextCapitalization.words,
                     style: const TextStyle(color: Color(0xFF4C302C)),
-                    decoration: _decoration('Choose Your Display Name', Icons.person_outline),
+                    decoration: _decoration('First Name', Icons.person_outline),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _lastName,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(color: Color(0xFF4C302C)),
+                    decoration: _decoration('Last Name', Icons.person_outline),
                   ),
                   const SizedBox(height: 14),
                   InputDecorator(
@@ -385,7 +428,7 @@ class _RegistrationCompletionScreenState
                           child: Text(
                             _country.text.isEmpty
                                 ? (_detectingCountry ? 'Detecting country…' : 'Country not detected')
-                                : _country.text,
+                                : '${_country.text}  ${_callingCode ?? ''}',
                             style: const TextStyle(color: Color(0xFF4C302C)),
                           ),
                         ),
