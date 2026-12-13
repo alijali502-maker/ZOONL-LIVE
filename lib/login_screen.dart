@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:country_picker/country_picker.dart';
+import 'auth_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
@@ -19,8 +21,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   // IMPORTANT: यह deep link आपके app के setup से मेल खाना चाहिए
   // (AndroidManifest / Info.plist) और Supabase Dashboard ->
   // Authentication -> URL Configuration -> Redirect URLs में add होना चाहिए।
-  static const String _mobileRedirect =
-      'zoonllive://login-callback/';
+  static const String _mobileRedirect = AuthService.mobileRedirectUri;
 
   String? get _redirectTo => kIsWeb ? null : _mobileRedirect;
 
@@ -28,6 +29,42 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _detectCountryForPhone();
+  }
+
+  Future<void> _detectCountryForPhone() async {
+    try {
+      final response = await _supabase.functions.invoke('zoonl-detect-country');
+      final payload = response.data;
+      if (payload is! Map) return;
+      final code = payload['country_code']?.toString().trim().toUpperCase() ?? '';
+      final country = CountryParser.tryParseCountryCode(code);
+      if (country == null || !mounted) return;
+      setState(() {
+        _selectedCountry = country;
+        _countryIsoCode = country.countryCode;
+        _country.text = country.name;
+        _countryCode.text = '+${country.phoneCode}';
+      });
+    } catch (_) {
+      // Keep the country picker available when IP-based detection is unavailable.
+    }
+  }
+
+  void _chooseCountry() {
+    showCountryPicker(
+      context: context,
+      showPhoneCode: true,
+      favorite: const ['AE', 'IN', 'PK', 'GB', 'US'],
+      onSelect: (country) {
+        setState(() {
+          _selectedCountry = country;
+          _countryIsoCode = country.countryCode;
+          _country.text = country.name;
+          _countryCode.text = '+${country.phoneCode}';
+        });
+      },
+    );
   }
 
   @override
@@ -46,10 +83,14 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _name = TextEditingController();
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
   final _country = TextEditingController();
   final _dateOfBirth = TextEditingController();
   String? _gender;
+  String _countryIsoCode = 'AE';
+  Country _selectedCountry = CountryParser.parseCountryCode('AE');
+  OtpChannel _phoneChannel = OtpChannel.sms;
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   final _countryCode = TextEditingController(text: '+971');
@@ -88,12 +129,16 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   bool _validateRegistrationDetails() {
     if (!_register) return true;
-    if (_name.text.trim().isEmpty) {
-      _show('Full Name भरें।');
+    if (_firstName.text.trim().isEmpty) {
+      _show('First Name भरें।');
       return false;
     }
-    if (_country.text.trim().isEmpty) {
-      _show('Country भरें।');
+    if (_lastName.text.trim().isEmpty) {
+      _show('Last Name भरें।');
+      return false;
+    }
+    if (_country.text.trim().isEmpty || _countryIsoCode.isEmpty) {
+      _show('Country select होने का इंतज़ार करें या country चुनें।');
       return false;
     }
     if (_dateOfBirth.text.isEmpty) {
@@ -107,22 +152,29 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     return true;
   }
 
-  Map<String, dynamic> _registrationMetadata() => {
-        if (_name.text.trim().isNotEmpty)
-          'display_name': _name.text.trim(),
-        if (_register) ...{
-          'country': _country.text.trim(),
-          'date_of_birth': _dateOfBirth.text,
-          'gender': _gender,
-          'calling_code': _normalizedCountryCode,
-        },
-      };
+  Map<String, dynamic> _registrationMetadata() {
+    final firstName = _firstName.text.trim();
+    final lastName = _lastName.text.trim();
+    return {
+      if (firstName.isNotEmpty) 'first_name': firstName,
+      if (lastName.isNotEmpty) 'last_name': lastName,
+      if ('$firstName $lastName'.trim().isNotEmpty)
+        'display_name': '$firstName $lastName'.trim(),
+      if (_register) ...{
+        'country': _selectedCountry.name,
+        'country_code': _countryIsoCode,
+        'calling_code': _normalizedCountryCode,
+        'date_of_birth': _dateOfBirth.text,
+        'gender': _gender,
+      },
+    };
+  }
 
   Future<void> _pickDateOfBirth() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime(now.year - 18, now.month, now.day),
+      initialDate: now,
       firstDate: DateTime(1900),
       lastDate: now,
       helpText: 'SELECT DATE OF BIRTH',
@@ -141,12 +193,19 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
-          controller: _country,
+          controller: _firstName,
           textCapitalization: TextCapitalization.words,
           style: const TextStyle(color: Color(0xFF2D2140)),
-          decoration: _input('Country', Icons.public),
+          decoration: _input('First Name', Icons.person_outline),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _lastName,
+          textCapitalization: TextCapitalization.words,
+          style: const TextStyle(color: Color(0xFF2D2140)),
+          decoration: _input('Last Name', Icons.person_outline),
+        ),
+        const SizedBox(height: 12),
         InkWell(
           onTap: _loading ? null : _pickDateOfBirth,
           borderRadius: BorderRadius.circular(15),
@@ -155,12 +214,14 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
             child: Text(
               _dateOfBirth.text.isEmpty ? 'Select date' : _dateOfBirth.text,
               style: TextStyle(
-                color: _dateOfBirth.text.isEmpty ? const Color(0xFF8A7B99) : const Color(0xFF2D2140),
+                color: _dateOfBirth.text.isEmpty
+                    ? const Color(0xFF8A7B99)
+                    : const Color(0xFF2D2140),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           value: _gender,
           dropdownColor: const Color(0xFFFFFFFF),
@@ -291,12 +352,15 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       await _supabase.auth.signInWithOtp(
         phone: _fullPhone,
         shouldCreateUser: _register,
+        channel: _phoneChannel,
         data: _registrationMetadata(),
       );
 
       if (!mounted) return;
       setState(() => _otpSent = true);
-      _show('OTP भेजने का अनुरोध सफल हुआ। SMS जाँचें।');
+      _show(_phoneChannel == OtpChannel.whatsapp
+          ? 'WhatsApp OTP भेजा गया। अपना WhatsApp जाँचें।'
+          : 'SMS OTP भेजा गया। अपना SMS जाँचें।');
     } on AuthException catch (error) {
       final message = error.message.toLowerCase();
 
@@ -367,7 +431,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       );
 
       if (!launched) {
-        _show('Google sign-in page नहीं खुला। Internet और Google login settings जाँचें।');
+        final providerName = provider == OAuthProvider.google ? 'Google' : 'Facebook';
+        _show('$providerName sign-in page नहीं खुला। Internet और provider settings जाँचें।');
       } else if (!kIsWeb) {
         // Keep the button locked while the external browser owns the OAuth flow.
         // Re-enable it only after Android returns to this app.
@@ -455,6 +520,38 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     );
   }
 
+
+  Widget _methodSelector() {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            onPressed: _loading ? null : () => setState(() => _phoneMode = false),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: !_phoneMode ? const Color(0xFF684B91) : Colors.transparent,
+              side: const BorderSide(color: Color(0xFFDCCFF4)),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+            child: const Text('Email'),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton(
+            onPressed: _loading ? null : () => setState(() => _phoneMode = true),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: _phoneMode ? const Color(0xFF684B91) : Colors.transparent,
+              side: const BorderSide(color: Color(0xFFDCCFF4)),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+            child: const Text('Mobile'),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _tag(String text, Color color) {
     return Container(
@@ -547,25 +644,56 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!_otpSent) ...[
-          if (_register) ...[
-            TextField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              style: const TextStyle(color: Color(0xFF2D2140)),
-              decoration: _input('Full Name', Icons.person_outline),
-            ),
-            const SizedBox(height: 16),
-            _registrationFields(),
-          ],
+          Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  label: const Text('SMS OTP'),
+                  selected: _phoneChannel == OtpChannel.sms,
+                  onSelected: _loading
+                      ? null
+                      : (_) => setState(() => _phoneChannel = OtpChannel.sms),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ChoiceChip(
+                  label: const Text('WhatsApp OTP'),
+                  selected: _phoneChannel == OtpChannel.whatsapp,
+                  onSelected: _loading
+                      ? null
+                      : (_) => setState(() => _phoneChannel = OtpChannel.whatsapp),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_register) _registrationFields(),
           Row(
             children: [
               SizedBox(
-                width: 105,
-                child: TextField(
-                  controller: _countryCode,
-                  keyboardType: TextInputType.phone,
-                  style: const TextStyle(color: Color(0xFF2D2140)),
-                  decoration: _input('Code', Icons.flag),
+                width: 124,
+                height: 56,
+                child: OutlinedButton(
+                  onPressed: _loading ? null : _chooseCountry,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF2D2140),
+                    backgroundColor: const Color(0xFFF7F2FF),
+                    side: const BorderSide(color: Color(0xFFDCCFF4)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                  child: FittedBox(
+                    child: Row(
+                      children: [
+                        Text(_selectedCountry.flagEmoji),
+                        const SizedBox(width: 5),
+                        Text('+${_selectedCountry.phoneCode}'),
+                        const Icon(Icons.arrow_drop_down),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -573,23 +701,23 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 child: TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
-                  autofillHints: const [
-                    AutofillHints.telephoneNumber,
-                  ],
+                  autofillHints: const [AutofillHints.telephoneNumber],
                   style: const TextStyle(color: Color(0xFF2D2140)),
-                  decoration: _input(
-                    'Mobile Number',
-                    Icons.phone_android,
-                  ),
+                  decoration: _input('Mobile Number', Icons.phone_android),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Detected country: ${_selectedCountry.name}',
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 18),
           _primaryButton('SEND OTP', _sendPhoneOtp),
         ] else ...[
           Text(
-            'OTP भेजा गया: $_fullPhone',
+            'OTP sent to $_fullPhone via ${_phoneChannel == OtpChannel.whatsapp ? 'WhatsApp' : 'SMS'}',
             style: const TextStyle(color: Colors.white70),
           ),
           const SizedBox(height: 15),
@@ -685,7 +813,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   void dispose() {
     _email.dispose();
     _password.dispose();
-    _name.dispose();
+    _firstName.dispose();
+    _lastName.dispose();
     _country.dispose();
     _dateOfBirth.dispose();
     _phone.dispose();
@@ -711,6 +840,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 8),
+                  _methodSelector(),
+                  const SizedBox(height: 16),
                   if (_phoneMode) _phoneForm() else _emailForm(),
                   const SizedBox(height: 14),
                   TextButton(
@@ -726,8 +857,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                           },
                     child: Text(
                       _register
-                          ? 'Already registered? Login'
-                          : 'New user? Create an account',
+                          ? 'Already have an account? Sign in'
+                          : 'New here? Create your ZOONL ID',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Color(0xFFE8D29A),
@@ -760,6 +891,12 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                     'Continue with Google',
                     Icons.g_mobiledata,
                     OAuthProvider.google,
+                  ),
+                  const SizedBox(height: 10),
+                  _socialButton(
+                    'Continue with Facebook',
+                    Icons.facebook,
+                    OAuthProvider.facebook,
                   ),
                   const SizedBox(height: 10),
                   const SizedBox(height: 18),
