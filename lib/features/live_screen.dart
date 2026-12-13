@@ -3827,7 +3827,7 @@ Future<void> _disconnectLiveKit() async {
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('KEEP LIVE')),
           FilledButton.icon(
             onPressed: () => Navigator.pop(dialogContext, true),
-            icon: const Icon(Icons.call_end),
+            icon: const Icon(Icons.power_settings_new_rounded),
             label: const Text('END LIVE'),
             style: FilledButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
           ),
@@ -5183,15 +5183,11 @@ Future<void> _disconnectLiveKit() async {
             height: 44,
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFFFE5F2), Color(0xFFD9E8FF), Color(0xFFEAD9FF)],
-              ),
-              borderRadius: BorderRadius.circular(19),
-              border: Border.all(color: const Color(0xFFFFD98A), width: 1.4),
+              color: const Color(0x553B2858),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0x99E6D1FF), width: 1),
               boxShadow: const [
-                BoxShadow(color: Color(0x557C5BA8), blurRadius: 12, offset: Offset(0, 4)),
+                BoxShadow(color: Color(0x447D5BA8), blurRadius: 10, offset: Offset(0, 3)),
               ],
             ),
             child: Image.network(url, fit: BoxFit.contain,
@@ -5216,9 +5212,12 @@ Future<void> _disconnectLiveKit() async {
           onPressed: onTap,
           icon: Icon(icon, color: Colors.white),
           style: IconButton.styleFrom(
-            backgroundColor: color,
+            backgroundColor: color.withOpacity(.52),
             fixedSize: const Size(42, 42),
-            shape: const CircleBorder(),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(15),
+              side: const BorderSide(color: Color(0x99E6D1FF), width: 1),
+            ),
           ),
         ),        const SizedBox(height: 5),
         Text(
@@ -5764,7 +5763,7 @@ Future<void> _disconnectLiveKit() async {
     if (track != null) {
       // LiveKit publishes the native-processed camera frames. Do not apply a
       // second display-only LUT here, otherwise viewers see a doubled filter.
-      return VideoTrackRenderer(track);
+      return SizedBox.expand(child: VideoTrackRenderer(track, fit: VideoViewFit.cover));
     }
 
     final poster = (_roomPosterUrl ?? '').trim();
@@ -5800,6 +5799,61 @@ Future<void> _disconnectLiveKit() async {
     });
   }
 
+  Widget _chatFolderControl() {
+    if (!_chatComposerOpen) {
+      return _control(
+        icon: Icons.chat_bubble_rounded,
+        label: 'Chat',
+        onTap: _openLiveChatComposer,
+      );
+    }
+    return Container(
+      width: 174,
+      height: 46,
+      padding: const EdgeInsets.only(left: 10, right: 3),
+      decoration: BoxDecoration(
+        color: const Color(0x553B2858),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x99E6D1FF), width: 1),
+        boxShadow: const [BoxShadow(color: Color(0x447D5BA8), blurRadius: 10)],
+      ),
+      child: Row(children: [
+        Expanded(child: TextField(
+          controller: _messageController,
+          focusNode: _liveChatFocus,
+          autofocus: true,
+          maxLength: 300,
+          style: const TextStyle(color: Colors.white, fontSize: 12),
+          decoration: const InputDecoration(
+            hintText: 'Message...',
+            hintStyle: TextStyle(color: Colors.white70, fontSize: 11),
+            counterText: '',
+            isDense: true,
+            border: InputBorder.none,
+          ),
+          onSubmitted: (_) => _sendMessage(),
+        )),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(width: 30, height: 34),
+          padding: EdgeInsets.zero,
+          onPressed: _sendMessage,
+          icon: const Icon(Icons.send_rounded, size: 17, color: Color(0xFFFFD36A)),
+        ),
+        IconButton(
+          visualDensity: VisualDensity.compact,
+          constraints: const BoxConstraints.tightFor(width: 26, height: 34),
+          padding: EdgeInsets.zero,
+          onPressed: () {
+            _liveChatFocus.unfocus();
+            setState(() => _chatComposerOpen = false);
+          },
+          icon: const Icon(Icons.close_rounded, size: 16, color: Colors.white70),
+        ),
+      ]),
+    );
+  }
+
   Widget _buildLiveRoom() {
     final liveParticipants = _lk?.remoteParticipants.values
         .where((p) => _isHost || p.identity != _roomOwnerId).toList() ?? [];
@@ -5826,29 +5880,6 @@ Future<void> _disconnectLiveKit() async {
                 ),
               )
             : _videoLayer(),
-      ),
-      const Positioned.fill(
-        child: IgnorePointer(child: DecoratedBox(
-          decoration: BoxDecoration(gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x887A5A9B), Colors.transparent, Color(0xAA50386E)],
-            stops: [0, .48, 1],
-          )),
-        )),
-      ),
-      Positioned(
-        top: MediaQuery.of(context).padding.top + 10,
-        left: 12,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [_hostIdentityGlass(), _hostStarStrip()],
-        ),
-      ),
-      Positioned(
-        top: MediaQuery.of(context).padding.top + 12,
-        right: 12,
-        child: _viewerPreviewStrip(viewers),
       ),
       if (_selectedRoomType == 'audio')
         Positioned(left: 12, right: 12, top: 150, child: _audioSeatStage()),
@@ -5881,74 +5912,21 @@ Future<void> _disconnectLiveKit() async {
             ),
           ),
         ),
-      if (_chatEnabled && _chatComposerOpen)
-        Positioned(
-          left: 10,
-          right: 10,
-          bottom: 66 + safeBottom + keyboardInset,
-          child: Material(
-            color: const Color(0xEE34214C),
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: const Color(0x99D9B6FF)),
-              ),
-              child: Row(children: [
-                Expanded(child: TextField(
-                  controller: _messageController,
-                  focusNode: _liveChatFocus,
-                  autofocus: true,
-                  maxLength: 300,
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                  decoration: const InputDecoration(
-                    hintText: 'Write a message...',
-                    hintStyle: TextStyle(color: Colors.white60, fontSize: 11),
-                    counterText: '',
-                    isDense: true,
-                    border: InputBorder.none,
-                    contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-                  ),
-                  onSubmitted: (_) => _sendMessage(),
-                )),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 32, height: 32),
-                  padding: EdgeInsets.zero,
-                  onPressed: _sendMessage,
-                  icon: const Icon(Icons.send_rounded, size: 17, color: Color(0xFFFFD36A)),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  constraints: const BoxConstraints.tightFor(width: 28, height: 32),
-                  padding: EdgeInsets.zero,
-                  onPressed: () {
-                    _liveChatFocus.unfocus();
-                    setState(() => _chatComposerOpen = false);
-                  },
-                  icon: const Icon(Icons.close_rounded, size: 17, color: Colors.white70),
-                ),
-              ]),
-            ),
-          ),
-        ),
       Positioned(
         left: 0,
         right: 0,
         bottom: keyboardInset,
         child: SafeArea(
           top: false,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(7, 4, 7, 4),
-            decoration: BoxDecoration(
-              color: const Color(0x66301D47),
-              border: Border(top: BorderSide(color: Colors.white.withOpacity(.22))),
-              boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 12, offset: Offset(0, -3))],
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(children: _isHost ? _hostControls() : _viewerControls()),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(7, 3, 7, 3),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+              children: (_isHost ? _hostControls() : _viewerControls())
+                  .map((control) => Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 3),
+                    child: control,
+                  )).toList(),
             ),
           ),
         ),
@@ -6491,11 +6469,11 @@ Future<void> _disconnectLiveKit() async {
   List<Widget> _hostControls() {
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
-      _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: _openLiveChatComposer),
+      _chatFolderControl(),
       _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
       if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma_rounded, label: 'PK', onTap: _openPkBattle),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
-      _control(icon: Icons.call_end, label: 'End', color: Colors.red, onTap: _endLive),
+      _control(icon: Icons.power_settings_new_rounded, label: 'End', color: const Color(0x995D496F), onTap: _endLive),
     ];
   }
 
@@ -6512,7 +6490,7 @@ Future<void> _disconnectLiveKit() async {
             _openSeatEmojiPicker((ownSeat['seat_number'] as num).toInt());
           }),
         _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
-        _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
+        _control(icon: Icons.power_settings_new_rounded, label: 'Leave', color: const Color(0x995D496F), onTap: _leaveViewer),
       ];
     }
     return [
