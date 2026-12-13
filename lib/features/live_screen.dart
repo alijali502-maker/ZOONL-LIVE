@@ -630,6 +630,7 @@ class _LiveScreenState extends State<LiveScreen> {
   final TextEditingController _messageController =
       TextEditingController();
   final FocusNode _liveChatFocus = FocusNode();
+  bool _chatComposerOpen = false;
 
   final List<Map<String, dynamic>> _messages = [];
   final Set<String> _seenMessageIds = {};
@@ -5302,8 +5303,7 @@ Future<void> _disconnectLiveKit() async {
           ),
         ),
       ),
-      body: SafeArea(
-        child: Stack(
+      body: _isLive ? Stack(
           children: [
             Positioned.fill(child: body),
             if (_entryBannerName != null)
@@ -5374,8 +5374,7 @@ Future<void> _disconnectLiveKit() async {
                 ),
               ),
           ],
-        ),
-      ),
+        ) : SafeArea(child: body),
     );
   }
 
@@ -5794,95 +5793,166 @@ Future<void> _disconnectLiveKit() async {
     );
   }
 
+  void _openLiveChatComposer() {
+    if (!_chatComposerOpen) setState(() => _chatComposerOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _liveChatFocus.requestFocus();
+    });
+  }
+
   Widget _buildLiveRoom() {
-    final liveParticipants = _lk?.remoteParticipants.values.where((p) => _isHost || p.identity != _roomOwnerId).toList() ?? [];
+    final liveParticipants = _lk?.remoteParticipants.values
+        .where((p) => _isHost || p.identity != _roomOwnerId).toList() ?? [];
     final viewers = liveParticipants.length;
-    return Column(children: [
-      Expanded(child: Stack(fit: StackFit.expand, children: [
-        Positioned.fill(child: ColoredBox(color: const Color(0xFF5A4779),
-          child: _selectedRoomType == 'audio'
-            ? _AudioRoomThemeBackdrop(themeCode: _audioThemeCode, child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Icon(Icons.headphones, size: 92, color: Colors.white), SizedBox(height: 10),
-                Text('AUDIO LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20))])))
-            : SizedBox.expand(child: _videoLayer()))),
-        const Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(
-          begin: Alignment.topCenter,end: Alignment.bottomCenter,colors:[Color(0x887A5A9B),Colors.transparent,Color(0xAA50386E)],stops:[0,.48,1]))))),
-        Positioned(top: 12,left: 12,child: Column(crossAxisAlignment:CrossAxisAlignment.start,children:[_hostIdentityGlass(),_hostStarStrip()])),
-        Positioned(top: 14,right: 12,child:_viewerPreviewStrip(viewers)),
-        if (_selectedRoomType == 'audio') Positioned(left: 12,right: 12,top: 150,child:_audioSeatStage()),
-        if ((_isHost && _guestSeats.any((seat)=>seat['seat_status']=='occupied')) || _isGuest)
-          Positioned(right:12,top:165,child:_guestMiniOverlay()),
-        if (_giftBanner != null) Positioned.fill(child: _liveGiftBanner()),
-        if (_chatEnabled) Positioned(
-          left: _selectedRoomType == 'audio' ? 0 : 10,
-          right: _selectedRoomType == 'audio' ? 0 : 10,
-          bottom: 0,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? math.min(118, MediaQuery.of(context).size.height * .18) : math.min(190, MediaQuery.of(context).size.height * .27)),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (_messages.isNotEmpty)
-                SizedBox(
-                  height: _selectedRoomType == 'audio' ? math.min(76, MediaQuery.of(context).size.height * .12) : math.min(132, MediaQuery.of(context).size.height * .19),
-                  child: ListView.builder(
-                    reverse: true,
-                    itemCount: _messages.length.clamp(0, 5),
-                    itemBuilder: (context, index) {
-                      final item = _messages[_messages.length - 1 - index];
-                      final senderId = item['sender_id'] ?? '';
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 1),
-                        child: GestureDetector(
-                          onLongPress: _canModerateChat && senderId.isNotEmpty && senderId != _myId
-                              ? () => _moderateChatUser(senderId) : null,
-                          child: _buildChatLine(item),
-                        ),
-                      );
-                    },
-                  ),
+    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
+    final safeBottom = MediaQuery.of(context).padding.bottom;
+
+    return Stack(fit: StackFit.expand, children: [
+      Positioned.fill(
+        child: _selectedRoomType == 'audio'
+            ? ColoredBox(
+                color: const Color(0xFF5A4779),
+                child: _AudioRoomThemeBackdrop(
+                  themeCode: _audioThemeCode,
+                  child: const Center(child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.headphones, size: 92, color: Colors.white),
+                      SizedBox(height: 10),
+                      Text('AUDIO LIVE', style: TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
+                    ],
+                  )),
                 ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                decoration: BoxDecoration(
-                  color: const Color(0xE63F285A),
-                  borderRadius: _selectedRoomType == 'audio' ? BorderRadius.zero : BorderRadius.circular(20),
-                  border: _selectedRoomType == 'audio'
-                      ? const Border(top: BorderSide(color: Color(0x99D9B6FF), width: 1.2))
-                      : Border.all(color: const Color(0x99D9B6FF)),
-                ),
-                child: Row(children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _messageController,
-                      focusNode: _liveChatFocus,
-                      maxLength: 300,
-                      style: const TextStyle(color: Colors.white, fontSize: 11),
-                      decoration: const InputDecoration(
-                        hintText: 'Write a message...',
-                        hintStyle: TextStyle(color: Colors.white60, fontSize: 10),
-                        counterText: '',
-                        isDense: true,
-                        border: InputBorder.none,
-                        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                      ),
-                      onSubmitted: (_) => _sendMessage(),
-                    ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                    padding: EdgeInsets.zero,
-                    onPressed: _sendMessage,
-                    icon: const Icon(Icons.send_rounded, size: 16, color: Color(0xFFFFD36A)),
-                  ),
-                ]),
-              ),
-            ]),
+              )
+            : _videoLayer(),
+      ),
+      const Positioned.fill(
+        child: IgnorePointer(child: DecoratedBox(
+          decoration: BoxDecoration(gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0x887A5A9B), Colors.transparent, Color(0xAA50386E)],
+            stops: [0, .48, 1],
           )),
-      ])),
-      Container(padding:const EdgeInsets.fromLTRB(5,3,5,3),
-        decoration:const BoxDecoration(color:Color(0xCC241832),border:Border(top:BorderSide(color:Color(0x44FFFFFF)))),
-        child:SafeArea(top:false,child:SingleChildScrollView(scrollDirection:Axis.horizontal,
-          child:Row(children:_isHost?_hostControls():_viewerControls())))),
+        )),
+      ),
+      Positioned(
+        top: MediaQuery.of(context).padding.top + 10,
+        left: 12,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [_hostIdentityGlass(), _hostStarStrip()],
+        ),
+      ),
+      Positioned(
+        top: MediaQuery.of(context).padding.top + 12,
+        right: 12,
+        child: _viewerPreviewStrip(viewers),
+      ),
+      if (_selectedRoomType == 'audio')
+        Positioned(left: 12, right: 12, top: 150, child: _audioSeatStage()),
+      if ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest)
+        Positioned(right: 12, top: 165, child: _guestMiniOverlay()),
+      if (_giftBanner != null) Positioned.fill(child: _liveGiftBanner()),
+      if (_chatEnabled && _messages.isNotEmpty)
+        Positioned(
+          left: 12,
+          right: 12,
+          bottom: 74 + safeBottom + keyboardInset,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? 76 : 116),
+            child: ListView.builder(
+              reverse: true,
+              shrinkWrap: true,
+              itemCount: _messages.length.clamp(0, 5),
+              itemBuilder: (context, index) {
+                final item = _messages[_messages.length - 1 - index];
+                final senderId = item['sender_id'] ?? '';
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  child: GestureDetector(
+                    onLongPress: _canModerateChat && senderId.isNotEmpty && senderId != _myId
+                        ? () => _moderateChatUser(senderId) : null,
+                    child: _buildChatLine(item),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      if (_chatEnabled && _chatComposerOpen)
+        Positioned(
+          left: 10,
+          right: 10,
+          bottom: 66 + safeBottom + keyboardInset,
+          child: Material(
+            color: const Color(0xEE34214C),
+            borderRadius: BorderRadius.circular(18),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0x99D9B6FF)),
+              ),
+              child: Row(children: [
+                Expanded(child: TextField(
+                  controller: _messageController,
+                  focusNode: _liveChatFocus,
+                  autofocus: true,
+                  maxLength: 300,
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                  decoration: const InputDecoration(
+                    hintText: 'Write a message...',
+                    hintStyle: TextStyle(color: Colors.white60, fontSize: 11),
+                    counterText: '',
+                    isDense: true,
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                  ),
+                  onSubmitted: (_) => _sendMessage(),
+                )),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 32, height: 32),
+                  padding: EdgeInsets.zero,
+                  onPressed: _sendMessage,
+                  icon: const Icon(Icons.send_rounded, size: 17, color: Color(0xFFFFD36A)),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(width: 28, height: 32),
+                  padding: EdgeInsets.zero,
+                  onPressed: () {
+                    _liveChatFocus.unfocus();
+                    setState(() => _chatComposerOpen = false);
+                  },
+                  icon: const Icon(Icons.close_rounded, size: 17, color: Colors.white70),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      Positioned(
+        left: 0,
+        right: 0,
+        bottom: keyboardInset,
+        child: SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(7, 4, 7, 4),
+            decoration: BoxDecoration(
+              color: const Color(0x66301D47),
+              border: Border(top: BorderSide(color: Colors.white.withOpacity(.22))),
+              boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 12, offset: Offset(0, -3))],
+            ),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: _isHost ? _hostControls() : _viewerControls()),
+            ),
+          ),
+        ),
+      ),
     ]);
   }
 
