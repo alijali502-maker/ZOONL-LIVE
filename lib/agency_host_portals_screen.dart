@@ -386,6 +386,7 @@ class _OfficialAgencyPortalScreenState
                         channels: _channelsForAgency(agency),
                       ),
                     ],
+                    if (!['topup'].contains((agency['agency_type'] ?? '').toString().toLowerCase())) ...[
                     const SizedBox(height: 10),
                     Row(
                       children: [
@@ -431,7 +432,7 @@ class _OfficialAgencyPortalScreenState
                       ),
                       icon: const Icon(Icons.open_in_new),
                       label: const Text('Open Agency Control Popup'),
-                    ),
+                    ),                    ],
                   ],
                   if (_applications.isNotEmpty) ...[
                     const SizedBox(height: 18),
@@ -473,7 +474,7 @@ class _OfficialAgencyPortalScreenState
                         ),
                       ),
                   ],
-                  if (agencies.isNotEmpty) ...[
+                  if (agencies.any((agency) => !['topup'].contains((agency['agency_type'] ?? '').toString().toLowerCase()))) ...[
                     const SizedBox(height: 18),
                     const Text('HOST DIRECTORY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
                     for (final member in members)
