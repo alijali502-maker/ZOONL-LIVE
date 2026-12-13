@@ -161,6 +161,33 @@ class _RegistrationCompletionScreenState
     }
   }
 
+  void _pickCountry() {
+    if (_saving) return;
+    showCountryPicker(
+      context: context,
+      showPhoneCode: true,
+      favorite: const ['AE', 'IN', 'PK', 'GB', 'US'],
+      onSelect: (country) {
+        if (!mounted) return;
+        setState(() {
+          _country.text = country.name;
+          _countryCode = country.countryCode;
+          _callingCode = '+${country.phoneCode}';
+          _countryError = null;
+        });
+      },
+    );
+  }
+
+  Future<void> _backToLogin() async {
+    if (_saving) return;
+    try {
+      await _supabase.auth.signOut();
+    } catch (error) {
+      _show('Could not return to Login: $error');
+    }
+  }
+
   Future<void> _pickAvatar() async {
     if (_saving) return;
     try {
@@ -328,6 +355,17 @@ class _RegistrationCompletionScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _saving ? null : _backToLogin,
+                      icon: const Icon(Icons.arrow_back),
+                      label: const Text('Back to Login'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF8B352F),
+                      ),
+                    ),
+                  ),
                   const Text(
                     'Complete Your ZOONL Profile',
                     textAlign: TextAlign.center,
@@ -431,33 +469,43 @@ class _RegistrationCompletionScreenState
                     decoration: _decoration('Last Name', Icons.person_outline),
                   ),
                   const SizedBox(height: 14),
-                  InputDecorator(
-                    decoration: _decoration('Detected Country', Icons.public),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _country.text.isEmpty
-                                ? (_detectingCountry ? 'Detecting country…' : 'Country not detected')
-                                : '${_country.text}  ${_callingCode ?? ''}',
-                            style: const TextStyle(color: Color(0xFF4C302C)),
-                          ),
+                  InkWell(
+                    onTap: _saving ? null : _pickCountry,
+                    borderRadius: BorderRadius.circular(15),
+                    child: InputDecorator(
+                      decoration: _decoration('Country', Icons.public).copyWith(
+                        suffixIcon: const Icon(
+                          Icons.arrow_drop_down,
+                          color: Color(0xFF8B352F),
                         ),
-                        if (_detectingCountry)
-                          const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        else if (_countryCode == null || _countryCode!.isEmpty)
-                          IconButton(
-                            onPressed: _saving ? null : _detectCountry,
-                            icon: const Icon(Icons.refresh),
-                            tooltip: 'Retry country detection',
-                          )
-                        else
-                          const Icon(Icons.lock_outline, color: Color(0xFF8B352F)),
-                      ],
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _country.text.isEmpty
+                                  ? 'Search and select your country'
+                                  : '${_country.text}  ${_callingCode ?? ''}',
+                              style: TextStyle(
+                                color: _country.text.isEmpty
+                                    ? const Color(0xFF9B8A85)
+                                    : const Color(0xFF4C302C),
+                              ),
+                            ),
+                          ),
+                          if (_detectingCountry)
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          else
+                            const Icon(
+                              Icons.search,
+                              color: Color(0xFF8B352F),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   if (_countryError != null) ...[
@@ -468,9 +516,19 @@ class _RegistrationCompletionScreenState
                     ),
                   ],
                   const SizedBox(height: 6),
-                  const Text(
-                    'Country is detected from your network and cannot be changed.',
-                    style: TextStyle(color: Color(0xFF8B7772), fontSize: 12),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Country may be detected automatically, or selected manually.',
+                          style: TextStyle(color: Color(0xFF8B7772), fontSize: 12),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _saving || _detectingCountry ? null : _detectCountry,
+                        child: const Text('Retry detection'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
                   InkWell(
@@ -506,8 +564,7 @@ class _RegistrationCompletionScreenState
                     height: 52,
                     child: ElevatedButton(
                       onPressed: _saving ||
-                              _detectingCountry ||
-                              _country.text.isEmpty ||
+                              _country.text.trim().isEmpty ||
                               _countryCode == null ||
                               _countryCode!.isEmpty
                           ? null
