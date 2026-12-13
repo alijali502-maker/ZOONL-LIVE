@@ -552,7 +552,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     final player = AudioPlayer();
     try {
       final directory = await getTemporaryDirectory();
-      final file = File('\${directory.path}/zoonl_soft_ringback.wav');
+      final file = File(directory.path + '/zoonl_soft_ringback.wav');
       await file.writeAsBytes(_ringbackWaveBytes(), flush: true);
       await player.setFilePath(file.path);
       await player.setVolume(0.18);
@@ -591,6 +591,57 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         final initialStatus = initial['call_status']?.toString() ?? '';
         if (initialStatus != 'ringing' && !completer.isCompleted) completer.complete(initialStatus);
       } catch (_) {}
+      var outgoingDialogOpen = true;
+      unawaited(showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFFF8FBFF),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircleAvatar(
+                radius: 42,
+                backgroundColor: const Color(0xFFE1ECFA),
+                backgroundImage: widget.peerAvatar != null && widget.peerAvatar!.startsWith('http')
+                    ? NetworkImage(widget.peerAvatar!) : null,
+                child: widget.peerAvatar == null || !widget.peerAvatar!.startsWith('http')
+                    ? const Icon(Icons.person_rounded, size: 42, color: Color(0xFF526A9A)) : null,
+              ),
+              const SizedBox(height: 14),
+              Text(widget.peerName, textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF394C75), fontSize: 18, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 5),
+              Text(type == 'video' ? 'Calling by video…' : 'Calling…',
+                  style: const TextStyle(color: Color(0xFF7284A4), fontSize: 13)),
+              const SizedBox(height: 18),
+              const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(
+                strokeWidth: 2.4, color: Color(0xFF46BFC1))),
+              const SizedBox(height: 18),
+              TextButton.icon(
+                onPressed: () async {
+                  try {
+                    await _db.from('private_call_requests').update({
+                      'call_status': 'ended',
+                      'ended_at': DateTime.now().toUtc().toIso8601String(),
+                    }).eq('id', callId).eq('caller_id', uid);
+                  } catch (_) {}
+                  if (!completer.isCompleted) completer.complete('ended');
+                  if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+                },
+                icon: const Icon(Icons.call_end_rounded, color: Colors.white),
+                label: const Text('CANCEL CALL', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                style: TextButton.styleFrom(
+                  backgroundColor: const Color(0xFFE45D78),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ).whenComplete(() => outgoingDialogOpen = false));
       AudioPlayer? ringbackPlayer;
       if (!completer.isCompleted) {
         ringbackPlayer = await _startSoftRingback();
@@ -599,6 +650,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       try {
         status = await completer.future.timeout(const Duration(seconds: 45), onTimeout: () => 'missed');
       } finally {
+        if (outgoingDialogOpen && mounted) Navigator.of(context, rootNavigator: true).pop();
         await ringbackPlayer?.stop();
         await ringbackPlayer?.dispose();
         await _db.removeChannel(channel);
