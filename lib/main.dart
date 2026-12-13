@@ -762,9 +762,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: (bottomIndex == 0 && topTabIndex == 1)
-          ? const ShortVideoScreen()
-          : Stack(
+      body: Stack(
         children: <Widget>[
           SafeArea(
             child: Column(
@@ -774,8 +772,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                   _buildGlobalGiftBanner(
                     store.activeGlobalGiftBanner!,
                   ),
-                if (bottomIndex == 0) _buildTopActionBar(),
-                if (bottomIndex == 0) _buildTopSectionTabs(),
+                if (bottomIndex == 0 && topTabIndex != 1) _buildTopActionBar(),
+                if (bottomIndex == 0 && topTabIndex != 1) _buildTopSectionTabs(),
                 Expanded(
                   child: ZoonlCompleteBody(
                     topTabIndex: topTabIndex,
@@ -799,7 +797,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
           if (welcome != null) _buildNewIdWelcomeOverlay(welcome),
         ],
       ),
-      bottomNavigationBar: (bottomIndex == 0 && topTabIndex == 1) ? null : _buildBottomBar(),
+      bottomNavigationBar: _buildBottomBar(),
     );
   }
 

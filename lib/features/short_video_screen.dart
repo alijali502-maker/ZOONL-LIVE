@@ -1400,7 +1400,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       decoration: const BoxDecoration(color: Color(0xFF090812)),
       child: Stack(fit: StackFit.expand, children: [
         if (_isPhoto)
-          Image.network(url, fit: BoxFit.contain,
+          Image.network(url, fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.white54, size: 42)))
         else if (_failed)
           const Center(child: Icon(Icons.error_outline, color: Colors.white54, size: 42))
@@ -1413,7 +1413,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               else if (widget.active) { _controller!.play(); }
               setState(() {});
             },
-            child: FittedBox(fit: BoxFit.contain, child: SizedBox(
+            child: FittedBox(fit: BoxFit.cover, child: SizedBox(
               width: _controller!.value.size.width, height: _controller!.value.size.height,
               child: VideoPlayer(_controller!))),
           ),
@@ -1424,23 +1424,9 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             stops: [0, .48, 1]))))),
         Positioned(left: 14, right: 76, bottom: 18, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Row(children: [
-              Stack(clipBehavior: Clip.none, children: [
-                CircleAvatar(radius: 15, backgroundColor: const Color(0xFF5D477B),
-                  backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                  child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white, size: 17)),
-                if (authorIsLive) Positioned(right: -5, bottom: -3, child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  decoration: BoxDecoration(color: const Color(0xFFE53955), borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: Colors.white, width: 1)),
-                  child: const Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)),
-                )),
-              ]),
-              const SizedBox(width: 8),
-              Expanded(child: Text(widget.video['author_name']?.toString() ?? 'ZOONL Creator',
-                maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12))),
-            ]),
+            Text(widget.video['author_name']?.toString() ?? 'ZOONL Creator',
+              maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
             const SizedBox(height: 9),
             Text(widget.video['caption']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
@@ -1449,12 +1435,23 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               style: const TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w800)),
           ])),
         Positioned(right: 10, bottom: 24, child: Column(children: [
+          Stack(clipBehavior: Clip.none, children: [
+            CircleAvatar(radius: 22, backgroundColor: const Color(0xFF5D477B),
+              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+              child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white, size: 23)),
+            if (authorIsLive) Positioned(right: -2, bottom: -2, child: Container(
+              width: 11, height: 11,
+              decoration: BoxDecoration(color: const Color(0xFFE53935), shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 1.5)),
+            )),
+          ]),
+          const SizedBox(height: 15),
           InkWell(onTap: widget.onLike, borderRadius: BorderRadius.circular(30),
             child: Container(padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(color: const Color(0xAA21152F), shape: BoxShape.circle,
                 border: Border.all(color: Colors.white24)),
               child: Icon(liked ? Icons.favorite : Icons.favorite_border,
-                color: liked ? const Color(0xFFFF6E9A) : Colors.white, size: 25))),
+                color: const Color(0xFFFF304F), size: 25))),
           const SizedBox(height: 4),
           Text('$count', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
           const SizedBox(height: 16),
