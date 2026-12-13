@@ -1780,13 +1780,13 @@ class _LiveScreenState extends State<LiveScreen> {
 Future<void> _disconnectLiveKit() async {
     final room = _lk;
     _lk = null;
-    if (room == null) return;
-
-    room.removeListener(_onRoomChanged);
-    try {
-      await room.disconnect();
-    } catch (_) {}
-    room.dispose();
+    if (room != null) {
+      room.removeListener(_onRoomChanged);
+      try {
+        await room.disconnect();
+      } catch (_) {}
+      room.dispose();
+    }
     final processor = _liveBeautyProcessor;
     _liveBeautyProcessor = null;
     if (processor != null) {
@@ -5020,9 +5020,10 @@ Future<void> _disconnectLiveKit() async {
     ZoonlBeautyTrackProcessor? nextProcessor;
     try {
       if (next) {
-        // Recreate and attach the native processor whenever the camera is
-        // re-enabled. LiveKit may destroy the previous processor on disable.
-        nextProcessor = _createLiveBeautyProcessor();
+        // Keep the same configured effects state across camera off/on cycles.
+        // LiveKit destroys the active native capture session when disabled;
+        // the processor can initialize it again when the camera is re-enabled.
+        nextProcessor = _liveBeautyProcessor ?? _createLiveBeautyProcessor();
       }
       await participant.setCameraEnabled(
         next,
@@ -5036,11 +5037,11 @@ Future<void> _disconnectLiveKit() async {
               )
             : null,
       );
-      _liveBeautyProcessor = nextProcessor;
+      if (next) _liveBeautyProcessor = nextProcessor;
       if (mounted) setState(() => _cameraEnabled = next);
     } catch (error) {
       if (nextProcessor != null && !identical(nextProcessor, _liveBeautyProcessor)) {
-        try { await nextProcessor.destroy(); } catch (_) {}
+        try { await nextProcessor.dispose(); } catch (_) {}
       }
       _showMessage('Camera बदल नहीं सका: ${_readable(error)}');
     }
