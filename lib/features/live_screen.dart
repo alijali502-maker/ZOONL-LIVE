@@ -6317,10 +6317,23 @@ Future<void> _disconnectLiveKit() async {
               ),
             ),
             if (active && emoji != null && _activeSeatEmojiIds[number] == int.tryParse(emoji['id'].toString()))
-              Positioned.fill(child: ClipOval(child: _SeatEmojiPlayback(
-                key: ValueKey('seat-$number-emoji-${emoji['id']}'),
-                imageUrl: _seatEmojiUrl(emoji),
-                displayName: (emoji['display_name'] ?? '').toString(), size: 45))),
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: OverflowBox(
+                    alignment: Alignment.center,
+                    minWidth: 64,
+                    maxWidth: 64,
+                    minHeight: 64,
+                    maxHeight: 64,
+                    child: _SeatEmojiPlayback(
+                      key: ValueKey('seat-$number-emoji-${emoji['id']}'),
+                      imageUrl: _seatEmojiUrl(emoji),
+                      displayName: (emoji['display_name'] ?? '').toString(),
+                      size: 64,
+                    ),
+                  ),
+                ),
+              ),
             if (active && frame.startsWith('http'))
               IgnorePointer(child: Image.network(frame, width: 54, height: 54,
                 fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
