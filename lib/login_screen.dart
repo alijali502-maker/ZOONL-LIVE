@@ -45,6 +45,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         _countryIsoCode = country.countryCode;
         _country.text = country.name;
         _countryCode.text = '+${country.phoneCode}';
+        _countryAutoDetected = true;
       });
     } catch (_) {
       // Keep the country picker available when IP-based detection is unavailable.
@@ -52,6 +53,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   }
 
   void _chooseCountry() {
+    if (_register && _countryAutoDetected) {
+      _show('Your detected country is locked for this new account.');
+      return;
+    }
     showCountryPicker(
       context: context,
       showPhoneCode: true,
@@ -89,6 +94,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   final _dateOfBirth = TextEditingController();
   String? _gender;
   String _countryIsoCode = 'AE';
+  bool _countryAutoDetected = false;
   Country _selectedCountry = CountryParser.parseCountryCode('AE');
   OtpChannel _phoneChannel = OtpChannel.sms;
   final _phone = TextEditingController();
@@ -675,7 +681,9 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 width: 124,
                 height: 56,
                 child: OutlinedButton(
-                  onPressed: _loading ? null : _chooseCountry,
+                  onPressed: _loading || (_register && _countryAutoDetected)
+                      ? null
+                      : _chooseCountry,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: const Color(0xFF2D2140),
                     backgroundColor: const Color(0xFFF7F2FF),
