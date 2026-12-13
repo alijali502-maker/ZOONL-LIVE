@@ -585,10 +585,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       final path = await _recorder.stop();
       await _amplitudeSubscription?.cancel();
       _amplitudeSubscription = null;
-      if (path != null) {
-        final file = File(path);
-        if (await file.exists()) await file.delete();
-      }
+      if (path != null) { final file = File(path); if (await file.exists()) await file.delete(); }
     } catch (_) {}
     if (mounted) setState(() { _recording = false; _recordStarted = null; _recordingLevel = 0; });
   }
@@ -796,7 +793,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         SizedBox(width: 230, child: _ChatVideo(url: url, onOpen: () => _openMediaViewer(url, video: true, extension: ext))),
         TextButton.icon(onPressed: () => _saveMedia(url, 'video', extension: ext),
           icon: const Icon(Icons.download_rounded, size: 16, color: Color(0xFFFFE39A)),
-          label: const Text('DOWNLOAD VIDEO', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10)),
+          label: const Text('DOWNLOAD VIDEO', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10))),
       ]);
     }
     if (type == 'audio') {
@@ -1199,6 +1196,1013 @@ class _ChatAudioState extends State<_ChatAudio> {
   }
 }
 
+class _ChatVideo extends StatefulWidget {
+  final String url;
+  final VoidCallback onOpen;
+  const _ChatVideo({required this.url, required this.onOpen});
+  @override
+  State<_ChatVideo> createState() => _ChatVideoState();
+}
+class _ChatVideoState extends State<_ChatVideo> {
+  late final VideoPlayerController _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  @override
+  void initState() { super.initState(); _controller.initialize().then((_) { if (mounted) setState(() {}); }); }
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    if (!_controller.value.isInitialized) return const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()));
+    return InkWell(onTap: widget.onOpen, borderRadius: BorderRadius.circular(10),
+      child: AspectRatio(aspectRatio: _controller.value.aspectRatio,
+        child: Stack(alignment: Alignment.center, children: [VideoPlayer(_controller), const Icon(Icons.play_circle_fill_rounded, size: 48, color: Colors.white)])));
+  }
+}
+
+class _ChatMediaViewer extends StatefulWidget {
+  final String url;
+  final bool isVideo;
+  final VoidCallback onSave;
+  const _ChatMediaViewer({required this.url, required this.isVideo, required this.onSave});
+  @override
+  State<_ChatMediaViewer> createState() => _ChatMediaViewerState();
+}
+class _ChatMediaViewerState extends State<_ChatMediaViewer> {
+  VideoPlayerController? _controller;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isVideo) {
+      final c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+      _controller = c;
+      c.initialize().then((_) async { if (!mounted) return; await c.play(); if (mounted) setState(() {}); })
+        .catchError((_) { if (mounted) setState(() {}); });
+    }
+  }
+  @override
+  void dispose() { _controller?.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final c = _controller;
+    return Scaffold(backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white,
+        title: Text(widget.isVideo ? 'Video' : 'Photo'),
+        actions: [IconButton(tooltip: 'Save to Gallery', onPressed: widget.onSave, icon: const Icon(Icons.download_rounded))]),
+      body: Center(child: widget.isVideo
+        ? (c == null || !c.value.isInitialized ? const CircularProgressIndicator(color: Colors.white)
+          : GestureDetector(onTap: () async { if (c.value.isPlaying) { await c.pause(); } else { await c.play(); } if (mounted) setState(() {}); },
+            child: AspectRatio(aspectRatio: c.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
+              VideoPlayer(c), if (!c.value.isPlaying) const Icon(Icons.play_circle_fill_rounded, size: 68, color: Colors.white),
+            ]))))
+        : InteractiveViewer(minScale: 0.7, maxScale: 4, child: Image.network(widget.url, fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white70, size: 52)))),
+    );
+  }
+}
+
+
+class PrivateCallListener extends StatefulWidget {
+  final Widget child;
+  const PrivateCallListener({super.key, required this.child});
+
+  @override
+  State<PrivateCallListener> createState() => _PrivateCallListenerState();
+}
+
+class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsBindingObserver {
+  final SupabaseClient _db = Supabase.instance.client;
+  final Set<String> _handledCallIds = {};
+  RealtimeChannel? _callChannel;
+  StreamSubscription<AuthState>? _authSubscription;
+  String? _activeUid;
+  bool _showingCallDialog = false;
+  String? _activeCallId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _attach(_db.auth.currentUser?.id);
+    _authSubscription = _db.auth.onAuthStateChange.listen((state) {
+      unawaited(_attach(state.session?.user.id));
+    });
+  }
+
+  Future<void> _attach(String? uid) async {
+    if (_activeUid == uid) {
+      if (uid != null) unawaited(_loadPendingCalls(uid));
+      return;
+    }
+    _activeUid = uid;
+    final previous = _callChannel;
+    _callChannel = null;
+    if (previous != null) {
+      try { await _db.removeChannel(previous); } catch (_) {}
+    }
+    if (uid == null || !mounted) return;
+
+    _callChannel = _db.channel('global-private-calls-$uid')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public',
+        table: 'private_call_requests',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'callee_id',
+          value: uid,
+        ),
+        callback: (payload) {
+          final row = Map<String, dynamic>.from(payload.newRecord);
+          if (row['call_status'] == 'ringing') {
+            unawaited(_handleIncomingCall(row, uid));
+          }
+        },
+      )
+      ..subscribe();
+    unawaited(_loadPendingCalls(uid));
+  }
+
+  Future<void> _loadPendingCalls(String uid) async {
+    try {
+      final rows = await _db.from('private_call_requests')
+          .select('id,caller_id,callee_id,call_status,call_type')
+          .eq('callee_id', uid)
+          .eq('call_status', 'ringing')
+          .order('created_at', ascending: false)
+          .limit(5);
+      for (final raw in rows) {
+        if (!mounted) return;
+        await _handleIncomingCall(Map<String, dynamic>.from(raw), uid);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _handleIncomingCall(Map<String, dynamic> call, String uid) async {
+    final callId = (call['id'] ?? '').toString();
+    final callerId = (call['caller_id'] ?? '').toString();
+    if (!mounted || callId.isEmpty || callerId.isEmpty ||
+        call['call_status'] != 'ringing' || !_handledCallIds.add(callId)) return;
+    if (_showingCallDialog || _activeCallId != null) {
+      try {
+        await _db.from('private_call_requests').update({
+          'call_status': 'unreachable',
+          'ended_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', callId).eq('callee_id', uid).eq('call_status', 'ringing');
+      } catch (_) {}
+      return;
+    }
+
+    _showingCallDialog = true;
+    var callerName = 'ZOONL User';
+    try {
+      final publicProfile = await _db.from('user_public_profiles')
+          .select('display_name,username')
+          .eq('user_id', callerId)
+          .maybeSingle();
+      callerName = (publicProfile?['display_name'] ??
+          publicProfile?['username'] ?? callerName).toString();
+    } catch (_) {}
+
+    if (!mounted) {
+      _showingCallDialog = false;
+      return;
+    }
+    final video = call['call_type'] == 'video';
+    bool? answer;
+    try {
+      try { await FlutterRingtonePlayer().playRingtone(volume: 1.0); } catch (_) {}
+      answer = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: const Color(0xFFF8F3FF),
+        title: Text(video ? 'Incoming video call' : 'Incoming audio call',
+          style: const TextStyle(color: Color(0xFF49366F), fontWeight: FontWeight.w900)),
+        content: Text('$callerName is calling you.',
+          style: const TextStyle(color: Color(0xFF51476A))),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('DECLINE')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('ANSWER')),
+        ],
+      ),
+      );
+    } finally {
+      try { await FlutterRingtonePlayer().stop(); } catch (_) {}
+    }
+    _showingCallDialog = false;
+    if (!mounted) return;
+
+    try {
+      final latest = await _db.from('private_call_requests')
+          .select('call_status')
+          .eq('id', callId)
+          .eq('callee_id', uid)
+          .maybeSingle();
+      if (latest?['call_status'] != 'ringing') return;
+
+      final updated = await _db.from('private_call_requests').update({
+        'call_status': answer == true ? 'accepted' : 'rejected',
+        if (answer == true) 'answered_at': DateTime.now().toUtc().toIso8601String(),
+        if (answer != true) 'ended_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', callId).eq('callee_id', uid).eq('call_status', 'ringing')
+        .select('id').maybeSingle();
+      if (answer == true && updated != null && mounted) {
+        _activeCallId = callId;
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => _PrivateCallScreen(
+            callId: callId,
+            peerName: callerName,
+            callType: video ? 'video' : 'audio',
+          ),
+        ));
+        _activeCallId = null;
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not answer this call.')),
+        );
+      }
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _activeUid != null) {
+      unawaited(_loadPendingCalls(_activeUid!));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _authSubscription?.cancel();
+    final channel = _callChannel;
+    if (channel != null) unawaited(_db.removeChannel(channel));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+class _PrivateCallScreen extends StatefulWidget {
+  final String callId;
+  final String peerName;
+  final String callType;
+  const _PrivateCallScreen({required this.callId, required this.peerName, required this.callType});
+  @override
+  State<_PrivateCallScreen> createState() => _PrivateCallScreenState();
+}
+
+class _PrivateCallScreenState extends State<_PrivateCallScreen> {
+  final SupabaseClient _db = Supabase.instance.client;
+  Room? _room;
+  RealtimeChannel? _callStateChannel;
+  bool _connecting = true;
+  bool _ending = false;
+  String? _error;
+  bool _muted = false;
+  bool _cameraOn = true;
+  bool _frontCamera = true;
+
+  @override
+  void initState() { super.initState(); _watchCallStatus(); _connect(); }
+
+  void _watchCallStatus() {
+    _callStateChannel = _db.channel('private-call-state-${widget.callId}')
+      ..onPostgresChanges(
+        event: PostgresChangeEvent.update,
+        schema: 'public',
+        table: 'private_call_requests',
+        filter: PostgresChangeFilter(
+          type: PostgresChangeFilterType.eq,
+          column: 'id',
+          value: widget.callId,
+        ),
+        callback: (payload) {
+          final status = payload.newRecord['call_status']?.toString() ?? '';
+          if (['ended', 'rejected', 'missed', 'unreachable'].contains(status)) {
+            unawaited(_closeFromRemote());
+          }
+        },
+      )
+      ..subscribe();
+  }
+
+  Future<void> _closeFromRemote() async {
+    if (_ending || !mounted || _error != null) return;
+    _ending = true;
+    await _room?.disconnect();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  Future<void> _connect() async {
+    try {
+      final response = await _db.functions.invoke('private-call-token', body: {'call_id': widget.callId});
+      if (response.status < 200 || response.status >= 300) throw Exception('Call authorization failed');
+      final data = Map<String,dynamic>.from(response.data as Map);
+      final room = Room();
+      _room = room;
+      room.addListener(_changed);
+      await room.connect(data['url'] as String, data['token'] as String,
+        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true));
+      await room.localParticipant?.setMicrophoneEnabled(true);
+      if (widget.callType == 'video') {
+        final permission = await Permission.camera.request();
+        if (!permission.isGranted) throw Exception('Camera permission is required for video calls');
+        await room.localParticipant?.setCameraEnabled(true);
+      }
+      if (mounted) setState(() { _connecting = false; _error = null; });
+    } catch (error) {
+      final detail = error.toString().toLowerCase();
+      final message = detail.contains('server configuration incomplete')
+          ? 'The private-call service needs its LiveKit configuration checked.'
+          : detail.contains('friends only')
+              ? 'Private calls are available to friends only.'
+              : detail.contains('unauthorized')
+                  ? 'Please sign in again before starting a call.'
+                  : 'Call connection failed. Check your network and microphone or camera permission.';
+      if (mounted) setState(() { _connecting = false; _error = message; });
+      try {
+        await _db.from('private_call_requests').update({
+          'call_status': 'unreachable',
+          'ended_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', widget.callId).eq('call_status', 'accepted');
+      } catch (_) {}
+    }
+  }
+
+  void _changed() { if (mounted) setState(() {}); }
+
+  VideoTrack? _remoteVideo() {
+    final participants = _room?.remoteParticipants.values;
+    if (participants == null) return null;
+    for (final participant in participants) {
+      for (final publication in participant.videoTrackPublications) {
+        final track = publication.track;
+        if (track is VideoTrack && publication.subscribed) return track;
+      }
+    }
+    return null;
+  }
+
+  VideoTrack? _localVideo() {
+    for (final publication in _room?.localParticipant?.videoTrackPublications ?? const []) {
+      final track = publication.track;
+      if (track is VideoTrack) return track;
+    }
+    return null;
+  }
+
+  Future<void> _toggleMute() async {
+    _muted = !_muted;
+    await _room?.localParticipant?.setMicrophoneEnabled(!_muted);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _toggleCamera() async {
+    _cameraOn = !_cameraOn;
+    await _room?.localParticipant?.setCameraEnabled(_cameraOn);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _switchCamera() async {
+    final track = _localVideo();
+    if (track is! LocalVideoTrack) return;
+    try {
+      await track.setCameraPosition(_frontCamera ? CameraPosition.back : CameraPosition.front);
+      if (mounted) setState(() => _frontCamera = !_frontCamera);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not switch camera on this device.')));
+    }
+  }
+
+  Future<void> _end() async {
+    if (_ending) return;
+    _ending = true;
+    try {
+      await _db.from('private_call_requests').update({
+        'call_status': 'ended',
+        'ended_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', widget.callId);
+    } catch (_) {}
+    await _room?.disconnect();
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  void dispose() {
+    _room?.removeListener(_changed);
+    _room?.disconnect();
+    final channel = _callStateChannel;
+    if (channel != null) unawaited(_db.removeChannel(channel));
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final remote = _remoteVideo();
+    final local = _localVideo();
+    return Scaffold(
+      backgroundColor: const Color(0xFFEFE5FA),
+      appBar: AppBar(title: Text(widget.callType == 'video' ? 'Video call' : 'Audio call')),
+      body: Stack(children: [
+        Positioned.fill(child: Container(
+          color: const Color(0xFF8B72AA),
+          child: widget.callType == 'video' && remote != null
+            ? VideoTrackRenderer(remote)
+            : Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const CircleAvatar(radius: 48, child: Icon(Icons.person, size: 52)),
+                const SizedBox(height: 12),
+                Text(widget.peerName, style: const TextStyle(color: Color(0xFF50366F), fontSize: 20, fontWeight: FontWeight.w800)),
+                Text(_connecting ? 'Connecting…' : _error ?? 'Connected', style: const TextStyle(color: Color(0xFF5E4A78))),
+              ])),
+        )),
+        if (widget.callType == 'video' && local != null)
+          Positioned(right: 14, top: 14, width: 104, height: 150,
+            child: ClipRRect(borderRadius: BorderRadius.circular(12), child: VideoTrackRenderer(local))),
+        if (_error != null)
+          Positioned(left: 18,right: 18,bottom: 110,child: Text(_error!,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white))),
+        Positioned(left:0,right:0,bottom:24,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          IconButton.filled(onPressed:_toggleMute,icon:Icon(_muted?Icons.mic_off:Icons.mic)),
+          if(widget.callType=='video') ...[
+            const SizedBox(width:18),
+            IconButton.filled(onPressed:_toggleCamera,icon:Icon(_cameraOn?Icons.videocam:Icons.videocam_off)),
+            const SizedBox(width:18),
+            IconButton.filled(onPressed:_switchCamera,icon:const Icon(Icons.cameraswitch_rounded)),
+          ],
+          const SizedBox(width:18),
+          IconButton.filled(onPressed:_end,style:IconButton.styleFrom(backgroundColor:Colors.red),icon:const Icon(Icons.call_end)),
+        ])),
+      ]),
+    );
+  }
+}
+).hasMatch(extension) ? extension.toLowerCase() : 'mp4';
+        final dir = await getTemporaryDirectory();
+        temp = File('${dir.path}/zoonl_video_${DateTime.now().microsecondsSinceEpoch}.$ext');
+        await temp.writeAsBytes(bytes, flush: true);
+        await Gal.putVideo(temp.path);
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(type == 'image' ? 'Photo saved to Gallery.' : 'Video saved to Gallery.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save this media. Please try again.')));
+    } finally {
+      client.close(force: true);
+      if (temp != null) { try { if (await temp.exists()) await temp.delete(); } catch (_) {} }
+    }
+  }
+
+  void _openMediaViewer(String url, {required bool video, String extension = 'mp4'}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _ChatMediaViewer(
+      url: url, isVideo: video,
+      onSave: () => _saveMedia(url, video ? 'video' : 'image', extension: extension),
+    )));
+  }
+
+  Future<void> _refreshMediaUrl(Map<String, dynamic> message) async {
+    final id = message['id']?.toString();
+    final path = message['media_path']?.toString();
+    if (id == null || path == null || path.isEmpty) return;
+    try {
+      final url = await _db.storage.from('private-chat-media').createSignedUrl(path, 86400);
+      if (mounted) setState(() => _mediaUrls[id] = url);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This voice note or attachment could not be loaded.')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openSharedLive(Map<String, dynamic> data) async {
+    final roomId = (data['room_id'] ?? '').toString();
+    if (roomId.isEmpty) return;
+    try {
+      final room = await _db.from('live_rooms')
+          .select('id,room_type,is_live,is_private,is_locked')
+          .eq('id', roomId).maybeSingle();
+      if (!mounted) return;
+      if (room == null || room['is_live'] != true ||
+          room['is_private'] == true || room['is_locked'] == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This Live is no longer available.')));
+        return;
+      }
+      await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => LiveScreen(
+          userName: (data['host_name'] ?? 'ZOONL Host').toString(),
+          userId: (data['zoonl_id'] ?? '').toString(),
+          joinRoomId: roomId,
+          roomType: (room['room_type'] ?? data['room_type'] ?? 'video').toString(),
+        ),
+      ));
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open this Live: $error')));
+    }
+  }
+
+  Widget _liveShareCard(Map<String, dynamic> data) {
+    final poster = (data['poster_url'] ?? '').toString();
+    final avatar = (data['host_avatar'] ?? '').toString();
+    final hostName = (data['host_name'] ?? 'ZOONL Host').toString();
+    final roomName = (data['room_name'] ?? 'Live Broadcast').toString();
+    return InkWell(
+      onTap: () => _openSharedLive(data),
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        width: 252,
+        decoration: BoxDecoration(
+          color: const Color(0xFF38264F),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFFFFD98C), width: 1.1),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            height: 128,
+            width: double.infinity,
+            child: Stack(fit: StackFit.expand, children: [
+              if (poster.startsWith('http'))
+                Image.network(poster, fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => const ColoredBox(
+                    color: Color(0xFF51406A),
+                    child: Icon(Icons.live_tv_rounded, color: Colors.white70, size: 42)))
+              else
+                const ColoredBox(color: Color(0xFF51406A),
+                  child: Icon(Icons.live_tv_rounded, color: Colors.white70, size: 42)),
+              Positioned(left: 8, top: 8, child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(color: Colors.redAccent,
+                  borderRadius: BorderRadius.circular(20)),
+                child: const Text('LIVE', style: TextStyle(color: Colors.white,
+                  fontSize: 10, fontWeight: FontWeight.w900)))),
+              const Center(child: Icon(Icons.play_circle_fill_rounded,
+                color: Colors.white, size: 42)),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(10),
+            child: Row(children: [
+              CircleAvatar(radius: 20,
+                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                child: avatar.startsWith('http') ? null :
+                  const Icon(Icons.person, color: Colors.white)),
+              const SizedBox(width: 8),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(hostName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white,
+                      fontWeight: FontWeight.w900, fontSize: 13)),
+                  Text(roomName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Color(0xFFFFE2A3), fontSize: 11)),
+                  const Text('Tap to join the live room',
+                    style: TextStyle(color: Colors.white70, fontSize: 9)),
+                ])),
+              const Icon(Icons.arrow_forward_ios_rounded,
+                color: Color(0xFFFFE2A3), size: 14),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _mediaContent(Map<String, dynamic> message) {
+    final type = (message['message_type'] ?? 'text').toString();
+    final body = (message['message'] ?? '').toString();
+    if (type == 'text' && body.startsWith('ZOONL_LIVE_SHARE:')) {
+      try {
+        final data = Map<String, dynamic>.from(
+          jsonDecode(body.substring('ZOONL_LIVE_SHARE:'.length)) as Map);
+        return _liveShareCard(data);
+      } catch (_) {
+        return const Text('Live invitation could not be displayed.',
+          style: TextStyle(color: Colors.white));
+      }
+    }
+    final url = _mediaUrls[message['id']?.toString()];
+    if (url == null) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(type == 'audio' ? Icons.graphic_eq : type == 'video' ? Icons.videocam : Icons.image,
+            color: Colors.white),
+        const SizedBox(width: 7),
+        Text(type == 'audio' ? 'Voice note not loaded' : type == 'video' ? 'Video not loaded' : 'Photo not loaded',
+            style: const TextStyle(color: Colors.white, fontSize: 12)),
+        TextButton(
+          onPressed: () => _refreshMediaUrl(message),
+          child: const Text('LOAD', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10)),
+        ),
+      ]);
+    }
+    if (type == 'image') return ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 220, fit: BoxFit.cover));
+    if (type == 'video') return SizedBox(width: 230, child: _ChatVideo(url: url));
+    if (type == 'audio') {
+      return _ChatAudio(
+        url: url,
+        durationMs: (message['media_duration_ms'] as num?)?.toInt(),
+      );
+    }
+    return Text((message['message'] ?? '').toString(), style: const TextStyle(color: Colors.white));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = _db.auth.currentUser?.id;
+    return Scaffold(
+      backgroundColor: ZoonlTheme.background,
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFEFE5FF),
+        foregroundColor: const Color(0xFF50366F),
+        title: Row(
+          children: [
+            CircleAvatar(
+              backgroundImage: widget.peerAvatar == null ? null : NetworkImage(widget.peerAvatar!),
+              child: widget.peerAvatar == null ? const Icon(Icons.person) : null,
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.peerName, style: const TextStyle(fontSize: 15)),
+                  Text(
+                    'ID: ${widget.peerZoonlId} • ${_online ? "Online" : "Offline"}',
+                    style: const TextStyle(fontSize: 10, color: Color(0xFF8C78A5)),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          if (_isFriend) ...[
+            IconButton(
+              tooltip: 'Audio call',
+              onPressed: () => _startCall('audio'),
+              icon: const Icon(Icons.call),
+            ),
+            IconButton(
+              tooltip: 'Video call',
+              onPressed: () => _startCall('video'),
+              icon: const Icon(Icons.videocam),
+            ),
+          ],
+        ],
+      ),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF7F0FF), Color(0xFFE8F8FF), Color(0xFFFFF0F5)],
+          ),
+        ),
+        child: Column(
+        children: [
+          Expanded(
+            child: ListView.builder(
+              controller: _scroll,
+              padding: const EdgeInsets.all(12),
+              itemCount: _messages.length,
+              itemBuilder: (context, index) {
+                final message = _messages[index];
+                final mine = message['sender_id'] == uid;
+                final avatarUrl = mine ? _myAvatar : widget.peerAvatar;
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Row(
+                    mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      if (!mine) ...[
+                        CircleAvatar(
+                          radius: 16,
+                          backgroundColor: const Color(0xFFDCCCF7),
+                          backgroundImage: avatarUrl != null && avatarUrl.startsWith('http') ? NetworkImage(avatarUrl) : null,
+                          child: avatarUrl == null || !avatarUrl.startsWith('http')
+                              ? const Icon(Icons.person, size: 17, color: Color(0xFF6C5793)) : null,
+                        ),
+                        const SizedBox(width: 7),
+                      ],
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                          constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: mine
+                                  ? const [Color(0xFF497F8A), Color(0xFF5575A5)]
+                                  : const [Color(0xFF7055A5), Color(0xFF8066B5)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.only(
+                              topLeft: const Radius.circular(17),
+                              topRight: const Radius.circular(17),
+                              bottomLeft: Radius.circular(mine ? 17 : 5),
+                              bottomRight: Radius.circular(mine ? 5 : 17),
+                            ),
+                            border: Border.all(color: const Color(0xFFD9C7F4), width: .8),
+                            boxShadow: const [
+                              BoxShadow(color: Color(0x22765AA8), blurRadius: 8, offset: Offset(0, 3)),
+                            ],
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              _mediaContent(message),
+                              if (mine)
+                                Text(
+                                  message['read_at'] != null
+                                      ? 'Read'
+                                      : message['delivered_at'] != null
+                                          ? 'Delivered'
+                                          : 'Sent',
+                                  style: const TextStyle(color: Colors.white70, fontSize: 9),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (mine) ...[
+                        const SizedBox(width: 7),
+                        CircleAvatar(
+                          radius: 16,
+                          backgroundColor: const Color(0xFFDCCCF7),
+                          backgroundImage: avatarUrl != null && avatarUrl.startsWith('http') ? NetworkImage(avatarUrl) : null,
+                          child: avatarUrl == null || !avatarUrl.startsWith('http')
+                              ? const Icon(Icons.person, size: 17, color: Color(0xFF6C5793)) : null,
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: _sending ? null : _showAttachmentOptions,
+                    tooltip: 'Attach photo or video',
+                    icon: const Icon(Icons.attach_file, color: Color(0xFF684B91)),
+                  ),
+                  Expanded(
+                    child: TextField(
+                      controller: _text,
+                      minLines: 1,
+                      maxLines: 4,
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
+                      decoration: InputDecoration(
+                        hintText: 'Message...',
+                        filled: true,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          borderSide: BorderSide.none,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: _sending ? null : _toggleVoiceNote,
+                    tooltip: _recording ? 'Stop and send voice note' : 'Record voice note',
+                    icon: Icon(_recording ? Icons.stop_circle : Icons.mic_none, color: _recording ? Colors.red : const Color(0xFF684B91)),
+                  ),
+                  IconButton(
+                    onPressed: _sending ? null : _send,
+                    icon: _sending
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.send, color: Color(0xFF684B91)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+        ),
+      ),
+    );
+  }
+}
+
+
+class _ChatAudio extends StatefulWidget {
+  final String url;
+  final int? durationMs;
+  const _ChatAudio({required this.url, this.durationMs});
+  @override
+  State<_ChatAudio> createState() => _ChatAudioState();
+}
+
+class _ChatAudioState extends State<_ChatAudio> {
+  late final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<PlayerState>? _stateSubscription;
+  StreamSubscription<Duration?>? _durationSubscription;
+  StreamSubscription<Duration>? _positionSubscription;
+  bool _playing = false;
+  bool _loading = true;
+  String? _error;
+  Duration _position = Duration.zero;
+  Duration? _duration;
+
+  @override
+  void initState() {
+    super.initState();
+    _stateSubscription = _player.playerStateStream.listen((state) {
+      if (!mounted) return;
+      setState(() {
+        _playing = state.playing;
+        if (state.processingState == ProcessingState.completed) {
+          _position = Duration.zero;
+        }
+      });
+    });
+    _durationSubscription = _player.durationStream.listen((value) {
+      if (mounted && value != null) setState(() => _duration = value);
+    });
+    _positionSubscription = _player.positionStream.listen((value) {
+      if (mounted) setState(() => _position = value);
+    });
+    _prepare();
+  }
+
+  Future<void> _prepare() async {
+    if (mounted) setState(() { _loading = true; _error = null; });
+    try {
+      await _player.stop();
+      final duration = await _player.setUrl(widget.url);
+      if (!mounted) return;
+      setState(() {
+        _duration = duration ?? (widget.durationMs == null
+            ? null
+            : Duration(milliseconds: widget.durationMs!));
+        _loading = false;
+        _error = null;
+      });
+    } catch (_) {
+      if (mounted) setState(() {
+        _loading = false;
+        _error = 'Voice note unavailable';
+      });
+    }
+  }
+
+  String _time(Duration value) {
+    final seconds = value.inSeconds;
+    final minutes = seconds ~/ 60;
+    final remainder = seconds % 60;
+    final padded = remainder < 10 ? '0$remainder' : '$remainder';
+    return '$minutes:$padded';
+  }
+
+  Future<void> _toggle() async {
+    if (_loading || _error != null) return;
+    try {
+      if (_playing) {
+        await _player.pause();
+      } else {
+        if (_player.processingState == ProcessingState.completed) {
+          await _player.seek(Duration.zero);
+        }
+        await _player.play();
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Could not play voice note');
+    }
+  }
+
+  @override
+  void dispose() {
+    _stateSubscription?.cancel();
+    _durationSubscription?.cancel();
+    _positionSubscription?.cancel();
+    _player.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = _duration ??
+        (widget.durationMs == null ? Duration.zero : Duration(milliseconds: widget.durationMs!));
+    final totalMs = total.inMilliseconds;
+    final progress = totalMs <= 0
+        ? 0.0
+        : (_position.inMilliseconds / totalMs).clamp(0.0, 1.0);
+    final bars = <double>[8, 14, 10, 20, 13, 24, 16, 11, 21, 15, 25, 12, 18, 9, 22, 14, 19, 10, 23, 13];
+    return SizedBox(
+      width: 250,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            visualDensity: VisualDensity.compact,
+            onPressed: _loading || _error != null ? null : _toggle,
+            icon: _loading
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
+                : Icon(_playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
+                    size: 34, color: const Color(0xFFFFD98A)),
+          ),
+          const SizedBox(width: 5),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  _error ?? 'Voice note',
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                ),
+                const SizedBox(height: 5),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    for (var i = 0; i < bars.length; i++)
+                      Container(
+                        width: 3,
+                        height: bars[i],
+                        decoration: BoxDecoration(
+                          color: i / bars.length <= progress
+                              ? const Color(0xFFFFD98A)
+                              : Colors.white54,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(_time(_position),
+                        style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                    Text(_time(total),
+                        style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                  ],
+                ),
+                if (totalMs > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 2,
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                        overlayShape: SliderComponentShape.noOverlay,
+                        activeTrackColor: const Color(0xFFFFD98A),
+                        inactiveTrackColor: Colors.white24,
+                        thumbColor: const Color(0xFFFFD98A),
+                      ),
+                      child: Slider(
+                        min: 0,
+                        max: totalMs.toDouble(),
+                        value: _position.inMilliseconds.clamp(0, totalMs).toDouble(),
+                        onChanged: _loading || _error != null
+                            ? null
+                            : (value) => _player.seek(Duration(milliseconds: value.round())),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChatVideo extends StatefulWidget {
+  final String url;
+  const _ChatVideo({required this.url});
+  @override
+  State<_ChatVideo> createState() => _ChatVideoState();
+}
+class _ChatVideoState extends State<_ChatVideo> {
+  late final VideoPlayerController _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+  @override
+  void initState() { super.initState(); _controller.initialize().then((_) { if (mounted) setState(() {}); }); }
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    if (!_controller.value.isInitialized) return const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()));
+    return AspectRatio(aspectRatio: _controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
+      VideoPlayer(_controller),
+      IconButton(onPressed: () { setState(() { _controller.value.isPlaying ? _controller.pause() : _controller.play(); }); },
+        icon: Icon(_controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle, size: 44, color: Colors.white)),
+    ]));
+  }
+}
 
 
 class PrivateCallListener extends StatefulWidget {
