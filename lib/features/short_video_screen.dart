@@ -201,20 +201,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     }
   }
 
-  Future<void> _applyFilter(String filter) async {
-    setState(() => _selectedFilter = filter);
-    final processor = _processor;
-    if (processor == null) return;
-    try {
-      await processor.update(
-        look: filter, intensity: .75, smoothing: _smoothing,
-        whitening: _whitening, glow: _glow, warmth: _warmth,
-      );
-    } catch (error) {
-      _message('Filter could not be applied: $error');
-    }
-  }
-
   Future<void> _applyBeauty({double? smoothing, double? whitening, double? glow, double? warmth}) async {
     setState(() {
       if (smoothing != null) _smoothing = smoothing;
@@ -895,7 +881,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 _EffectsCategoryPill(icon: Icons.face_retouching_natural, label: 'BEAUTY'),
                 _EffectsCategoryPill(icon: Icons.palette_outlined, label: 'FILTERS'),
                 _EffectsCategoryPill(icon: Icons.brush_rounded, label: 'MAKEUP'),
-                _EffectsCategoryPill(icon: Icons.emoji_emotions_rounded, label: 'FACE STICKERS'),
+                _EffectsCategoryPill(icon: Icons.emoji_emotions_rounded, label: 'STICKERS & AR'),
               ]),
               const SizedBox(height: 10),
               SizedBox(
