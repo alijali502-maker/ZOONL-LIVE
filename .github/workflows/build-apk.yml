@@ -16,11 +16,7 @@ on:
       - fix/profile-level-sticker-integrated-3d-20261208
       - fix/nav-3d-on-1252-base
       - feature/earning-diamonds-system-20261209
-      - feature/daily-star-auto-engine-20261211
-      # Keep the Star Engine feature branch on the standard analyze-test-APK pipeline.
-      # Validate Home/Profile midnight refresh and the complete Star UI integration.
-      # Validate Realtime Star updates on Home, Profile, and Live Room.
-      # Verify the full unpaginated Gift and Patti history screens.
+      # The feature branch remains manual-dispatch only until its changes are approved for an APK build.
 
 permissions:
   contents: read
@@ -31,7 +27,6 @@ concurrency:
 
 jobs:
   build:
-    if: false
     name: Build Android APK
     runs-on: ubuntu-latest
 
