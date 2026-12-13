@@ -434,6 +434,13 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         .order('created_at');
       if (!mounted) return;
       final loaded = (rows as List).map((e) => Map<String,dynamic>.from(e)).toList();
+      loaded.sort((a, b) {
+        final aTime = DateTime.tryParse((a['created_at'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bTime = DateTime.tryParse((b['created_at'] ?? '').toString()) ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final byTime = aTime.compareTo(bTime);
+        if (byTime != 0) return byTime;
+        return (a['id'] ?? '').toString().compareTo((b['id'] ?? '').toString());
+      });
       for (final m in loaded) {
         final path = m['media_path']?.toString();
         final id = m['id']?.toString();
@@ -780,12 +787,18 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         return _liveShareCard(data);
       } catch (_) { return const Text('Live invitation could not be displayed.', style: TextStyle(color: Colors.white)); }
     }
+    // Plain text must render as text and must never enter the media loading UI.
+    if (type != 'image' && type != 'video' && type != 'audio') {
+      return Text(body, style: const TextStyle(color: Colors.white));
+    }
     final url = _mediaUrls[message['id']?.toString()];
     if (url == null) {
+      final label = type == 'audio' ? 'Voice note not loaded' : type == 'video' ? 'Video not loaded' : 'Photo not loaded';
+      final icon = type == 'audio' ? Icons.graphic_eq : type == 'video' ? Icons.videocam : Icons.image;
       return Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(type == 'audio' ? Icons.graphic_eq : type == 'video' ? Icons.videocam : Icons.image, color: Colors.white),
+        Icon(icon, color: Colors.white),
         const SizedBox(width: 7),
-        Text(type == 'audio' ? 'Voice note not loaded' : type == 'video' ? 'Video not loaded' : 'Photo not loaded', style: const TextStyle(color: Colors.white, fontSize: 12)),
+        Text(label, style: const TextStyle(color: Colors.white, fontSize: 12)),
         TextButton(onPressed: () => _refreshMediaUrl(message), child: const Text('LOAD', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10))),
       ]);
     }
@@ -867,6 +880,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         children: [
           Expanded(
             child: ListView.builder(
+              reverse: false,
               controller: _scroll,
               padding: const EdgeInsets.all(12),
               itemCount: _messages.length,
