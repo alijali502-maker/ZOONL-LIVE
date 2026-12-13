@@ -280,8 +280,10 @@ class _InboxScreenState extends State<InboxScreen> {
                 hintStyle: const TextStyle(color: Color(0xFF9A83B6)),
                 prefixIcon: const Icon(Icons.search, color: Color(0xFF8063A6)),
                 suffixIcon: IconButton(onPressed: _startByZoonlId, icon: const Icon(Icons.arrow_forward, color: Color(0xFF684B91))),
-                filled: true, fillColor: const Color(0xEFFFFFFF),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+                filled: true, fillColor: Colors.white,
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFFDCE8F5))),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFFDCE8F5))),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: const BorderSide(color: Color(0xFF65BFD0), width: 1.5)),
               ),
             ),
             const SizedBox(height: 12),
@@ -306,8 +308,16 @@ class _InboxScreenState extends State<InboxScreen> {
               const Padding(padding: EdgeInsets.all(30), child: Text('No conversations yet. Search a ZOONL ID above or open a user profile to start a message.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF76618D)))),
             for (final row in _rows)
               Card(
-                color: const Color(0xEFFFFFFF),
+                color: Colors.white,
+                elevation: 1.4,
+                shadowColor: const Color(0x22536CA8),
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: const BorderSide(color: Color(0xFFDCE8F5), width: 0.9),
+                ),
                 child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                   leading: Stack(children: [
                     CircleAvatar(radius: 25, backgroundImage: (row['avatar_url'] is String && (row['avatar_url'] as String).startsWith('http')) ? NetworkImage(row['avatar_url']) : null,
                       child: row['avatar_url'] == null ? const Icon(Icons.person, color: Colors.white) : null),
@@ -1036,8 +1046,17 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
           ),
           SafeArea(
             top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
+              decoration: BoxDecoration(
+                color: const Color(0xF8FFFFFF),
+                borderRadius: BorderRadius.circular(23),
+                border: Border.all(color: const Color(0xFFDCE8F5)),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x18536CA8), blurRadius: 14, offset: Offset(0, 4)),
+                ],
+              ),
               child: _recording ? Row(children: [
                 const Icon(Icons.fiber_manual_record, color: Colors.red, size: 14),
                 const SizedBox(width: 8),
