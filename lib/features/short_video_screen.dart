@@ -85,7 +85,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     WidgetsBinding.instance.addObserver(this);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     unawaited(_loadFeed());
-    unawaited(_openCamera());
   }
 
   @override
@@ -169,7 +168,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         } catch (_) {
           try { await nextTrack?.stop(); nextTrack?.dispose(); } catch (_) {}
           nextTrack = null;
-          try { await nextProcessor.dispose(); } catch (_) {}
+          try { await nextProcessor?.dispose(); } catch (_) {}
           nextProcessor = null;
         }
       } else {
