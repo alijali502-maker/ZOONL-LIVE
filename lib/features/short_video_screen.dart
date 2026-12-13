@@ -472,7 +472,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         speedMultiplier: _speed,
       ),
       onProgress: (progress) {
-        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble().toDouble());
+        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
       },
     );
     _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
