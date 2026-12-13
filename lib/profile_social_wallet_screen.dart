@@ -121,17 +121,58 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       setState(() { loading = false; error = 'Please sign in again.'; });
       return;
     }
-    setState(() { loading = true; error = null; });
+    if (profile.isEmpty && publicProfile.isEmpty) {
+      setState(() { loading = true; error = null; });
+    } else {
+      setState(() { error = null; });
+    }
     try {
-      final profileRow = await db.from('profiles').select().eq('id', uid).maybeSingle();
-      final publicRow = await db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle();
+      // Fetch independent profile data together instead of serial network waits.
+      final initialRows = await Future.wait<dynamic>([
+        db.from('profiles').select().eq('id', uid).maybeSingle(),
+        db.from('user_public_profiles').select().eq('user_id', uid).maybeSingle(),
+        db.from('room_live_sessions').select('room_id')
+            .eq('session_status', 'live')
+            .gte('last_heartbeat_at', DateTime.now().toUtc()
+                .subtract(const Duration(seconds: 90)).toIso8601String()),
+        (() async {
+          try { return await db.rpc('get_public_zoonl_coin_rate'); }
+          catch (_) { return null; }
+        })(),
+        db.rpc('get_public_topup_agent_badge', params: {'p_user_id': uid}),
+        db.from('wallets').select().eq('user_id', uid).maybeSingle(),
+        db.from('user_prime_memberships')
+            .select('id,prime_tier_id,started_at,expires_at,is_active')
+            .eq('user_id', uid).inFilter('prime_tier_id', [4, 6, 7, 8, 9])
+            .eq('is_active', true)
+            .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+            .order('expires_at', ascending: false),
+        db.from('user_follows').select('follower_id').eq('following_id', uid),
+        db.from('user_follows').select('following_id').eq('follower_id', uid),
+        db.from('manual_topup_payment_channels').select().eq('is_active', true),
+        db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending'),
+      ]);
+      final profileRow = initialRows[0] as Map<String, dynamic>?;
+      final publicRow = initialRows[1] as Map<String, dynamic>?;
+      final activeSessions = initialRows[2] as List;
+      final rateRaw = initialRows[3];
+      final badgeRaw = initialRows[4];
+      final walletRow = initialRows[5] as Map<String, dynamic>?;
+      final premiumRows = initialRows[6] as List;
+      final followerRows = initialRows[7] as List;
+      final followingRows = initialRows[8] as List;
+      final channelRows = initialRows[9] as List;
+      final requestRows = initialRows[10] as List;
+      double loadedCoinRate = coinsPerUsd;
+      if (rateRaw is Map) {
+        loadedCoinRate = (rateRaw['coins_per_usd'] as num?)?.toDouble() ?? loadedCoinRate;
+      }
+      final loadedTopupBadge = badgeRaw is Map
+          ? Map<String, dynamic>.from(badgeRaw)
+          : <String, dynamic>{};
       final liveHeartbeatCutoff = DateTime.now().toUtc()
           .subtract(const Duration(seconds: 90)).toIso8601String();
-      final activeSessions = await db.from('room_live_sessions')
-          .select('room_id')
-          .eq('session_status', 'live')
-          .gte('last_heartbeat_at', liveHeartbeatCutoff);
-      final activeRoomIds = (activeSessions as List)
+      final activeRoomIds = activeSessions
           .map((row) => (row as Map)['room_id']?.toString() ?? '')
           .where((id) => id.isNotEmpty)
           .toSet()
@@ -145,18 +186,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               .inFilter('id', activeRoomIds)
               .limit(1)
               .maybeSingle();
-      double loadedCoinRate = coinsPerUsd;
-      try {
-        final rateRaw = await db.rpc('get_public_zoonl_coin_rate');
-        if (rateRaw is Map) {
-          loadedCoinRate = (rateRaw['coins_per_usd'] as num?)?.toDouble() ?? loadedCoinRate;
-        }
-      } catch (_) {
-        // Keep the last verified display rate if the optional rate read is unavailable.
-      }
-      final badgeRaw = await db.rpc('get_public_topup_agent_badge', params: {'p_user_id': uid});
-      final loadedTopupBadge = badgeRaw is Map ? Map<String, dynamic>.from(badgeRaw) : <String, dynamic>{};
-      final walletRow = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
       Map<String, dynamic> loadedDailyStar = <String, dynamic>{};
       List<Map<String, dynamic>> loadedDailyStarRecords = <Map<String, dynamic>>[];
       try {
@@ -174,12 +203,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       } catch (_) {
         // Star history is optional presentation data and must not block Profile.
       }
-      final premiumRows = await db.from('user_prime_memberships')
-          .select('id,prime_tier_id,started_at,expires_at,is_active')
-          .eq('user_id', uid).inFilter('prime_tier_id', [4, 6, 7, 8, 9])
-          .eq('is_active', true)
-          .gt('expires_at', DateTime.now().toUtc().toIso8601String())
-          .order('expires_at', ascending: false);
       Map<String, dynamic>? svipRow;
       Map<String, dynamic>? vvipRow;
       for (final row in List<Map<String, dynamic>>.from(premiumRows)) {
@@ -239,10 +262,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       } catch (_) {
         // Cosmetic loading must never block the main profile.
       }
-      final followerRows = await db.from('user_follows').select('follower_id').eq('following_id', uid);
-      final followingRows = await db.from('user_follows').select('following_id').eq('follower_id', uid);
-      final channelRows = await db.from('manual_topup_payment_channels').select().eq('is_active', true);
-      final requestRows = await db.from('friend_requests').select().eq('receiver_id', uid).eq('status', 'pending');
       profileFrameUrl = loadedFrameUrl;
       profile = Map<String, dynamic>.from(profileRow ?? {});
       final uploadedBackground = (profile['profile_background_url'] ?? '').toString();
@@ -275,7 +294,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final friendIds = followerIds.intersection(followingIds).toList();
       friends = await _profilesFor(friendIds);
     } catch (e) {
-      error = e.toString();
+      // Keep an already-rendered profile visible if a background refresh fails.
+      if (profile.isEmpty && publicProfile.isEmpty) error = e.toString();
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -978,9 +998,26 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     );
   }
 
+  Widget _profileLoading() => const Center(
+    child: SizedBox(
+      width: 190,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('ZOONL LIVE', style: TextStyle(
+            color: Color(0xFFBFA0E8), fontSize: 17,
+            fontWeight: FontWeight.w900, letterSpacing: 1.8,
+          )),
+          SizedBox(height: 12),
+          LinearProgressIndicator(minHeight: 2, color: Color(0xFFBFA0E8)),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    if (loading) return const Center(child: CircularProgressIndicator());
+    if (loading) return _profileLoading();
     if (error != null) return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
       Text(error!, style: const TextStyle(color: Colors.white)), ElevatedButton(onPressed: _load, child: const Text('Retry'))]));
     final name = (profile['display_name'] ?? publicProfile['display_name'] ?? publicProfile['username'] ?? 'ZOONL User').toString();
