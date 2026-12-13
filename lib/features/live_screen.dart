@@ -5942,13 +5942,18 @@ Future<void> _disconnectLiveKit() async {
           top: false,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(7, 3, 7, 3),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: (_isHost ? _hostControls() : _viewerControls())
-                  .map((control) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 3),
-                    child: control,
-                  )).toList(),
+            child: Center(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: (_isHost ? _hostControls() : _viewerControls())
+                      .map((control) => Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 4),
+                        child: control,
+                      )).toList(),
+                ),
+              ),
             ),
           ),
         ),
