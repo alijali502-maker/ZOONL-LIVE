@@ -162,7 +162,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
             await nextTrack.stop();
             nextTrack.dispose();
             nextTrack = null;
-            await nextProcessor.dispose();
+            await nextProcessor?.dispose();
             nextProcessor = null;
           }
         } catch (_) {
@@ -942,7 +942,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         children: [
           const ColoredBox(color: Color(0xFF090812)),
           if (track != null)
-            Positioned.fill(child: VideoTrackRenderer(track, fit: VideoViewFit.cover))
+            VideoTrackRenderer(track, fit: VideoViewFit.cover)
           else
             const DecoratedBox(
               decoration: BoxDecoration(gradient: LinearGradient(
