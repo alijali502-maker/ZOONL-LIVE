@@ -467,6 +467,12 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     return '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
   }
 
+  String _formatElapsed(Duration duration) {
+    final minutes = duration.inMinutes.toString().padLeft(2, '0');
+    final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
   Future<void> _send() async {
     final text = _text.text.trim();
     final uid = _db.auth.currentUser?.id;
@@ -802,43 +808,6 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     if (type == 'audio') return _ChatAudio(url: url, durationMs: (message['media_duration_ms'] as num?)?.toInt());
     return Text(body, style: const TextStyle(color: Colors.white));
   }
-    final type = (message['message_type'] ?? 'text').toString();
-    final body = (message['message'] ?? '').toString();
-    if (type == 'text' && body.startsWith('ZOONL_LIVE_SHARE:')) {
-      try {
-        final data = Map<String, dynamic>.from(
-          jsonDecode(body.substring('ZOONL_LIVE_SHARE:'.length)) as Map);
-        return _liveShareCard(data);
-      } catch (_) {
-        return const Text('Live invitation could not be displayed.',
-          style: TextStyle(color: Colors.white));
-      }
-    }
-    final url = _mediaUrls[message['id']?.toString()];
-    if (url == null) {
-      return Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(type == 'audio' ? Icons.graphic_eq : type == 'video' ? Icons.videocam : Icons.image,
-            color: Colors.white),
-        const SizedBox(width: 7),
-        Text(type == 'audio' ? 'Voice note not loaded' : type == 'video' ? 'Video not loaded' : 'Photo not loaded',
-            style: const TextStyle(color: Colors.white, fontSize: 12)),
-        TextButton(
-          onPressed: () => _refreshMediaUrl(message),
-          child: const Text('LOAD', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10)),
-        ),
-      ]);
-    }
-    if (type == 'image') return ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 220, fit: BoxFit.cover));
-    if (type == 'video') return SizedBox(width: 230, child: _ChatVideo(url: url));
-    if (type == 'audio') {
-      return _ChatAudio(
-        url: url,
-        durationMs: (message['media_duration_ms'] as num?)?.toInt(),
-      );
-    }
-    return Text((message['message'] ?? '').toString(), style: const TextStyle(color: Colors.white));
-  }
-
   @override
   Widget build(BuildContext context) {
     final uid = _db.auth.currentUser?.id;
