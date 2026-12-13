@@ -942,7 +942,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         children: [
           const ColoredBox(color: Color(0xFF090812)),
           if (track != null)
-            VideoTrackRenderer(track, fit: VideoViewFit.cover)
+            Positioned.fill(child: VideoTrackRenderer(track, fit: VideoViewFit.cover))
           else
             const DecoratedBox(
               decoration: BoxDecoration(gradient: LinearGradient(
