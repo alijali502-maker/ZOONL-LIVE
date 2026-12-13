@@ -911,8 +911,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               colors: mine
-                                  ? const [Color(0xFF497F8A), Color(0xFF5575A5)]
-                                  : const [Color(0xFF7055A5), Color(0xFF8066B5)],
+                                  ? const [Color(0xFF087E9B), Color(0xFF4269C8), Color(0xFF7657C8)]
+                                  : const [Color(0xFF7846B8), Color(0xFFB14F9B), Color(0xFFD16D91)],
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                             ),
@@ -922,9 +922,17 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                               bottomLeft: Radius.circular(mine ? 17 : 5),
                               bottomRight: Radius.circular(mine ? 5 : 17),
                             ),
-                            border: Border.all(color: const Color(0xFFD9C7F4), width: .8),
-                            boxShadow: const [
-                              BoxShadow(color: Color(0x22765AA8), blurRadius: 8, offset: Offset(0, 3)),
+                            border: Border.all(
+                              color: mine ? const Color(0xFF9CEBFA) : const Color(0xFFE8B5F4),
+                              width: 1.1,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: mine ? const Color(0x5536BBD0) : const Color(0x557F4CC2),
+                                blurRadius: 13,
+                                spreadRadius: .5,
+                                offset: const Offset(0, 4),
+                              ),
                             ],
                           ),
                           child: Column(
