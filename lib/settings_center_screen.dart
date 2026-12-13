@@ -80,14 +80,18 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, phoneController.text.trim()), child: const Text('Send code')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, phoneController.text.trim()),
+            child: const Text('Send code'),
+          ),
         ],
       ),
     );
     phoneController.dispose();
     if (phone == null) return;
-    final normalizedPhone = phone.replaceAll(RegExp(r'[\\s()-]'), '');
-    if (!RegExp(r'^\\+[1-9][0-9]{6,14}
+
+    final normalizedPhone = phone.replaceAll(RegExp(r'[\s()-]'), '');
+    if (!RegExp(r'^\+[1-9][0-9]{6,14}
     if (identities.length < 2) { _notice('Keep at least one sign-in method linked.'); return; }
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       title: const Text('Unlink account?'),
@@ -241,13 +245,15 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
             _tile(Icons.person_outline, 'Profile information', 'Photo, display name, country and bio', () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const ProfileEditScreen()))),
             _tile(Icons.link, 'Link Google account', 'Connect another supported sign-in method', () => _link(OAuthProvider.google)),
             _tile(Icons.facebook, 'Link Facebook account', 'Connect Facebook sign-in', () => _link(OAuthProvider.facebook)),
-            _tile(Icons.chat_bubble_outline, 'Link WhatsApp number', user?.phone?.isNotEmpty == true ? 'Linked: ${user!.phone}' : 'Verify your number to enable WhatsApp OTP login', _linkWhatsAppNumber),
+            _tile(Icons.chat_bubble_outline, 'Link WhatsApp number', user?.phone?.isNotEmpty == true ? 'Linked: ' + user!.phone! : 'Verify your number to enable WhatsApp OTP login', _linkWhatsAppNumber),
             for (final identity in identities)
               ListTile(
                 contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: _accent),
                 title: Text((identity.provider ?? 'Sign-in provider').toUpperCase(), style: const TextStyle(color: Color(0xFF30264A))),
                 subtitle: Text('Connected sign-in identity', style: const TextStyle(color: _muted, fontSize: 12)),
-                trailing: TextButton(onPressed: identities.length < 2 ? null : () => _unlink(identity), child: const Text('Unlink')),
+                trailing: identity.provider == 'phone'
+                    ? null
+                    : TextButton(onPressed: identities.length < 2 ? null : () => _unlink(identity), child: const Text('Unlink')),
               ),
           ]),
           _section('Security', [
@@ -323,10 +329,11 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
 
     final otpController = TextEditingController();
     try {
-      // Supabase phone-change verification currently sends this linking code by SMS.
+      // Supabase phone-change verification sends the linking code by SMS.
       await db.auth.updateUser(UserAttributes(phone: normalizedPhone));
       if (!mounted) return;
       _notice('Verification code sent by SMS. Enter it to link this number.');
+
       final otp = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -338,11 +345,15 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, otpController.text.trim()), child: const Text('Verify')),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, otpController.text.trim()),
+              child: const Text('Verify'),
+            ),
           ],
         ),
       );
       if (otp == null || otp.isEmpty) return;
+
       await db.auth.verifyOTP(
         phone: normalizedPhone,
         token: otp,
