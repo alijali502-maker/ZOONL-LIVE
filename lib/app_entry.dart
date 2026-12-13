@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -57,7 +58,26 @@ class ZoonlAuthGate extends StatefulWidget {
 }
 
 class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
+  late final StreamSubscription<AuthState> _singleDeviceAuthSubscription;
   final Map<String, Future<Map<String, dynamic>?>> _profileLoads = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _singleDeviceAuthSubscription = Backend.authChanges.listen((state) {
+      if (state.event == AuthChangeEvent.signedIn && state.session != null) {
+        // Revoke refresh tokens for every other device while preserving this session.
+        Backend.client.auth.signOut(scope: SignOutScope.others).catchError((_) {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _singleDeviceAuthSubscription.cancel();
+    super.dispose();
+  }
+
   final Map<String, Future<bool>> _ownerLoads = {};
   final Map<String, Future<_HomeData>> _homeLoads = {};
 
@@ -212,7 +232,9 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                       'isNewId': false,
                       'trialExpiresAt': null,
                       'friendListPublic': true,
-                      'linkedAccounts': ['Email Auth'],
+                      'linkedAccounts': (user.identities ?? const <UserIdentity>[])
+                          .map((identity) => identity.provider ?? 'Email')
+                          .toList(),
                       'payoutLocked': true,
                       'payoutMethod': '',
                       'payoutAccount': '',
@@ -302,8 +324,8 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   }
 
   static const String _profileColumns =
-      'id, username, display_name, avatar_url, country, '
-      'language, bio, is_verified, wealth_level, wealth_exp, talent_level, talent_exp, gender, date_of_birth, calling_code, registration_completed';
+      'id, username, display_name, first_name, last_name, avatar_url, country, '
+      'language, bio, is_verified, wealth_level, wealth_exp, talent_level, talent_exp, gender, date_of_birth, country_code, calling_code, registration_completed';
 
   String _newZoonlId() {
     // Numeric public ID only. This value never grants Owner/Admin access.
@@ -332,9 +354,12 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
         throw StateError('Owner profile row is missing.');
       }
       final String candidateId = _newZoonlId();
+      final metadata = Backend.currentUser?.userMetadata ?? <String, dynamic>{};
+      final metadataFirstName = metadata['first_name']?.toString().trim() ?? '';
+      final metadataLastName = metadata['last_name']?.toString().trim() ?? '';
       final metadataName =
-          Backend.currentUser?.userMetadata?['display_name']?.toString() ??
-              '';
+          (metadata['display_name'] ?? metadata['full_name'])?.toString() ??
+              '$metadataFirstName $metadataLastName'.trim();
       final authCreatedAt =
           DateTime.tryParse(Backend.currentUser?.createdAt ?? '');
       final accountAgeMinutes = authCreatedAt == null
@@ -354,6 +379,8 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
               'id': authUserId,
               'username': candidateId,
               'display_name': metadataName,
+              'first_name': metadataFirstName.isEmpty ? null : metadataFirstName,
+              'last_name': metadataLastName.isEmpty ? null : metadataLastName,
               'registration_completed': !isNewAccount,
             })
             .select(_profileColumns)
