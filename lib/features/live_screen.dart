@@ -18,6 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer, VideoPlayerController;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:just_audio/just_audio.dart' show AudioPlayer;
+import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 
 import 'pk_battle_screen.dart';
 import '../widgets/zoonl_user_level_sticker.dart';
@@ -5169,9 +5170,30 @@ Future<void> _disconnectLiveKit() async {
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
                           Icon(tab == 'Makeup' ? Icons.brush : Icons.face_3, color: const Color(0xFFE6C47A), size: 40),
                           const SizedBox(height: 8),
-                          Text(tab + ' engine is not connected yet', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                          const Text('No fake effect is applied. This option will activate after its real engine is installed.',
+                          Text(tab == 'Makeup' ? 'REAL FACE MAKEUP' : 'REAL FACE ACCESSORIES',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 8),
+                          const Text('Powered by the same native UTD face-tracking processor used by the camera.',
                             textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 11)),
+                          const SizedBox(height: 12),
+                          FilledButton.icon(
+                            onPressed: _liveBeautyProcessor == null || !_liveBeautyProcessor!.hasActiveProcessedTrack
+                                ? null
+                                : () async {
+                                    Navigator.of(context).pop();
+                                    await Future<void>.delayed(Duration.zero);
+                                    await VideoEffectsSheet.show(
+                                      this.context,
+                                      processor: _liveBeautyProcessor!.effects,
+                                      heightFactor: .84,
+                                    );
+                                  },
+                            icon: Icon(tab == 'Makeup' ? Icons.brush : Icons.auto_awesome),
+                            label: Text(tab == 'Makeup' ? 'OPEN REAL MAKEUP' : 'OPEN REAL AR EFFECTS'),
+                          ),
+                          if (_liveBeautyProcessor == null)
+                            const Text('Start video Live first. These controls apply to the outgoing processed camera.',
+                              textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 10)),
                         ])))),
                 const SizedBox(height: 8),
                 Row(children: [
