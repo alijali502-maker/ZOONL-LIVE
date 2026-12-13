@@ -539,6 +539,46 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   }
 
 
+  Widget _authProviderRow() {
+    ButtonStyle style() => OutlinedButton.styleFrom(
+      foregroundColor: Colors.white,
+      side: const BorderSide(color: Color(0xFFDCCFF4)),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+      textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+    );
+    return Row(
+      children: [
+        Expanded(child: OutlinedButton.icon(
+          onPressed: _loading ? null : () => _socialLogin(OAuthProvider.google),
+          icon: const Icon(Icons.g_mobiledata, size: 22),
+          label: const Text('Google', maxLines: 1),
+          style: style(),
+        )),
+        const SizedBox(width: 7),
+        Expanded(child: OutlinedButton.icon(
+          onPressed: _loading ? null : () => _socialLogin(OAuthProvider.facebook),
+          icon: const Icon(Icons.facebook, size: 18),
+          label: const Text('Facebook', maxLines: 1),
+          style: style(),
+        )),
+        const SizedBox(width: 7),
+        Expanded(child: OutlinedButton.icon(
+          onPressed: _loading ? null : () {
+            setState(() {
+              _phoneMode = true;
+              _phoneChannel = OtpChannel.whatsapp;
+              _otpSent = false;
+            });
+          },
+          icon: const Icon(Icons.chat, size: 17),
+          label: const Text('WhatsApp', maxLines: 1),
+          style: style(),
+        )),
+      ],
+    );
+  }
+
   Widget _methodSelector() {
     return Row(
       children: [
@@ -861,6 +901,14 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const SizedBox(height: 8),
+                  _authProviderRow(),
+                  const SizedBox(height: 9),
+                  const Text(
+                    'Google / Facebook sign-in or WhatsApp one-time code',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white60, fontSize: 10),
+                  ),
+                  const SizedBox(height: 15),
                   _methodSelector(),
                   const SizedBox(height: 16),
                   if (_phoneMode) _phoneForm() else _emailForm(),
@@ -886,40 +934,6 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 12),
-                  const Row(
-                    children: [
-                      Expanded(
-                        child: Divider(color: Color(0xFFDCCFF4)),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          'OR CONTINUE WITH',
-                          style: TextStyle(
-                            color: Colors.white54,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Divider(color: Color(0xFFDCCFF4)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  _socialButton(
-                    'Continue with Google',
-                    Icons.g_mobiledata,
-                    OAuthProvider.google,
-                  ),
-                  const SizedBox(height: 10),
-                  _socialButton(
-                    'Continue with Facebook',
-                    Icons.facebook,
-                    OAuthProvider.facebook,
-                  ),
-                  const SizedBox(height: 10),
                   const SizedBox(height: 18),
                   const Text(
                     'Your permanent ZOONL ID is assigned by the secure registration system.',
