@@ -1,0 +1,894 @@
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
+import 'package:image_picker/image_picker.dart';
+import 'package:livekit_client/livekit_client.dart'
+    show CameraCaptureOptions, CameraPosition, LocalVideoTrack, VideoTrackRenderer;
+import 'package:path_provider/path_provider.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
+import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
+
+import '../camera_studio/zoonl_beauty_track_processor.dart';
+import '../core/backend.dart';
+
+class ShortVideoScreen extends StatefulWidget {
+  const ShortVideoScreen({super.key});
+
+  @override
+  State<ShortVideoScreen> createState() => _ShortVideoScreenState();
+}
+
+class _ShortVideoScreenState extends State<ShortVideoScreen>
+    with WidgetsBindingObserver {
+  static const Color _ink = Color(0xFF160F25);
+  static const Color _panel = Color(0xFF281B3C);
+  static const Color _gold = Color(0xFFFFD58A);
+  static const List<String> _filters = <String>[
+    'Natural', 'Soft Glow', 'Vivid', 'Cinema', 'Warm', 'Sunset',
+    'Cool', 'Ice', 'Rose', 'Peach', 'Mint', 'Lavender', 'Mono',
+  ];
+
+  final ImagePicker _picker = ImagePicker();
+  final TextEditingController _caption = TextEditingController();
+  final PageController _feedPager = PageController();
+
+  LocalVideoTrack? _cameraTrack;
+  ZoonlBeautyTrackProcessor? _processor;
+  webrtc.MediaRecorder? _recorder;
+  VideoPlayerController? _editorPlayer;
+  Timer? _recordTimer;
+  Stopwatch? _recordWatch;
+
+  bool _cameraLoading = false;
+  bool _recording = false;
+  bool _uploading = false;
+  bool _feedLoading = true;
+  bool _frontCamera = true;
+  bool _showEditor = false;
+  bool _isPhoto = false;
+  String _selectedFilter = 'Natural';
+  String? _mediaPath;
+  Uint8List? _photoBytes;
+  int _recordSeconds = 0;
+  int _activeFeedIndex = 0;
+  int _tab = 0;
+  double _smoothing = .42;
+  double _whitening = .20;
+  double _glow = .16;
+  double _warmth = 0;
+  List<Map<String, dynamic>> _feed = <Map<String, dynamic>>[];
+
+  SupabaseClient get _db => Backend.client;
+  String? get _userId => _db.auth.currentUser?.id;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_loadFeed());
+    unawaited(_openCamera());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      if (_recording) unawaited(_stopRecording());
+      unawaited(_disposeCamera());
+    } else if (state == AppLifecycleState.resumed && _tab == 0 && !_showEditor) {
+      unawaited(_openCamera());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _recordTimer?.cancel();
+    _caption.dispose();
+    _feedPager.dispose();
+    _editorPlayer?.dispose();
+    unawaited(_disposeCamera());
+    super.dispose();
+  }
+
+  void _message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(value),
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF39254F),
+    ));
+  }
+
+  Future<void> _openCamera() async {
+    if (_cameraLoading || _cameraTrack != null || !mounted || _showEditor || _tab != 0) return;
+    setState(() => _cameraLoading = true);
+    LocalVideoTrack? nextTrack;
+    ZoonlBeautyTrackProcessor? nextProcessor;
+    try {
+      final cameraPermission = await Permission.camera.request();
+      if (!cameraPermission.isGranted) throw StateError('Camera permission is required.');
+      final micPermission = await Permission.microphone.request();
+      if (!micPermission.isGranted) throw StateError('Microphone permission is required.');
+
+      nextProcessor = ZoonlBeautyTrackProcessor(
+        look: _selectedFilter,
+        intensity: .75,
+        smoothing: _smoothing,
+        whitening: _whitening,
+        glow: _glow,
+        warmth: _warmth,
+      );
+      if (!nextProcessor.effects.isSupported) {
+        throw StateError('Native beauty engine is not supported on this device.');
+      }
+      nextTrack = await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
+        cameraPosition: _frontCamera ? CameraPosition.front : CameraPosition.back,
+        maxFrameRate: 30,
+        processor: nextProcessor,
+      ));
+      if (!nextProcessor.hasActiveProcessedTrack) {
+        throw StateError(nextProcessor.diagnostic ?? 'Beauty engine returned no processed camera track.');
+      }
+      if (!mounted) {
+        await nextTrack.stop();
+        nextTrack.dispose();
+        await nextProcessor.dispose();
+        return;
+      }
+      _cameraTrack = nextTrack;
+      _processor = nextProcessor;
+      nextTrack = null;
+      nextProcessor = null;
+      setState(() {});
+    } catch (error) {
+      try { await nextTrack?.stop(); nextTrack?.dispose(); } catch (_) {}
+      try { await nextProcessor?.dispose(); } catch (_) {}
+      _message('Camera could not start: $error');
+    } finally {
+      if (mounted) setState(() => _cameraLoading = false);
+    }
+  }
+
+  Future<void> _disposeCamera() async {
+    final track = _cameraTrack;
+    final processor = _processor;
+    _cameraTrack = null;
+    _processor = null;
+    if (track != null) {
+      try { await track.stop(); } catch (_) {}
+      try { track.dispose(); } catch (_) {}
+    }
+    if (processor != null) {
+      try { await processor.dispose(); } catch (_) {}
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _flipCamera() async {
+    final track = _cameraTrack;
+    if (track == null || _recording) return;
+    try {
+      await track.setCameraPosition(_frontCamera ? CameraPosition.back : CameraPosition.front);
+      if (mounted) setState(() => _frontCamera = !_frontCamera);
+    } catch (error) {
+      _message('Camera switch failed: $error');
+    }
+  }
+
+  Future<void> _applyFilter(String filter) async {
+    setState(() => _selectedFilter = filter);
+    final processor = _processor;
+    if (processor == null) return;
+    try {
+      await processor.update(
+        look: filter, intensity: .75, smoothing: _smoothing,
+        whitening: _whitening, glow: _glow, warmth: _warmth,
+      );
+    } catch (error) {
+      _message('Filter could not be applied: $error');
+    }
+  }
+
+  Future<void> _applyBeauty({double? smoothing, double? whitening, double? glow, double? warmth}) async {
+    setState(() {
+      if (smoothing != null) _smoothing = smoothing;
+      if (whitening != null) _whitening = whitening;
+      if (glow != null) _glow = glow;
+      if (warmth != null) _warmth = warmth;
+    });
+    final processor = _processor;
+    if (processor == null) return;
+    await processor.update(
+      look: _selectedFilter, intensity: .75, smoothing: _smoothing,
+      whitening: _whitening, glow: _glow, warmth: _warmth,
+    );
+  }
+
+  Future<void> _openRealEffects() async {
+    final processor = _processor;
+    if (processor == null || !processor.hasActiveProcessedTrack) {
+      _message('Start the camera first to use face effects.');
+      return;
+    }
+    try {
+      await VideoEffectsSheet.show(context, processor: processor.effects, heightFactor: .84);
+    } catch (error) {
+      _message('Beauty effects could not open: $error');
+    }
+  }
+
+  Future<void> _startRecording() async {
+    final processor = _processor;
+    if (_cameraTrack == null || processor == null || !processor.hasActiveProcessedTrack) {
+      _message('Processed camera is not ready.');
+      return;
+    }
+    try {
+      final dir = await getTemporaryDirectory();
+      final path = '${dir.path}/zoonl_short_${DateTime.now().millisecondsSinceEpoch}.mp4';
+      final recorder = webrtc.MediaRecorder();
+      await recorder.start(
+        path,
+        videoTrack: processor.processedTrack,
+        audioChannel: Platform.isAndroid ? webrtc.RecorderAudioChannel.INPUT : null,
+      );
+      _recorder = recorder;
+      _recordWatch = Stopwatch()..start();
+      setState(() { _recording = true; _recordSeconds = 0; });
+      _recordTimer?.cancel();
+      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted && _recording) {
+          setState(() => _recordSeconds = _recordWatch?.elapsed.inSeconds ?? 0);
+        }
+      });
+    } catch (error) {
+      _recorder = null;
+      _message('Recording could not start: $error');
+    }
+  }
+
+  Future<void> _stopRecording() async {
+    if (!_recording) return;
+    _recordTimer?.cancel();
+    _recordTimer = null;
+    try {
+      await _recorder?.stop();
+      _recordWatch?.stop();
+      _recorder = null;
+      if ((_recordWatch?.elapsed.inSeconds ?? 0) < 1) {
+        _message('Record for at least one second before editing.');
+        return;
+      }
+      final dir = await getTemporaryDirectory();
+      final files = await dir.list().where((entity) =>
+          entity.path.contains('zoonl_short_') && entity.path.endsWith('.mp4')).toList();
+      if (files.isEmpty) throw StateError('Recorded file was not found.');
+      files.sort((a, b) => b.statSync().modified.compareTo(a.statSync().modified));
+      _mediaPath = files.first.path;
+      _isPhoto = false;
+      await _openEditor();
+    } catch (error) {
+      _message('Recording could not be saved: $error');
+    } finally {
+      if (mounted) setState(() => _recording = false);
+    }
+  }
+
+  Future<void> _pickVideo() async {
+    await _disposeCamera();
+    try {
+      final file = await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 60));
+      if (file == null) { if (mounted && _tab == 0) unawaited(_openCamera()); return; }
+      _mediaPath = file.path;
+      _photoBytes = null;
+      _isPhoto = false;
+      await _openEditor();
+    } catch (error) {
+      _message('Video could not be selected: $error');
+      if (mounted && _tab == 0) unawaited(_openCamera());
+    }
+  }
+
+  Future<void> _pickPhoto() async {
+    await _disposeCamera();
+    try {
+      final file = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 100);
+      if (file == null) { if (mounted && _tab == 0) unawaited(_openCamera()); return; }
+      _mediaPath = file.path;
+      _photoBytes = await file.readAsBytes();
+      _isPhoto = true;
+      await _openEditor();
+    } catch (error) {
+      _message('Photo could not be selected: $error');
+      if (mounted && _tab == 0) unawaited(_openCamera());
+    }
+  }
+
+  Future<void> _openEditor() async {
+    await _editorPlayer?.dispose();
+    _editorPlayer = null;
+    if (!_isPhoto && _mediaPath != null) {
+      final player = VideoPlayerController.file(File(_mediaPath!));
+      await player.initialize();
+      await player.setLooping(true);
+      _editorPlayer = player;
+      await player.play();
+    }
+    if (mounted) setState(() => _showEditor = true);
+  }
+
+  Future<Uint8List> _bakePhotoFilter(Uint8List bytes) async {
+    final completer = Completer<ui.Image>();
+    ui.decodeImageFromList(bytes, completer.complete);
+    final image = await completer.future;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final paint = Paint()
+      ..filterQuality = FilterQuality.high
+      ..colorFilter = ColorFilter.matrix(_photoMatrix(_selectedFilter));
+    final rect = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+    canvas.drawImageRect(image, rect, rect, paint);
+    final picture = recorder.endRecording();
+    final output = await picture.toImage(image.width, image.height);
+    final data = await output.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    output.dispose();
+    picture.dispose();
+    if (data == null) throw StateError('Photo filter export failed.');
+    return data.buffer.asUint8List();
+  }
+
+  List<double> _photoMatrix(String filter) {
+    switch (filter) {
+      case 'Mono':
+        const r = .2126, g = .7152, b = .0722;
+        return <double>[r,g,b,0,0, r,g,b,0,0, r,g,b,0,0, 0,0,0,1,0];
+      case 'Warm':
+        return <double>[1.08,0,0,0,7, 0,1.02,0,0,2, 0,0,.92,0,-5, 0,0,0,1,0];
+      case 'Sunset':
+        return <double>[1.12,0,0,0,10, 0,1.02,0,0,0, 0,0,.90,0,-7, 0,0,0,1,0];
+      case 'Cool':
+      case 'Ice':
+        return <double>[.96,0,0,0,-2, 0,1.02,0,0,2, 0,0,1.10,0,9, 0,0,0,1,0];
+      case 'Rose':
+      case 'Peach':
+        return <double>[1.08,0,0,0,8, 0,.98,0,0,-1, 0,0,1.02,0,2, 0,0,0,1,0];
+      case 'Vivid':
+        return <double>[1.18,0,0,0,0, 0,1.18,0,0,0, 0,0,1.18,0,0, 0,0,0,1,0];
+      case 'Cinema':
+        return <double>[1.10,0,0,0,-4, 0,1.02,0,0,-2, 0,0,1.12,0,4, 0,0,0,1,0];
+      case 'Mint':
+        return <double>[.98,0,0,0,-2, 0,1.08,0,0,5, 0,0,1.00,0,1, 0,0,0,1,0];
+      case 'Lavender':
+        return <double>[1.03,0,0,0,4, 0,.98,0,0,0, 0,0,1.10,0,8, 0,0,0,1,0];
+      case 'Soft Glow':
+        return <double>[1.02,0,0,0,7, 0,1.02,0,0,7, 0,0,1.02,0,7, 0,0,0,1,0];
+      default:
+        return <double>[1,0,0,0,0, 0,1,0,0,0, 0,0,1,0,0, 0,0,0,1,0];
+    }
+  }
+
+  Future<void> _publishMedia() async {
+    final userId = _userId;
+    final path = _mediaPath;
+    if (userId == null || path == null || !File(path).existsSync()) {
+      _message('Sign in and select a valid video or photo first.');
+      return;
+    }
+    if (_uploading) return;
+    setState(() => _uploading = true);
+    String? storagePath;
+    try {
+      final objectId = DateTime.now().microsecondsSinceEpoch.toString();
+      final ext = _isPhoto ? 'png' : 'mp4';
+      storagePath = '$userId/$objectId.$ext';
+      final storage = _db.storage.from('zoonl-shorts');
+      if (_isPhoto) {
+        final source = _photoBytes ?? await File(path).readAsBytes();
+        final filtered = await _bakePhotoFilter(source);
+        await storage.uploadBinary(storagePath, filtered,
+          fileOptions: const FileOptions(contentType: 'image/png', cacheControl: '3600', upsert: false));
+      } else {
+        final file = File(path);
+        if (await file.length() > 100 * 1024 * 1024) {
+          throw StateError('Video is larger than the 100 MB upload limit.');
+        }
+        await storage.upload(storagePath, file,
+          fileOptions: const FileOptions(contentType: 'video/mp4', cacheControl: '3600', upsert: false));
+      }
+      final url = storage.getPublicUrl(storagePath);
+      var duration = _isPhoto ? 0 : (_editorPlayer?.value.duration.inSeconds ?? _recordSeconds);
+      if (!_isPhoto && duration < 1) duration = 1;
+      await _db.from('short_videos').insert(<String, dynamic>{
+        'user_id': userId,
+        'storage_path': storagePath,
+        'video_url': url,
+        'caption': _caption.text.trim(),
+        'filter_name': _isPhoto ? 'Photo • $_selectedFilter' : _selectedFilter,
+        'duration_seconds': duration,
+        'is_public': true,
+        'likes_count': 0,
+        'is_filter_baked': _isPhoto || _recordWatch != null,
+      });
+      _caption.clear();
+      await _editorPlayer?.pause();
+      await _editorPlayer?.dispose();
+      _editorPlayer = null;
+      await _disposeCamera();
+      if (mounted) setState(() {
+        _showEditor = false;
+        _mediaPath = null;
+        _photoBytes = null;
+        _recordWatch = null;
+        _recordSeconds = 0;
+        _tab = 1;
+      });
+      await _loadFeed();
+      _message('Your Short is published.');
+    } catch (error) {
+      if (storagePath != null) {
+        try { await _db.storage.from('zoonl-shorts').remove(<String>[storagePath]); } catch (_) {}
+      }
+      _message('Upload failed: $error');
+    } finally {
+      if (mounted) setState(() => _uploading = false);
+    }
+  }
+
+  Future<void> _loadFeed() async {
+    if (!mounted) return;
+    setState(() => _feedLoading = true);
+    try {
+      final rows = await _db.from('short_videos')
+          .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,likes_count,created_at,is_filter_baked')
+          .eq('is_public', true).order('created_at', ascending: false).limit(80);
+      final videos = List<Map<String, dynamic>>.from(rows);
+      final ids = videos.map((row) => row['user_id'].toString()).toSet().toList();
+      final profiles = ids.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await _db.from('profiles')
+          .select('id,display_name,username,avatar_url').inFilter('id', ids));
+      final byId = <String, Map<String, dynamic>>{
+        for (final profile in profiles) profile['id'].toString(): profile,
+      };
+      final likedIds = <String>{};
+      final current = _userId;
+      if (current != null && videos.isNotEmpty) {
+        final likes = await _db.from('short_video_likes').select('video_id').eq('user_id', current);
+        for (final like in likes) { likedIds.add(like['video_id'].toString()); }
+      }
+      for (final video in videos) {
+        final profile = byId[video['user_id'].toString()] ?? <String, dynamic>{};
+        video['author_name'] = profile['display_name'] ?? profile['username'] ?? 'ZOONL Creator';
+        video['author_avatar'] = profile['avatar_url'];
+        video['liked_by_me'] = likedIds.contains(video['id'].toString());
+      }
+      if (mounted) setState(() => _feed = videos);
+    } catch (error) {
+      _message('Short feed could not load: $error');
+    } finally {
+      if (mounted) setState(() => _feedLoading = false);
+    }
+  }
+
+  Future<void> _toggleLike(Map<String, dynamic> video) async {
+    try {
+      final result = await _db.rpc('toggle_short_video_like',
+        params: <String, dynamic>{'p_video_id': video['id']});
+      final data = Map<String, dynamic>.from(result as Map);
+      if (!mounted) return;
+      setState(() {
+        video['liked_by_me'] = data['liked'] == true;
+        video['likes_count'] = (data['likes_count'] as num?)?.toInt() ?? 0;
+      });
+    } catch (error) {
+      _message('Like could not be saved: $error');
+    }
+  }
+
+  String _time(int seconds) =>
+      '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+  Widget _pill(String text, {bool active = false, VoidCallback? onTap}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(22),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: active ? const LinearGradient(colors: [Color(0xFFB779F5), Color(0xFF7752C8)]) : null,
+          color: active ? null : Colors.white.withOpacity(.08),
+          border: Border.all(color: active ? _gold : Colors.white24),
+        ),
+        child: Text(text, style: TextStyle(color: Colors.white, fontSize: 11,
+          fontWeight: active ? FontWeight.w900 : FontWeight.w600)),
+      ),
+    );
+  }
+
+  Widget _actionButton({
+    required IconData icon, required String label, required Color color,
+    required VoidCallback? onTap, double height = 46,
+  }) => SizedBox(height: height, child: FilledButton.icon(
+    onPressed: onTap,
+    style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+    icon: Icon(icon, size: 19),
+    label: FittedBox(child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900))),
+  ));
+
+  Widget _beautySlider(String label, double value, ValueChanged<double> onChanged) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Row(children: [
+        SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Colors.white70, fontSize: 10))),
+        Expanded(child: Slider(value: value.clamp(0.0, 1.0), onChanged: _recording ? null : onChanged,
+          activeColor: const Color(0xFFCE9BFF), inactiveColor: Colors.white12)),
+        SizedBox(width: 34, child: Text('${(value * 100).round()}%', textAlign: TextAlign.end,
+          style: const TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w800))),
+      ]),
+    );
+  }
+
+  Widget _buildStudio() {
+    final track = _cameraTrack;
+    return ListView(padding: const EdgeInsets.fromLTRB(12, 8, 12, 24), children: [
+      Container(
+        height: 390,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: _gold.withOpacity(.65), width: 1.2),
+          boxShadow: const [BoxShadow(color: Color(0x553C1F61), blurRadius: 20, offset: Offset(0, 8))]),
+        child: Stack(fit: StackFit.expand, children: [
+          if (track != null) VideoTrackRenderer(track)
+          else const DecoratedBox(
+            decoration: BoxDecoration(gradient: LinearGradient(
+              begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xFF50366F), Color(0xFF1A1429), Color(0xFF33244D)])),
+            child: Center(child: Icon(Icons.camera_alt_rounded, color: Colors.white54, size: 58))),
+          if (_cameraLoading) const Center(child: CircularProgressIndicator(color: _gold)),
+          if (track == null && !_cameraLoading)
+            Center(child: FilledButton.icon(onPressed: _openCamera,
+              icon: const Icon(Icons.camera_alt), label: const Text('START CAMERA'))),
+          Positioned(top: 12, left: 12, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+            decoration: BoxDecoration(color: const Color(0xCC21152F), borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _gold.withOpacity(.8))),
+            child: Text(_recording ? '● REC  ${_time(_recordSeconds)}' : 'ZOONL CREATOR STUDIO',
+              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)))),
+          Positioned(top: 8, right: 8, child: IconButton.filled(
+            onPressed: _recording ? null : _flipCamera,
+            style: IconButton.styleFrom(backgroundColor: const Color(0xCC21152F)),
+            icon: const Icon(Icons.flip_camera_android, color: Colors.white))),
+          if (_recording) const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
+            decoration: BoxDecoration(border: Border.fromBorderSide(BorderSide(color: Color(0xFFFF5C7A), width: 4)))))),
+        ]),
+      ),
+      const SizedBox(height: 13),
+      Container(
+        padding: const EdgeInsets.all(13),
+        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white12)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('1. BEAUTY & FILTERS', style: TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 9),
+          SizedBox(height: 76, child: ListView.separated(
+            scrollDirection: Axis.horizontal, itemCount: _filters.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              final filter = _filters[index];
+              final active = filter == _selectedFilter;
+              const swatches = <String, List<Color>>{
+                'Natural': [Color(0xFF9F8EAB), Color(0xFF4B3A5D)],
+                'Soft Glow': [Color(0xFFFFD3C5), Color(0xFFB66F9B)],
+                'Vivid': [Color(0xFFFFC85A), Color(0xFF8E4AB8)],
+                'Cinema': [Color(0xFF6C9FC6), Color(0xFF302D58)],
+                'Warm': [Color(0xFFFFA45C), Color(0xFF8A4B48)],
+                'Sunset': [Color(0xFFFF806B), Color(0xFF6A3A78)],
+                'Cool': [Color(0xFF70BFFF), Color(0xFF38558C)],
+                'Ice': [Color(0xFFB8E6FF), Color(0xFF5875A7)],
+                'Rose': [Color(0xFFFF78B7), Color(0xFF874C8D)],
+                'Peach': [Color(0xFFFFB58D), Color(0xFF9D6178)],
+                'Mint': [Color(0xFF78D9B2), Color(0xFF397A79)],
+                'Lavender': [Color(0xFFB69AFF), Color(0xFF5A4B8D)],
+                'Mono': [Color(0xFFB8BEC8), Color(0xFF555B68)],
+              };
+              return InkWell(
+                onTap: _recording ? null : () => _applyFilter(filter),
+                borderRadius: BorderRadius.circular(13),
+                child: Container(width: 82, decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: swatches[filter]!),
+                  borderRadius: BorderRadius.circular(13),
+                  border: Border.all(color: active ? _gold : Colors.white24, width: active ? 2 : 1)),
+                  child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    Icon(active ? Icons.check_circle : Icons.auto_awesome, color: Colors.white, size: 21),
+                    const SizedBox(height: 5),
+                    Text(filter, textAlign: TextAlign.center, maxLines: 1,
+                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+              );
+            },
+          )),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            onPressed: track == null || _recording ? null : _openRealEffects,
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8F5FD2),
+              foregroundColor: Colors.white, minimumSize: const Size.fromHeight(46),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+            icon: const Icon(Icons.face_retouching_natural),
+            label: const Text('OPEN REAL MAKEUP & FACE EFFECTS'),
+          ),
+          const SizedBox(height: 9),
+          _beautySlider('Skin smoothing', _smoothing, (v) => _applyBeauty(smoothing: v)),
+          _beautySlider('Skin brightness', _whitening, (v) => _applyBeauty(whitening: v)),
+          _beautySlider('Soft glow', _glow, (v) => _applyBeauty(glow: v)),
+          _beautySlider('Warm tone', (_warmth + 1) / 2, (v) => _applyBeauty(warmth: v * 2 - 1)),
+        ]),
+      ),
+      const SizedBox(height: 13),
+      const Text('2. CREATE', style: TextStyle(color: _gold, fontSize: 12, fontWeight: FontWeight.w900)),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: _actionButton(icon: Icons.photo_library_rounded, label: 'IMPORT VIDEO',
+          color: const Color(0xFF6F9EEB), onTap: _recording ? null : _pickVideo)),
+        const SizedBox(width: 8),
+        Expanded(child: _actionButton(icon: Icons.image_rounded, label: 'IMPORT PHOTO',
+          color: const Color(0xFFE17BB0), onTap: _recording ? null : _pickPhoto)),
+      ]),
+      const SizedBox(height: 9),
+      _actionButton(
+        icon: _recording ? Icons.stop_circle_rounded : Icons.fiber_manual_record_rounded,
+        label: _recording ? 'STOP & EDIT  •  ${_time(_recordSeconds)}' : 'RECORD SHORT VIDEO',
+        color: _recording ? const Color(0xFFE44F73) : const Color(0xFFB65FE2),
+        onTap: track == null || _cameraLoading ? null : (_recording ? _stopRecording : _startRecording),
+        height: 54,
+      ),
+      const SizedBox(height: 8),
+      const Text(
+        'Camera recordings use the same native face-aware processor as Live. Imported videos remain original; imported photos receive the selected colour filter before upload.',
+        style: TextStyle(color: Colors.white54, fontSize: 10, height: 1.4)),
+    ]);
+  }
+
+  Widget _buildEditor() {
+    final player = _editorPlayer;
+    return ListView(padding: const EdgeInsets.all(14), children: [
+      Row(children: [
+        IconButton(onPressed: () async {
+          await player?.pause();
+          await player?.dispose();
+          if (mounted) setState(() {
+            _editorPlayer = null; _showEditor = false; _mediaPath = null; _photoBytes = null;
+          });
+          if (_tab == 0) unawaited(_openCamera());
+        }, icon: const Icon(Icons.arrow_back, color: Colors.white)),
+        const Expanded(child: Text('EDIT YOUR SHORT', style: TextStyle(color: _gold, fontWeight: FontWeight.w900, letterSpacing: .8))),
+        _pill(_isPhoto ? 'PHOTO' : 'VIDEO', active: true),
+      ]),
+      const SizedBox(height: 10),
+      Container(height: 420, clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _gold.withOpacity(.55))),
+        child: _isPhoto && _photoBytes != null
+            ? Image.memory(_photoBytes!, fit: BoxFit.contain)
+            : player != null && player.value.isInitialized
+                ? AspectRatio(aspectRatio: player.value.aspectRatio, child: VideoPlayer(player))
+                : const Center(child: CircularProgressIndicator(color: _gold))),
+      if (!_isPhoto && player != null && player.value.isInitialized) ...[
+        const SizedBox(height: 10),
+        Row(children: [
+          const Text('Preview speed', style: TextStyle(color: Colors.white70, fontSize: 11)),
+          const Spacer(),
+          _pill('0.5×', active: player.value.playbackSpeed == .5, onTap: () => player.setPlaybackSpeed(.5)),
+          const SizedBox(width: 5),
+          _pill('1×', active: player.value.playbackSpeed == 1, onTap: () => player.setPlaybackSpeed(1)),
+          const SizedBox(width: 5),
+          _pill('1.5×', active: player.value.playbackSpeed == 1.5, onTap: () => player.setPlaybackSpeed(1.5)),
+        ]),
+        const Text('Playback speed changes this preview only; export-speed editing is not enabled yet.',
+          style: TextStyle(color: Colors.white38, fontSize: 10)),
+      ],
+      const SizedBox(height: 12),
+      TextField(controller: _caption, maxLength: 180,
+        style: const TextStyle(color: Colors.white),
+        decoration: InputDecoration(labelText: 'Caption',
+          labelStyle: const TextStyle(color: Colors.white70),
+          hintText: 'Write something about your Short…',
+          hintStyle: const TextStyle(color: Colors.white38),
+          filled: true, fillColor: _panel,
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
+      const SizedBox(height: 8),
+      _actionButton(icon: Icons.cloud_upload_rounded,
+        label: _uploading ? 'UPLOADING…' : 'PUBLISH SHORT',
+        color: const Color(0xFF8E61D8), onTap: _uploading ? null : _publishMedia, height: 54),
+      const SizedBox(height: 8),
+      const Text('Publish only media you own or have permission to share. Use audio you created or are licensed to use.',
+        style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4)),
+    ]);
+  }
+
+  Widget _buildFeed() {
+    if (_feedLoading) return const Center(child: CircularProgressIndicator(color: _gold));
+    if (_feed.isEmpty) {
+      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.video_library_outlined, color: _gold, size: 54),
+        const SizedBox(height: 12),
+        const Text('No Shorts yet', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 6),
+        const Text('Create the first Short in Creator Studio.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+        const SizedBox(height: 14),
+        FilledButton.icon(onPressed: () => setState(() => _tab = 0),
+          icon: const Icon(Icons.add), label: const Text('CREATE SHORT')),
+      ]));
+    }
+    return PageView.builder(
+      controller: _feedPager, scrollDirection: Axis.vertical, itemCount: _feed.length,
+      onPageChanged: (index) => setState(() => _activeFeedIndex = index),
+      itemBuilder: (context, index) {
+        final video = _feed[index];
+        return _ShortFeedTile(key: ValueKey(video['id']), video: video,
+          active: index == _activeFeedIndex, onLike: () => _toggleLike(video));
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _ink,
+      body: SafeArea(child: Column(children: [
+        Padding(padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+          child: Row(children: [
+            const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('ZOONL SHORTS', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: .7)),
+              Text('Create • Edit • Share', style: TextStyle(color: Colors.white54, fontSize: 10)),
+            ])),
+            IconButton(onPressed: _loadFeed, tooltip: 'Refresh feed',
+              icon: const Icon(Icons.refresh_rounded, color: Colors.white70)),
+          ])),
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
+          Expanded(child: _pill('CREATOR STUDIO', active: _tab == 0, onTap: () async {
+            setState(() => _tab = 0);
+            if (!_showEditor) await _openCamera();
+          })),
+          const SizedBox(width: 8),
+          Expanded(child: _pill('FOR YOU', active: _tab == 1, onTap: () async {
+            if (_recording) await _stopRecording();
+            await _disposeCamera();
+            setState(() => _tab = 1);
+            await _loadFeed();
+          })),
+        ])),
+        const SizedBox(height: 8),
+        Expanded(child: _showEditor ? _buildEditor() : (_tab == 0 ? _buildStudio() : _buildFeed())),
+      ])),
+    );
+  }
+}
+
+class _ShortFeedTile extends StatefulWidget {
+  const _ShortFeedTile({super.key, required this.video, required this.active, required this.onLike});
+  final Map<String, dynamic> video;
+  final bool active;
+  final VoidCallback onLike;
+
+  @override
+  State<_ShortFeedTile> createState() => _ShortFeedTileState();
+}
+
+class _ShortFeedTileState extends State<_ShortFeedTile> {
+  VideoPlayerController? _controller;
+  bool _loading = true;
+  bool _failed = false;
+
+  bool get _isPhoto {
+    final path = widget.video['storage_path']?.toString().toLowerCase() ?? '';
+    return path.endsWith('.png') || path.endsWith('.jpg') || path.endsWith('.jpeg') || path.endsWith('.webp');
+  }
+
+  @override
+  void initState() { super.initState(); _initPlayer(); }
+
+  @override
+  void didUpdateWidget(covariant _ShortFeedTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active != widget.active) {
+      if (widget.active) { _controller?.play(); } else { _controller?.pause(); }
+    }
+  }
+
+  Future<void> _initPlayer() async {
+    if (_isPhoto) { if (mounted) setState(() => _loading = false); return; }
+    try {
+      final controller = VideoPlayerController.networkUrl(Uri.parse(widget.video['video_url'].toString()));
+      _controller = controller;
+      await controller.initialize();
+      await controller.setLooping(true);
+      if (widget.active) await controller.play();
+      if (mounted) setState(() => _loading = false);
+    } catch (_) {
+      if (mounted) setState(() { _loading = false; _failed = true; });
+    }
+  }
+
+  @override
+  void dispose() { _controller?.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    final url = widget.video['video_url']?.toString() ?? '';
+    final liked = widget.video['liked_by_me'] == true;
+    final count = (widget.video['likes_count'] as num?)?.toInt() ?? 0;
+    final avatar = widget.video['author_avatar']?.toString() ?? '';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(2, 2, 2, 8),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: const Color(0xFF21172E), borderRadius: BorderRadius.circular(18)),
+      child: Stack(fit: StackFit.expand, children: [
+        if (_isPhoto)
+          Image.network(url, fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.white54, size: 42)))
+        else if (_failed)
+          const Center(child: Icon(Icons.error_outline, color: Colors.white54, size: 42))
+        else if (_loading)
+          const Center(child: CircularProgressIndicator(color: Color(0xFFFFD58A)))
+        else if (_controller != null)
+          GestureDetector(
+            onTap: () {
+              if (_controller!.value.isPlaying) { _controller!.pause(); }
+              else if (widget.active) { _controller!.play(); }
+              setState(() {});
+            },
+            child: FittedBox(fit: BoxFit.cover, child: SizedBox(
+              width: _controller!.value.size.width, height: _controller!.value.size.height,
+              child: VideoPlayer(_controller!))),
+          ),
+        const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
+          decoration: BoxDecoration(gradient: LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
+            colors: [Color(0x44000000), Colors.transparent, Color(0xDD000000)],
+            stops: [0, .48, 1]))))),
+        Positioned(left: 14, right: 76, bottom: 18, child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              CircleAvatar(radius: 15, backgroundColor: const Color(0xFF5D477B),
+                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white, size: 17)),
+              const SizedBox(width: 8),
+              Expanded(child: Text(widget.video['author_name']?.toString() ?? 'ZOONL Creator',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12))),
+            ]),
+            const SizedBox(height: 9),
+            Text(widget.video['caption']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
+            const SizedBox(height: 5),
+            Text(widget.video['filter_name']?.toString() ?? 'Natural',
+              style: const TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w800)),
+          ])),
+        Positioned(right: 10, bottom: 24, child: Column(children: [
+          InkWell(onTap: widget.onLike, borderRadius: BorderRadius.circular(30),
+            child: Container(padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: const Color(0xAA21152F), shape: BoxShape.circle,
+                border: Border.all(color: Colors.white24)),
+              child: Icon(liked ? Icons.favorite : Icons.favorite_border,
+                color: liked ? const Color(0xFFFF6E9A) : Colors.white, size: 25))),
+          const SizedBox(height: 4),
+          Text('$count', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+        ])),
+        if (!_isPhoto && _controller?.value.isPlaying == false && !_loading && !_failed)
+          const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 56)),
+      ]),
+    );
+  }
+}
