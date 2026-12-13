@@ -242,20 +242,32 @@ jobs:
       - name: Ensure native video editor Kotlin Android plugin is applied
         run: |
           python3 - <<'PY'
+          import json
           from pathlib import Path
-          import os
-          roots = [Path.home() / ".pub-cache" / "git", Path.home() / ".pub-cache" / "hosted"]
-          matches = []
-          for root in roots:
-              if root.exists():
-                  matches.extend(root.glob("**/native_video_editor/android/build.gradle.kts"))
-          if not matches:
-              raise SystemExit("native_video_editor Android Gradle file was not found after pub get")
-          target = matches[0]
+          from urllib.parse import unquote, urlparse
+
+          config_path = Path(".dart_tool/package_config.json")
+          if not config_path.is_file():
+              raise SystemExit("Flutter package configuration was not generated.")
+          packages = json.loads(config_path.read_text())["packages"]
+          package = next((item for item in packages if item["name"] == "native_video_editor"), None)
+          if package is None:
+              raise SystemExit("native_video_editor is missing from Flutter package configuration.")
+          root_uri = package["rootUri"]
+          parsed = urlparse(root_uri)
+          if parsed.scheme == "file":
+              package_root = Path(unquote(parsed.path))
+          else:
+              package_root = (config_path.parent / unquote(root_uri)).resolve()
+          target = package_root / "android" / "build.gradle.kts"
+          if not target.is_file():
+              raise SystemExit(f"native_video_editor Android Gradle file is missing: {target}")
           content = target.read_text()
           marker = 'id("org.jetbrains.kotlin.android")'
           if marker not in content:
-              content = content.replace('plugins {', 'plugins {\\n    ' + marker, 1)
+              if "plugins {" not in content:
+                  raise SystemExit("native_video_editor Gradle plugins block was not found.")
+              content = content.replace("plugins {", 'plugins {\\n    ' + marker, 1)
               target.write_text(content)
           print(f"Applied Kotlin Android plugin to {target}")
           PY
