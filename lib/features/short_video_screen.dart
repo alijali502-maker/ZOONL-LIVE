@@ -1249,7 +1249,22 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 key: ValueKey(video['id']),
                 video: video,
                 active: index == _activeFeedIndex,
-                canDelete: video['user_id']?.toString(  @override
+                canDelete: video['user_id']?.toString() == _userId,
+                onLike: () => _toggleLike(video),
+                onComments: () => _openComments(video),
+                onShare: () async {
+                  await Clipboard.setData(
+                    ClipboardData(text: video['video_url'].toString()),
+                  );
+                  _message('Short link copied.');
+                },
+                onDelete: () => _deleteVideo(video),
+              );
+            },
+          );
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _ink,
