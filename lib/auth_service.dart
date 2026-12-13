@@ -1,6 +1,8 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthService {
+  static const String mobileRedirectUri = 'zoonllive://login-callback/';
+
   static SupabaseClient get _supabase => Supabase.instance.client;
 
   static User? get currentUser => _supabase.auth.currentUser;
@@ -42,6 +44,7 @@ class AuthService {
     required String email,
     required String password,
     String? fullName,
+    OtpChannel channel = OtpChannel.sms,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
 
@@ -81,6 +84,7 @@ class AuthService {
     await _supabase.auth.signInWithOtp(
       phone: normalizedPhone,
       shouldCreateUser: shouldCreateUser,
+      channel: channel,
       data: {
         if (shouldCreateUser && name != null && name.isNotEmpty)
           'display_name': name,
