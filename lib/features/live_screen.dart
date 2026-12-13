@@ -5881,7 +5881,7 @@ Future<void> _disconnectLiveKit() async {
   }
 
   Widget _buildLiveRoom() {
-        final safeBottom = MediaQuery.of(context).padding.bottom;
+    final safeBottom = MediaQuery.of(context).padding.bottom;
 
     return Stack(fit: StackFit.expand, children: [
       Positioned.fill(
