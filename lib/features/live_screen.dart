@@ -5789,7 +5789,7 @@ Future<void> _disconnectLiveKit() async {
     if (track != null) {
       // LiveKit publishes the native-processed camera frames. Do not apply a
       // second display-only LUT here, otherwise viewers see a doubled filter.
-      return SizedBox.expand(child: VideoTrackRenderer(track, fit: VideoViewFit.cover));
+      return SizedBox.expand(child: VideoTrackRenderer(track));
     }
 
     final poster = (_roomPosterUrl ?? '').trim();
@@ -5902,6 +5902,21 @@ Future<void> _disconnectLiveKit() async {
                 ),
               )
             : _videoLayer(),
+      ),
+      // Keep the host profile and live viewer count visible above the video.
+      Positioned(
+        left: 12,
+        top: MediaQuery.of(context).padding.top + 10,
+        child: _hostIdentityGlass(),
+      ),
+      Positioned(
+        right: 12,
+        top: MediaQuery.of(context).padding.top + 10,
+        child: _viewerPreviewStrip(
+          _isHost
+              ? (_lk?.remoteParticipants.length ?? 0)
+              : math.max(0, (_lk?.remoteParticipants.length ?? 0) - 1),
+        ),
       ),
       if (_selectedRoomType == 'audio')
         Positioned(left: 12, right: 12, top: 150, child: _audioSeatStage()),
@@ -6508,7 +6523,7 @@ Future<void> _disconnectLiveKit() async {
     if (_isGuest) {
       return [
         _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
-        _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: _openLiveChatComposer),
+        _chatFolderControl(),
         if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
             row['user_id']?.toString() == _myId && row['seat_status'] == 'occupied'))
           _control(icon: Icons.emoji_emotions_rounded, label: 'Emoji', onTap: () {
@@ -6522,7 +6537,7 @@ Future<void> _disconnectLiveKit() async {
     }
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
-      _control(icon: Icons.chat_bubble_rounded, label: 'Chat', onTap: _openLiveChatComposer),
+      _chatFolderControl(),
       if (_guestCallOpen) _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
