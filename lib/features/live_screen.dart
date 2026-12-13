@@ -5907,7 +5907,14 @@ Future<void> _disconnectLiveKit() async {
       Positioned(
         left: 12,
         top: MediaQuery.of(context).padding.top + 10,
-        child: _hostIdentityGlass(),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _hostIdentityGlass(),
+            _hostStarStrip(),
+          ],
+        ),
       ),
       Positioned(
         right: 12,
