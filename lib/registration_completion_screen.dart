@@ -53,7 +53,7 @@ class _RegistrationCompletionScreenState
             '')
         .toString()
         .trim();
-    final nameParts = fullName.split(RegExp(r'\\s+')).where((part) => part.isNotEmpty).toList();
+    final nameParts = fullName.split(RegExp(r'\s+')).where((part) => part.isNotEmpty).toList();
     _firstName = TextEditingController(
       text: (widget.initialProfile['first_name'] ??
               metadata['first_name'] ??
