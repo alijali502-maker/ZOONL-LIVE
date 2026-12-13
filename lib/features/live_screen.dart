@@ -5162,7 +5162,7 @@ Future<void> _disconnectLiveKit() async {
                         _beautySliderRow('Skin Glow', glow, (v) => setSheetState(() => glow=v), Icons.water_drop),
                         _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
                         _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
-                        const Text('Live face detection now keeps skin smoothing and skin brightening inside the detected face area. AR masks and virtual makeup are separate features and are not active yet.',
+                        const Text('Native face tracking powers the live camera. Open the Makeup or AR tab for lipstick, eye makeup, and face accessories.',
                           style: TextStyle(color: Colors.white54, fontSize: 11)),
                       ])
                     : Center(child: Container(width: double.infinity, padding: const EdgeInsets.all(22),
