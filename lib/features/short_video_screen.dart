@@ -549,7 +549,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         'storage_path': storagePath,
         'video_url': url,
         'caption': _caption.text.trim(),
-        'filter_name': uploadIsPhoto
+        'filter_name': _isPhoto
             ? 'Photo • $_selectedFilter'
             : (_recordedWithBeauty ? _selectedFilter : (_musicPath != null ? 'Original + Music' : 'Original')),
         'duration_seconds': duration,
@@ -985,10 +985,19 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
           style: const TextStyle(color: Colors.white70, fontSize: 11)),
         RangeSlider(
           min: 0,
-          max: math.max(1.0, player.value.duration.inMilliseconds / 1000.0).toDouble(),
+          max: math.min(
+            player.value.duration.inMilliseconds / 1000.0,
+            60 * _speed,
+          ).toDouble(),
           values: RangeValues(
-            _trimStart.clamp(0.0, math.max(1.0, player.value.duration.inMilliseconds / 1000.0).toDouble() - 1).toDouble(),
-            _trimEnd.clamp(1.0, math.max(1.0, player.value.duration.inMilliseconds / 1000.0).toDouble()).toDouble(),
+            _trimStart.clamp(0.0, math.min(
+              player.value.duration.inMilliseconds / 1000.0,
+              60 * _speed,
+            ).toDouble() - 1).toDouble(),
+            _trimEnd.clamp(1.0, math.min(
+              player.value.duration.inMilliseconds / 1000.0,
+              60 * _speed,
+            ).toDouble()).toDouble(),
           ),
           onChanged: (range) {
             if (range.end - range.start < 1) return;
