@@ -614,6 +614,7 @@ class _LiveScreenState extends State<LiveScreen> {
   int _hostLevel = 1;
   int _hostStarDailyCoins = 0;
   int _hostStarCount = 0;
+  int _hostDiamondBalance = 0;
   List<Map<String, dynamic>> _viewerPreviewProfiles = <Map<String, dynamic>>[];
   bool _loadingViewerPreview = false;
   static const List<int> _starThresholds = <int>[10000, 50000, 200000, 1000000, 2000000];
@@ -918,6 +919,19 @@ class _LiveScreenState extends State<LiveScreen> {
           _hostStarCount = 0;
         });
       }
+    }
+  }
+
+  Future<void> _loadHostDiamondBalance(String roomId) async {
+    try {
+      final value = await _supabase.rpc(
+        'get_live_host_diamond_balance',
+        params: <String, dynamic>{'p_room_id': roomId},
+      );
+      if (!mounted) return;
+      setState(() => _hostDiamondBalance = (value as num?)?.toInt() ?? 0);
+    } catch (_) {
+      // Keep the last confirmed balance visible if a refresh is temporarily unavailable.
     }
   }
 
@@ -1241,6 +1255,26 @@ class _LiveScreenState extends State<LiveScreen> {
                   SizedBox(width: 4),
                   Text('LIVE NOW', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
                 ]),
+                const SizedBox(height: 5),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFFE7A6), Color(0xFFB8792E), Color(0xFF70421F)],
+                    ),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFFFF0C2), width: .8),
+                    boxShadow: const [BoxShadow(color: Color(0x665D3A17), blurRadius: 7)],
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.diamond_rounded, color: Color(0xFFFFFFFF), size: 13),
+                    const SizedBox(width: 4),
+                    Text(
+                      'DIAMOND  $_hostDiamondBalance',
+                      style: const TextStyle(color: Color(0xFF271707), fontSize: 9, fontWeight: FontWeight.w900),
+                    ),
+                  ]),
+                ),
               ],
             )),
           ]),
@@ -1541,6 +1575,7 @@ class _LiveScreenState extends State<LiveScreen> {
       _roomOwnerId = myId;
       unawaited(_loadChatModerationAccess());
       unawaited(_loadHostIdentity(myId));
+      unawaited(_loadHostDiamondBalance(roomId));
       final liveLevel = await _supabase.rpc('zoonl_my_level');
       _hostLevel = ((liveLevel as num?)?.toInt() ?? 1).clamp(1, 100);
       unawaited(_loadHostStarProgress(myId));
@@ -1651,6 +1686,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _roomId = roomId;
         _isLive = true;
       });
+      unawaited(_loadHostDiamondBalance(roomId));
       unawaited(_loadChatModerationAccess());
       joined = true;
       // Announce this authenticated viewer using their server-owned equipped entry.
@@ -4668,6 +4704,8 @@ Future<void> _disconnectLiveKit() async {
 
   Future<void> _showRemoteGift(Map<String, dynamic> row) async {
     if (row['sender_id']?.toString() == _myId) return;
+    final activeRoomId = _roomId;
+    if (activeRoomId != null) unawaited(_loadHostDiamondBalance(activeRoomId));
     try {
       final giftId = (row['zoonl_gift_id'] as num?)?.toInt();
       final gift = giftId == null
@@ -5954,11 +5992,11 @@ Future<void> _disconnectLiveKit() async {
           right: 12,
           bottom: 58 + safeBottom,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? 76 : 116),
+            constraints: const BoxConstraints(maxHeight: 320),
             child: ListView.builder(
               reverse: true,
               shrinkWrap: true,
-              itemCount: _messages.length.clamp(0, 5),
+              itemCount: _messages.length.clamp(0, 4),
               itemBuilder: (context, index) {
                 final item = _messages[_messages.length - 1 - index];
                 final senderId = item['sender_id'] ?? '';
