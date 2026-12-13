@@ -154,7 +154,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
 
   static const List<String> _portalTables = [
     '',
-    'owner_admin_permissions',
+    'admin_roles',
     'agency_applications',
     'profiles',
     'wallets',
@@ -286,7 +286,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       if (maxValue < 0 || dailyValue < 0) {
         throw ArgumentError('Top-up limits must be zero or positive numbers.');
       }
-      await Backend.client.rpc(
+      final rawResult = await Backend.client.rpc(
         'owner_manage_official_admin',
         params: {
           'p_zoonl_id': id,
@@ -296,9 +296,17 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           'p_daily_coin_limit': dailyValue,
         },
       );
+      final adminResult = rawResult is Map
+          ? Map<String, dynamic>.from(rawResult)
+          : <String, dynamic>{};
       if (mounted) {
+        final officialId = (adminResult['official_admin_id'] ?? '').toString();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Admin $action completed for ZOONL ID $id.')),
+          SnackBar(content: Text(
+            action == 'revoke'
+                ? 'Admin access revoked for ZOONL ID $id.'
+                : 'Admin $action completed • ${officialId.isEmpty ? 'Official ID unavailable' : 'Official Admin ID: $officialId'}',
+          )),
         );
         await _loadRecords();
       }
@@ -1032,7 +1040,12 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     setState(() { loading = true; error = null; });
     try {
       final List<Map<String, dynamic>> rows;
-      if (selected == 18) {
+      if (selected == 1) {
+        final raw = await Backend.client.rpc('get_owner_admin_directory');
+        rows = raw is List
+            ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+            : <Map<String, dynamic>>[];
+      } else if (selected == 18) {
         final raw = await Backend.client.rpc('owner_list_topup_agents');
         rows = raw is List
             ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
@@ -1230,16 +1243,21 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 itemCount: filtered.length,
                 itemBuilder: (_, i) {
                   final row = filtered[i];
-                  final title = selected == 18
-                      ? (row['display_name'] ?? row['zoonl_id'] ?? 'Top-up Agent')
+                  final title = selected == 18 || selected == 1
+                      ? (row['display_name'] ?? row['zoonl_id'] ?? 'ZOONL Admin')
                       : row['display_name'] ?? row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Database record';
                   final rowSubtitle = selected == 18
                       ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • ${row['agency_name']}'
-                      : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
+                      : selected == 1
+                          ? 'Admin ID: ${row['official_admin_id'] ?? 'Not assigned'} • ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['admin_role'] ?? 'Admin'} • ${row['is_active'] == true ? 'ACTIVE' : 'REVOKED'}'
+                          : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
                   return Card(
                     color: _panel,
                     child: ListTile(
-                      leading: const Icon(Icons.storage_outlined, color: _gold),
+                      leading: Icon(
+                        selected == 1 ? Icons.admin_panel_settings_rounded : Icons.storage_outlined,
+                        color: _gold,
+                      ),
                       title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
                       subtitle: Text(rowSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
                       trailing: selected == 18
