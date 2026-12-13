@@ -12,7 +12,7 @@ import '../streamer_progress_screen.dart';
 import '../core/zoonl_theme.dart';
 import 'package:camera/camera.dart';
 import 'package:livekit_client/livekit_client.dart'
-    show Room, RoomOptions, VideoTrack, VideoTrackRenderer, LocalVideoTrack, LocalAudioTrack, LocalVideoTrackExt, CameraPosition, CameraCaptureOptions;
+    show Room, RoomOptions, VideoTrack, VideoTrackRenderer, VideoViewFit, LocalVideoTrack, LocalAudioTrack, LocalVideoTrackExt, CameraPosition, CameraCaptureOptions;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer, VideoPlayerController;
@@ -5789,7 +5789,7 @@ Future<void> _disconnectLiveKit() async {
     if (track != null) {
       // LiveKit publishes the native-processed camera frames. Do not apply a
       // second display-only LUT here, otherwise viewers see a doubled filter.
-      return SizedBox.expand(child: VideoTrackRenderer(track));
+      return SizedBox.expand(child: VideoTrackRenderer(track, fit: VideoViewFit.cover));
     }
 
     final poster = (_roomPosterUrl ?? '').trim();
@@ -5904,6 +5904,24 @@ Future<void> _disconnectLiveKit() async {
             : _videoLayer(),
       ),
       // Keep the host profile and live viewer count visible above the video.
+      const Positioned.fill(
+        child: IgnorePointer(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0x887A5A9B),
+                  Colors.transparent,
+                  Color(0xAA50386E),
+                ],
+                stops: [0, .48, 1],
+              ),
+            ),
+          ),
+        ),
+      ),
       Positioned(
         left: 12,
         top: MediaQuery.of(context).padding.top + 10,
