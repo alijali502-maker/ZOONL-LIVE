@@ -939,9 +939,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       Row(children: [
         IconButton(onPressed: () async {
           await player?.pause();
+          await _musicPlayer.stop();
           await player?.dispose();
           if (mounted) setState(() {
             _editorPlayer = null; _showEditor = false; _mediaPath = null; _photoBytes = null;
+            _musicPath = null; _musicName = null;
           });
           if (_tab == 0) unawaited(_openCamera());
         }, icon: const Icon(Icons.arrow_back, color: Colors.white)),
@@ -967,12 +969,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
               padding: const EdgeInsets.only(left: 5),
               child: _pill('${speed}×', active: _speed == speed, onTap: () async {
                 final sourceDuration = player.value.duration.inMilliseconds / 1000.0;
-                final maxSource = math.min(sourceDuration, 60 * speed);
+                final maxSource = math.min(sourceDuration, 60 * speed).toDouble();
                 setState(() {
                   _speed = speed;
                   if (_trimStart >= maxSource - 1) _trimStart = 0;
                   if (_trimEnd > maxSource) _trimEnd = maxSource;
-                  if (_trimEnd - _trimStart < 1) _trimEnd = math.min(maxSource, _trimStart + 1);
+                  if (_trimEnd - _trimStart < 1) _trimEnd = math.min(maxSource, _trimStart + 1).toDouble();
                 });
                 await player.setPlaybackSpeed(speed);
               }),
@@ -983,10 +985,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
           style: const TextStyle(color: Colors.white70, fontSize: 11)),
         RangeSlider(
           min: 0,
-          max: math.max(1.0, player.value.duration.inMilliseconds / 1000.0),
+          max: math.max(1.0, player.value.duration.inMilliseconds / 1000.0).toDouble(),
           values: RangeValues(
-            _trimStart.clamp(0.0, math.max(1.0, player.value.duration.inMilliseconds / 1000.0) - 1).toDouble(),
-            _trimEnd.clamp(1.0, math.max(1.0, player.value.duration.inMilliseconds / 1000.0)).toDouble(),
+            _trimStart.clamp(0.0, math.max(1.0, player.value.duration.inMilliseconds / 1000.0).toDouble() - 1).toDouble(),
+            _trimEnd.clamp(1.0, math.max(1.0, player.value.duration.inMilliseconds / 1000.0).toDouble()).toDouble(),
           ),
           onChanged: (range) {
             if (range.end - range.start < 1) return;
