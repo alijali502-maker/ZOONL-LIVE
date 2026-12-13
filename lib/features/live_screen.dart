@@ -5117,7 +5117,30 @@ Future<void> _disconnectLiveKit() async {
                 )).toList()),
                 const SizedBox(height: 10),
                 Expanded(child: tab == 'Filters'
-                  ? GridView.builder(
+                  ? Column(children: [
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _liveBeautyProcessor == null || !_liveBeautyProcessor!.hasActiveProcessedTrack
+                              ? null
+                              : () async {
+                                  Navigator.of(context).pop();
+                                  await Future<void>.delayed(Duration.zero);
+                                  final processor = _liveBeautyProcessor;
+                                  if (processor != null && processor.hasActiveProcessedTrack) {
+                                    await VideoEffectsSheet.show(
+                                      this.context,
+                                      processor: processor.effects,
+                                      heightFactor: .84,
+                                    );
+                                  }
+                                },
+                          icon: const Icon(Icons.tune_rounded),
+                          label: const Text('OPEN COMPLETE FILTER LIBRARY  •  46+ LOOKS'),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(child: GridView.builder(
                       itemCount: _previewFilters.length,
                       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount: 3, crossAxisSpacing: 8, mainAxisSpacing: 9, childAspectRatio: .82),
                       itemBuilder: (context, index) {
@@ -5154,7 +5177,7 @@ Future<void> _disconnectLiveKit() async {
                           ),
                         );
                       },
-                    )
+                    ))
                   : tab == 'Beauty'
                     ? ListView(children: [
                         _beautySliderRow('Skin Smoothing', smoothing, (v) => setSheetState(() => smoothing=v), Icons.face_retouching_natural),
@@ -5162,7 +5185,7 @@ Future<void> _disconnectLiveKit() async {
                         _beautySliderRow('Skin Glow', glow, (v) => setSheetState(() => glow=v), Icons.water_drop),
                         _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
                         _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
-                        const Text('Native face tracking powers the live camera. Open the Makeup or AR tab for lipstick, eye makeup, and face accessories.',
+                        const Text('The full native effects studio includes Beauty, 46+ individual colour looks, face makeup, and face-tracked accessories. Choose effects one at a time or combine supported looks.',
                           style: TextStyle(color: Colors.white54, fontSize: 11)),
                       ])
                     : Center(child: Container(width: double.infinity, padding: const EdgeInsets.all(22),
@@ -5173,7 +5196,7 @@ Future<void> _disconnectLiveKit() async {
                           Text(tab == 'Makeup' ? 'REAL FACE MAKEUP' : 'REAL FACE ACCESSORIES',
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                           const SizedBox(height: 8),
-                          const Text('Powered by the same native UTD face-tracking processor used by the camera.',
+                          const Text('Choose individual lipstick, eyeshadow, blush, eye-colour and face-tracked accessory effects in the native studio.',
                             textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 11)),
                           const SizedBox(height: 12),
                           FilledButton.icon(
