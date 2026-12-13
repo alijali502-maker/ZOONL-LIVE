@@ -325,6 +325,77 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _setUserRestriction(
+    Map<String, dynamic> user,
+    bool blocked,
+  ) async {
+    final zoonlId = (user['zoonl_id'] ?? '').toString();
+    if (zoonlId.isEmpty) return;
+    final reason = TextEditingController(
+      text: blocked ? (user['block_reason'] ?? '').toString() : '',
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text(blocked ? 'Permanently restrict account' : 'Lift account restriction'),
+        content: blocked
+            ? TextField(
+                controller: reason,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Reason (shown to the account owner)',
+                ),
+              )
+            : const Text('This will restore access subject to all other account rules.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(blocked ? 'BLOCK ACCOUNT' : 'LIFT BLOCK'),
+          ),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      final raw = await Backend.client.rpc(
+        'owner_set_user_restriction',
+        params: {
+          'p_zoonl_id': zoonlId,
+          'p_blocked': blocked,
+          'p_reason': blocked ? reason.text.trim() : null,
+        },
+      );
+      final result = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      if (result['success'] != true) {
+        throw StateError('The server did not confirm the moderation change.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(
+            blocked
+                ? 'ZOONL ID $zoonlId is now restricted.'
+                : 'Restriction lifted for ZOONL ID $zoonlId.',
+          )),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Account moderation failed: $error')),
+        );
+      }
+    } finally {
+      reason.dispose();
+    }
+  }
+
   Future<void> _reviewUserReport(
     Map<String, dynamic> report,
     String status,
@@ -1101,7 +1172,12 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     setState(() { loading = true; error = null; });
     try {
       final List<Map<String, dynamic>> rows;
-      if (selected == 1) {
+      if (selected == 3) {
+        final raw = await Backend.client.rpc('get_owner_user_directory');
+        rows = raw is List
+            ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+            : <Map<String, dynamic>>[];
+      } else if (selected == 1) {
         final raw = await Backend.client.rpc('get_owner_admin_directory');
         rows = raw is List
             ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
@@ -1312,8 +1388,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 itemCount: filtered.length,
                 itemBuilder: (_, i) {
                   final row = filtered[i];
-                  final title = selected == 18 || selected == 1
-                      ? (row['display_name'] ?? row['zoonl_id'] ?? 'ZOONL Admin')
+                  final title = selected == 18 || selected == 1 || selected == 3
+                      ? (row['display_name'] ?? row['zoonl_id'] ?? 'ZOONL User')
                       : selected == 19
                           ? '${row['report_type'] ?? 'User report'} • ${row['status'] ?? 'pending'}'
                           : row['display_name'] ?? row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Database record';
@@ -1321,9 +1397,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • ${row['agency_name']}'
                       : selected == 1
                           ? 'Admin ID: ${row['official_admin_id'] ?? 'Not assigned'} • ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['admin_role'] ?? 'Admin'} • ${row['is_active'] == true ? 'ACTIVE' : 'REVOKED'}'
-                          : selected == 19
-                              ? 'Reported user: ${row['reported_user_id'] ?? 'N/A'} • Reporter: ${row['reporter_id'] ?? 'N/A'} • ${row['description'] ?? ''}'
-                              : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
+                          : selected == 3
+                              ? 'ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['country'] ?? ''} • ${row['is_blocked'] == true ? 'PERMANENTLY RESTRICTED' : 'ACTIVE'}${(row['block_reason'] ?? '').toString().isEmpty ? '' : ' • Reason: ${row['block_reason']}'}'
+                              : selected == 19
+                                  ? 'Reported user: ${row['reported_user_id'] ?? 'N/A'} • Reporter: ${row['reporter_id'] ?? 'N/A'} • ${row['description'] ?? ''}'
+                                  : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
                   return Card(
                     color: _panel,
                     child: ListTile(
@@ -1333,7 +1411,17 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       ),
                       title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
                       subtitle: Text(rowSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
-                      trailing: selected == 19 && (row['status'] ?? 'pending') == 'pending'
+                      trailing: selected == 3
+                          ? PopupMenuButton<String>(
+                              onSelected: (action) => _setUserRestriction(row, action == 'block'),
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  value: row['is_blocked'] == true ? 'unblock' : 'block',
+                                  child: Text(row['is_blocked'] == true ? 'Lift permanent block' : 'Permanently block user'),
+                                ),
+                              ],
+                            )
+                          : selected == 19 && (row['status'] ?? 'pending') == 'pending'
                           ? PopupMenuButton<String>(
                               onSelected: (status) => _reviewUserReport(row, status),
                               itemBuilder: (_) => const [
