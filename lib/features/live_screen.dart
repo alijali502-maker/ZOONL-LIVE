@@ -1952,7 +1952,7 @@ Future<void> _disconnectLiveKit() async {
       } else if (_hostSeen && _isLive) {
         _hostSeen = false;
         _showMessage('Live खत्म हो गया।');
-        _leaveViewer();
+        _leaveViewer(confirm: false);
         return;
       }
     }
@@ -3878,7 +3878,33 @@ Future<void> _disconnectLiveKit() async {
     if (_selectedRoomType == 'video') unawaited(_initializePreviewCamera());
   }
 
-  Future<void> _leaveViewer() async {
+  Future<void> _leaveViewer({bool confirm = true}) async {
+    if (confirm && mounted) {
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: const Color(0xFF21152F),
+          title: const Text('Leave this live room?'),
+          content: const Text('You will disconnect from this live broadcast.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('STAY'),
+            ),
+            FilledButton.icon(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              icon: const Icon(Icons.power_settings_new_rounded),
+              label: const Text('LEAVE'),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF6D527F),
+                foregroundColor: Colors.white,
+              ),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true || !mounted) return;
+    }
     _leavingGuest = true;
     final seatId = _guestSeatId;
     if (_isGuest && seatId != null) {
@@ -5855,10 +5881,7 @@ Future<void> _disconnectLiveKit() async {
   }
 
   Widget _buildLiveRoom() {
-    final liveParticipants = _lk?.remoteParticipants.values
-        .where((p) => _isHost || p.identity != _roomOwnerId).toList() ?? [];
-    final viewers = liveParticipants.length;
-    final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
+        final keyboardInset = MediaQuery.of(context).viewInsets.bottom;
     final safeBottom = MediaQuery.of(context).padding.bottom;
 
     return Stack(fit: StackFit.expand, children: [
@@ -5890,7 +5913,7 @@ Future<void> _disconnectLiveKit() async {
         Positioned(
           left: 12,
           right: 12,
-          bottom: 74 + safeBottom + keyboardInset,
+          bottom: 58 + safeBottom,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? 76 : 116),
             child: ListView.builder(
@@ -5915,7 +5938,7 @@ Future<void> _disconnectLiveKit() async {
       Positioned(
         left: 0,
         right: 0,
-        bottom: keyboardInset,
+        bottom: 0,
         child: SafeArea(
           top: false,
           child: Padding(
