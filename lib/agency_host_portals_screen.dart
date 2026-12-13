@@ -1729,6 +1729,13 @@ class _AgencyControlPopup extends StatelessWidget {
   Map<String, dynamic> get totals =>
       report['totals'] is Map ? Map<String, dynamic>.from(report['totals']) : <String, dynamic>{};
 
+  String _usdEstimate(dynamic value) {
+    final diamonds = (value as num?)?.toDouble() ?? 0;
+    final rate = (report['diamonds_per_usd'] as num?)?.toDouble() ?? 0;
+    if (rate <= 0) return 'USD rate unavailable';
+    return '\$ ${(diamonds / rate).toStringAsFixed(2)} estimated';
+  }
+
   Widget _avatar(Map<String, dynamic> host) {
     final url = (host['avatar_url'] ?? '').toString();
     return CircleAvatar(
@@ -1852,6 +1859,8 @@ class _AgencyControlPopup extends StatelessWidget {
             _metric('AGENCY COMMISSION', '${totalsMap['agency_commission_diamonds'] ?? 0}', Icons.account_balance_wallet_outlined),
             const SizedBox(height: 8),
             _metric('HOST EARNINGS', '${totalsMap['host_earning_diamonds'] ?? 0}', Icons.payments_outlined),
+            const SizedBox(height: 8),
+            _metric('AGENCY COMMISSION • USD ESTIMATE', _usdEstimate(totalsMap['agency_commission_diamonds']), Icons.attach_money_rounded),
             const SizedBox(height: 12),
             const _AgencyInfoCard(
               title: 'Official agency identity',
@@ -1886,6 +1895,12 @@ class _AgencyControlPopup extends StatelessWidget {
             _metric('AGENCY COMMISSION', '${totalsMap['agency_commission_diamonds'] ?? 0}', Icons.account_balance_wallet_outlined),
             const SizedBox(height: 8),
             _metric('HOST NET EARNINGS', '${totalsMap['host_earning_diamonds'] ?? 0}', Icons.groups_rounded),
+            const SizedBox(height: 8),
+            _metric('GROSS VALUE • USD ESTIMATE', _usdEstimate(totalsMap['gross_diamonds']), Icons.attach_money_rounded),
+            const SizedBox(height: 8),
+            _metric('AGENCY COMMISSION • USD ESTIMATE', _usdEstimate(totalsMap['agency_commission_diamonds']), Icons.account_balance_wallet_outlined),
+            const SizedBox(height: 8),
+            _metric('HOST NET • USD ESTIMATE', _usdEstimate(totalsMap['host_earning_diamonds']), Icons.groups_rounded),
             const SizedBox(height: 14),
             const Text('HOST-BY-HOST BREAKDOWN', style: TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .7)),
             const SizedBox(height: 8),
