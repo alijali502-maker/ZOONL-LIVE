@@ -239,6 +239,27 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Ensure native video editor Kotlin Android plugin is applied
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import os
+          roots = [Path.home() / ".pub-cache" / "git", Path.home() / ".pub-cache" / "hosted"]
+          matches = []
+          for root in roots:
+              if root.exists():
+                  matches.extend(root.glob("**/native_video_editor/android/build.gradle.kts"))
+          if not matches:
+              raise SystemExit("native_video_editor Android Gradle file was not found after pub get")
+          target = matches[0]
+          content = target.read_text()
+          marker = 'id("org.jetbrains.kotlin.android")'
+          if marker not in content:
+              content = content.replace('plugins {', 'plugins {\\n    ' + marker, 1)
+              target.write_text(content)
+          print(f"Applied Kotlin Android plugin to {target}")
+          PY
+
       - name: Analyze Flutter sources
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
