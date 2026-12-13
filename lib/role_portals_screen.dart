@@ -150,6 +150,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Host Applications', Icons.how_to_reg_outlined),
     _PortalSection('Earning Rules & Salary', Icons.monetization_on_outlined),
     _PortalSection('Top-up Agents', Icons.support_agent_outlined),
+    _PortalSection('User Reports', Icons.flag_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -172,6 +173,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     'host_applications',
     '',
     '',
+    'user_reports',
   ];
 
   String get _table => _portalTables[selected];
@@ -320,6 +322,65 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       zoonlId.dispose();
       maxCoins.dispose();
       dailyLimit.dispose();
+    }
+  }
+
+  Future<void> _reviewUserReport(
+    Map<String, dynamic> report,
+    String status,
+  ) async {
+    final reportId = (report['id'] ?? '').toString();
+    if (reportId.isEmpty) return;
+    final note = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('Mark report ${status.toUpperCase()}'),
+        content: TextField(
+          controller: note,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Review note for the reporter (optional)',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(status.toUpperCase()),
+          ),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      await Backend.client.rpc(
+        'admin_review_user_report',
+        params: {
+          'p_report_id': reportId,
+          'p_status': status,
+          'p_review_note': note.text.trim().isEmpty ? null : note.text.trim(),
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Report marked ${status.toUpperCase()}.')),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Report review failed: $error')),
+        );
+      }
+    } finally {
+      note.dispose();
     }
   }
 
@@ -1045,6 +1106,14 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         rows = raw is List
             ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
             : <Map<String, dynamic>>[];
+      } else if (selected == 19) {
+        rows = (await Backend.client
+            .from('user_reports')
+            .select('*')
+            .order('created_at', ascending: false)
+            .limit(100))
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
       } else if (selected == 18) {
         final raw = await Backend.client.rpc('owner_list_topup_agents');
         rows = raw is List
@@ -1245,12 +1314,16 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                   final row = filtered[i];
                   final title = selected == 18 || selected == 1
                       ? (row['display_name'] ?? row['zoonl_id'] ?? 'ZOONL Admin')
-                      : row['display_name'] ?? row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Database record';
+                      : selected == 19
+                          ? '${row['report_type'] ?? 'User report'} • ${row['status'] ?? 'pending'}'
+                          : row['display_name'] ?? row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Database record';
                   final rowSubtitle = selected == 18
                       ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • ${row['agency_name']}'
                       : selected == 1
                           ? 'Admin ID: ${row['official_admin_id'] ?? 'Not assigned'} • ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['admin_role'] ?? 'Admin'} • ${row['is_active'] == true ? 'ACTIVE' : 'REVOKED'}'
-                          : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
+                          : selected == 19
+                              ? 'Reported user: ${row['reported_user_id'] ?? 'N/A'} • Reporter: ${row['reporter_id'] ?? 'N/A'} • ${row['description'] ?? ''}'
+                              : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
                   return Card(
                     color: _panel,
                     child: ListTile(
@@ -1260,7 +1333,16 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       ),
                       title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
                       subtitle: Text(rowSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
-                      trailing: selected == 18
+                      trailing: selected == 19 && (row['status'] ?? 'pending') == 'pending'
+                          ? PopupMenuButton<String>(
+                              onSelected: (status) => _reviewUserReport(row, status),
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'reviewed', child: Text('Mark Reviewed')),
+                                PopupMenuItem(value: 'resolved', child: Text('Resolve Report')),
+                                PopupMenuItem(value: 'rejected', child: Text('Reject Report')),
+                              ],
+                            )
+                          : selected == 18
                           ? PopupMenuButton<String>(
                               onSelected: (action) {
                                 if (action == 'allocate') _allocateTopupStock(row);
@@ -1332,6 +1414,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                 )
                               : const Icon(Icons.chevron_right, color: _gold),
                       onTap: selected == 18 || selected == 6 || selected == 11 || selected == 13 ||
+                              (selected == 19 && (row['status'] ?? 'pending') == 'pending') ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
                               (selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())) ||
                               (selected == 16 && (row['application_status'] ?? '') == 'pending')
