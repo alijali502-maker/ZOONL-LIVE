@@ -91,6 +91,7 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
     }
     final otpController = TextEditingController();
     try {
+      await db.rpc('zoonl_prepare_phone_change', params: {'p_phone': normalizedPhone});
       await db.auth.updateUser(UserAttributes(phone: normalizedPhone));
       if (!mounted) return;
       _notice('Verification code sent by SMS. Enter it to link this number.');
@@ -107,6 +108,7 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
       );
       if (otp == null || otp.isEmpty) return;
       await db.auth.verifyOTP(phone: normalizedPhone, token: otp, type: OtpType.phoneChange);
+      await db.rpc('zoonl_finish_phone_change', params: {'p_phone': normalizedPhone});
       await db.auth.getUser();
       await _load();
       _notice('Number linked. You can choose WhatsApp OTP at login when WhatsApp delivery is enabled.');
