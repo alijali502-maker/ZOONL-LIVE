@@ -565,7 +565,10 @@ class _LiveScreenState extends State<LiveScreen> {
   XFile? _roomPosterFile;
   String? _roomPosterUrl;
   bool _posterUploading = false;
-  static const List<String> _previewFilters = <String>['Natural', 'Soft Glow', 'Vivid', 'Cinema', 'Warm', 'Sunset', 'Cool', 'Ice', 'Rose', 'Peach', 'Mint', 'Lavender', 'Mono'];
+  List<String> get _previewFilters => <String>[
+    'Natural',
+    ...VideoEffectsFilters.all.map((filter) => filter.label),
+  ];
 
   String? _roomId;
   String? _roomOwnerId;
