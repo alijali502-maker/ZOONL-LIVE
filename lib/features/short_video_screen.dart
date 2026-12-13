@@ -64,6 +64,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   bool _showEditor = false;
   bool _isPhoto = false;
   bool _recordedWithBeauty = false;
+  String? _beautyError;
   String _selectedFilter = 'Natural';
   String? _mediaPath;
   Uint8List? _photoBytes;
@@ -193,7 +194,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       nextProcessor = null;
       setState(() {});
       if (_processor == null) {
-        _message('Camera is ready. Native effects are unavailable on this device.');
+        _beautyError = 'Native effects are unavailable on this device.';
+        _message('Camera is ready, but Beauty is not active: ' + _beautyError!);
+      } else {
+        _beautyError = null;
       }
     } catch (error) {
       try { await nextTrack?.stop(); nextTrack?.dispose(); } catch (_) {}
@@ -299,7 +303,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   Future<void> _openRealEffects() async {
     final processor = _processor;
     if (processor == null || !processor.hasActiveProcessedTrack) {
-      _message('Start the camera first to use face effects.');
+      _message('Beauty engine is not active: ' + (processor?.diagnostic ?? _beautyError ?? 'Start the camera and check native effects support.'));
       return;
     }
     try {
@@ -316,7 +320,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _message('Camera is not ready yet.');
       return;
     }
-    final sourceTrack = processor?.processedTrack ?? cameraTrack.mediaStreamTrack;
+    if (processor == null || !processor.hasActiveProcessedTrack) {
+      _message('Recording is paused because the Beauty engine is not active. Start the camera again and check the effects status.');
+      return;
+    }
+    final sourceTrack = processor.processedTrack;
     if (sourceTrack == null) {
       _message('Camera video track is not available.');
       return;
@@ -1048,13 +1056,31 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                     label: const Text('PHOTO'),
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
                   )),
-                  const SizedBox(width: 7),
-                  IconButton.filledTonal(
-                    onPressed: track == null || _recording ? null : _openRealEffects,
-                    tooltip: 'Effects studio',
-                    icon: const Icon(Icons.auto_awesome_rounded),
-                  ),
                 ]),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: track == null || _recording || _processor?.hasActiveProcessedTrack != true
+                        ? null
+                        : _openRealEffects,
+                    icon: const Icon(Icons.face_retouching_natural_rounded),
+                    label: const Text('BEGIN BEAUTY • MAKEUP • LENS • ACCESSORIES'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF7658D6),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                    ),
+                  ),
+                ),
+                if (track != null && _processor == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 5),
+                    child: Text(
+                      _beautyError ?? 'Native Beauty engine is not active. Face effects are unavailable.',
+                      style: const TextStyle(color: Color(0xFFFFB8C5), fontSize: 10),
+                    ),
+                  ),
                 const SizedBox(height: 8),
                 SizedBox(
                   width: double.infinity,
