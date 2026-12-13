@@ -95,8 +95,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
-      if (_recording) unawaited(_stopRecording());
-      unawaited(_disposeCamera());
+      if (_recording) {
+        unawaited(() async {
+          await _stopRecording();
+          await _disposeCamera();
+        }());
+      } else {
+        unawaited(_disposeCamera());
+      }
     } else if (state == AppLifecycleState.resumed && _tab == 0 && !_showEditor) {
       unawaited(_openCamera());
     }
@@ -292,6 +298,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _mediaPath = files.first.path;
       _isPhoto = false;
       _recordedWithBeauty = true;
+      await _disposeCamera();
       await _openEditor();
     } catch (error) {
       _message('Recording could not be saved: $error');
