@@ -627,7 +627,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         video['author_avatar'] = profile['avatar_url'];
         video['liked_by_me'] = likedIds.contains(video['id'].toString());
       }
-      if (mounted) setState(() => _feed = videos);
+      if (mounted) setState(() {
+        _feed = videos;
+        _activeFeedIndex = 0;
+      });
+      if (_feedPager.hasClients) _feedPager.jumpToPage(0);
     } catch (error) {
       _message('Short feed could not load: $error');
     } finally {
@@ -1174,7 +1178,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   @override
   void didUpdateWidget(covariant _ShortFeedTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.active != widget.active) {
+    if (oldWidget.active != widget.active && _controller?.value.isInitialized == true) {
       if (widget.active) { _controller?.play(); } else { _controller?.pause(); }
     }
   }
