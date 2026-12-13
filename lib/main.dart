@@ -917,8 +917,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 
   Widget _buildTopSectionTabs() {
     const List<Map<String, String>> sections = <Map<String, String>>[
-      <String, String>{'label': 'Home', 'image': '1796823230748.png'},
-      <String, String>{'label': 'Short Video', 'image': '1796822898850.png'},
+      <String, String>{'label': 'For You', 'image': '1796823230748.png'},
+      <String, String>{'label': 'Following', 'image': '1796822898850.png'},
       <String, String>{'label': 'Live', 'image': '1796890838897.png'},
       <String, String>{'label': 'PK', 'image': '1796822922687.png'},
       <String, String>{'label': 'Audio', 'image': '1796822822924.png'},
@@ -1777,9 +1777,9 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
     switch (widget.topTabIndex) {
       case 0:
-        return const FeatureHubScreen();
+        return const ShortVideoScreen();
       case 1:
-        return _buildShortVideoSection();
+        return const ShortVideoScreen(followingOnly: true);
       case 2:
         return _buildLiveSection();
       case 3:
