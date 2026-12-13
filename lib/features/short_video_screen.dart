@@ -24,7 +24,8 @@ import '../camera_studio/zoonl_beauty_track_processor.dart';
 import '../core/backend.dart';
 
 class ShortVideoScreen extends StatefulWidget {
-  const ShortVideoScreen({super.key});
+  const ShortVideoScreen({super.key, this.followingOnly = false});
+  final bool followingOnly;
 
   @override
   State<ShortVideoScreen> createState() => _ShortVideoScreenState();
@@ -68,7 +69,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   Uint8List? _photoBytes;
   int _recordSeconds = 0;
   int _activeFeedIndex = 0;
-  int _tab = 0;
+  int _tab = 1;
   double _smoothing = .42;
   double _whitening = .20;
   double _glow = .16;
@@ -172,7 +173,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
           nextProcessor = null;
         }
       } else {
-        await nextProcessor.dispose();
+        await nextProcessor?.dispose();
         nextProcessor = null;
       }
 
@@ -671,9 +672,27 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     if (!mounted) return;
     setState(() => _feedLoading = true);
     try {
-      final rows = await _db.from('short_videos')
+      List<String> followedIds = <String>[];
+      if (widget.followingOnly) {
+        final current = _userId;
+        if (current != null) {
+          final follows = await _db.from('user_follows')
+              .select('following_id').eq('follower_id', current);
+          followedIds = List<Map<String, dynamic>>.from(follows)
+              .map((row) => row['following_id'].toString()).toList();
+        }
+      }
+      var query = _db.from('short_videos')
           .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,created_at,is_filter_baked')
-          .eq('is_public', true).order('created_at', ascending: false).limit(80);
+          .eq('is_public', true);
+      if (widget.followingOnly) {
+        if (followedIds.isEmpty) {
+          if (mounted) setState(() { _feed = <Map<String, dynamic>>[]; _activeFeedIndex = 0; });
+          return;
+        }
+        query = query.inFilter('user_id', followedIds);
+      }
+      final rows = await query.order('created_at', ascending: false).limit(80);
       final videos = List<Map<String, dynamic>>.from(rows);
       final ids = videos.map((row) => row['user_id'].toString()).toSet().toList();
       final profiles = ids.isEmpty ? <Map<String, dynamic>>[] :
@@ -688,11 +707,17 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         final likes = await _db.from('short_video_likes').select('video_id').eq('user_id', current);
         for (final like in likes) { likedIds.add(like['video_id'].toString()); }
       }
+      final liveRows = videos.isEmpty ? <Map<String, dynamic>>[] :
+          List<Map<String, dynamic>>.from(await _db.from('live_rooms')
+              .select('owner_id').eq('is_live', true)
+              .inFilter('owner_id', ids));
+      final liveIds = liveRows.map((row) => row['owner_id'].toString()).toSet();
       for (final video in videos) {
         final profile = byId[video['user_id'].toString()] ?? <String, dynamic>{};
         video['author_name'] = profile['display_name'] ?? profile['username'] ?? 'ZOONL Creator';
         video['author_avatar'] = profile['avatar_url'];
         video['liked_by_me'] = likedIds.contains(video['id'].toString());
+        video['author_is_live'] = liveIds.contains(video['user_id'].toString());
       }
       if (mounted) setState(() {
         _feed = videos;
@@ -1327,12 +1352,13 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     final liked = widget.video['liked_by_me'] == true;
     final count = (widget.video['likes_count'] as num?)?.toInt() ?? 0;
     final avatar = widget.video['author_avatar']?.toString() ?? '';
+    final authorIsLive = widget.video['author_is_live'] == true;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: const BoxDecoration(color: Color(0xFF090812)),
       child: Stack(fit: StackFit.expand, children: [
         if (_isPhoto)
-          Image.network(url, fit: BoxFit.cover,
+          Image.network(url, fit: BoxFit.contain,
             errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.white54, size: 42)))
         else if (_failed)
           const Center(child: Icon(Icons.error_outline, color: Colors.white54, size: 42))
@@ -1345,7 +1371,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               else if (widget.active) { _controller!.play(); }
               setState(() {});
             },
-            child: FittedBox(fit: BoxFit.cover, child: SizedBox(
+            child: FittedBox(fit: BoxFit.contain, child: SizedBox(
               width: _controller!.value.size.width, height: _controller!.value.size.height,
               child: VideoPlayer(_controller!))),
           ),
@@ -1357,9 +1383,17 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
         Positioned(left: 14, right: 76, bottom: 18, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
-              CircleAvatar(radius: 15, backgroundColor: const Color(0xFF5D477B),
-                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white, size: 17)),
+              Stack(clipBehavior: Clip.none, children: [
+                CircleAvatar(radius: 15, backgroundColor: const Color(0xFF5D477B),
+                  backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                  child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white, size: 17)),
+                if (authorIsLive) Positioned(right: -5, bottom: -3, child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                  decoration: BoxDecoration(color: const Color(0xFFE53955), borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: Colors.white, width: 1)),
+                  child: const Text('LIVE', style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)),
+                )),
+              ]),
               const SizedBox(width: 8),
               Expanded(child: Text(widget.video['author_name']?.toString() ?? 'ZOONL Creator',
                 maxLines: 1, overflow: TextOverflow.ellipsis,
