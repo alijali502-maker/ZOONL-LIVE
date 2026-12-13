@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
@@ -10,7 +11,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:video_player/video_player.dart';
-import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer;
+import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, LocalVideoTrack, CameraPosition;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'agency_host_portals_screen.dart';
@@ -631,14 +632,16 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       final request = await client.getUrl(Uri.parse(url));
       final response = await request.close();
       if (response.statusCode < 200 || response.statusCode >= 300) throw HttpException('Media download failed');
-      final bytes = await consolidateHttpClientResponseBytes(response);
+      final builder = BytesBuilder(copy: false);
+      await for (final chunk in response) { builder.add(chunk); }
+      final bytes = builder.takeBytes();
       if (bytes.isEmpty) throw const FormatException('Empty media');
       if (type == 'image') {
-        await Gal.putImageBytes(bytes, name: 'zoonl_photo_\${DateTime.now().millisecondsSinceEpoch}');
+        await Gal.putImageBytes(bytes, name: 'zoonl_photo_${DateTime.now().millisecondsSinceEpoch}');
       } else {
         final ext = RegExp(r'^[a-zA-Z0-9]{2,5}$').hasMatch(extension) ? extension.toLowerCase() : 'mp4';
         final dir = await getTemporaryDirectory();
-        temp = File('\${dir.path}/zoonl_video_\${DateTime.now().microsecondsSinceEpoch}.$ext');
+        temp = File('${dir.path}/zoonl_video_${DateTime.now().microsecondsSinceEpoch}.$ext');
         await temp.writeAsBytes(bytes, flush: true);
         await Gal.putVideo(temp.path);
       }
