@@ -580,6 +580,19 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     }
   }
 
+  Future<void> _cancelVoiceNote() async {
+    try {
+      final path = await _recorder.stop();
+      await _amplitudeSubscription?.cancel();
+      _amplitudeSubscription = null;
+      if (path != null) {
+        final file = File(path);
+        if (await file.exists()) await file.delete();
+      }
+    } catch (_) {}
+    if (mounted) setState(() { _recording = false; _recordStarted = null; _recordingLevel = 0; });
+  }
+
   Future<void> _toggleVoiceNote() async {
     if (_recording) {
       final path = await _recorder.stop();
@@ -783,7 +796,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         SizedBox(width: 230, child: _ChatVideo(url: url, onOpen: () => _openMediaViewer(url, video: true, extension: ext))),
         TextButton.icon(onPressed: () => _saveMedia(url, 'video', extension: ext),
           icon: const Icon(Icons.download_rounded, size: 16, color: Color(0xFFFFE39A)),
-          label: const Text('DOWNLOAD VIDEO', style: TextStyle(color: Color(0xFFFFE39A, fontSize: 10))),
+          label: const Text('DOWNLOAD VIDEO', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10)),
       ]);
     }
     if (type == 'audio') {
@@ -953,7 +966,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                   }))),
                 ])),
                 IconButton.filled(onPressed: _sending ? null : _toggleVoiceNote, style: IconButton.styleFrom(backgroundColor: const Color(0xFF684B91)), icon: const Icon(Icons.send_rounded, color: Colors.white)),
-                IconButton(onPressed: _toggleVoiceNote, tooltip: 'Cancel recording', icon: const Icon(Icons.close_rounded, color: Colors.red)),
+                IconButton(onPressed: _cancelVoiceNote, tooltip: 'Cancel recording', icon: const Icon(Icons.close_rounded, color: Colors.red)),
               ]) : Row(
                 children: [
                   IconButton(
@@ -1186,279 +1199,6 @@ class _ChatAudioState extends State<_ChatAudio> {
   }
 }
 
-class _ChatVideo extends StatefulWidget {
-  final String url;
-  final VoidCallback onOpen;
-  const _ChatVideo({required this.url, required this.onOpen});
-  @override
-  State<_ChatVideo> createState() => _ChatVideoState();
-}
-class _ChatVideoState extends State<_ChatVideo> {
-  late final VideoPlayerController _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
-  @override
-  void initState() { super.initState(); _controller.initialize().then((_) { if (mounted) setState(() {}); }); }
-  @override
-  void dispose() { _controller.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) {
-    if (!_controller.value.isInitialized) return const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()));
-    return InkWell(onTap: widget.onOpen, borderRadius: BorderRadius.circular(10),
-      child: AspectRatio(aspectRatio: _controller.value.aspectRatio,
-        child: Stack(alignment: Alignment.center, children: [VideoPlayer(_controller), const Icon(Icons.play_circle_fill_rounded, size: 48, color: Colors.white)])));
-  }
-}
-
-class _ChatMediaViewer extends StatefulWidget {
-  final String url;
-  final bool isVideo;
-  final VoidCallback onSave;
-  const _ChatMediaViewer({required this.url, required this.isVideo, required this.onSave});
-  @override
-  State<_ChatMediaViewer> createState() => _ChatMediaViewerState();
-}
-class _ChatMediaViewerState extends State<_ChatMediaViewer> {
-  VideoPlayerController? _controller;
-  @override
-  void initState() {
-    super.initState();
-    if (widget.isVideo) {
-      final c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
-      _controller = c;
-      c.initialize().then((_) async { if (!mounted) return; await c.play(); if (mounted) setState(() {}); })
-        .catchError((_) { if (mounted) setState(() {}); });
-    }
-  }
-  @override
-  void dispose() { _controller?.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) {
-    final c = _controller;
-    return Scaffold(backgroundColor: Colors.black,
-      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white,
-        title: Text(widget.isVideo ? 'Video' : 'Photo'),
-        actions: [IconButton(tooltip: 'Save to Gallery', onPressed: widget.onSave, icon: const Icon(Icons.download_rounded))]),
-      body: Center(child: widget.isVideo
-        ? (c == null || !c.value.isInitialized ? const CircularProgressIndicator(color: Colors.white)
-          : GestureDetector(onTap: () async { if (c.value.isPlaying) { await c.pause(); } else { await c.play(); } if (mounted) setState(() {}); },
-            child: AspectRatio(aspectRatio: c.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
-              VideoPlayer(c), if (!c.value.isPlaying) const Icon(Icons.play_circle_fill_rounded, size: 68, color: Colors.white),
-            ]))))
-        : InteractiveViewer(minScale: 0.7, maxScale: 4, child: Image.network(widget.url, fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white70, size: 52)))),
-    );
-  }
-}
-
-String _formatElapsed(Duration d) => '${d.inMinutes.toString().padLeft(2, '0')}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
-
-
-class _ChatAudio extends StatefulWidget {
-  final String url;
-  final int? durationMs;
-  const _ChatAudio({required this.url, this.durationMs});
-  @override
-  State<_ChatAudio> createState() => _ChatAudioState();
-}
-
-class _ChatAudioState extends State<_ChatAudio> {
-  late final AudioPlayer _player = AudioPlayer();
-  StreamSubscription<PlayerState>? _stateSubscription;
-  StreamSubscription<Duration?>? _durationSubscription;
-  StreamSubscription<Duration>? _positionSubscription;
-  bool _playing = false;
-  bool _loading = true;
-  String? _error;
-  Duration _position = Duration.zero;
-  Duration? _duration;
-
-  @override
-  void initState() {
-    super.initState();
-    _stateSubscription = _player.playerStateStream.listen((state) {
-      if (!mounted) return;
-      setState(() {
-        _playing = state.playing;
-        if (state.processingState == ProcessingState.completed) {
-          _position = Duration.zero;
-        }
-      });
-    });
-    _durationSubscription = _player.durationStream.listen((value) {
-      if (mounted && value != null) setState(() => _duration = value);
-    });
-    _positionSubscription = _player.positionStream.listen((value) {
-      if (mounted) setState(() => _position = value);
-    });
-    _prepare();
-  }
-
-  Future<void> _prepare() async {
-    if (mounted) setState(() { _loading = true; _error = null; });
-    try {
-      await _player.stop();
-      final duration = await _player.setUrl(widget.url);
-      if (!mounted) return;
-      setState(() {
-        _duration = duration ?? (widget.durationMs == null
-            ? null
-            : Duration(milliseconds: widget.durationMs!));
-        _loading = false;
-        _error = null;
-      });
-    } catch (_) {
-      if (mounted) setState(() {
-        _loading = false;
-        _error = 'Voice note unavailable';
-      });
-    }
-  }
-
-  String _time(Duration value) {
-    final seconds = value.inSeconds;
-    final minutes = seconds ~/ 60;
-    final remainder = seconds % 60;
-    final padded = remainder < 10 ? '0$remainder' : '$remainder';
-    return '$minutes:$padded';
-  }
-
-  Future<void> _toggle() async {
-    if (_loading || _error != null) return;
-    try {
-      if (_playing) {
-        await _player.pause();
-      } else {
-        if (_player.processingState == ProcessingState.completed) {
-          await _player.seek(Duration.zero);
-        }
-        await _player.play();
-      }
-    } catch (_) {
-      if (mounted) setState(() => _error = 'Could not play voice note');
-    }
-  }
-
-  @override
-  void dispose() {
-    _stateSubscription?.cancel();
-    _durationSubscription?.cancel();
-    _positionSubscription?.cancel();
-    _player.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final total = _duration ??
-        (widget.durationMs == null ? Duration.zero : Duration(milliseconds: widget.durationMs!));
-    final totalMs = total.inMilliseconds;
-    final progress = totalMs <= 0
-        ? 0.0
-        : (_position.inMilliseconds / totalMs).clamp(0.0, 1.0);
-    final bars = <double>[8, 14, 10, 20, 13, 24, 16, 11, 21, 15, 25, 12, 18, 9, 22, 14, 19, 10, 23, 13];
-    return SizedBox(
-      width: 250,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            onPressed: _loading || _error != null ? null : _toggle,
-            icon: _loading
-                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2))
-                : Icon(_playing ? Icons.pause_circle_filled : Icons.play_circle_fill,
-                    size: 34, color: const Color(0xFFFFD98A)),
-          ),
-          const SizedBox(width: 5),
-          Expanded(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _error ?? 'Voice note',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-                ),
-                const SizedBox(height: 5),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    for (var i = 0; i < bars.length; i++)
-                      Container(
-                        width: 3,
-                        height: bars[i],
-                        decoration: BoxDecoration(
-                          color: i / bars.length <= progress
-                              ? const Color(0xFFFFD98A)
-                              : Colors.white54,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(_time(_position),
-                        style: const TextStyle(color: Colors.white70, fontSize: 10)),
-                    Text(_time(total),
-                        style: const TextStyle(color: Colors.white70, fontSize: 10)),
-                  ],
-                ),
-                if (totalMs > 0)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 2),
-                    child: SliderTheme(
-                      data: SliderTheme.of(context).copyWith(
-                        trackHeight: 2,
-                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
-                        overlayShape: SliderComponentShape.noOverlay,
-                        activeTrackColor: const Color(0xFFFFD98A),
-                        inactiveTrackColor: Colors.white24,
-                        thumbColor: const Color(0xFFFFD98A),
-                      ),
-                      child: Slider(
-                        min: 0,
-                        max: totalMs.toDouble(),
-                        value: _position.inMilliseconds.clamp(0, totalMs).toDouble(),
-                        onChanged: _loading || _error != null
-                            ? null
-                            : (value) => _player.seek(Duration(milliseconds: value.round())),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChatVideo extends StatefulWidget {
-  final String url;
-  const _ChatVideo({required this.url});
-  @override
-  State<_ChatVideo> createState() => _ChatVideoState();
-}
-class _ChatVideoState extends State<_ChatVideo> {
-  late final VideoPlayerController _controller = VideoPlayerController.networkUrl(Uri.parse(widget.url));
-  @override
-  void initState() { super.initState(); _controller.initialize().then((_) { if (mounted) setState(() {}); }); }
-  @override
-  void dispose() { _controller.dispose(); super.dispose(); }
-  @override
-  Widget build(BuildContext context) {
-    if (!_controller.value.isInitialized) return const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()));
-    return AspectRatio(aspectRatio: _controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
-      VideoPlayer(_controller),
-      IconButton(onPressed: () { setState(() { _controller.value.isPlaying ? _controller.pause() : _controller.play(); }); },
-        icon: Icon(_controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle, size: 44, color: Colors.white)),
-    ]));
-  }
-}
 
 
 class PrivateCallListener extends StatefulWidget {
