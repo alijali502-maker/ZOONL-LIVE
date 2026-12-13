@@ -31,6 +31,7 @@ concurrency:
 
 jobs:
   build:
+    if: false
     name: Build Android APK
     runs-on: ubuntu-latest
 
