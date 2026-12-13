@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_ringtone_player/flutter_ringtone_player.dart';
+import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
@@ -510,10 +512,12 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         final initialStatus = initial['call_status']?.toString() ?? '';
         if (initialStatus != 'ringing' && !completer.isCompleted) completer.complete(initialStatus);
       } catch (_) {}
+      if (!completer.isCompleted) { try { await FlutterRingtonePlayer().playRingtone(volume: 0.85); } catch (_) {} }
       String status;
       try {
         status = await completer.future.timeout(const Duration(seconds: 45), onTimeout: () => 'missed');
       } finally {
+        try { await FlutterRingtonePlayer().stop(); } catch (_) {}
         await _db.removeChannel(channel);
       }
       if (status == 'accepted' && mounted) {
@@ -612,6 +616,40 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
       ListTile(leading: const Icon(Icons.photo), title: const Text('Send photo'), onTap: () { Navigator.pop(ctx); _sendPickedMedia(false); }),
       ListTile(leading: const Icon(Icons.video_library), title: const Text('Send video'), onTap: () { Navigator.pop(ctx); _sendPickedMedia(true); }),
     ])));
+  }
+
+  Future<void> _saveMedia(String url, String type, {String extension = 'mp4'}) async {
+    final client = HttpClient();
+    File? temp;
+    try {
+      final request = await client.getUrl(Uri.parse(url));
+      final response = await request.close();
+      if (response.statusCode < 200 || response.statusCode >= 300) throw HttpException('Media download failed');
+      final bytes = await consolidateHttpClientResponseBytes(response);
+      if (bytes.isEmpty) throw const FormatException('Empty media');
+      if (type == 'image') {
+        await Gal.putImageBytes(bytes, name: 'zoonl_photo_\${DateTime.now().millisecondsSinceEpoch}');
+      } else {
+        final ext = RegExp(r'^[a-zA-Z0-9]{2,5}$').hasMatch(extension) ? extension.toLowerCase() : 'mp4';
+        final dir = await getTemporaryDirectory();
+        temp = File('\${dir.path}/zoonl_video_\${DateTime.now().microsecondsSinceEpoch}.$ext');
+        await temp.writeAsBytes(bytes, flush: true);
+        await Gal.putVideo(temp.path);
+      }
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(type == 'image' ? 'Photo saved to Gallery.' : 'Video saved to Gallery.')));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not save this media. Please try again.')));
+    } finally {
+      client.close(force: true);
+      if (temp != null) { try { if (await temp.exists()) await temp.delete(); } catch (_) {} }
+    }
+  }
+
+  void _openMediaViewer(String url, {required bool video, String extension = 'mp4'}) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _ChatMediaViewer(
+      url: url, isVideo: video,
+      onSave: () => _saveMedia(url, video ? 'video' : 'image', extension: extension),
+    )));
   }
 
   Future<void> _refreshMediaUrl(Map<String, dynamic> message) async {
@@ -725,6 +763,45 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   }
 
   Widget _mediaContent(Map<String, dynamic> message) {
+    final type = (message['message_type'] ?? 'text').toString();
+    final body = (message['message'] ?? '').toString();
+    if (type == 'text' && body.startsWith('ZOONL_LIVE_SHARE:')) {
+      try {
+        final data = Map<String, dynamic>.from(jsonDecode(body.substring('ZOONL_LIVE_SHARE:'.length)) as Map);
+        return _liveShareCard(data);
+      } catch (_) { return const Text('Live invitation could not be displayed.', style: TextStyle(color: Colors.white)); }
+    }
+    final url = _mediaUrls[message['id']?.toString()];
+    if (url == null) {
+      return Row(mainAxisSize: MainAxisSize.min, children: [
+        Icon(type == 'audio' ? Icons.graphic_eq : type == 'video' ? Icons.videocam : Icons.image, color: Colors.white),
+        const SizedBox(width: 7),
+        Text(type == 'audio' ? 'Voice note not loaded' : type == 'video' ? 'Video not loaded' : 'Photo not loaded', style: const TextStyle(color: Colors.white, fontSize: 12)),
+        TextButton(onPressed: () => _refreshMediaUrl(message), child: const Text('LOAD', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10))),
+      ]);
+    }
+    if (type == 'image') {
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        InkWell(onTap: () => _openMediaViewer(url, video: false),
+          child: ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.network(url, width: 220, fit: BoxFit.cover))),
+        TextButton.icon(onPressed: () => _saveMedia(url, 'image'),
+          icon: const Icon(Icons.download_rounded, size: 16, color: Color(0xFFFFE39A)),
+          label: const Text('SAVE PHOTO', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10))),
+      ]);
+    }
+    if (type == 'video') {
+      final storedPath = (message['media_path'] ?? '').toString();
+      final ext = storedPath.contains('.') ? storedPath.split('.').last : 'mp4';
+      return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
+        SizedBox(width: 230, child: _ChatVideo(url: url, onOpen: () => _openMediaViewer(url, video: true, extension: ext))),
+        TextButton.icon(onPressed: () => _saveMedia(url, 'video', extension: ext),
+          icon: const Icon(Icons.download_rounded, size: 16, color: Color(0xFFFFE39A)),
+          label: const Text('DOWNLOAD VIDEO', style: TextStyle(color: Color(0xFFFFE39A), fontSize: 10))),
+      ]);
+    }
+    if (type == 'audio') return _ChatAudio(url: url, durationMs: (message['media_duration_ms'] as num?)?.toInt());
+    return Text(body, style: const TextStyle(color: Colors.white));
+  }
     final type = (message['message_type'] ?? 'text').toString();
     final body = (message['message'] ?? '').toString();
     if (type == 'text' && body.startsWith('ZOONL_LIVE_SHARE:')) {
@@ -1154,7 +1231,8 @@ class _ChatAudioState extends State<_ChatAudio> {
 
 class _ChatVideo extends StatefulWidget {
   final String url;
-  const _ChatVideo({required this.url});
+  final VoidCallback onOpen;
+  const _ChatVideo({required this.url, required this.onOpen});
   @override
   State<_ChatVideo> createState() => _ChatVideoState();
 }
@@ -1167,13 +1245,53 @@ class _ChatVideoState extends State<_ChatVideo> {
   @override
   Widget build(BuildContext context) {
     if (!_controller.value.isInitialized) return const SizedBox(height: 110, child: Center(child: CircularProgressIndicator()));
-    return AspectRatio(aspectRatio: _controller.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
-      VideoPlayer(_controller),
-      IconButton(onPressed: () { setState(() { _controller.value.isPlaying ? _controller.pause() : _controller.play(); }); },
-        icon: Icon(_controller.value.isPlaying ? Icons.pause_circle : Icons.play_circle, size: 44, color: Colors.white)),
-    ]));
+    return InkWell(onTap: widget.onOpen, borderRadius: BorderRadius.circular(10),
+      child: AspectRatio(aspectRatio: _controller.value.aspectRatio,
+        child: Stack(alignment: Alignment.center, children: [VideoPlayer(_controller), const Icon(Icons.play_circle_fill_rounded, size: 48, color: Colors.white)])));
   }
 }
+
+class _ChatMediaViewer extends StatefulWidget {
+  final String url;
+  final bool isVideo;
+  final VoidCallback onSave;
+  const _ChatMediaViewer({required this.url, required this.isVideo, required this.onSave});
+  @override
+  State<_ChatMediaViewer> createState() => _ChatMediaViewerState();
+}
+class _ChatMediaViewerState extends State<_ChatMediaViewer> {
+  VideoPlayerController? _controller;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isVideo) {
+      final c = VideoPlayerController.networkUrl(Uri.parse(widget.url));
+      _controller = c;
+      c.initialize().then((_) async { if (!mounted) return; await c.play(); if (mounted) setState(() {}); })
+        .catchError((_) { if (mounted) setState(() {}); });
+    }
+  }
+  @override
+  void dispose() { _controller?.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final c = _controller;
+    return Scaffold(backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white,
+        title: Text(widget.isVideo ? 'Video' : 'Photo'),
+        actions: [IconButton(tooltip: 'Save to Gallery', onPressed: widget.onSave, icon: const Icon(Icons.download_rounded))]),
+      body: Center(child: widget.isVideo
+        ? (c == null || !c.value.isInitialized ? const CircularProgressIndicator(color: Colors.white)
+          : GestureDetector(onTap: () async { if (c.value.isPlaying) { await c.pause(); } else { await c.play(); } if (mounted) setState(() {}); },
+            child: AspectRatio(aspectRatio: c.value.aspectRatio, child: Stack(alignment: Alignment.center, children: [
+              VideoPlayer(c), if (!c.value.isPlaying) const Icon(Icons.play_circle_fill_rounded, size: 68, color: Colors.white),
+            ]))))
+        : InteractiveViewer(minScale: 0.7, maxScale: 4, child: Image.network(widget.url, fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white70, size: 52)))),
+    );
+  }
+}
+
 
 
 class PrivateCallListener extends StatefulWidget {
@@ -1283,7 +1401,10 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
       return;
     }
     final video = call['call_type'] == 'video';
-    final answer = await showDialog<bool>(
+    bool? answer;
+    try {
+      try { await FlutterRingtonePlayer().playRingtone(volume: 1.0); } catch (_) {}
+      answer = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
@@ -1299,7 +1420,10 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
             child: const Text('ANSWER')),
         ],
       ),
-    );
+      );
+    } finally {
+      try { await FlutterRingtonePlayer().stop(); } catch (_) {}
+    }
     _showingCallDialog = false;
     if (!mounted) return;
 
@@ -1375,6 +1499,7 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   String? _error;
   bool _muted = false;
   bool _cameraOn = true;
+  bool _frontCamera = true;
 
   @override
   void initState() { super.initState(); _watchCallStatus(); _connect(); }
@@ -1477,6 +1602,17 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
     if (mounted) setState(() {});
   }
 
+  Future<void> _switchCamera() async {
+    final track = _localVideo();
+    if (track is! LocalVideoTrack) return;
+    try {
+      await track.setCameraPosition(_frontCamera ? CameraPosition.back : CameraPosition.front);
+      if (mounted) setState(() => _frontCamera = !_frontCamera);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not switch camera on this device.')));
+    }
+  }
+
   Future<void> _end() async {
     if (_ending) return;
     _ending = true;
@@ -1528,6 +1664,8 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
           if(widget.callType=='video') ...[
             const SizedBox(width:18),
             IconButton.filled(onPressed:_toggleCamera,icon:Icon(_cameraOn?Icons.videocam:Icons.videocam_off)),
+            const SizedBox(width:18),
+            IconButton.filled(onPressed:_switchCamera,icon:const Icon(Icons.cameraswitch_rounded)),
           ],
           const SizedBox(width:18),
           IconButton.filled(onPressed:_end,style:IconButton.styleFrom(backgroundColor:Colors.red),icon:const Icon(Icons.call_end)),
