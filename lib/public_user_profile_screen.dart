@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'features/live_screen.dart';
 import 'private_inbox_screen.dart';
+import 'widgets/zoonl_official_role_badge.dart';
 
 class PublicUserProfileScreen extends StatefulWidget {
   const PublicUserProfileScreen({super.key, required this.person, required this.membership});
@@ -23,6 +24,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool _livePulse = true;
   Timer? _liveRefreshTimer;
   Map<String, dynamic>? _topupBadge;
+  Map<String, dynamic> _officialRoleBadges = <String, dynamic>{};
 
   String get _myId => Backend.currentUserId ?? '';
 
@@ -32,6 +34,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     _liveNow = widget.person['is_live'] == true;
     _loadFollowState();
     _loadTopupAgentBadge();
+    _loadOfficialRoleBadges();
     _loadOwnerModerationAccess();
     _refreshLiveStatus();
     _liveRefreshTimer = Timer.periodic(const Duration(seconds: 8), (_) {
@@ -73,6 +76,20 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       setState(() {
         _topupBadge = result is Map ? Map<String, dynamic>.from(result) : null;
       });
+    } catch (_) {}
+  }
+
+  Future<void> _loadOfficialRoleBadges() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty) return;
+    try {
+      final result = await Backend.client.rpc('get_public_profile_official_badges', params: {
+        'p_user_id': target,
+      });
+      if (!mounted) return;
+      setState(() => _officialRoleBadges = result is Map
+          ? Map<String, dynamic>.from(result)
+          : <String, dynamic>{});
     } catch (_) {}
   }
 
@@ -314,23 +331,28 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             const SizedBox(height: 10),
             Text(name, textAlign: TextAlign.center, style: TextStyle(color: memberColor, fontSize: 21, fontWeight: FontWeight.w900, shadows: [Shadow(color: memberColor.withOpacity(.65), blurRadius: 12), Shadow(color: memberColor.withOpacity(.25), blurRadius: 22)])),
             const SizedBox(height: 4),
-            Text('ZOONL ID  ${p['zoonl_id'] ?? 'N/A'}', style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
-            if (_topupBadge != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 5),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFFFE3AD), Color(0xFFE6D2FF), Color(0xFFC8F0FF)]),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFFFF1D4), width: 1.2),
-                  ),
-                  child: Text(
-                    'OFFICIAL TOP-UP AGENT • ID ${_topupBadge!['official_topup_id']}',
-                    style: const TextStyle(color: Color(0xFF51366F), fontSize: 10, fontWeight: FontWeight.w900),
-                  ),
-                ),
-              ),
+            Builder(builder: (context) {
+              final admin = _officialRoleBadges['admin'] is Map
+                  ? Map<String, dynamic>.from(_officialRoleBadges['admin']) : <String, dynamic>{};
+              final agency = _officialRoleBadges['agency'] is Map
+                  ? Map<String, dynamic>.from(_officialRoleBadges['agency']) : <String, dynamic>{};
+              final publicId = _topupBadge?['official_topup_id']?.toString()
+                  ?? admin['public_id']?.toString()
+                  ?? agency['public_id']?.toString();
+              final roleLabel = _topupBadge != null
+                  ? 'ZOONL LIVE • OFFICIAL TOP-UP AGENT'
+                  : admin.isNotEmpty ? (admin['label'] ?? 'ZOONL LIVE • OFFICIAL ADMIN').toString()
+                  : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
+                  : '';
+              return Column(children: [
+                Text(publicId != null
+                    ? 'ID: $publicId  •  ${p['country'] ?? 'Country not set'}'
+                    : 'ZOONL ID  ${p['zoonl_id'] ?? 'N/A'}',
+                  style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
+                if (roleLabel.isNotEmpty)
+                  ZoonlOfficialRoleBadge(label: roleLabel, publicId: publicId),
+              ]);
+            }),
             if (membershipCodes.any((code) => code != 'NONE')) Padding(
               padding: const EdgeInsets.only(top: 9),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
