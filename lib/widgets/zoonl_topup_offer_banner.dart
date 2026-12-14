@@ -41,32 +41,35 @@ class ZoonlTopupOfferBanner extends StatelessWidget {
               height: home ? 82 : 104,
               width: double.infinity,
               child: Stack(fit: StackFit.expand, children: [
-                if (imageUrl.isNotEmpty) Image.network(imageUrl, fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                if (imageUrl.isEmpty) const DecoratedBox(decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [Color(0xFF27104D), Color(0xFF5A2391), Color(0xFFB45C9C)]))),
-                Positioned.fill(child: DecoratedBox(decoration: BoxDecoration(
-                  gradient: LinearGradient(begin: Alignment.centerLeft,end: Alignment.centerRight,
-                    colors: [const Color(0xD91B0D36), const Color(0x66200C45), Colors.transparent])))),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-                  child: Row(children: [
-                    const Icon(Icons.diamond_rounded, color: Color(0xFFFFD77A), size: 28),
-                    const SizedBox(width: 10),
-                    Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text((data['title'] ?? 'ZOONL LIVE TOP-UP OFFER').toString(),
-                          maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white,fontSize: 13,fontWeight: FontWeight.w900)),
-                        const SizedBox(height: 4),
-                        Text(offers.isEmpty ? 'Special bonus on eligible top-ups' : offers,
-                          maxLines: 1,overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Color(0xFFFFE4A6),fontSize: 11,fontWeight: FontWeight.w800)),
-                      ])),
-                    const SizedBox(width: 8),
-                    const Icon(Icons.arrow_forward_ios_rounded,color: Colors.white,size: 15),
-                  ]),
-                ),
+                if (imageUrl.isNotEmpty)
+                  Image.network(imageUrl, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const DecoratedBox(
+                      decoration: BoxDecoration(color: Color(0xFF27104D)),
+                      child: Center(child: Text('ZOONL LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900))),
+                    ))
+                else ...[
+                  const DecoratedBox(decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [Color(0xFF27104D), Color(0xFF5A2391), Color(0xFFB45C9C)]))),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    child: Row(children: [
+                      const Icon(Icons.diamond_rounded, color: Color(0xFFFFD77A), size: 28),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text((data['title'] ?? 'ZOONL LIVE TOP-UP OFFER').toString(),
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white,fontSize: 13,fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 4),
+                          Text(offers.isEmpty ? 'Special bonus on eligible top-ups' : offers,
+                            maxLines: 1,overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Color(0xFFFFE4A6),fontSize: 11,fontWeight: FontWeight.w800)),
+                        ])),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.arrow_forward_ios_rounded,color: Colors.white,size: 15),
+                    ]),
+                  ),
+                ],
               ]),
             ),
           ),
