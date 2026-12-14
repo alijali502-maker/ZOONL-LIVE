@@ -1450,12 +1450,40 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               )),
         ],
       ),
-      if (channels.isEmpty) const Text('No active top-up channels are configured.', style: TextStyle(color: Colors.white70))
+      Card(
+        color: Colors.white.withOpacity(.96),
+        child: ListTile(
+          leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF7C69D8), size: 30),
+          title: const Text('OFFICIAL TOP-UP AGENCIES',
+            style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
+          subtitle: const Text('Verified agencies • Direct WhatsApp contact',
+            style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
+          trailing: const Icon(Icons.chevron_right, color: Color(0xFF7C69D8)),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const OfficialAgencyDirectoryScreen(agencyType: 'topup'),
+          )),
+        ),
+      ),
+      const SizedBox(height: 8),
+      const Text('MANUAL PAYMENT', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w900)),
+      if (channels.isEmpty) const Text('No active manual payment accounts are configured.', style: TextStyle(color: Colors.white70))
       else ...channels.map((c) => Card(color: Colors.white.withOpacity(.88), child: ListTile(
         leading: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 34),
         title: Text(c['label'].toString(), style: const TextStyle(color: ZoonlTheme.textPrimary)),
-        subtitle: Text('${c['payment_method']} • ${c['country']}', style: const TextStyle(color: ZoonlTheme.textSecondary)),
-        trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne), onTap: () => _topUp(c)))),
+        subtitle: Text(
+          '${c['payment_method']} • ${c['country']}'
+          '${(c['whatsapp_number'] ?? '').toString().trim().isEmpty ? '' : ' • WhatsApp: ${c['whatsapp_number']}'}',
+          style: const TextStyle(color: ZoonlTheme.textSecondary)),
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if ((c['whatsapp_number'] ?? '').toString().trim().isNotEmpty)
+            IconButton(
+              tooltip: 'Contact payment admin on WhatsApp',
+              onPressed: () => _openManualTopupWhatsApp(c),
+              icon: const Icon(Icons.chat_rounded, color: Color(0xFF239B70)),
+            ),
+          const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
+        ]),
+        onTap: () => _topUp(c)))),
       const SizedBox(height: 12),
       _section('SVIP / VVIP MEMBERSHIPS'),
       Card(
