@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'profile_edit_screen.dart';
 import 'svip_store_screen.dart';
 import 'social_screens.dart';
@@ -491,14 +492,30 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     }
   }
 
+  double _manualTopupBonusPercent(double amountUsd) {
+    if (amountUsd >= 100) return 5;
+    if (amountUsd >= 50) return 2;
+    if (amountUsd >= 20) return 1;
+    return 0;
+  }
+
+  Future<void> _openManualTopupWhatsApp(Map<String, dynamic> channel) async {
+    final raw = (channel['whatsapp_number'] ?? '').toString();
+    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) {
+      _message('The official payment contact has not added a WhatsApp number yet.');
+      return;
+    }
+    final opened = await launchUrl(
+      Uri.parse('https://wa.me/$digits'),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened) _message('WhatsApp could not be opened.');
+  }
+
   Future<void> _topUp(Map<String, dynamic> channel) async {
     final amount = TextEditingController();
     final reference = TextEditingController();
-    final pickedReceipt = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-    if (pickedReceipt == null) {
-      _message('Select your payment receipt to continue.');
-      return;
-    }
     double? selectedAmount;
     final packages = <double>[3, 5, 10, 20, 50, 100, 200, 300];
     final ok = await showDialog<bool>(
@@ -536,7 +553,22 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                     ],
                   ),
                 ),
-                Text('${channel['payment_method'] ?? ''}\n${channel['account_name'] ?? ''}\n${channel['account_number'] ?? ''}\n${channel['instructions'] ?? ''}'),
+                Text(
+                  '${channel['payment_method'] ?? ''}\n'
+                  'Account name: ${channel['account_name'] ?? ''}\n'
+                  'Account number: ${channel['account_number'] ?? ''}\n'
+                  'Admin WhatsApp: ${channel['whatsapp_number'] ?? 'Not provided'}\n'
+                  '${channel['instructions'] ?? ''}',
+                ),
+                if ((channel['whatsapp_number'] ?? '').toString().trim().isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => _openManualTopupWhatsApp(channel),
+                      icon: const Icon(Icons.chat_rounded, color: Color(0xFF239B70)),
+                      label: const Text('CONTACT PAYMENT ADMIN ON WHATSAPP'),
+                    ),
+                  ),
                 const SizedBox(height: 12),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -567,7 +599,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      'You will receive ${(selectedAmount! * coinsPerUsd).round()} Coins',
+                      'Base: ${(selectedAmount! * coinsPerUsd).round()} Coins\n'
+                      'Bonus: ${_manualTopupBonusPercent(selectedAmount!).toStringAsFixed(0)}% '
+                      '(+${((selectedAmount! * coinsPerUsd).round() * _manualTopupBonusPercent(selectedAmount!) / 100).round()} Coins)\n'
+                      'TOTAL TO RECEIVE: ${(selectedAmount! * coinsPerUsd).round() + (((selectedAmount! * coinsPerUsd).round() * _manualTopupBonusPercent(selectedAmount!) / 100).round())} Coins',
                       style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF3D6F73)),
                     ),
                   ),
@@ -607,6 +642,16 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       reference.dispose();
       return;
     }
+    final pickedReceipt = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (pickedReceipt == null) {
+      _message('Select your payment receipt to continue.');
+      amount.dispose();
+      reference.dispose();
+      return;
+    }
     try {
       final ext = pickedReceipt.name.contains('.') ? pickedReceipt.name.split('.').last.toLowerCase() : 'jpg';
       final receiptPath = '${uid}/${DateTime.now().millisecondsSinceEpoch}.$ext';
@@ -632,10 +677,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   }
 
   Future<void> _openTopUpOptions() async {
-    if (channels.isEmpty && topupBadge.isEmpty) {
-      _message('No active top-up channels are configured.');
-      return;
-    }
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: ZoonlTheme.background,
@@ -645,17 +686,51 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           shrinkWrap: true,
           padding: const EdgeInsets.all(16),
           children: [
-            const Text('Choose a Top Up channel',
-              style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+            const Text('TOP UP • OFFICIAL & MANUAL', 
+              style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
             const SizedBox(height: 10),
+            Card(
+              color: Colors.white.withOpacity(.96),
+              child: ListTile(
+                leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF7C69D8), size: 30),
+                title: const Text('OFFICIAL TOP-UP AGENCIES',
+                  style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
+                subtitle: const Text('Browse verified ZOONL LIVE agencies and contact them directly.',
+                  style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF7C69D8)),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => const OfficialAgencyDirectoryScreen(agencyType: 'topup'),
+                  ));
+                },
+              ),
+            ),
+            const SizedBox(height: 12),
+            const Text('MANUAL PAYMENT', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w900, fontSize: 11)),
+            if (channels.isEmpty)
+              const Card(child: ListTile(
+                title: Text('No manual payment accounts are active yet.'),
+                subtitle: Text('Please use the Official Top-up Agencies directory above.'),
+              )),
             ...channels.map((channel) => Card(
               color: Colors.white.withOpacity(.94),
               child: ListTile(
                 title: Text((channel['label'] ?? 'Payment').toString(),
                   style: const TextStyle(color: ZoonlTheme.textPrimary)),
-                subtitle: Text('${channel['payment_method'] ?? ''} • ${channel['country'] ?? ''}',
+                subtitle: Text(
+                  '${channel['payment_method'] ?? ''} • ${channel['country'] ?? ''}'
+                  '${(channel['whatsapp_number'] ?? '').toString().trim().isEmpty ? '' : ' • WhatsApp: ${channel['whatsapp_number']}'}',
                   style: const TextStyle(color: ZoonlTheme.textSecondary)),
-                trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if ((channel['whatsapp_number'] ?? '').toString().trim().isNotEmpty)
+                    IconButton(
+                      tooltip: 'Contact payment admin on WhatsApp',
+                      onPressed: () => _openManualTopupWhatsApp(channel),
+                      icon: const Icon(Icons.chat_rounded, color: Color(0xFF239B70)),
+                    ),
+                  const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
+                ]),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   _topUp(channel);
