@@ -1114,12 +1114,15 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       final result = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
       if (result['success'] != true) throw StateError('The server did not confirm the wallet credit.');
       if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        'Base: $coins • Bonus: ${result['bonus_percent'] ?? 0}% (+${result['bonus_coins'] ?? 0}) • Total credited: ${result['coins_added'] ?? coins}',
+      )));
       await showZoonlTopupConfirmation(context,
         title: 'User wallet credited successfully',
         transactionNo: (result['transaction_id'] ?? receiptRef).toString(),
         recipientName: (target?['display_name'] ?? target?['username'] ?? 'ZOONL User').toString(),
         recipientId: id,
-        coins: coins.toString(),
+        coins: (result['coins_added'] ?? coins).toString(),
         source: 'Owner',
         balance: (result['new_balance'] ?? 'Updated').toString(),
         rate: '1 USD = ' + rate.toStringAsFixed(0) + ' Coins',
