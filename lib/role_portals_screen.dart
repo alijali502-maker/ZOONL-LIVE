@@ -1278,11 +1278,24 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   ));
                                   if (value == null) return;
                                 }
-                                await Backend.client.rpc('owner_review_topup_agent_credit_request', params: {
+                                final reviewRaw = await Backend.client.rpc('owner_review_topup_agent_credit_request', params: {
                                   'p_request_id': row['id'],
                                   'p_decision': decision,
                                   'p_review_note': note.text.trim(),
                                 });
+                                final reviewResult = reviewRaw is Map ? Map<String, dynamic>.from(reviewRaw) : <String, dynamic>{};
+                                if (decision == 'approved' && reviewResult['success'] == true && mounted) {
+                                  await showZoonlTopupConfirmation(context,
+                                    title: 'Agent credit request approved and stock added',
+                                    transactionNo: (row['id'] ?? '').toString(),
+                                    recipientName: (row['agent_name'] ?? 'Top-up Agent').toString(),
+                                    recipientId: (row['agent_zoonl_id'] ?? '—').toString(),
+                                    agencyName: (row['agency_name'] ?? 'Agency').toString(),
+                                    coins: (reviewResult['requested_coins'] ?? row['requested_coins'] ?? 0).toString(),
+                                    source: 'Owner',
+                                    balance: (reviewResult['new_stock'] ?? 'Updated').toString(),
+                                  );
+                                }
                                 final refreshed = await Backend.client.rpc('owner_list_topup_agent_credit_requests');
                                 rows = refreshed is List ? refreshed.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
                                 setDialogState(() {});
