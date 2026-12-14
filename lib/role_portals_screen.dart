@@ -10,7 +10,7 @@ import 'host_verification_screen.dart';
 import 'admin_actions_panel.dart';
 import 'profile_social_wallet_screen.dart';
 import 'svip_store_screen.dart';
-import 'owner_earning_settings_screen.dart';
+import 'owner_earning_settings_screen.dart' show OwnerEarningSettingsScreen;
 
 
 
