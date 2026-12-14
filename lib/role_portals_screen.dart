@@ -1291,7 +1291,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
             FilledButton(onPressed: () {
               final amount = int.tryParse(coins.text.trim());
-              if (!RegExp(r'^[0-9]+Map<String,dynamic> agent) async {
+              if (int.tryParse(zoonlId.text.trim()) == nullMap<String,dynamic> agent) async {
     final controller = TextEditingController();
     try {
       final row = await Backend.client.from('agencies')
@@ -2296,7 +2296,7 @@ Widget _portalCard(String title, String body, IconData icon) => Container(
     ])),
   ]),
 );
-).hasMatch(zoonlId.text.trim()) ||
+
                   amount == null || amount <= 0) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Enter a valid ZOONL ID and positive coin amount.')),
@@ -2318,7 +2318,7 @@ Widget _portalCard(String title, String body, IconData icon) => Container(
       if (result['success'] != true) throw StateError('The server did not confirm the wallet credit.');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-          'Wallet credited: ${result['coins_added'] ?? coins.text} Coins • New balance: ${result['new_balance'] ?? 'updated'}',
+          'Wallet credited: ' + (result['coins_added'] ?? coins.text).toString() + ' Coins • New balance: ' + (result['new_balance'] ?? 'updated').toString(),
         )));
         await _loadRecords();
       }
