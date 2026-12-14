@@ -377,6 +377,85 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
     );
   }
 
+  Future<void> _setAgencyStatus(Map<String, dynamic> row, String status) async {
+    final agencyId = (row['agency_id'] ?? '').toString();
+    if (agencyId.isEmpty) return;
+    final label = status == 'approved' ? 'reactivate' : 'suspend';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('${label.toUpperCase()} AGENCY'),
+        content: Text(status == 'approved'
+            ? 'Restore this agency and its registration code access?'
+            : 'Suspend this agency and disable its registration codes? Existing records and balances will remain intact.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('CONFIRM')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final raw = await Backend.client.rpc('owner_set_agency_status', params: {
+        'p_agency_id': agencyId,
+        'p_status': status,
+      });
+      if (raw is Map && raw['success'] != true) {
+        throw StateError('The server did not confirm the agency status change.');
+      }
+      _message(status == 'approved' ? 'Agency reactivated.' : 'Agency suspended.');
+      await _load();
+    } catch (error) {
+      _message('Agency status could not be changed: $error');
+    }
+  }
+
+  Future<void> _setAgencyCommission(Map<String, dynamic> row) async {
+    final agencyId = (row['agency_id'] ?? '').toString();
+    if (agencyId.isEmpty) return;
+    final controller = TextEditingController(
+      text: (row['commission_percent'] ?? 0).toString(),
+    );
+    final valueText = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: const Text('Set Agency Commission'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(labelText: 'Commission percentage (0–100)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('SAVE')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (valueText == null) return;
+    final value = double.tryParse(valueText);
+    if (value == null || value < 0 || value > 100) {
+      _message('Enter a commission percentage from 0 to 100.');
+      return;
+    }
+    try {
+      final raw = await Backend.client.rpc('owner_set_agency_commission', params: {
+        'p_agency_id': agencyId,
+        'p_commission_percent': value,
+      });
+      if (raw is Map && raw['success'] != true) {
+        throw StateError('The server did not confirm the commission update.');
+      }
+      _message('Agency commission updated to ${value.toStringAsFixed(2)}%.');
+      await _load();
+    } catch (error) {
+      _message('Agency commission could not be updated: $error');
+    }
+  }
+
   Widget _agencyCard(Map<String, dynamic> row) {
     final earnings = row['earnings_by_currency'] is Map
         ? Map<String, dynamic>.from(row['earnings_by_currency'] as Map)
@@ -398,6 +477,23 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
             ])),
             Text((row['agency_status'] ?? '').toString().toUpperCase(),
                 style: const TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.w900)),
+            PopupMenuButton<String>(
+              tooltip: 'Agency owner controls',
+              onSelected: (action) {
+                if (action == 'commission') {
+                  _setAgencyCommission(row);
+                } else {
+                  _setAgencyStatus(row, action);
+                }
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: 'commission', child: Text('Set commission rate')),
+                if ((row['agency_status'] ?? '') == 'approved')
+                  const PopupMenuItem(value: 'suspended', child: Text('Suspend agency')),
+                if ((row['agency_status'] ?? '') == 'suspended')
+                  const PopupMenuItem(value: 'approved', child: Text('Reactivate agency')),
+              ],
+            ),
           ]),
           const SizedBox(height: 8),
           Wrap(children: [

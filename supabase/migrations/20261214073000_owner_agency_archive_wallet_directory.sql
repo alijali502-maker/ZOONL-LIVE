@@ -111,3 +111,36 @@ end;
 $$;
 revoke all on function public.get_owner_wallet_directory() from public,anon;
 grant execute on function public.get_owner_wallet_directory() to authenticated;
+
+
+create or replace function public.owner_set_agency_commission(
+  p_agency_id uuid,
+  p_commission_percent numeric
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = 'pg_catalog','public','auth'
+as $$
+declare
+  v_commission numeric(5,2);
+begin
+  if auth.uid() is null or not public.is_zoonl_owner() then
+    raise exception 'OWNER_ONLY';
+  end if;
+  if p_commission_percent is null or p_commission_percent < 0 or p_commission_percent > 100 then
+    raise exception 'INVALID_COMMISSION_PERCENT';
+  end if;
+  v_commission := round(p_commission_percent,2);
+  update public.agencies
+  set commission_percent = v_commission
+  where id = p_agency_id;
+  if not found then raise exception 'AGENCY_NOT_FOUND'; end if;
+  insert into public.admin_audit_logs(admin_id,action_type,target_table,target_id,action_details)
+  values(auth.uid(),'agency_commission_changed','agencies',p_agency_id,
+    jsonb_build_object('commission_percent',v_commission));
+  return jsonb_build_object('success',true,'agency_id',p_agency_id,'commission_percent',v_commission);
+end;
+$$;
+revoke all on function public.owner_set_agency_commission(uuid,numeric) from public,anon;
+grant execute on function public.owner_set_agency_commission(uuid,numeric) to authenticated;

@@ -650,6 +650,7 @@ class _LiveScreenState extends State<LiveScreen> {
   final Map<String, Map<String, dynamic>> _chatLevelSpecs = {};
   final Set<String> _chatFollowing = <String>{};
   bool _canModerateChat = false;
+  bool _isZoonlOwner = false;
   String? _roomModeratorRole;
 
   String? get _myId => _supabase.auth.currentUser?.id;
@@ -3367,9 +3368,14 @@ Future<void> _disconnectLiveKit() async {
 
   Future<void> _loadChatModerationAccess() async {
     if (_isHost) {
+      var owner = false;
+      try {
+        owner = await _supabase.rpc('is_zoonl_owner') == true;
+      } catch (_) {}
       if (mounted) setState(() {
         _canModerateChat = true;
         _roomModeratorRole = 'HOST';
+        _isZoonlOwner = owner;
       });
       return;
     }
@@ -3384,17 +3390,20 @@ Future<void> _disconnectLiveKit() async {
         _supabase.from('room_moderators').select('moderator_role')
           .eq('room_id', roomId).eq('user_id', myId).maybeSingle(),
       ]);
-      final global = results[0] == true || results[1] == true;
+      final owner = results[0] == true;
+      final global = owner || results[1] == true;
       final role = results[2] is Map
           ? (results[2] as Map)['moderator_role']?.toString().toUpperCase()
           : null;
       if (mounted) setState(() {
         _canModerateChat = global || role != null;
+        _isZoonlOwner = owner;
         _roomModeratorRole = global ? 'GLOBAL' : role;
       });
     } catch (_) {
       if (mounted) setState(() {
         _canModerateChat = false;
+        _isZoonlOwner = false;
         _roomModeratorRole = null;
       });
     }
@@ -3447,6 +3456,61 @@ Future<void> _disconnectLiveKit() async {
       _showMessage(action == 0 ? 'User unmuted.' : 'User muted in this Live room.');
     } catch (error) {
       _showMessage('Moderation failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _ownerRestrictChatUser(String targetUserId, bool blocked) async {
+    if (!_isZoonlOwner || targetUserId.isEmpty || targetUserId == _myId) return;
+    final reason = TextEditingController();
+    try {
+      final publicRow = await _supabase
+          .from('user_public_profiles')
+          .select('zoonl_id')
+          .eq('user_id', targetUserId)
+          .maybeSingle();
+      final zoonlId = (publicRow?['zoonl_id'] ?? '').toString();
+      if (zoonlId.isEmpty || zoonlId == '10001') {
+        _showMessage('This account cannot be moderated from this menu.');
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(blocked ? 'Permanently restrict account' : 'Lift account restriction'),
+          content: blocked
+              ? TextField(
+                  controller: reason,
+                  minLines: 2,
+                  maxLines: 4,
+                  decoration: const InputDecoration(labelText: 'Reason (shown to the user)'),
+                )
+              : const Text('Restore this user account access?'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(blocked ? 'RESTRICT ACCOUNT' : 'LIFT RESTRICTION'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      final raw = await _supabase.rpc('owner_set_user_restriction', params: {
+        'p_zoonl_id': zoonlId,
+        'p_blocked': blocked,
+        'p_reason': blocked ? reason.text.trim() : null,
+      });
+      if (raw is Map && raw['success'] != true) {
+        throw StateError('The server did not confirm the moderation change.');
+      }
+      if (blocked && mounted) {
+        setState(() => _messages.removeWhere((message) => message['sender_id'] == targetUserId));
+      }
+      _showMessage(blocked ? 'Account restricted by Owner.' : 'Account restriction lifted.');
+    } catch (error) {
+      _showMessage('Owner moderation failed: ${_readable(error)}');
+    } finally {
+      reason.dispose();
     }
   }
 
@@ -3786,6 +3850,17 @@ Future<void> _disconnectLiveKit() async {
                           color: _chatFollowing.contains(senderId) ? Colors.white54 : const Color(0xFFFF405D),
                           size: 18,
                         ),
+                      ),
+                    if (_isZoonlOwner && senderId.isNotEmpty && senderId != _myId)
+                      PopupMenuButton<String>(
+                        tooltip: 'Owner moderation',
+                        padding: EdgeInsets.zero,
+                        icon: const Icon(Icons.more_vert_rounded, color: Colors.white70, size: 18),
+                        onSelected: (action) => _ownerRestrictChatUser(senderId, action == 'block'),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(value: 'block', child: Text('Permanently restrict account')),
+                          PopupMenuItem(value: 'unblock', child: Text('Lift account restriction')),
+                        ],
                       ),
                   ],
                 ),
