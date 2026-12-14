@@ -339,7 +339,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                     child: ListTile(
                       leading: const Icon(Icons.diamond, color: Color(0xFF8B5CF6), size: 34),
                       title: const Text('Available Diamonds', style: TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text('$minUsd minimum • $minDiamonds Diamonds required\nEstimated value: $ ${(diamonds / (diamondsPerUsd <= 0 ? 100 : diamondsPerUsd)).toStringAsFixed(2)} USD'),
+                      subtitle: Text('$minUsd minimum • $minDiamonds Diamonds required\nEstimated value: \${(diamonds / (diamondsPerUsd <= 0 ? 100 : diamondsPerUsd)).toStringAsFixed(2)} USD'),
                       trailing: Text('$diamonds', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19, color: Color(0xFF8B5CF6))),
                     ),
                   ),
@@ -349,7 +349,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       leading: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF168A79), size: 32),
                       title: const Text('AVAILABLE WALLET BALANCE', style: TextStyle(fontWeight: FontWeight.w900)),
                       subtitle: Text('Combined USD value of your enabled currency wallets'),
-                      trailing: Text('$ ${walletUsdValue.toStringAsFixed(2)}',
+                      trailing: Text('\${walletUsdValue.toStringAsFixed(2)}',
                         style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF168A79))),
                     ),
                   ),
