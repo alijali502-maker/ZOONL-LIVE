@@ -47,6 +47,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   utd.LocalVideoTrack? _cameraTrack;
   VideoEffectsProcessor? _processor;
   final webrtc.RTCVideoRenderer _cameraRenderer = webrtc.RTCVideoRenderer();
+  webrtc.MediaStream? _cameraPreviewStream;
   bool _cameraRendererInitialized = false;
   webrtc.MediaRecorder? _recorder;
   VideoPlayerController? _editorPlayer;
@@ -196,7 +197,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         nextProcessor?.dispose();
         return;
       }
-      _cameraRenderer.srcObject = nextTrack.mediaStream;
+      await _attachCameraPreview(nextTrack, nextProcessor);
       _cameraTrack = nextTrack;
       _processor = nextProcessor;
       nextTrack = null;
@@ -214,12 +215,51 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     }
   }
 
+  Future<void> _attachCameraPreview(
+    utd.LocalVideoTrack track,
+    VideoEffectsProcessor? processor,
+  ) async {
+    final oldStream = _cameraPreviewStream;
+    _cameraPreviewStream = null;
+    if (_cameraRendererInitialized) _cameraRenderer.srcObject = null;
+    if (oldStream != null) {
+      final oldTracks = await oldStream.getTracks();
+      for (final oldTrack in oldTracks) {
+        try { await oldStream.removeTrack(oldTrack); } catch (_) {}
+      }
+      try { await oldStream.dispose(); } catch (_) {}
+    }
+
+    final processed = processor?.processedTrack;
+    if (processed != null) {
+      final preview = await webrtc.createLocalMediaStream(
+        'zoonl-short-preview-${DateTime.now().microsecondsSinceEpoch}',
+      );
+      await preview.addTrack(processed);
+      _cameraPreviewStream = preview;
+      if (_cameraRendererInitialized) _cameraRenderer.srcObject = preview;
+    } else if (_cameraRendererInitialized) {
+      _cameraRenderer.srcObject = track.mediaStream;
+    }
+  }
+
   Future<void> _disposeCamera() async {
     final track = _cameraTrack;
     final processor = _processor;
     _cameraTrack = null;
     _processor = null;
     if (_cameraRendererInitialized) _cameraRenderer.srcObject = null;
+    final previewStream = _cameraPreviewStream;
+    _cameraPreviewStream = null;
+    if (previewStream != null) {
+      try {
+        final previewTracks = await previewStream.getTracks();
+        for (final previewTrack in previewTracks) {
+          try { await previewStream.removeTrack(previewTrack); } catch (_) {}
+        }
+        await previewStream.dispose();
+      } catch (_) {}
+    }
     if (track != null) {
       try { await track.stop(); } catch (_) {}
       try { await track.dispose(); } catch (_) {}
@@ -235,7 +275,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     if (track == null || _recording) return;
     try {
       await track.restartTrack(utd.CameraCaptureOptions(cameraPosition: _frontCamera ? utd.CameraPosition.back : utd.CameraPosition.front, maxFrameRate: 30, processor: _processor));
-      if (_cameraRendererInitialized) _cameraRenderer.srcObject = track.mediaStream;
+      await _attachCameraPreview(track, _processor);
       if (mounted) setState(() => _frontCamera = !_frontCamera);
     } catch (error) {
       _message('Camera switch failed: $error');
