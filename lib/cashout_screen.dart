@@ -131,7 +131,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
       case 'PASSWORD_LENGTH': return 'Use a password between 8 and 64 characters.';
       case 'PASSWORD_LOCKED': return 'Password entry is temporarily locked. Try again later.';
       case 'INVALID_PASSWORD': return 'Cash Out password is incorrect.';
-      case 'APPROVED_ADULT_HOST_REQUIRED': return 'Approved adult ID verification and Owner-approved Host registration are required.';
+      case 'APPROVED_ADULT_HOST_REQUIRED': return 'Approved 18+ ID verification and Owner-approved Host registration or Host Agency ownership are required.';
       case 'VALID_DAYS_REQUIREMENT_NOT_MET': return 'Your monthly Valid Days requirement is not complete yet.';
       case 'MINIMUM_CASHOUT_NOT_MET': return 'The minimum Cash Out is USD 50 equivalent.';
       case 'INSUFFICIENT_DIAMONDS': return 'Your Diamond balance is not enough for this conversion.';
@@ -368,7 +368,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       child: ListTile(
                         leading: const Icon(Icons.lock_outline, color: Colors.orange),
                         title: const Text('Adult Host Verification Required'),
-                        subtitle: const Text('Cash Out is available only after approved 18+ ID verification and Owner-approved Host registration.'),
+                        subtitle: const Text('Cash Out requires approved 18+ ID verification and either Owner-approved Host registration or approved Host Agency ownership.'),
                       ),
                     ),
                   ] else if (!hasPassword) ...[
@@ -485,7 +485,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       },
                     ),
                     _field(_phone, 'Contact phone (optional)', keyboard: TextInputType.phone),
-                    _field(_password, 'Cash Out password', secret: true),
+                    if (!hostConversionAllowed) _field(_password, 'Cash Out password', secret: true),
                     FilledButton.icon(
                       onPressed: _busy || _wallets.isEmpty ? null : _requestWithdrawal,
                       icon: const Icon(Icons.send),
