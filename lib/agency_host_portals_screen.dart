@@ -1355,7 +1355,7 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
               ])),
             ]),
           ),
-          ZoonlTopupOfferBanner(onTap: () {}),
+          ZoonlTopupOfferBanner(agency: true, onTap: () {}),
           if (error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline, color: Colors.red), title: const Text('Portal data could not load'), subtitle: Text(error!))),
           const SizedBox(height: 12),
           const Text('YOUR OFFICIAL AGENCY ASSIGNMENTS', style: TextStyle(color: Color(0xFF62467F), fontWeight: FontWeight.w900, letterSpacing: .7)),
