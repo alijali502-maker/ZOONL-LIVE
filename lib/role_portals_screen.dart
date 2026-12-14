@@ -1307,6 +1307,61 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _showTopupStockAllocationHistory() async {
+    try {
+      final raw = await Backend.client.rpc('get_my_topup_stock_allocation_history', params: {'p_limit': 200});
+      final rows = raw is List
+          ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('AGENCY STOCK ALLOCATION HISTORY'),
+          content: SizedBox(width: 540, height: 460,
+            child: rows.isEmpty
+              ? const Center(child: Text('No stock allocations recorded yet.'))
+              : ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (_, i) {
+                    final row = rows[i];
+                    return Card(
+                      color: _panel,
+                      child: ListTile(
+                        title: Text('${row['agency_name'] ?? 'Agency'} • ${row['agent_name'] ?? 'Agent'}'),
+                        subtitle: Text('Agent ID: #${row['official_topup_id'] ?? '—'} • ZOONL ID: ${row['agent_zoonl_id'] ?? '—'}\nAdded: ${row['coins_added'] ?? 0} Coins • New stock: ${row['balance_after'] ?? 0} • ${row['actor_role'] ?? 'Owner'}'),
+                        isThreeLine: true,
+                        trailing: IconButton(
+                          tooltip: 'Open / save PDF receipt',
+                          icon: const Icon(Icons.picture_as_pdf, color: _gold),
+                          onPressed: () async {
+                            await showZoonlTopupConfirmation(context,
+                              title: 'Historical agency stock allocation',
+                              transactionNo: (row['id'] ?? '').toString(),
+                              recipientName: (row['agent_name'] ?? 'Agent').toString(),
+                              recipientId: (row['agent_zoonl_id'] ?? '—').toString(),
+                              agencyName: (row['agency_name'] ?? 'Agency').toString(),
+                              coins: (row['coins_added'] ?? 0).toString(),
+                              source: (row['actor_role'] ?? 'Owner').toString(),
+                              balance: (row['balance_after'] ?? 0).toString(),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Stock allocation history could not load: $error')),
+      );
+    }
+  }
+
   Future<void> _setTopupAgencyWhatsapp(Map<String,dynamic> agent) async {
     final controller = TextEditingController();
     try {
@@ -1672,6 +1727,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             FilledButton.icon(onPressed: loading ? null : _ownerTopupUserWallet, icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('DIRECT USER TOP-UP')),
             FilledButton.icon(onPressed: loading ? null : _assignTopupAgent, icon: const Icon(Icons.person_add_alt_1), label: const Text('ASSIGN AGENT')),
             OutlinedButton.icon(onPressed: loading ? null : _reviewTopupAgentCreditRequests, icon: const Icon(Icons.request_quote_outlined), label: const Text('CREDIT REQUESTS')),
+            OutlinedButton.icon(onPressed: loading ? null : _showTopupStockAllocationHistory, icon: const Icon(Icons.receipt_long_outlined), label: const Text('STOCK HISTORY / PDF')),
           ]),
         ),
       if (selected == 11)
