@@ -300,10 +300,8 @@ class _CashOutScreenState extends State<CashOutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cashoutEligible = _dashboard['cashout_eligible'] == true ||
-        _dashboard['adult_host_approved'] == true;
-    final hostConversionAllowed = _dashboard['host_conversion_allowed'] == true ||
-        _dashboard['adult_host_approved'] == true;
+    final cashoutEligible = _dashboard['cashout_eligible'] == true;
+    final hostConversionAllowed = _dashboard['host_conversion_allowed'] == true;
     final hasPassword = _dashboard['has_password'] == true;
     final diamonds = (_dashboard['diamonds_balance'] as num?)?.toInt() ?? 0;
     final minDiamonds = (_dashboard['minimum_cashout_diamonds'] as num?)?.toInt() ?? 0;
