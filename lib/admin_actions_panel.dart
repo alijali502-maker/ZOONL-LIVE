@@ -271,6 +271,62 @@ class AdminActionsPanel extends StatelessWidget {
     }
   }
 
+  Future<void> _showStockAllocationHistory(BuildContext context) async {
+    try {
+      final raw = await Backend.client.rpc('get_my_topup_stock_allocation_history', params: {'p_limit': 100});
+      final rows = raw is List
+          ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('AGENCY STOCK ALLOCATION HISTORY'),
+          content: SizedBox(width: 520, height: 440,
+            child: rows.isEmpty
+              ? const Center(child: Text('No stock allocations recorded yet.'))
+              : ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (_, i) {
+                    final row = rows[i];
+                    return Card(
+                      color: const Color(0xFF20303D),
+                      child: ListTile(
+                        title: Text('${row['agency_name'] ?? 'Agency'} • ${row['agent_name'] ?? 'Agent'}'),
+                        subtitle: Text('Agent ID: #${row['official_topup_id'] ?? '—'} • ZOONL ID: ${row['agent_zoonl_id'] ?? '—'}\nAdded: ${row['coins_added'] ?? 0} Coins • New stock: ${row['balance_after'] ?? 0} • ${row['actor_role'] ?? 'Admin'}'),
+                        isThreeLine: true,
+                        trailing: IconButton(
+                          tooltip: 'Open PDF receipt',
+                          icon: const Icon(Icons.picture_as_pdf, color: _gold),
+                          onPressed: () async {
+                            await showZoonlTopupConfirmation(context,
+                              title: 'Historical agency stock allocation',
+                              transactionNo: (row['id'] ?? '').toString(),
+                              recipientName: (row['agent_name'] ?? 'Agent').toString(),
+                              recipientId: (row['agent_zoonl_id'] ?? '—').toString(),
+                              agencyName: (row['agency_name'] ?? 'Agency').toString(),
+                              coins: (row['coins_added'] ?? 0).toString(),
+                              source: (row['actor_role'] ?? 'Admin').toString(),
+                              balance: (row['balance_after'] ?? 0).toString(),
+                            );
+                          },
+                        ),
+                      ),
+                    );
+                  },
+                ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Stock allocation history could not load: $error')),
+      );
+    }
+  }
+
   String _titleFor(String action) {
     switch (action) {
       case 'warning':
@@ -297,6 +353,12 @@ class AdminActionsPanel extends StatelessWidget {
         'wallet_topup',
         Icons.account_balance_wallet_outlined,
         'TOP-UP USER WALLET',
+      ));
+      actions.add(_actionButton(
+        context,
+        'stock_history',
+        Icons.receipt_long_outlined,
+        'AGENCY STOCK HISTORY / PDF',
       ));
     }
     if (permissions['manage_users'] == true) {
@@ -364,7 +426,7 @@ class AdminActionsPanel extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: OutlinedButton.icon(
-          onPressed: () => action == 'agency_stock' ? _allocateTopupStock(context) : action == 'wallet_topup' ? _topupUserWallet(context) : _openAction(context, action),
+          onPressed: () => action == 'agency_stock' ? _allocateTopupStock(context) : action == 'wallet_topup' ? _topupUserWallet(context) : action == 'stock_history' ? _showStockAllocationHistory(context) : _openAction(context, action),
           icon: Icon(icon),
           label: Text(label),
         ),
