@@ -10,6 +10,7 @@ import 'package:printing/printing.dart';
 import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'host_verification_screen.dart';
+import 'cashout_screen.dart';
 
 const _agencyInk = Color(0xFF2E2140);
 const _agencyPurple = Color(0xFF8061A8);
@@ -1666,6 +1667,14 @@ class _OfficialHostEarningsPanelState extends State<OfficialHostEarningsPanel> {
           subtitle: Text('Total: ' + _duration(row['total_minutes']) + ' • Longest: ' + _duration(row['longest_continuous_minutes'])),
           trailing: Icon(row['valid_day'] == true ? Icons.verified_rounded : Icons.schedule_rounded,
             color: row['valid_day'] == true ? Colors.green : const Color(0xFFB18A54)))),
+        const SizedBox(height: 12),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const CashOutScreen(),
+          )),
+          icon: const Icon(Icons.account_balance_wallet_rounded),
+          label: const Text('OPEN HOST WALLET & CASH OUT'),
+        ),
       ]);
     },
   );
@@ -2029,7 +2038,8 @@ class _AgencyControlPopup extends StatelessWidget {
         style: const TextStyle(color: _agencyInk, fontWeight: FontWeight.w900)),
       subtitle: Text(
         'ZOONL ID: ${host['zoonl_id'] ?? '—'} • ${(host['member_status'] ?? 'active').toString().toUpperCase()}\n'
-        'Today: ${host['daily_diamonds'] ?? 0} • Month gross: ${host['monthly_gross_diamonds'] ?? 0}',
+        'Today: ${host['daily_diamonds'] ?? 0} • Month gross: ${host['monthly_gross_diamonds'] ?? 0}\n'
+        'Host earnings: ${host['monthly_host_earning_diamonds'] ?? 0} Diamonds • ${_usdEstimate(host['monthly_host_earning_diamonds'])}',
         style: const TextStyle(color: _agencyMuted, fontSize: 10, height: 1.45),
       ),
       trailing: Column(
@@ -2091,6 +2101,14 @@ class _AgencyControlPopup extends StatelessWidget {
             _metric('HOST EARNINGS', '${totalsMap['host_earning_diamonds'] ?? 0}', Icons.payments_outlined),
             const SizedBox(height: 8),
             _metric('AGENCY COMMISSION • USD ESTIMATE', _usdEstimate(totalsMap['agency_commission_diamonds']), Icons.attach_money_rounded),
+            const SizedBox(height: 8),
+            FilledButton.icon(
+              onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const CashOutScreen(),
+              )),
+              icon: const Icon(Icons.account_balance_wallet_rounded),
+              label: const Text('OPEN AGENCY WALLET & WITHDRAWAL'),
+            ),
             const SizedBox(height: 12),
             const _AgencyInfoCard(
               title: 'Official agency identity',
