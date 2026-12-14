@@ -785,6 +785,46 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _previewManualTopupReceipt(Map<String, dynamic> request) async {
+    final path = (request['receipt_path'] ?? '').toString();
+    if (path.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This request has no uploaded payment slip.')),
+      );
+      return;
+    }
+    try {
+      final signedUrl = await Backend.client.storage
+          .from('topup-receipts-private')
+          .createSignedUrl(path, 900);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Manual Top-up Payment Slip'),
+          content: SizedBox(
+            width: 440,
+            child: InteractiveViewer(
+              child: Image.network(
+                signedUrl,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Text('Uploaded payment slip could not be displayed.'),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE')),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment slip could not be opened: $error')),
+      );
+    }
+  }
+
   Future<void> _reviewManualTopup(
     Map<String, dynamic> request,
     String decision,
@@ -1512,7 +1552,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 itemCount: filtered.length,
                 itemBuilder: (_, i) {
                   final row = filtered[i];
-                  final title = selected == 12
+                  final title = selected == 10
+                      ? 'Manual Top-up • ${row['amount_usd'] ?? 0} USD'
+                      : selected == 12
                       ? 'Withdrawal • ${row['amount'] ?? 0} ${row['currency'] ?? ''}'
                       : selected == 20
                       ? '${(row['agencies'] is Map ? row['agencies']['agency_name'] : 'Agency')} • ${(row['month_start'] ?? '').toString().substring(0, 7)}'
@@ -1538,7 +1580,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   ? 'Reported user: ${row['reported_user_id'] ?? 'N/A'} • Reporter: ${row['reporter_id'] ?? 'N/A'} • ${row['description'] ?? ''}'
                                   : selected == 12
                                       ? 'Status: ${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Payout: ${row['payout_method'] ?? '—'} • 24h due: ${row['processing_due_at'] ?? 'Not recorded'}'
-                                      : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
+                                      : selected == 10
+                                          ? 'Status: ${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Base: ${row['base_coins'] ?? row['coins'] ?? 0} • Bonus: ${row['bonus_percent'] ?? 0}% (+${row['bonus_coins'] ?? 0}) • Total: ${row['coins'] ?? 0} Coins • Ref: ${row['payment_reference'] ?? '—'}'
+                                          : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
                   return Card(
                     color: _panel,
                     child: ListTile(
@@ -1624,7 +1668,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   (selected == 16 && (row['application_status'] ?? '') == 'pending')
                               ? PopupMenuButton<String>(
                                   onSelected: (decision) {
-                                    if (selected == 10) {
+                                    if (selected == 10 && decision == 'preview') {
+                                      _previewManualTopupReceipt(row);
+                                    } else if (selected == 10) {
                                       _reviewManualTopup(row, decision);
                                     } else if (selected == 13 && decision == 'preview') {
                                       _previewHostVerification(row);
@@ -1635,6 +1681,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                     }
                                   },
                                   itemBuilder: (_) => [
+                                    if (selected == 10)
+                                      const PopupMenuItem(value: 'preview', child: Text('Preview payment slip')),
                                     if (selected == 13)
                                       const PopupMenuItem(value: 'preview', child: Text('Preview private ID files')),
                                     if (selected != 13 || (row['verification_status'] ?? '') == 'pending')
