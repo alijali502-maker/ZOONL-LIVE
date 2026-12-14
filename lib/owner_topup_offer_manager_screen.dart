@@ -18,6 +18,7 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
   final svipDays = TextEditingController(text: '5'), vvipDays = TextEditingController(text: '5');
   bool enabled = false, home = true, manual = true, agency = true, loading = true, saving = false;
   String? bannerPath, error;
+  DateTime? startsAt, endsAt;
 
   @override
   void initState() { super.initState(); _load(); }
@@ -32,6 +33,8 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
         final tiers = (d['tiers'] is List ? d['tiers'] as List : const []).whereType<Map>().toList();
         if (mounted) setState(() {
           enabled=d['is_enabled']==true; bannerPath=d['banner_image_path']?.toString();
+          startsAt=d['starts_at']==null?null:DateTime.tryParse(d['starts_at'].toString())?.toLocal();
+          endsAt=d['ends_at']==null?null:DateTime.tryParse(d['ends_at'].toString())?.toLocal();
           home=d['show_on_home']!=false; manual=d['show_on_manual_topup']!=false; agency=d['show_on_agency_topup']!=false;
           title.text=(d['title']??title.text).toString(); subtitle.text=(d['subtitle']??subtitle.text).toString();
           if(tiers.isNotEmpty){ min1.text='${tiers[0]['min_coins']}'; pct1.text='${tiers[0]['bonus_percent']}'; }
@@ -44,6 +47,59 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
     } catch(e) { error=e.toString(); }
     if(mounted) setState(()=>loading=false);
   }
+
+  String _dateLabel(DateTime? value) => value == null ? 'No date limit' :
+      '${value.day.toString().padLeft(2,'0')}/${value.month.toString().padLeft(2,'0')}/${value.year}';
+
+  Future<void> _pickOfferDate(bool isStart) async {
+    final now = DateTime.now();
+    final current = isStart ? startsAt : endsAt;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? now,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 5),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      if (isStart) {
+        startsAt = DateTime(picked.year, picked.month, picked.day);
+        if (endsAt != null && endsAt!.isBefore(startsAt!)) endsAt = null;
+      } else {
+        endsAt = DateTime(picked.year, picked.month, picked.day, 23, 59, 59);
+      }
+    });
+  }
+
+  Widget _slabCard(String name, String detail, List<Widget> fields, IconData icon) =>
+    Container(
+      margin: const EdgeInsets.only(top: 10, bottom: 4),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(20),
+        gradient: const LinearGradient(
+          colors: [Color(0xFF28104F), Color(0xFF6633A2), Color(0xFF1AAEB7)],
+          begin: Alignment.topLeft, end: Alignment.bottomRight),
+        border: Border.all(color: const Color(0xFFFFD77A), width: 1.2),
+        boxShadow: const [BoxShadow(color: Color(0x3328104F), blurRadius: 12, offset: Offset(0,5))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(width: 42,height: 42,decoration: BoxDecoration(
+            shape: BoxShape.circle, color: Colors.white.withOpacity(.16),
+            border: Border.all(color: const Color(0xFFFFD77A),width: 1.4)),
+            child: Icon(icon,color: const Color(0xFFFFD77A),size: 24)),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,children: [
+            Text('ZOONL LIVE  •  $name',style: const TextStyle(color: Colors.white,fontWeight: FontWeight.w900,fontSize: 14)),
+            Text(detail,style: const TextStyle(color: Color(0xFFFFE4A6),fontSize: 11,fontWeight: FontWeight.w700)),
+          ])),
+          const Icon(Icons.verified_rounded,color: Color(0xFFFFD77A)),
+        ]),
+        const SizedBox(height: 12),
+        ...fields,
+      ]),
+    );
 
   Future<void> _pickBanner() async {
     final file=await ImagePicker().pickImage(source:ImageSource.gallery,imageQuality:90,maxWidth:2200);
@@ -72,7 +128,7 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
       final sd=int.parse(svipDays.text), vd=int.parse(vvipDays.text);
       await db.rpc('owner_save_zoonl_topup_offer',params:{
         'p_is_enabled':enabled,'p_banner_image_path':bannerPath,'p_title':title.text.trim(),
-        'p_subtitle':subtitle.text.trim(),'p_starts_at':null,'p_ends_at':null,
+        'p_subtitle':subtitle.text.trim(),'p_starts_at':startsAt?.toUtc().toIso8601String(),'p_ends_at':endsAt?.toUtc().toIso8601String(),
         'p_show_on_home':home,'p_show_on_manual_topup':manual,'p_show_on_agency_topup':agency,
         'p_tier_1_min_coins':a,'p_tier_1_bonus_percent':p,'p_tier_2_min_coins':b,
         'p_tier_2_bonus_percent':q,'p_tier_3_min_coins':c,'p_tier_3_bonus_percent':r,
@@ -95,10 +151,23 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
       if(bannerPath!=null) ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(db.storage.from('zoonl-topup-banners').getPublicUrl(bannerPath!),height:110,fit:BoxFit.cover)),
       OutlinedButton.icon(onPressed:saving?null:_pickBanner,icon:const Icon(Icons.image_outlined),label:const Text('Upload & Publish Banner')),
       _field('Offer title',title),_field('Offer subtitle',subtitle),
-      const Text('BONUS SLABS',style:TextStyle(fontWeight:FontWeight.w900)),
-      _field('Tier 1 minimum coins',min1,number:true),_field('Tier 1 bonus %',pct1,number:true),
-      _field('Tier 2 minimum coins',min2,number:true),_field('Tier 2 bonus %',pct2,number:true),
-      _field('Tier 3 minimum coins',min3,number:true),_field('Tier 3 bonus %',pct3,number:true),
+      const SizedBox(height:8),
+      const Text('GLOBAL OFFER SCHEDULE',style:TextStyle(fontWeight:FontWeight.w900,letterSpacing:1.1)),
+      Card(child: Padding(padding:const EdgeInsets.all(12),child:Column(children:[
+        Row(children:[const Icon(Icons.event_available_rounded,color:Color(0xFF7A45C5)),const SizedBox(width:8),const Expanded(child:Text('Offer start date')),TextButton(onPressed:saving?null:()=>_pickOfferDate(true),child:Text(_dateLabel(startsAt)))]),
+        Row(children:[const Icon(Icons.event_busy_rounded,color:Color(0xFF7A45C5)),const SizedBox(width:8),const Expanded(child:Text('Offer end date')),TextButton(onPressed:saving?null:()=>_pickOfferDate(false),child:Text(_dateLabel(endsAt)))]),
+        Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>setState(()=>{startsAt=null,endsAt=null}),child:const Text('Clear dates'))),
+      ]))),
+      const SizedBox(height:8),
+      _slabCard('BONUS SLAB 01','SVIP reward tier',[
+        _field('Minimum coins',min1,number:true),_field('Bonus percentage',pct1,number:true),
+      ],Icons.workspace_premium_rounded),
+      _slabCard('BONUS SLAB 02','VVIP reward tier',[
+        _field('Minimum coins',min2,number:true),_field('Bonus percentage',pct2,number:true),
+      ],Icons.diamond_rounded),
+      _slabCard('BONUS SLAB 03','Top VVIP bonus tier',[
+        _field('Minimum coins',min3,number:true),_field('Bonus percentage',pct3,number:true),
+      ],Icons.auto_awesome_rounded),
       _field('SVIP duration days',svipDays,number:true),_field('VVIP duration days',vvipDays,number:true),
       SwitchListTile(title:const Text('Show on Main Page'),value:home,onChanged:(v)=>setState(()=>home=v)),
       SwitchListTile(title:const Text('Show on Manual Top-up'),value:manual,onChanged:(v)=>setState(()=>manual=v)),
