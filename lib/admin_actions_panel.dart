@@ -276,6 +276,59 @@ class AdminActionsPanel extends StatelessWidget {
     }
   }
 
+  Future<void> _showDirectTopupHistory(BuildContext context) async {
+    try {
+      final raw = await Backend.client.rpc('admin_list_my_direct_topup_history', params: {'p_limit': 100});
+      final rows = raw is List
+          ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('MY USER TOP-UP HISTORY'),
+          content: SizedBox(width: 520, height: 440,
+            child: rows.isEmpty
+              ? const Center(child: Text('No user wallet top-ups recorded yet.'))
+              : ListView.builder(
+                  itemCount: rows.length,
+                  itemBuilder: (_, i) {
+                    final row = rows[i];
+                    return Card(
+                      color: const Color(0xFF20303D),
+                      child: ListTile(
+                        title: Text('${row['display_name'] ?? 'ZOONL User'} • ${row['amount'] ?? 0} Coins'),
+                        subtitle: Text('ZOONL ID: ${row['zoonl_id'] ?? '—'} • ${row['created_at'] ?? ''}\n${row['description'] ?? ''}'),
+                        isThreeLine: true,
+                        trailing: IconButton(
+                          tooltip: 'Open / save PDF receipt',
+                          icon: const Icon(Icons.picture_as_pdf, color: _gold),
+                          onPressed: () => showZoonlTopupConfirmation(context,
+                            title: 'Historical Admin user wallet top-up',
+                            transactionNo: (row['id'] ?? '').toString(),
+                            recipientName: (row['display_name'] ?? 'ZOONL User').toString(),
+                            recipientId: (row['zoonl_id'] ?? '—').toString(),
+                            coins: (row['amount'] ?? 0).toString(),
+                            source: 'Authorized Admin',
+                            balance: 'Recorded in wallet ledger',
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('User top-up history could not load: $error')),
+      );
+    }
+  }
+
   Future<void> _showStockAllocationHistory(BuildContext context) async {
     try {
       final raw = await Backend.client.rpc('get_my_topup_stock_allocation_history', params: {'p_limit': 100});
@@ -365,6 +418,12 @@ class AdminActionsPanel extends StatelessWidget {
         Icons.receipt_long_outlined,
         'AGENCY STOCK HISTORY / PDF',
       ));
+      actions.add(_actionButton(
+        context,
+        'wallet_history',
+        Icons.history_rounded,
+        'USER WALLET TOP-UP HISTORY / PDF',
+      ));
     }
     if (permissions['manage_users'] == true) {
       actions.add(_actionButton(
@@ -431,7 +490,7 @@ class AdminActionsPanel extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: OutlinedButton.icon(
-          onPressed: () => action == 'agency_stock' ? _allocateTopupStock(context) : action == 'wallet_topup' ? _topupUserWallet(context) : action == 'stock_history' ? _showStockAllocationHistory(context) : _openAction(context, action),
+          onPressed: () => action == 'agency_stock' ? _allocateTopupStock(context) : action == 'wallet_topup' ? _topupUserWallet(context) : action == 'stock_history' ? _showStockAllocationHistory(context) : action == 'wallet_history' ? _showDirectTopupHistory(context) : _openAction(context, action),
           icon: Icon(icon),
           label: Text(label),
         ),
