@@ -1328,6 +1328,35 @@ class _UserTopupHistoryScreenState extends State<UserTopupHistoryScreen> {
 
   String _usd(dynamic value) => value is num ? '\$ ${value.toStringAsFixed(2)}' : '—';
 
+  Future<void> _viewPaymentReceipt(Map<String, dynamic> row) async {
+    final path = (row['receipt_path'] ?? '').toString();
+    if (path.isEmpty) return;
+    try {
+      final signedUrl = await Backend.client.storage
+          .from('topup-receipts-private')
+          .createSignedUrl(path, 900);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Uploaded Payment Slip'),
+          content: SizedBox(
+            width: 420,
+            child: InteractiveViewer(
+              child: Image.network(signedUrl, fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Text('The uploaded slip could not be displayed.')),
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+        ),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment slip could not be opened: $e')),
+      );
+    }
+  }
+
   Future<void> _saveReceipt(Map<String, dynamic> row) async {
     if (row['status'] != 'COMPLETED') return;
     final number = (row['transaction_number'] ?? 'TOPUP').toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
@@ -1336,7 +1365,9 @@ class _UserTopupHistoryScreenState extends State<UserTopupHistoryScreen> {
     final details = <List<String>>[
       ['Recipient name', (row['recipient_name'] ?? displayName).toString()],
       ['Recipient ZOONL ID', (row['recipient_zoonl_id'] ?? zoonlId).toString()],
-      ['Coins credited', (row['coins'] ?? 0).toString()],
+      ['Base Coins', (row['base_coins'] ?? row['coins'] ?? 0).toString()],
+      ['Bonus', '${row['bonus_percent'] ?? 0}% (+${row['bonus_coins'] ?? 0} Coins)'],
+      ['Total Coins credited', (row['coins'] ?? 0).toString()],
       ['USD equivalent', _usd(row['amount_usd'])],
       ['Rate snapshot', '1 USD = ${row['coins_per_usd'] ?? '—'} Coins'],
       ['Agency name', (row['agency_name'] ?? 'ZOONL LIVE').toString()],
@@ -1416,7 +1447,9 @@ class _UserTopupHistoryScreenState extends State<UserTopupHistoryScreen> {
         Text(displayName.isEmpty ? 'ZOONL ID: $zoonlId' : '$displayName • ZOONL ID: $zoonlId',
           style: const TextStyle(color: Color(0xFF3C2A4E), fontWeight: FontWeight.w900)),
         const SizedBox(height: 7),
-        _line('Coins', (row['coins'] ?? 0).toString()),
+        _line('Base coins', (row['base_coins'] ?? row['coins'] ?? 0).toString()),
+        _line('Bonus', '${row['bonus_percent'] ?? 0}% (+${row['bonus_coins'] ?? 0} Coins)'),
+        _line('Total coins', (row['coins'] ?? 0).toString()),
         _line('USD value', _usd(row['amount_usd'])),
         _line('Agency', (row['agency_name'] ?? 'ZOONL LIVE').toString()),
         _line('Agency number', (row['agency_number'] ?? '—').toString()),
@@ -1426,6 +1459,20 @@ class _UserTopupHistoryScreenState extends State<UserTopupHistoryScreen> {
         _line('Date', date?.toString().split('.').first ?? '—'),
         if ((row['payment_reference'] ?? '').toString().isNotEmpty)
           _line('Payment reference', row['payment_reference'].toString()),
+        if ((row['receipt_path'] ?? '').toString().isNotEmpty) ...[
+          const SizedBox(height: 8),
+          SizedBox(width: double.infinity, child: OutlinedButton.icon(
+            onPressed: () => _viewPaymentReceipt(row),
+            icon: const Icon(Icons.image_outlined),
+            label: const Text('VIEW UPLOADED PAYMENT SLIP'),
+          )),
+        ],
+        if (!completed && (row['request_status'] ?? '').toString().toLowerCase() == 'pending')
+          const Padding(
+            padding: EdgeInsets.only(top: 8),
+            child: Text('Payment received for review. Coins will be credited only after approval.',
+              style: TextStyle(color: Color(0xFF946B1E), fontSize: 10, fontWeight: FontWeight.w700)),
+          ),
         if (completed) ...[
           const SizedBox(height: 8),
           SizedBox(width: double.infinity, child: FilledButton.icon(
