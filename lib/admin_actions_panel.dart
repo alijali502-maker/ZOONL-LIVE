@@ -153,6 +153,82 @@ class AdminActionsPanel extends StatelessWidget {
     }
   }
 
+  Future<void> _allocateTopupStock(BuildContext context) async {
+    final amount = TextEditingController();
+    try {
+      final raw = await Backend.client.rpc('get_my_authorized_topup_agents');
+      final data = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      final agents = data['agents'] is List
+          ? (data['agents'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      if (agents.isEmpty) {
+        if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No active agency top-up agents are available.')));
+        return;
+      }
+      String? selectedMember = agents.first['member_id']?.toString();
+      final maxPerTransaction = (data['max_coins_per_transaction'] as num?)?.toInt() ?? 0;
+      final remainingToday = (data['remaining_today'] as num?)?.toInt() ?? 0;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            backgroundColor: _panel,
+            title: const Text('ALLOCATE AGENCY TOP-UP STOCK', style: TextStyle(color: _gold)),
+            content: SizedBox(width: 440, child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Owner limit per allocation: ' + maxPerTransaction.toString() + ' Coins'),
+              Text('Remaining daily allowance: ' + remainingToday.toString() + ' Coins'),
+              DropdownButtonFormField<String>(
+                value: selectedMember,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Agency top-up agent'),
+                items: agents.map((agent) => DropdownMenuItem<String>(
+                  value: agent['member_id'].toString(),
+                  child: Text(
+                    (agent['agent_name'] ?? 'Agent').toString() + ' • #' +
+                    (agent['official_topup_id'] ?? '—').toString() + ' • ' +
+                    (agent['agency_name'] ?? 'Agency').toString(),
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                )).toList(),
+                onChanged: (value) => setDialogState(() => selectedMember = value),
+              ),
+              TextField(controller: amount, keyboardType: TextInputType.number,
+                decoration: const InputDecoration(labelText: 'Coins to allocate')),
+            ])),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+              FilledButton(onPressed: () {
+                final coins = int.tryParse(amount.text.trim());
+                if (selectedMember == null || coins == null || coins <= 0 ||
+                    coins > maxPerTransaction || coins > remainingToday) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Amount exceeds the Owner-granted transaction or daily limit.')));
+                  return;
+                }
+                Navigator.pop(dialogContext, true);
+              }, child: const Text('ALLOCATE STOCK')),
+            ],
+          ),
+        ),
+      );
+      if (confirmed != true) return;
+      final result = await Backend.client.rpc('admin_allocate_topup_agent_coins', params: {
+        'p_member_id': selectedMember,
+        'p_coins': int.parse(amount.text.trim()),
+      });
+      final response = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+      if (response['success'] != true) throw StateError('The server did not confirm stock allocation.');
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+          'Stock allocated. New agent balance: ' + (response['topup_balance_coins'] ?? 0).toString() + ' Coins.',
+        )));
+      }
+    } catch (error) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Agency stock allocation failed: ' + error.toString())));
+    } finally {
+      amount.dispose();
+    }
+  }
+
   String _titleFor(String action) {
     switch (action) {
       case 'warning':
@@ -167,6 +243,14 @@ class AdminActionsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[];
+    if (permissions['manage_topups'] == true) {
+      actions.add(_actionButton(
+        context,
+        'agency_stock',
+        Icons.inventory_2_outlined,
+        'ALLOCATE AGENCY TOP-UP STOCK',
+      ));
+    }
     if (permissions['manage_users'] == true) {
       actions.add(_actionButton(
         context,
@@ -232,7 +316,7 @@ class AdminActionsPanel extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: OutlinedButton.icon(
-          onPressed: () => _openAction(context, action),
+          onPressed: () => action == 'agency_stock' ? _allocateTopupStock(context) : _openAction(context, action),
           icon: Icon(icon),
           label: Text(label),
         ),
