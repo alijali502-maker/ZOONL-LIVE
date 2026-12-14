@@ -32,6 +32,7 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
         final tiers = (d['tiers'] is List ? d['tiers'] as List : const []).whereType<Map>().toList();
         if (mounted) setState(() {
           enabled=d['is_enabled']==true; bannerPath=d['banner_image_path']?.toString();
+          home=d['show_on_home']!=false; manual=d['show_on_manual_topup']!=false; agency=d['show_on_agency_topup']!=false;
           title.text=(d['title']??title.text).toString(); subtitle.text=(d['subtitle']??subtitle.text).toString();
           if(tiers.isNotEmpty){ min1.text='${tiers[0]['min_coins']}'; pct1.text='${tiers[0]['bonus_percent']}'; }
           if(tiers.length>1){ min2.text='${tiers[1]['min_coins']}'; pct2.text='${tiers[1]['bonus_percent']}'; }
