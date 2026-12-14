@@ -2019,7 +2019,7 @@ class _AgencyControlPopup extends StatelessWidget {
     final diamonds = (value as num?)?.toDouble() ?? 0;
     final rate = (report['diamonds_per_usd'] as num?)?.toDouble() ?? 0;
     if (rate <= 0) return 'USD rate unavailable';
-    return '\$ ${(diamonds / rate).toStringAsFixed(2)} estimated';
+    return '\$ ${(diamonds / rate).toStringAsFixed(2)} USD';
   }
 
   Widget _avatar(Map<String, dynamic> host) {
@@ -2147,7 +2147,7 @@ class _AgencyControlPopup extends StatelessWidget {
             const SizedBox(height: 8),
             _metric('HOST EARNINGS', '${totalsMap['host_earning_diamonds'] ?? 0}', Icons.payments_outlined),
             const SizedBox(height: 8),
-            _metric('AGENCY COMMISSION • USD ESTIMATE', _usdEstimate(totalsMap['agency_commission_diamonds']), Icons.attach_money_rounded),
+            _metric('AGENCY COMMISSION • USD VALUE', _usdEstimate(totalsMap['agency_commission_diamonds']), Icons.attach_money_rounded),
             const SizedBox(height: 8),
             FilledButton.icon(
               onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
@@ -2191,11 +2191,11 @@ class _AgencyControlPopup extends StatelessWidget {
             const SizedBox(height: 8),
             _metric('HOST NET EARNINGS', '${totalsMap['host_earning_diamonds'] ?? 0}', Icons.groups_rounded),
             const SizedBox(height: 8),
-            _metric('GROSS VALUE • USD ESTIMATE', _usdEstimate(totalsMap['gross_diamonds']), Icons.attach_money_rounded),
+            _metric('GROSS VALUE • USD VALUE', _usdEstimate(totalsMap['gross_diamonds']), Icons.attach_money_rounded),
             const SizedBox(height: 8),
-            _metric('AGENCY COMMISSION • USD ESTIMATE', _usdEstimate(totalsMap['agency_commission_diamonds']), Icons.account_balance_wallet_outlined),
+            _metric('AGENCY COMMISSION • USD VALUE', _usdEstimate(totalsMap['agency_commission_diamonds']), Icons.account_balance_wallet_outlined),
             const SizedBox(height: 8),
-            _metric('HOST NET • USD ESTIMATE', _usdEstimate(totalsMap['host_earning_diamonds']), Icons.groups_rounded),
+            _metric('HOST NET • USD VALUE', _usdEstimate(totalsMap['host_earning_diamonds']), Icons.groups_rounded),
             const SizedBox(height: 14),
             FilledButton.icon(
               onPressed: () => onArchive(agency, report),
