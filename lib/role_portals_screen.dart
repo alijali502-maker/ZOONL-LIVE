@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:printing/printing.dart';
 import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'owner_agency_review_screen.dart';
@@ -151,6 +152,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Earning Rules & Salary', Icons.monetization_on_outlined),
     _PortalSection('Top-up Agents', Icons.support_agent_outlined),
     _PortalSection('User Reports', Icons.flag_outlined),
+    _PortalSection('Agency Statements', Icons.archive_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -174,6 +176,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     '',
     '',
     'user_reports',
+    'agency_monthly_statements',
   ];
 
   String get _table => _portalTables[selected];
@@ -1164,6 +1167,27 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Top-up history could not load: $e')));}
   }
 
+  Future<void> _openAgencyStatement(Map<String, dynamic> row) async {
+    final path = (row['storage_path'] ?? '').toString();
+    final fileName = (row['file_name'] ?? 'ZOONL_Agency_Statement.pdf').toString();
+    if (path.isEmpty) return;
+    try {
+      final bytes = await Backend.client.storage
+          .from('agency-documents-private')
+          .download(path);
+      await Printing.layoutPdf(
+        name: fileName,
+        onLayout: (_) async => bytes,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Agency statement could not be opened: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _loadRecords() async {
     if (selected == 0 || selected == 14 || selected == 15 || selected == 17) {
       setState(() { loading = false; error = null; records = []; });
@@ -1188,6 +1212,14 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             .select('*')
             .order('created_at', ascending: false)
             .limit(100))
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
+      } else if (selected == 20) {
+        rows = (await Backend.client
+            .from('agency_monthly_statements')
+            .select('id,agency_id,agency_owner_id,month_start,storage_path,file_name,totals,uploaded_at,agencies(agency_name,agency_code)')
+            .order('month_start', ascending: false)
+            .limit(200))
             .map((row) => Map<String, dynamic>.from(row))
             .toList();
       } else if (selected == 18) {
@@ -1311,6 +1343,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         icon: const Icon(Icons.monetization_on_outlined),
         label: const Text('OPEN EARNING RULES & SALARY SETTINGS'),
       ),
+      OutlinedButton.icon(
+        onPressed: () => _select(20),
+        icon: const Icon(Icons.archive_outlined),
+        label: const Text('OPEN AGENCY MONTHLY STATEMENTS'),
+      ),
     ],
   );
 
@@ -1388,12 +1425,19 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 itemCount: filtered.length,
                 itemBuilder: (_, i) {
                   final row = filtered[i];
-                  final title = selected == 18 || selected == 1 || selected == 3
+                  final title = selected == 20
+                      ? '${(row['agencies'] is Map ? row['agencies']['agency_name'] : 'Agency')} • ${(row['month_start'] ?? '').toString().substring(0, 7)}'
+                      : selected == 18 || selected == 1 || selected == 3
                       ? (row['display_name'] ?? row['zoonl_id'] ?? 'ZOONL User')
                       : selected == 19
                           ? '${row['report_type'] ?? 'User report'} • ${row['status'] ?? 'pending'}'
                           : row['display_name'] ?? row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Database record';
-                  final rowSubtitle = selected == 18
+                  final statementTotals = row['totals'] is Map
+                      ? Map<String, dynamic>.from(row['totals'])
+                      : <String, dynamic>{};
+                  final rowSubtitle = selected == 20
+                      ? 'Agency ID: ${row['agencies'] is Map ? row['agencies']['agency_code'] ?? '—' : '—'} • Gross: ${statementTotals['gross_diamonds'] ?? 0} • Agency: ${statementTotals['agency_commission_diamonds'] ?? 0} • Host: ${statementTotals['host_earning_diamonds'] ?? 0} Diamonds'
+                      : selected == 18
                       ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • ${row['agency_name']}'
                       : selected == 1
                           ? 'Admin ID: ${row['official_admin_id'] ?? 'Not assigned'} • ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['admin_role'] ?? 'Admin'} • ${row['is_active'] == true ? 'ACTIVE' : 'REVOKED'}'
@@ -1411,7 +1455,13 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       ),
                       title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
                       subtitle: Text(rowSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
-                      trailing: selected == 3
+                      trailing: selected == 20
+                          ? IconButton(
+                              tooltip: 'Open / save PDF statement',
+                              icon: const Icon(Icons.download_rounded, color: _gold),
+                              onPressed: () => _openAgencyStatement(row),
+                            )
+                          : selected == 3
                           ? PopupMenuButton<String>(
                               onSelected: (action) => _setUserRestriction(row, action == 'block'),
                               itemBuilder: (_) => [
@@ -1501,7 +1551,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   ],
                                 )
                               : const Icon(Icons.chevron_right, color: _gold),
-                      onTap: selected == 18 || selected == 6 || selected == 11 || selected == 13 ||
+                      onTap: selected == 20 || selected == 18 || selected == 6 || selected == 11 || selected == 13 ||
                               (selected == 19 && (row['status'] ?? 'pending') == 'pending') ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
                               (selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())) ||
