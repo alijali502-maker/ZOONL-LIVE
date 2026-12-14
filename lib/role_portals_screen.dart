@@ -1409,7 +1409,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         ),
       ),
       Expanded(
-        child: selected == 0
+        child: (selected == 0
             ? _overview()
             : selected == 2
                 ? const OwnerAgencyReviewScreen()
@@ -1422,7 +1422,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                         ? const SvipOwnerControlScreen()
                         : selected == 17
                             ? const OwnerEarningSettingsScreen()
-                            : _records(),
+                            : _records()
       ),
     ]);
   }
