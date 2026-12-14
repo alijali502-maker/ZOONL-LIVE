@@ -228,6 +228,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
     final splitHostUsd = ledgerTotal('streamer_usd');
     final splitAgencyUsd = ledgerTotal('agency_commission_usd');
     final splitPlatformUsd = ledgerTotal('platform_retained_usd');
+    final splitHostPercent = splitGrossCoins <= 0 ? 0.0 : splitHostCoins / splitGrossCoins * 100;
+    final splitAgencyPercent = splitGrossCoins <= 0 ? 0.0 : splitAgencyCoins / splitGrossCoins * 100;
+    final splitPlatformPercent = splitGrossCoins <= 0 ? 0.0 : splitPlatformCoins / splitGrossCoins * 100;
     final dailyLive = (dashboard['daily_live'] as List?)
         ?.whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
@@ -354,9 +357,9 @@ class _EarningsScreenState extends State<EarningsScreen> {
                     const SizedBox(height: 6),
                     Text('Total gross: ${_money(splitGrossCoins)} Coins • ${splitGrossUsd.toStringAsFixed(2)} USD'),
                     const Divider(height: 18),
-                    ListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Your Host share • 70%'), trailing: Text('${_money(splitHostCoins)} Coins • ${splitHostUsd.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900))),
-                    ListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Agency share'), trailing: Text('${_money(splitAgencyCoins)} Coins • ${splitAgencyUsd.toStringAsFixed(2)}')),
-                    ListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Owner / Platform share'), trailing: Text('${_money(splitPlatformCoins)} Coins • ${splitPlatformUsd.toStringAsFixed(2)}')),
+                    ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('Your Host share • ${splitHostPercent.toStringAsFixed(1)}%'), trailing: Text('${_money(splitHostCoins)} Coins • ${splitHostUsd.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900))),
+                    ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('Agency share • ${splitAgencyPercent.toStringAsFixed(1)}%'), trailing: Text('${_money(splitAgencyCoins)} Coins • ${splitAgencyUsd.toStringAsFixed(2)}')),
+                    ListTile(dense: true, contentPadding: EdgeInsets.zero, title: Text('Owner / Platform share • ${splitPlatformPercent.toStringAsFixed(1)}%'), trailing: Text('${_money(splitPlatformCoins)} Coins • ${splitPlatformUsd.toStringAsFixed(2)}')),
                     const Text('The split is recorded automatically when each eligible gift transaction completes. USD values use the configured Coins/USD rate.', style: TextStyle(fontSize: 10, color: ZoonlTheme.textSecondary)),
                   ]),
                 ),
