@@ -320,6 +320,17 @@ class AdminActionsPanel extends StatelessWidget {
         Icons.inventory_2_outlined,
         'ALLOCATE AGENCY TOP-UP STOCK',
       ));
+      actions.add(Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: () => _topupUserWallet(context),
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            label: const Text('TOP-UP USER WALLET'),
+          ),
+        ),
+      ));
     }
     if (permissions['manage_users'] == true) {
       actions.add(_actionButton(
