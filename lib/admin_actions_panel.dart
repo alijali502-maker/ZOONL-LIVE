@@ -261,7 +261,7 @@ class AdminActionsPanel extends StatelessWidget {
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
             FilledButton(onPressed: () {
               final amount = int.tryParse(coins.text.trim());
-              if (!RegExp(r'^[0-9]+
+              if (int.tryParse(zoonlId.text.trim()) == null
     switch (action) {
       case 'warning':
         return 'Send official warning';
@@ -367,7 +367,7 @@ class AdminActionsPanel extends StatelessWidget {
     );
   }
 }
-).hasMatch(zoonlId.text.trim()) ||
+
                   amount == null || amount <= 0 ||
                   amount > maxPerTransaction || amount > remainingToday) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -390,7 +390,7 @@ class AdminActionsPanel extends StatelessWidget {
       if (response['success'] != true) throw StateError('The server did not confirm the wallet credit.');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-          'Wallet credited: ${response['coins_added'] ?? coins.text} Coins • New balance: ${response['new_balance'] ?? 'updated'}',
+          'Wallet credited: ' + (response['coins_added'] ?? coins.text).toString() + ' Coins • New balance: ' + (response['new_balance'] ?? 'updated').toString(),
         )));
       }
     } catch (error) {
