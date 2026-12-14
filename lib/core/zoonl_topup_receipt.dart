@@ -14,9 +14,15 @@ Future<void> showZoonlTopupConfirmation(
   required String balance,
   String? agencyName,
   String? rate,
+  DateTime? issuedAt,
 }) async {
+  final issued = (issuedAt ?? DateTime.now()).toLocal();
+  final issuedDate = '${issued.day.toString().padLeft(2, '0')}/${issued.month.toString().padLeft(2, '0')}/${issued.year}';
+  final issuedTime = '${issued.hour.toString().padLeft(2, '0')}:${issued.minute.toString().padLeft(2, '0')}';
   final details = <String, String>{
     'Transaction': transactionNo,
+    'Date': issuedDate,
+    'Time': issuedTime,
     'Recipient': recipientName,
     'ZOONL ID': recipientId,
     if (agencyName != null && agencyName.isNotEmpty) 'Agency': agencyName,
@@ -65,15 +71,39 @@ Future<void> showZoonlTopupConfirmation(
               build: (_) => pw.Padding(
                 padding: const pw.EdgeInsets.all(28),
                 child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-                  pw.Text('ZOONL LIVE', style: pw.TextStyle(fontSize: 25, fontWeight: pw.FontWeight.bold)),
-                  pw.SizedBox(height: 5),
-                  pw.Text('OFFICIAL TOP-UP CONFIRMATION', style: pw.TextStyle(fontSize: 13, color: PdfColors.grey700)),
+                  pw.Container(
+                    width: double.infinity,
+                    padding: const pw.EdgeInsets.symmetric(vertical: 20, horizontal: 18),
+                    decoration: pw.BoxDecoration(
+                      gradient: const pw.LinearGradient(colors: [PdfColor(0.16, 0.07, 0.34), PdfColor(0.36, 0.18, 0.58), PdfColor(0.05, 0.48, 0.55)]),
+                      borderRadius: pw.BorderRadius.circular(18),
+                    ),
+                    child: pw.Column(children: [
+                      pw.Container(
+                        width: 54, height: 54,
+                        decoration: pw.BoxDecoration(
+                          color: PdfColors.white,
+                          border: pw.Border.all(color: PdfColor(1, .82, .42), width: 2),
+                          borderRadius: pw.BorderRadius.circular(16),
+                        ),
+                        alignment: pw.Alignment.center,
+                        child: pw.Text('ZL', style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: PdfColor(.22, .10, .43))),
+                      ),
+                      pw.SizedBox(height: 9),
+                      pw.Text('ZOONL LIVE', style: pw.TextStyle(fontSize: 27, letterSpacing: 2.2, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                      pw.SizedBox(height: 4),
+                      pw.Text('OFFICIAL DIGITAL TOP-UP', style: pw.TextStyle(fontSize: 9, letterSpacing: 1.8, fontWeight: pw.FontWeight.bold, color: PdfColor(1, .85, .55))),
+                    ]),
+                  ),
+                  pw.SizedBox(height: 18),
+                  pw.Center(child: pw.Text('OFFICIAL TOP-UP CONFIRMATION', style: pw.TextStyle(fontSize: 14, letterSpacing: 1.1, fontWeight: pw.FontWeight.bold, color: PdfColors.deepPurple))),
                   pw.SizedBox(height: 22),
                   pw.Container(
                     padding: const pw.EdgeInsets.all(14),
                     decoration: pw.BoxDecoration(
-                      border: pw.Border.all(color: PdfColors.grey300),
-                      borderRadius: pw.BorderRadius.circular(8),
+                      border: pw.Border.all(color: PdfColors.deepPurple, width: 1.2),
+                      borderRadius: pw.BorderRadius.circular(12),
+                      color: PdfColors.grey100,
                     ),
                     child: pw.Column(children: [
                       for (final entry in details.entries)
