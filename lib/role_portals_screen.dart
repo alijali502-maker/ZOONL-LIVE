@@ -289,6 +289,10 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       }
       final maxValue = int.tryParse(maxCoins.text.trim()) ?? -1;
       final dailyValue = int.tryParse(dailyLimit.text.trim()) ?? -1;
+      if (permissions['manage_topups'] == true &&
+          (maxValue <= 0 || dailyValue <= 0 || dailyValue < maxValue)) {
+        throw ArgumentError('For Admin Top-up, set a positive per-transaction limit and a daily limit equal to or greater than it. Only the Owner is unlimited.');
+      }
       if (maxValue < 0 || dailyValue < 0) {
         throw ArgumentError('Top-up limits must be zero or positive numbers.');
       }
