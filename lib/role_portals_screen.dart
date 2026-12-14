@@ -1154,6 +1154,114 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
 
 
 
+  Future<void> _setTopupAgentCommission(Map<String, dynamic> agent) async {
+    final controller = TextEditingController(text: (agent['commission_percent'] ?? 0).toString());
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('SET TOP-UP AGENT COMMISSION'),
+          content: TextField(controller: controller, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Commission percentage', suffixText: '%')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () {
+              final value = double.tryParse(controller.text.trim());
+              if (value == null || value < 0 || value > 100) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a percentage from 0 to 100.')));
+                return;
+              }
+              Navigator.pop(ctx, true);
+            }, child: const Text('SAVE')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      await Backend.client.rpc('owner_set_topup_agent_commission', params: {
+        'p_member_id': agent['member_id'],
+        'p_commission_percent': double.parse(controller.text.trim()),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Agent commission updated.')));
+        await _loadRecords();
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Commission update failed: $e')));
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _reviewTopupAgentCreditRequests() async {
+    try {
+      final raw = await Backend.client.rpc('owner_list_topup_agent_credit_requests');
+      var rows = raw is List
+          ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: const Text('TOP-UP AGENT CREDIT REQUESTS'),
+            content: SizedBox(
+              width: 520,
+              height: 420,
+              child: rows.isEmpty
+                  ? const Center(child: Text('No agent credit requests yet.'))
+                  : ListView.builder(
+                      itemCount: rows.length,
+                      itemBuilder: (_, i) {
+                        final row = rows[i];
+                        final pending = row['status'] == 'pending';
+                        return Card(child: ListTile(
+                          title: Text('\${row['agent_name'] ?? 'Agent'} • ZOONL ID \${row['agent_zoonl_id'] ?? '—'}'),
+                          subtitle: Text('Agency: \${row['agency_name'] ?? '—'}\\nRequested: \${row['requested_coins'] ?? 0} coins • Earned commission: \$ \${row['commission_earned_usd'] ?? 0}\\nStatus: \${(row['status'] ?? '').toString().toUpperCase()}'),
+                          isThreeLine: true,
+                          trailing: pending ? PopupMenuButton<String>(
+                            onSelected: (decision) async {
+                              final note = TextEditingController();
+                              try {
+                                if (decision == 'rejected') {
+                                  final value = await showDialog<String>(context: ctx, builder: (dctx) => AlertDialog(
+                                    title: const Text('Reject credit request'),
+                                    content: TextField(controller: note, decoration: const InputDecoration(labelText: 'Reason (optional)')),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('CANCEL')), FilledButton(onPressed: () => Navigator.pop(dctx, note.text.trim()), child: const Text('REJECT'))],
+                                  ));
+                                  if (value == null) return;
+                                }
+                                await Backend.client.rpc('owner_review_topup_agent_credit_request', params: {
+                                  'p_request_id': row['id'],
+                                  'p_decision': decision,
+                                  'p_review_note': note.text.trim(),
+                                });
+                                final refreshed = await Backend.client.rpc('owner_list_topup_agent_credit_requests');
+                                rows = refreshed is List ? refreshed.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+                                setDialogState(() {});
+                                await _loadRecords();
+                              } catch (e) {
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Request review failed: $e')));
+                              } finally {
+                                note.dispose();
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'approved', child: Text('Approve and allocate')),
+                              PopupMenuItem(value: 'rejected', child: Text('Reject')),
+                            ],
+                          ) : Text((row['status'] ?? '').toString().toUpperCase()),
+                        ));
+                      },
+                    ),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load credit requests: $e')));
+    }
+  }
+
   Future<void> _setTopupAgencyWhatsapp(Map<String,dynamic> agent) async {
     final controller = TextEditingController();
     try {
@@ -1515,11 +1623,10 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       if (selected == 18)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-          child: FilledButton.icon(
-            onPressed: loading ? null : _assignTopupAgent,
-            icon: const Icon(Icons.person_add_alt_1),
-            label: const Text('ASSIGN OFFICIAL TOP-UP AGENT'),
-          ),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.icon(onPressed: loading ? null : _assignTopupAgent, icon: const Icon(Icons.person_add_alt_1), label: const Text('ASSIGN AGENT')),
+            OutlinedButton.icon(onPressed: loading ? null : _reviewTopupAgentCreditRequests, icon: const Icon(Icons.request_quote_outlined), label: const Text('CREDIT REQUESTS')),
+          ]),
         ),
       if (selected == 11)
         Padding(
@@ -1574,7 +1681,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                   final rowSubtitle = selected == 20
                       ? 'Agency ID: ${row['agencies'] is Map ? row['agencies']['agency_code'] ?? '—' : '—'} • Gross: ${statementTotals['gross_diamonds'] ?? 0} • Agency: ${statementTotals['agency_commission_diamonds'] ?? 0} • Host: ${statementTotals['host_earning_diamonds'] ?? 0} Diamonds'
                       : selected == 18
-                      ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • ${row['agency_name']}'
+                      ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • Commission: ${row['commission_percent'] ?? 0}% • Earned: $ ${row['commission_earned_usd'] ?? 0} • PIN: ${row['pin_is_set'] == true ? 'SET' : 'NOT SET'} • ${row['agency_name']}'
                       : selected == 1
                           ? 'Admin ID: ${row['official_admin_id'] ?? 'Not assigned'} • ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['admin_role'] ?? 'Admin'} • ${row['is_active'] == true ? 'ACTIVE' : 'REVOKED'}'
                           : selected == 4
@@ -1628,11 +1735,13 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                 if (action == 'allocate') _allocateTopupStock(row);
                                 if (action == 'history') _showTopupAgentHistory(row);
                                 if (action == 'whatsapp') _setTopupAgencyWhatsapp(row);
+                                if (action == 'commission') _setTopupAgentCommission(row);
                               },
                               itemBuilder: (_) => const [
                                 PopupMenuItem(value: 'allocate', child: Text('Allocate coins')),
                                 PopupMenuItem(value: 'history', child: Text('View top-up history')),
                                 PopupMenuItem(value: 'whatsapp', child: Text('Set official WhatsApp')),
+                                PopupMenuItem(value: 'commission', child: Text('Set agent commission %')),
                               ],
                             )
                           : selected == 11
