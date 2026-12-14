@@ -144,6 +144,112 @@ class _OfficialAgencyPortalScreenState
     ));
   }
 
+  Future<void> _archiveMonthlyAgencyStatement(
+    Map<String, dynamic> agency,
+    Map<String, dynamic> report,
+  ) async {
+    final uid = Backend.currentUserId;
+    final agencyId = (agency['id'] ?? '').toString();
+    if (uid == null || agencyId.isEmpty) {
+      _message('Agency identity is unavailable. Sign in again and retry.');
+      return;
+    }
+    try {
+      final totals = report['totals'] is Map
+          ? Map<String, dynamic>.from(report['totals'])
+          : <String, dynamic>{};
+      final hosts = report['hosts'] is List
+          ? (report['hosts'] as List)
+              .whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row))
+              .toList()
+          : <Map<String, dynamic>>[];
+      final monthStart = (report['month_start'] ??
+              DateTime(DateTime.now().year, DateTime.now().month)
+                  .toIso8601String().split('T').first)
+          .toString().substring(0, 7);
+      final agencyName = (agency['agency_name'] ?? report['agency_name'] ?? 'ZOONL Agency').toString();
+      final agencyCode = (agency['agency_code'] ?? report['agency_code'] ?? 'AGENCY').toString();
+      final rate = (report['diamonds_per_usd'] as num?)?.toDouble() ?? 0;
+      String usd(dynamic value) {
+        final amount = (value as num?)?.toDouble() ?? 0;
+        return rate > 0 ? '\$ ${(amount / rate).toStringAsFixed(2)} estimate' : 'Rate unavailable';
+      }
+      final pdf = pw.Document();
+      pdf.addPage(pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(34),
+        build: (ctx) => [
+          pw.Text('ZOONL LIVE', style: pw.TextStyle(
+            fontSize: 24, fontWeight: pw.FontWeight.bold, color: PdfColors.deepPurple)),
+          pw.SizedBox(height: 4),
+          pw.Text('OFFICIAL MONTHLY AGENCY STATEMENT',
+            style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)),
+          pw.SizedBox(height: 14),
+          pw.Text('Agency: $agencyName'),
+          pw.Text('Official Agency ID: $agencyCode'),
+          pw.Text('Statement month: $monthStart'),
+          pw.Text('Commission rate: ${report['commission_percent'] ?? agency['commission_percent'] ?? '—'}%'),
+          pw.SizedBox(height: 16),
+          pw.Text('MONTHLY TOTALS', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+          pw.SizedBox(height: 6),
+          pw.TableHelper.fromTextArray(
+            context: ctx,
+            headerDecoration: const pw.BoxDecoration(color: PdfColors.deepPurple),
+            headerStyle: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold),
+            data: [
+              ['Ledger item', 'Diamonds', 'USD estimate'],
+              ['Gross earnings', '${totals['gross_diamonds'] ?? 0}', usd(totals['gross_diamonds'])],
+              ['Agency commission', '${totals['agency_commission_diamonds'] ?? 0}', usd(totals['agency_commission_diamonds'])],
+              ['Host net earnings', '${totals['host_earning_diamonds'] ?? 0}', usd(totals['host_earning_diamonds'])],
+            ],
+          ),
+          pw.SizedBox(height: 18),
+          pw.Text('HOST BREAKDOWN', style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 12)),
+          pw.SizedBox(height: 6),
+          pw.TableHelper.fromTextArray(
+            context: ctx,
+            headerDecoration: const pw.BoxDecoration(color: PdfColors.teal800),
+            headerStyle: pw.TextStyle(color: PdfColors.white, fontWeight: pw.FontWeight.bold),
+            data: [
+              ['Host', 'ZOONL ID', 'Gross', 'Agency', 'Host net'],
+              ...hosts.map((host) => [
+                (host['display_name'] ?? 'ZOONL Host').toString(),
+                (host['zoonl_id'] ?? '—').toString(),
+                (host['monthly_gross_diamonds'] ?? 0).toString(),
+                (host['monthly_agency_commission_diamonds'] ?? 0).toString(),
+                (host['monthly_host_earning_diamonds'] ?? 0).toString(),
+              ]),
+            ],
+          ),
+          pw.SizedBox(height: 18),
+          pw.Text('This statement is generated from the ZOONL LIVE earning ledger. USD figures are estimates based on the configured Diamonds conversion rate and are not a payout confirmation.',
+            style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700)),
+        ],
+      ));
+      final bytes = await pdf.save();
+      final safeCode = agencyCode.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+      final fileName = 'ZOONL_Agency_${safeCode}_${monthStart.replaceAll('-', '')}.pdf';
+      final storagePath = '$uid/agency-statements/$fileName';
+      await Backend.client.storage.from('agency-documents-private').uploadBinary(
+        storagePath,
+        bytes,
+        fileOptions: const FileOptions(contentType: 'application/pdf', upsert: true),
+      );
+      await Backend.client.from('agency_monthly_statements').upsert({
+        'agency_id': agencyId,
+        'agency_owner_id': uid,
+        'month_start': '${monthStart}-01',
+        'storage_path': storagePath,
+        'file_name': fileName,
+        'totals': totals,
+      }, onConflict: 'agency_id,month_start');
+      _message('Monthly statement saved to the private Owner archive.');
+    } catch (error) {
+      _message('Monthly statement could not be archived: $error');
+    }
+  }
+
   Future<void> _startApplication() async {
     final name = TextEditingController();
     final phone = TextEditingController();
@@ -499,7 +605,7 @@ class _OfficialAgencyPortalScreenState
     Map<String, dynamic> report,
   ) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => _AgencyControlPopup(agency: agency, members: members, report: report),
+      builder: (_) => _AgencyControlPopup(agency: agency, members: members, report: report, onArchive: _archiveMonthlyAgencyStatement),
     ));
   }
 }
@@ -1901,6 +2007,12 @@ class _AgencyControlPopup extends StatelessWidget {
             _metric('AGENCY COMMISSION • USD ESTIMATE', _usdEstimate(totalsMap['agency_commission_diamonds']), Icons.account_balance_wallet_outlined),
             const SizedBox(height: 8),
             _metric('HOST NET • USD ESTIMATE', _usdEstimate(totalsMap['host_earning_diamonds']), Icons.groups_rounded),
+            const SizedBox(height: 14),
+            FilledButton.icon(
+              onPressed: () => onArchive(agency, report),
+              icon: const Icon(Icons.archive_outlined),
+              label: const Text('SAVE MONTHLY PDF TO OWNER ARCHIVE'),
+            ),
             const SizedBox(height: 14),
             const Text('HOST-BY-HOST BREAKDOWN', style: TextStyle(color: _agencyInk, fontWeight: FontWeight.w900, letterSpacing: .7)),
             const SizedBox(height: 8),
