@@ -67,8 +67,8 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
   Future<void> _save() async {
     setState(()=>saving=true); error=null;
     try {
-      final a=int.parse(min1.text), b=int.parse(min2.text), c=int.parse(min3.text);
-      final p=int.parse(pct1.text), q=int.parse(pct2.text), r=int.parse(pct3.text);
+      final a=int.parse(min1.text.trim()), b=int.parse(min2.text.trim()), c=int.parse(min3.text.trim());
+      final p=double.parse(pct1.text.trim()), q=double.parse(pct2.text.trim()), r=double.parse(pct3.text.trim());
       final sd=int.parse(svipDays.text), vd=int.parse(vvipDays.text);
       await db.rpc('owner_save_zoonl_topup_offer',params:{
         'p_is_enabled':enabled,'p_banner_image_path':bannerPath,'p_title':title.text.trim(),
