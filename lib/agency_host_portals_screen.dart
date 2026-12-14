@@ -1821,7 +1821,13 @@ class _AgencyControlPopup extends StatelessWidget {
   final Map<String, dynamic> agency;
   final List<Map<String, dynamic>> members;
   final Map<String, dynamic> report;
-  const _AgencyControlPopup({required this.agency, required this.members, required this.report});
+  final Future<void> Function(Map<String, dynamic>, Map<String, dynamic>) onArchive;
+  const _AgencyControlPopup({
+    required this.agency,
+    required this.members,
+    required this.report,
+    required this.onArchive,
+  });
 
   List<Map<String, dynamic>> get hosts {
     final raw = report['hosts'];

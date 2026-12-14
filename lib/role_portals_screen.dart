@@ -1167,6 +1167,84 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Top-up history could not load: $e')));}
   }
 
+  Future<void> _showUserFinancialDetail(Map<String, dynamic> userRow) async {
+    final zoonlId = (userRow['zoonl_id'] ?? '').toString();
+    if (zoonlId.isEmpty) return;
+    try {
+      final raw = await Backend.client.rpc(
+        'get_owner_user_financial_detail',
+        params: {'p_zoonl_id': zoonlId},
+      );
+      final detail = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      final user = detail['user'] is Map ? Map<String, dynamic>.from(detail['user']) : <String, dynamic>{};
+      final wallet = detail['wallet'] is Map ? Map<String, dynamic>.from(detail['wallet']) : <String, dynamic>{};
+      final transactions = detail['transactions'] is List
+          ? (detail['transactions'] as List).whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: Text('${user['display_name'] ?? 'ZOONL User'} • #$zoonlId',
+              style: const TextStyle(color: _gold, fontWeight: FontWeight.w900)),
+          content: SizedBox(
+            width: 560,
+            height: 560,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                Chip(label: Text('Coins: ${wallet['coins'] ?? 0}')),
+                Chip(label: Text('Diamonds: ${wallet['diamonds'] ?? 0}')),
+                Chip(label: Text(user['is_restricted'] == true ? 'RESTRICTED' : 'ACTIVE')),
+              ]),
+              Text('Country: ${user['country'] ?? '—'} • Created: ${(user['created_at'] ?? '—').toString().split('T').first}',
+                  style: const TextStyle(color: _muted, fontSize: 11)),
+              const Divider(),
+              const Text('WALLET TRANSACTION HISTORY',
+                  style: TextStyle(color: _gold, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Expanded(
+                child: transactions.isEmpty
+                    ? const Center(child: Text('No wallet transactions recorded.', style: TextStyle(color: _muted)))
+                    : ListView.separated(
+                        itemCount: transactions.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, index) {
+                          final tx = transactions[index];
+                          final date = DateTime.tryParse((tx['created_at'] ?? '').toString())?.toLocal();
+                          final agency = (tx['agency_name'] ?? '').toString();
+                          final agent = (tx['agent_zoonl_id'] ?? '').toString();
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text('${tx['transaction_type'] ?? 'Transaction'} • ${tx['amount'] ?? 0} ${tx['currency'] ?? ''}',
+                                style: const TextStyle(color: _portalText, fontWeight: FontWeight.w800, fontSize: 12)),
+                            subtitle: Text([
+                              (tx['description'] ?? '').toString(),
+                              if (agency.isNotEmpty) 'Agency: $agency',
+                              if (agent.isNotEmpty) 'Agent ZOONL ID: $agent',
+                              if (tx['official_topup_id'] != null) 'Agent number: #${tx['official_topup_id']}',
+                              date?.toString() ?? '',
+                            ].where((value) => value.isNotEmpty).join(' • '),
+                                style: const TextStyle(color: _muted, fontSize: 10)),
+                          );
+                        },
+                      ),
+              ),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('User wallet detail could not load: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _openAgencyStatement(Map<String, dynamic> row) async {
     final path = (row['storage_path'] ?? '').toString();
     final fileName = (row['file_name'] ?? 'ZOONL_Agency_Statement.pdf').toString();
@@ -1198,6 +1276,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       final List<Map<String, dynamic>> rows;
       if (selected == 3) {
         final raw = await Backend.client.rpc('get_owner_user_directory');
+        rows = raw is List
+            ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+            : <Map<String, dynamic>>[];
+      } else if (selected == 4) {
+        final raw = await Backend.client.rpc('get_owner_wallet_directory');
         rows = raw is List
             ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
             : <Map<String, dynamic>>[];
@@ -1427,7 +1510,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                   final row = filtered[i];
                   final title = selected == 20
                       ? '${(row['agencies'] is Map ? row['agencies']['agency_name'] : 'Agency')} • ${(row['month_start'] ?? '').toString().substring(0, 7)}'
-                      : selected == 18 || selected == 1 || selected == 3
+                      : selected == 18 || selected == 1 || selected == 3 || selected == 4
                       ? (row['display_name'] ?? row['zoonl_id'] ?? 'ZOONL User')
                       : selected == 19
                           ? '${row['report_type'] ?? 'User report'} • ${row['status'] ?? 'pending'}'
@@ -1441,7 +1524,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • ${row['agency_name']}'
                       : selected == 1
                           ? 'Admin ID: ${row['official_admin_id'] ?? 'Not assigned'} • ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['admin_role'] ?? 'Admin'} • ${row['is_active'] == true ? 'ACTIVE' : 'REVOKED'}'
-                          : selected == 3
+                          : selected == 4
+                              ? 'ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • Coins: ${row['coins'] ?? 0} • Diamonds: ${row['diamonds'] ?? 0} • ${row['country'] ?? ''}'
+                      : selected == 3
                               ? 'ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['country'] ?? ''} • ${row['is_blocked'] == true ? 'PERMANENTLY RESTRICTED' : 'ACTIVE'}${(row['block_reason'] ?? '').toString().isEmpty ? '' : ' • Reason: ${row['block_reason']}'}'
                               : selected == 19
                                   ? 'Reported user: ${row['reported_user_id'] ?? 'N/A'} • Reporter: ${row['reporter_id'] ?? 'N/A'} • ${row['description'] ?? ''}'
@@ -1551,7 +1636,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   ],
                                 )
                               : const Icon(Icons.chevron_right, color: _gold),
-                      onTap: selected == 20 || selected == 18 || selected == 6 || selected == 11 || selected == 13 ||
+                      onTap: selected == 3 || selected == 4
+                          ? () => _showUserFinancialDetail(row)
+                          : selected == 20 || selected == 18 || selected == 6 || selected == 11 || selected == 13 ||
                               (selected == 19 && (row['status'] ?? 'pending') == 'pending') ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
                               (selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())) ||
