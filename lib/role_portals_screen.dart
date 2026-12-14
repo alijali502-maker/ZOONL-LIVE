@@ -12,6 +12,7 @@ import 'admin_actions_panel.dart';
 import 'profile_social_wallet_screen.dart';
 import 'svip_store_screen.dart';
 import 'owner_earning_settings_screen.dart' show OwnerEarningSettingsScreen;
+import 'owner_topup_offer_manager_screen.dart';
 
 
 
@@ -154,6 +155,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Top-up Agents', Icons.support_agent_outlined),
     _PortalSection('User Reports', Icons.flag_outlined),
     _PortalSection('Agency Statements', Icons.archive_outlined),
+    _PortalSection('Global Top-up Offer', Icons.campaign_outlined),
   ];
 
   static const List<String> _portalTables = [
@@ -178,6 +180,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     '',
     'user_reports',
     'agency_monthly_statements',
+    '',
   ];
 
   String get _table => _portalTables[selected];
@@ -1624,6 +1627,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
     if (selected == 15) return const SvipOwnerControlScreen();
     if (selected == 17) return const OwnerEarningSettingsScreen();
+    if (selected == 21) return const OwnerTopupOfferManagerScreen();
     return _records();
   }
 
