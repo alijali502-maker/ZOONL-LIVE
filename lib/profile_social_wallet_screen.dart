@@ -15,6 +15,7 @@ import 'user_level_design_screen.dart';
 import 'role_portals_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
+import 'widgets/zoonl_topup_offer_banner.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
   const ProfileSocialWalletScreen({super.key});
@@ -707,6 +708,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               ),
             ),
             const SizedBox(height: 12),
+            ZoonlTopupOfferBanner(onTap: () => Navigator.of(sheetContext).pop()),
             const Text('MANUAL PAYMENT', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w900, fontSize: 11)),
             if (channels.isEmpty)
               const Card(child: ListTile(
