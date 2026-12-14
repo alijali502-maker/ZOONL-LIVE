@@ -25,9 +25,10 @@ import '../private_inbox_screen.dart';
 import 'live_screen.dart';
 
 class ShortVideoScreen extends StatefulWidget {
-  const ShortVideoScreen({super.key, this.followingOnly = false, this.onExitFullScreen});
+  const ShortVideoScreen({super.key, this.followingOnly = false, this.onExitFullScreen, this.startInStudio = false});
   final bool followingOnly;
   final VoidCallback? onExitFullScreen;
+  final bool startInStudio;
 
   @override
   State<ShortVideoScreen> createState() => _ShortVideoScreenState();
@@ -91,6 +92,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
+    if (widget.startInStudio) {
+      _tab = 0;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_openCamera());
+      });
+    }
     unawaited(_loadFeed());
   }
 
