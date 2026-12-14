@@ -1521,7 +1521,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   }
 
   Future<void> _loadRecords() async {
-    if (selected == 0 || selected == 14 || selected == 15 || selected == 17) {
+    if (selected == 0 || selected == 14 || selected == 15 || selected == 17 || selected == 21) {
       setState(() { loading = false; error = null; records = []; });
       return;
     }
