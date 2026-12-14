@@ -1030,7 +1030,10 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
         final credited = (data['coins_credited'] ?? data['coins'] ?? 0).toString();
         final recipientName = (data['receiver_name'] ?? 'ZOONL User').toString();
         final transaction = (data['transaction_number'] ?? '').toString();
-        msg('TOP-UP COMPLETED • $credited Coins credited to $recipientName • $transaction');
+        final base = (data['base_coins'] ?? 0).toString();
+        final bonus = (data['bonus_coins'] ?? 0).toString();
+        final percent = (data['bonus_percent'] ?? 0).toString();
+        msg('TOP-UP COMPLETED • Base $base + Bonus $percent% (+$bonus) = $credited Coins to $recipientName • $transaction');
         await _showReceipt(data);
       }
     } catch (e) {
