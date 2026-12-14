@@ -1467,7 +1467,7 @@ class _UserTopupHistoryScreenState extends State<UserTopupHistoryScreen> {
             label: const Text('VIEW UPLOADED PAYMENT SLIP'),
           )),
         ],
-        if (!completed && (row['request_status'] ?? '').toString().toLowerCase() == 'pending')
+        if (!completed && (row['status'] ?? '').toString().toUpperCase() == 'PENDING')
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text('Payment received for review. Coins will be credited only after approval.',
