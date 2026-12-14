@@ -246,8 +246,8 @@ class AdminActionsPanel extends StatelessWidget {
           content: SizedBox(width: 420, child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('Owner-granted limit: $maxPerTransaction Coins / transaction'),
-              Text('Daily limit: $dailyLimit • Remaining today: $remainingToday Coins'),
+              Text('Owner-granted limit: ' + maxPerTransaction.toString() + ' Coins / transaction'),
+              Text('Daily limit: ' + dailyLimit.toString() + ' • Remaining today: ' + remainingToday.toString() + ' Coins'),
               TextField(controller: zoonlId, keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: 'Recipient ZOONL ID')),
               TextField(controller: coins, keyboardType: TextInputType.number,
@@ -261,114 +261,8 @@ class AdminActionsPanel extends StatelessWidget {
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
             FilledButton(onPressed: () {
               final amount = int.tryParse(coins.text.trim());
-              if (int.tryParse(zoonlId.text.trim()) == null
-    switch (action) {
-      case 'warning':
-        return 'Send official warning';
-      case 'notification':
-        return 'Send official notification';
-      default:
-        return 'Mute live room chat';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final actions = <Widget>[];
-    if (permissions['manage_topups'] == true) {
-      actions.add(_actionButton(
-        context,
-        'agency_stock',
-        Icons.inventory_2_outlined,
-        'ALLOCATE AGENCY TOP-UP STOCK',
-      ));
-      actions.add(Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => _topupUserWallet(context),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            label: const Text('TOP-UP USER WALLET'),
-          ),
-        ),
-      ));
-    }
-    if (permissions['manage_users'] == true) {
-      actions.add(_actionButton(
-        context,
-        'warning',
-        Icons.warning_amber_rounded,
-        'SEND USER WARNING',
-      ));
-    }
-    if (permissions['send_notifications'] == true) {
-      actions.add(_actionButton(
-        context,
-        'notification',
-        Icons.notifications_active_outlined,
-        'SEND OFFICIAL NOTIFICATION',
-      ));
-    }
-    if (permissions['manage_rooms'] == true) {
-      actions.add(_actionButton(
-        context,
-        'mute',
-        Icons.volume_off_outlined,
-        'MUTE LIVE ROOM CHAT',
-      ));
-    }
-
-    if (actions.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      margin: const EdgeInsets.only(top: 14),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: _panel,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFF354653)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'AVAILABLE ADMIN ACTIONS',
-            style: TextStyle(color: _gold, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Each action is checked again by Supabase before it is applied.',
-            style: TextStyle(color: _muted, fontSize: 11),
-          ),
-          const SizedBox(height: 10),
-          ...actions,
-        ],
-      ),
-    );
-  }
-
-  Widget _actionButton(
-    BuildContext context,
-    String action,
-    IconData icon,
-    String label,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: () => action == 'agency_stock' ? _allocateTopupStock(context) : _openAction(context, action),
-          icon: Icon(icon),
-          label: Text(label),
-        ),
-      ),
-    );
-  }
-}
-
-                  amount == null || amount <= 0 ||
+              final targetId = int.tryParse(zoonlId.text.trim());
+              if (targetId == null || amount == null || amount <= 0 ||
                   amount > maxPerTransaction || amount > remainingToday) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(content: Text('Enter a valid ZOONL ID and an amount within the remaining Owner-granted limits.')),
@@ -389,13 +283,15 @@ class AdminActionsPanel extends StatelessWidget {
       final response = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
       if (response['success'] != true) throw StateError('The server did not confirm the wallet credit.');
       if (context.mounted) {
+        final credited = (response['coins_added'] ?? coins.text).toString();
+        final balance = (response['new_balance'] ?? 'updated').toString();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-          'Wallet credited: ' + (response['coins_added'] ?? coins.text).toString() + ' Coins • New balance: ' + (response['new_balance'] ?? 'updated').toString(),
+          'Wallet credited: ' + credited + ' Coins • New balance: ' + balance,
         )));
       }
     } catch (error) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('User top-up failed: $error')),
+        SnackBar(content: Text('User top-up failed: ' + error.toString())),
       );
     } finally {
       zoonlId.dispose();
