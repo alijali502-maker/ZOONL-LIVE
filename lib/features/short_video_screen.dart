@@ -20,6 +20,9 @@ import 'package:video_player/video_player.dart';
 import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 
 import '../core/backend.dart';
+import '../public_user_profile_screen.dart';
+import '../private_inbox_screen.dart';
+import 'live_screen.dart';
 
 class ShortVideoScreen extends StatefulWidget {
   const ShortVideoScreen({super.key, this.followingOnly = false, this.onExitFullScreen});
@@ -78,6 +81,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   double _glow = .16;
   double _warmth = 0;
   List<Map<String, dynamic>> _feed = <Map<String, dynamic>>[];
+  final Set<String> _followingIds = <String>{};
 
   SupabaseClient get _db => Backend.client;
   String? get _userId => _db.auth.currentUser?.id;
@@ -716,23 +720,52 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final byId = <String, Map<String, dynamic>>{
         for (final profile in profiles) profile['id'].toString(): profile,
       };
+      final publicProfiles = ids.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await _db.from('user_public_profiles')
+          .select('user_id,zoonl_id,display_name,username,avatar_url').inFilter('user_id', ids));
+      final publicById = <String, Map<String, dynamic>>{
+        for (final profile in publicProfiles) profile['user_id'].toString(): profile,
+      };
       final likedIds = <String>{};
       final current = _userId;
+      final followedIds = <String>{};
       if (current != null && videos.isNotEmpty) {
         final likes = await _db.from('short_video_likes').select('video_id').eq('user_id', current);
         for (final like in likes) { likedIds.add(like['video_id'].toString()); }
+        final follows = await _db.from('user_follows').select('following_id')
+            .eq('follower_id', current).inFilter('following_id', ids);
+        for (final follow in follows) { followedIds.add(follow['following_id'].toString()); }
       }
       final liveRows = videos.isEmpty ? <Map<String, dynamic>>[] :
           List<Map<String, dynamic>>.from(await _db.from('live_rooms')
-              .select('owner_id').eq('is_live', true)
-              .inFilter('owner_id', ids));
-      final liveIds = liveRows.map((row) => row['owner_id'].toString()).toSet();
+              .select('id,owner_id,room_type').eq('is_live', true)
+              .eq('is_private', false).eq('is_locked', false)
+              .inFilter('owner_id', ids)
+              .order('created_at', ascending: false));
+      final liveByOwner = <String, Map<String, dynamic>>{};
+      for (final room in liveRows) {
+        liveByOwner.putIfAbsent(room['owner_id'].toString(), () => room);
+      }
+      _followingIds
+        ..clear()
+        ..addAll(followedIds);
       for (final video in videos) {
-        final profile = byId[video['user_id'].toString()] ?? <String, dynamic>{};
-        video['author_name'] = profile['display_name'] ?? profile['username'] ?? 'ZOONL Creator';
-        video['author_avatar'] = profile['avatar_url'];
+        final userId = video['user_id'].toString();
+        final profile = byId[userId] ?? <String, dynamic>{};
+        final publicProfile = publicById[userId] ?? <String, dynamic>{};
+        video['author_name'] = publicProfile['display_name'] ??
+            profile['display_name'] ?? publicProfile['username'] ??
+            profile['username'] ?? 'ZOONL Creator';
+        video['author_username'] = publicProfile['username'] ?? profile['username'];
+        video['author_avatar'] = publicProfile['avatar_url'] ?? profile['avatar_url'];
+        video['author_zoonl_id'] = publicProfile['zoonl_id'] ?? '';
+        video['author_is_me'] = userId == current;
+        video['author_is_followed'] = followedIds.contains(userId);
         video['liked_by_me'] = likedIds.contains(video['id'].toString());
-        video['author_is_live'] = liveIds.contains(video['user_id'].toString());
+        final liveRoom = liveByOwner[userId];
+        video['author_is_live'] = liveRoom != null;
+        video['author_live_room_id'] = liveRoom?['id'];
+        video['author_live_room_type'] = liveRoom?['room_type'] ?? 'video';
       }
       if (mounted) setState(() {
         _feed = videos;
@@ -758,6 +791,98 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       });
     } catch (error) {
       _message('Like could not be saved: $error');
+    }
+  }
+
+  Future<void> _toggleCreatorFollow(Map<String, dynamic> video) async {
+    final current = _userId;
+    final target = video['user_id']?.toString() ?? '';
+    if (current == null || target.isEmpty || target == current) return;
+    final wasFollowing = _followingIds.contains(target);
+    setState(() {
+      if (wasFollowing) { _followingIds.remove(target); }
+      else { _followingIds.add(target); }
+      video['author_is_followed'] = !wasFollowing;
+    });
+    try {
+      if (wasFollowing) {
+        await _db.from('user_follows').delete()
+            .eq('follower_id', current).eq('following_id', target);
+      } else {
+        await _db.from('user_follows').insert({
+          'follower_id': current,
+          'following_id': target,
+        });
+      }
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        if (wasFollowing) { _followingIds.add(target); }
+        else { _followingIds.remove(target); }
+        video['author_is_followed'] = wasFollowing;
+      });
+      _message('Follow update failed: $error');
+    }
+  }
+
+  void _openCreatorProfile(Map<String, dynamic> video) {
+    final userId = video['user_id']?.toString() ?? '';
+    if (userId.isEmpty) return;
+    final person = <String, dynamic>{
+      'user_id': userId,
+      'zoonl_id': video['author_zoonl_id'] ?? '',
+      'display_name': video['author_name'] ?? 'ZOONL Creator',
+      'username': video['author_username'] ?? '',
+      'avatar_url': video['author_avatar'] ?? '',
+    };
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      builder: (_) => PublicUserProfileScreen(person: person, membership: 'NONE'),
+    ));
+  }
+
+  void _openCreatorMessage(Map<String, dynamic> video) {
+    final userId = video['user_id']?.toString() ?? '';
+    if (userId.isEmpty || userId == _userId) return;
+    Navigator.of(context).push<void>(MaterialPageRoute<void>(
+      builder: (_) => PrivateChatScreen(
+        peerId: userId,
+        peerName: (video['author_name'] ?? 'ZOONL Creator').toString(),
+        peerAvatar: video['author_avatar']?.toString(),
+        peerZoonlId: (video['author_zoonl_id'] ?? 'ID').toString(),
+      ),
+    ));
+  }
+
+  Future<void> _openCreatorLive(Map<String, dynamic> video) async {
+    final userId = video['user_id']?.toString() ?? '';
+    if (userId.isEmpty) return;
+    try {
+      var roomId = video['author_live_room_id']?.toString() ?? '';
+      var roomType = video['author_live_room_type']?.toString() ?? 'video';
+      if (roomId.isEmpty) {
+        final rows = await _db.from('live_rooms').select('id,room_type')
+            .eq('owner_id', userId).eq('is_live', true)
+            .eq('is_private', false).eq('is_locked', false)
+            .order('created_at', ascending: false).limit(1);
+        if (rows is! List || rows.isEmpty) {
+          _message('This creator is not live right now.');
+          return;
+        }
+        final room = Map<String, dynamic>.from(rows.first as Map);
+        roomId = room['id'].toString();
+        roomType = (room['room_type'] ?? 'video').toString();
+      }
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => LiveScreen(
+          userName: (video['author_name'] ?? 'ZOONL Host').toString(),
+          userId: (video['author_zoonl_id'] ?? '').toString(),
+          joinRoomId: roomId,
+          roomType: roomType,
+        ),
+      ));
+    } catch (error) {
+      _message('Could not open creator LIVE: $error');
     }
   }
 
@@ -1365,6 +1490,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                   _message('Short link copied.');
                 },
                 onDelete: () => _deleteVideo(video),
+                onOpenProfile: () => _openCreatorProfile(video),
+                onFollow: () => _toggleCreatorFollow(video),
+                onMessage: () => _openCreatorMessage(video),
+                onOpenLive: () => _openCreatorLive(video),
               );
             },
           ),
@@ -1385,25 +1514,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
               ),
             ),
           ),
-        if (!_feedLoading)
-          Positioned(
-            right: 16,
-            bottom: 18,
-            child: SafeArea(
-              top: false,
-              child: FloatingActionButton.extended(
-                heroTag: 'shorts_feed_create_button',
-                onPressed: _openCreateOptions,
-                backgroundColor: const Color(0xFF7658D6),
-                foregroundColor: Colors.white,
-                icon: const Icon(Icons.add_rounded),
-                label: const Text(
-                  'Create',
-                  style: TextStyle(fontWeight: FontWeight.w900),
-                ),
-              ),
-            ),
-          ),
+        // Creation is launched from the app's primary create control.
+        // Do not cover the full-screen video with a second floating button.
       ],
     );
   }
@@ -1451,6 +1563,10 @@ class _ShortFeedTile extends StatefulWidget {
     required this.onComments,
     required this.onShare,
     required this.onDelete,
+    required this.onOpenProfile,
+    required this.onFollow,
+    required this.onMessage,
+    required this.onOpenLive,
   });
   final Map<String, dynamic> video;
   final bool active;
@@ -1459,6 +1575,10 @@ class _ShortFeedTile extends StatefulWidget {
   final VoidCallback onComments;
   final VoidCallback onShare;
   final VoidCallback onDelete;
+  final VoidCallback onOpenProfile;
+  final VoidCallback onFollow;
+  final VoidCallback onMessage;
+  final VoidCallback onOpenLive;
 
   @override
   State<_ShortFeedTile> createState() => _ShortFeedTileState();
@@ -1468,6 +1588,8 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   VideoPlayerController? _controller;
   bool _loading = true;
   bool _failed = false;
+  bool _livePulse = true;
+  Timer? _pulseTimer;
 
   bool get _isPhoto {
     final type = widget.video['media_type']?.toString();
@@ -1477,7 +1599,15 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   }
 
   @override
-  void initState() { super.initState(); _initPlayer(); }
+  void initState() {
+    super.initState();
+    _initPlayer();
+    _pulseTimer = Timer.periodic(const Duration(milliseconds: 650), (_) {
+      if (mounted && widget.video['author_is_live'] == true) {
+        setState(() => _livePulse = !_livePulse);
+      }
+    });
+  }
 
   @override
   void didUpdateWidget(covariant _ShortFeedTile oldWidget) {
@@ -1502,7 +1632,11 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   }
 
   @override
-  void dispose() { _controller?.dispose(); super.dispose(); }
+  void dispose() {
+    _pulseTimer?.cancel();
+    _controller?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1538,11 +1672,36 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
             colors: [Color(0x44000000), Colors.transparent, Color(0xDD000000)],
             stops: [0, .48, 1]))))),
-        Positioned(left: 14, right: 76, bottom: 18, child: Column(
+        Positioned(left: 14, right: 84, bottom: 22, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(widget.video['author_name']?.toString() ?? 'ZOONL Creator',
-              maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+            InkWell(
+              onTap: widget.onOpenProfile,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text(widget.video['author_name']?.toString() ?? 'ZOONL Creator',
+                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14))),
+                if (widget.video['author_is_live'] == true) ...[
+                  const SizedBox(width: 7),
+                  GestureDetector(
+                    onTap: widget.onOpenLive,
+                    child: AnimatedOpacity(
+                      opacity: _livePulse ? 1 : .55,
+                      duration: const Duration(milliseconds: 450),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE9234F),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white, width: 1),
+                        ),
+                        child: const Text('LIVE', style: TextStyle(
+                          color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                      ),
+                    ),
+                  ),
+                ],
+              ]),
+            ),
             const SizedBox(height: 9),
             Text(widget.video['caption']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
@@ -1550,18 +1709,44 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             Text(widget.video['filter_name']?.toString() ?? 'Natural',
               style: const TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w800)),
           ])),
-        Positioned(right: 10, bottom: 24, child: Column(children: [
+        Positioned(right: 10, bottom: 22, child: Column(children: [
           Stack(clipBehavior: Clip.none, children: [
-            CircleAvatar(radius: 22, backgroundColor: const Color(0xFF5D477B),
-              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-              child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white, size: 23)),
-            if (authorIsLive) Positioned(right: -2, bottom: -2, child: Container(
-              width: 11, height: 11,
-              decoration: BoxDecoration(color: const Color(0xFFE53935), shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 1.5)),
+            InkWell(
+              onTap: widget.onOpenProfile,
+              borderRadius: BorderRadius.circular(28),
+              child: CircleAvatar(radius: 23, backgroundColor: const Color(0xFF5D477B),
+                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white, size: 23)),
+            ),
+            if (authorIsLive) Positioned(right: -3, top: -3, child: GestureDetector(
+              onTap: widget.onOpenLive,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 450),
+                width: 15, height: 15,
+                decoration: BoxDecoration(color: const Color(0xFFE9234F), shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.6),
+                  boxShadow: [BoxShadow(color: const Color(0xFFE9234F).withOpacity(_livePulse ? .8 : .25), blurRadius: _livePulse ? 10 : 3)],
+                ),
+              ),
             )),
+            if (widget.video['author_is_me'] != true)
+              Positioned(right: -3, bottom: -5, child: GestureDetector(
+                onTap: widget.onFollow,
+                child: Container(
+                  width: 23, height: 23,
+                  decoration: BoxDecoration(
+                    color: widget.video['author_is_followed'] == true
+                        ? const Color(0xFF4D9C8D) : const Color(0xFFFF2D68),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 1.5),
+                  ),
+                  child: Icon(widget.video['author_is_followed'] == true
+                      ? Icons.check_rounded : Icons.add_rounded,
+                    color: Colors.white, size: 17),
+                ),
+              )),
           ]),
-          const SizedBox(height: 15),
+          const SizedBox(height: 17),
           InkWell(onTap: widget.onLike, borderRadius: BorderRadius.circular(30),
             child: Container(padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(color: const Color(0xAA21152F), shape: BoxShape.circle,
@@ -1578,6 +1763,10 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
           InkWell(onTap: widget.onShare, borderRadius: BorderRadius.circular(30),
             child: const CircleAvatar(radius: 23, backgroundColor: Color(0xAA21152F),
               child: Icon(Icons.share_rounded, color: Colors.white, size: 21))),
+          const SizedBox(height: 15),
+          InkWell(onTap: widget.onMessage, borderRadius: BorderRadius.circular(30),
+            child: const CircleAvatar(radius: 23, backgroundColor: Color(0xAA21152F),
+              child: Icon(Icons.send_rounded, color: Colors.white, size: 20))),
           if (widget.canDelete) ...[
             const SizedBox(height: 16),
             InkWell(onTap: widget.onDelete, borderRadius: BorderRadius.circular(30),
