@@ -1737,6 +1737,18 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             ),
           ),
         ),
+      if (selected == 5)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: loading ? null : _ownerTopupUserWallet,
+              icon: const Icon(Icons.add_card_rounded),
+              label: const Text('OWNER DIRECT TOP-UP TO ANY USER'),
+            ),
+          ),
+        ),
       if (selected == 18)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
