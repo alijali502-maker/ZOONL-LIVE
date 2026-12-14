@@ -1747,8 +1747,8 @@ class _LiveScreenState extends State<LiveScreen> {
       _isLive ? _liveBeautyProcessor : _previewBeautyProcessor;
 
   ZoonlBeautyTrackProcessor _createLiveBeautyProcessor() {
-    final look = _previewFilter;
-    final strength = _filterStrength;
+    final look = _preliveFilterEnabled ? _previewFilter : 'Natural';
+    final strength = _preliveFilterEnabled ? _filterStrength : 0.0;
     return ZoonlBeautyTrackProcessor(
       look: look,
       intensity: strength,
@@ -1763,7 +1763,7 @@ class _LiveScreenState extends State<LiveScreen> {
     required String look,
     required double strength,
   }) async {
-    final processor = _liveBeautyProcessor;
+    final processor = _activeBeautyProcessor;
     if (processor == null) return;
     await processor.update(
       look: look,
@@ -5790,7 +5790,14 @@ Future<void> _disconnectLiveKit() async {
                       IconButton.filledTonal(
                         tooltip: _preliveFilterEnabled ? 'Turn filter off' : 'Turn filter on',
                         visualDensity: VisualDensity.compact,
-                        onPressed: _busy ? null : () => setState(() => _preliveFilterEnabled = !_preliveFilterEnabled),
+                        onPressed: _busy ? null : () async {
+                          final enabled = !_preliveFilterEnabled;
+                          setState(() => _preliveFilterEnabled = enabled);
+                          await _updateLiveBeautyProcessor(
+                            look: enabled ? _previewFilter : 'Natural',
+                            strength: enabled ? _filterStrength : 0.0,
+                          );
+                        },
                         icon: Icon(_preliveFilterEnabled ? Icons.visibility : Icons.visibility_off, size: 17),
                         style: IconButton.styleFrom(
                           backgroundColor: const Color(0xFFE7D5FF),
@@ -5818,7 +5825,18 @@ Future<void> _disconnectLiveKit() async {
                             'Mono' => const Color(0xFFB8BEC8), _ => const Color(0xFFE6C47A),
                           };
                           return InkWell(
-                            onTap: _busy ? null : () => setState(() { _previewFilter = filter; _preliveFilterEnabled = filter != 'Natural'; _filterConfirmed = true; }),
+                            onTap: _busy ? null : () async {
+                              final enabled = filter != 'Natural';
+                              setState(() {
+                                _previewFilter = filter;
+                                _preliveFilterEnabled = enabled;
+                                _filterConfirmed = true;
+                              });
+                              await _updateLiveBeautyProcessor(
+                                look: enabled ? filter : 'Natural',
+                                strength: enabled ? _filterStrength : 0.0,
+                              );
+                            },
                             borderRadius: BorderRadius.circular(12),
                             child: Container(
                               width: 76,
