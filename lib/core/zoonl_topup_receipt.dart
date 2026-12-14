@@ -67,12 +67,12 @@ Future<void> showZoonlTopupConfirmation(
                 child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
                   pw.Text('ZOONL LIVE', style: pw.TextStyle(fontSize: 25, fontWeight: pw.FontWeight.bold)),
                   pw.SizedBox(height: 5),
-                  pw.Text('OFFICIAL TOP-UP CONFIRMATION', style: pw.TextStyle(fontSize: 13, color: PdfColors.blueGrey700)),
+                  pw.Text('OFFICIAL TOP-UP CONFIRMATION', style: pw.TextStyle(fontSize: 13, color: PdfColors.grey700)),
                   pw.SizedBox(height: 22),
                   pw.Container(
                     padding: const pw.EdgeInsets.all(14),
                     decoration: pw.BoxDecoration(
-                      border: pw.Border.all(color: PdfColors.blueGrey300),
+                      border: pw.Border.all(color: PdfColors.grey300),
                       borderRadius: pw.BorderRadius.circular(8),
                     ),
                     child: pw.Column(children: [
@@ -80,7 +80,7 @@ Future<void> showZoonlTopupConfirmation(
                         pw.Padding(
                           padding: const pw.EdgeInsets.symmetric(vertical: 7),
                           child: pw.Row(children: [
-                            pw.SizedBox(width: 125, child: pw.Text(entry.key, style: pw.TextStyle(color: PdfColors.blueGrey700))),
+                            pw.SizedBox(width: 125, child: pw.Text(entry.key, style: pw.TextStyle(color: PdfColors.grey700))),
                             pw.Expanded(child: pw.Text(entry.value, style: pw.TextStyle(fontWeight: pw.FontWeight.bold))),
                           ]),
                         ),
