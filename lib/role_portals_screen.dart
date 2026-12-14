@@ -1184,7 +1184,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         final receiptNo = 'ZNL-STOCK-${DateTime.now().toUtc().millisecondsSinceEpoch}';
         await showZoonlTopupConfirmation(context,
           title: 'Agency top-up stock allocated successfully',
-          transactionNo: receiptNo,
+          transactionNo: (result['transaction_id'] ?? receiptNo).toString(),
           recipientName: (agent['display_name'] ?? 'Top-up Agent').toString(),
           recipientId: (agent['zoonl_id'] ?? '—').toString(),
           agencyName: (agent['agency_name'] ?? 'Agency').toString(),
