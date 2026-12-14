@@ -1423,6 +1423,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                         : selected == 17
                             ? const OwnerEarningSettingsScreen()
                             : _records()
+        ),
       ),
     ]);
   }
