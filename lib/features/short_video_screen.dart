@@ -1610,25 +1610,52 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     });
   }
 
+  bool _initializing = false;
+
   @override
   void didUpdateWidget(covariant _ShortFeedTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.active != widget.active && _controller?.value.isInitialized == true) {
-      if (widget.active) { _controller?.play(); } else { _controller?.pause(); }
+    if (oldWidget.active == widget.active) return;
+    if (widget.active) {
+      unawaited(_initPlayer());
+    } else {
+      final previous = _controller;
+      _controller = null;
+      _initializing = false;
+      if (mounted) setState(() { _loading = true; _failed = false; });
+      if (previous != null) unawaited(previous.dispose());
     }
   }
 
   Future<void> _initPlayer() async {
-    if (_isPhoto) { if (mounted) setState(() => _loading = false); return; }
+    if (_isPhoto) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    if (!widget.active || _initializing || _controller != null) return;
+    _initializing = true;
+    VideoPlayerController? controller;
     try {
-      final controller = VideoPlayerController.networkUrl(Uri.parse(widget.video['video_url'].toString()));
+      final uri = Uri.tryParse(widget.video['video_url']?.toString() ?? '');
+      if (uri == null || !uri.hasScheme) throw StateError('Short video URL is invalid.');
+      controller = VideoPlayerController.networkUrl(uri);
       _controller = controller;
       await controller.initialize();
+      if (!mounted || !widget.active || !identical(_controller, controller)) {
+        await controller.dispose();
+        return;
+      }
       await controller.setLooping(true);
-      if (widget.active) await controller.play();
-      if (mounted) setState(() => _loading = false);
-    } catch (_) {
-      if (mounted) setState(() { _loading = false; _failed = true; });
+      await controller.setVolume(1.0);
+      await controller.seekTo(Duration.zero);
+      await controller.play();
+      if (mounted) setState(() { _loading = false; _failed = false; });
+    } catch (error) {
+      if (identical(_controller, controller)) _controller = null;
+      if (controller != null) await controller.dispose();
+      if (mounted && widget.active) setState(() { _loading = false; _failed = true; });
+    } finally {
+      _initializing = false;
     }
   }
 
