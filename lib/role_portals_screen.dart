@@ -1214,8 +1214,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                         final row = rows[i];
                         final pending = row['status'] == 'pending';
                         return Card(child: ListTile(
-                          title: Text('\${row['agent_name'] ?? 'Agent'} • ZOONL ID \${row['agent_zoonl_id'] ?? '—'}'),
-                          subtitle: Text('Agency: \${row['agency_name'] ?? '—'}\\nRequested: \${row['requested_coins'] ?? 0} coins • Earned commission: \$ \${row['commission_earned_usd'] ?? 0}\\nStatus: \${(row['status'] ?? '').toString().toUpperCase()}'),
+                          title: Text('${row['agent_name'] ?? 'Agent'} • ZOONL ID ${row['agent_zoonl_id'] ?? '—'}'),
+                          subtitle: Text('Agency: ${row['agency_name'] ?? '—'}\nRequested: ${row['requested_coins'] ?? 0} coins • Earned commission: \$ ${row['commission_earned_usd'] ?? 0}\nStatus: ${(row['status'] ?? '').toString().toUpperCase()}'),
                           isThreeLine: true,
                           trailing: pending ? PopupMenuButton<String>(
                             onSelected: (decision) async {
