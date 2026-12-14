@@ -7,6 +7,7 @@ import 'svip_store_screen.dart';
 import 'social_screens.dart';
 import 'core/zoonl_theme.dart';
 import 'agency_host_portals_screen.dart';
+import 'official_agency_directory_screen.dart';
 import 'earnings_screen.dart';
 import 'receiver_round_level_screen.dart';
 import 'user_level_design_screen.dart';
@@ -1276,6 +1277,15 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           style: TextButton.styleFrom(foregroundColor: const Color(0xFFBFA8F2)),
         ),
       ),
+      const SizedBox(height: 5),
+      _profileFolder(
+        Icons.verified_rounded,
+        'Official Top-up Agencies',
+        const Color(0xFF37B9B0),
+        () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => const OfficialAgencyDirectoryScreen(agencyType: 'topup'),
+        )),
+      ),
       const SizedBox(height: 10),
       _profileMoneyCard(
         title: 'BALANCE',
@@ -1311,6 +1321,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                () => Navigator.of(context).push(MaterialPageRoute<void>(
                  builder: (_) => const OfficialTopupAgentPortalScreen(),
                ))),
+           _profileFolder(Icons.verified_rounded, 'Official Host Agencies', const Color(0xFF7C69D8),
+             () => Navigator.of(context).push(MaterialPageRoute<void>(
+               builder: (_) => const OfficialAgencyDirectoryScreen(agencyType: 'host'),
+             ))),
            _profileFolder(Icons.live_tv_rounded, 'Host Portal', const Color(0xFF6F9ED5),
              () => Navigator.of(context).push(MaterialPageRoute<void>(
                builder: (_) => const OfficialHostPortalScreen(),
