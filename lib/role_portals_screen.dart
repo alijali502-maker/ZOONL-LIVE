@@ -964,9 +964,15 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Requested: ${request['amount'] ?? 0} ${request['currency'] ?? ''} • Method: ${request['payout_method'] ?? ''}',
+                'Gross requested: ${request['amount'] ?? 0} ${request['currency'] ?? ''}',
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
+              Text('Withdrawal fee (1%): ${request['fee_amount'] ?? 0} ${request['currency'] ?? ''}'),
+              Text(
+                'Net amount to send: ${request['net_amount'] ?? request['amount'] ?? 0} ${request['currency'] ?? ''}',
+                style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.teal),
+              ),
+              Text('Payout method: ${request['payout_method'] ?? ''}'),
               Text(
                 'Processing target: within 24 hours • Due: ${request['processing_due_at'] ?? 'Not recorded'}',
                 style: const TextStyle(fontSize: 11, color: _muted),
