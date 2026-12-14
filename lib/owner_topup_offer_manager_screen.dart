@@ -88,7 +88,7 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
     body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
       SwitchListTile(title:const Text('Publish offer to users'),subtitle:const Text('When enabled, the active banner and offer are public in selected app areas.'),value:enabled,onChanged:(v)=>setState(()=>enabled=v)),
       if(bannerPath!=null) ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(db.storage.from('zoonl-topup-banners').getPublicUrl(bannerPath!),height:110,fit:BoxFit.cover)),
-      OutlinedButton.icon(onPressed:saving?_pickBanner:null,icon:const Icon(Icons.image_outlined),label:const Text('Upload / Replace Banner Image')),
+      OutlinedButton.icon(onPressed:saving?null:_pickBanner,icon:const Icon(Icons.image_outlined),label:const Text('Upload / Replace Banner Image')),
       _field('Offer title',title),_field('Offer subtitle',subtitle),
       const Text('BONUS SLABS',style:TextStyle(fontWeight:FontWeight.w900)),
       _field('Tier 1 minimum coins',min1,number:true),_field('Tier 1 bonus %',pct1,number:true),
