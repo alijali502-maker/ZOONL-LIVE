@@ -117,6 +117,13 @@ class _CashOutScreenState extends State<CashOutScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
+  String _processingTarget(dynamic value) {
+    final due = DateTime.tryParse((value ?? '').toString());
+    if (due == null) return 'Processing target: within 24 hours';
+    final local = due.toLocal();
+    return '24-hour target: ${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+
   String _errorMessage(String code) {
     switch (code) {
       case 'PASSWORD_NOT_SET': return 'Create your Cash Out password first.';
@@ -293,7 +300,10 @@ class _CashOutScreenState extends State<CashOutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final adultApproved = _dashboard['adult_host_approved'] == true;
+    final cashoutEligible = _dashboard['cashout_eligible'] == true ||
+        _dashboard['adult_host_approved'] == true;
+    final hostConversionAllowed = _dashboard['host_conversion_allowed'] == true ||
+        _dashboard['adult_host_approved'] == true;
     final hasPassword = _dashboard['has_password'] == true;
     final diamonds = (_dashboard['diamonds_balance'] as num?)?.toInt() ?? 0;
     final minDiamonds = (_dashboard['minimum_cashout_diamonds'] as num?)?.toInt() ?? 0;
@@ -305,9 +315,18 @@ class _CashOutScreenState extends State<CashOutScreen> {
     final previewUsd = previewDiamonds / diamondsPerUsd;
     final previewCurrency = usdPerUnit <= 0 ? 0.0 : previewUsd / usdPerUnit;
     final agency = _dashboard['agency'] is Map ? Map<String, dynamic>.from(_dashboard['agency'] as Map) : null;
+    final walletUsdValue = _wallets.fold<double>(0, (sum, wallet) {
+      final code = (wallet['currency_code'] ?? '').toString();
+      final rateRows = _rates.where((rate) => rate['currency_code'] == code).toList();
+      final usdPerUnit = rateRows.isEmpty
+          ? 0.0
+          : (rateRows.first['usd_per_unit'] as num?)?.toDouble() ?? 0.0;
+      final balance = (wallet['balance'] as num?)?.toDouble() ?? 0.0;
+      return sum + balance * usdPerUnit;
+    });
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cash Out & Withdrawal'),
+        title: const Text('Wallet & Cash Out'),
         actions: [IconButton(onPressed: _loading || _busy ? null : _load, icon: const Icon(Icons.refresh))],
       ),
       body: _loading
@@ -327,6 +346,16 @@ class _CashOutScreenState extends State<CashOutScreen> {
                     ),
                   ),
                   Card(
+                    color: Colors.white.withOpacity(.96),
+                    child: ListTile(
+                      leading: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF168A79), size: 32),
+                      title: const Text('AVAILABLE WALLET BALANCE', style: TextStyle(fontWeight: FontWeight.w900)),
+                      subtitle: Text('Combined USD value of your enabled currency wallets'),
+                      trailing: Text('$ ${walletUsdValue.toStringAsFixed(2)}',
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF168A79))),
+                    ),
+                  ),
+                  Card(
                     color: Colors.white.withOpacity(.95),
                     child: ListTile(
                       leading: const Icon(Icons.account_balance, color: Color(0xFF8B5CF6)),
@@ -336,7 +365,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                   ),
                   if (_error != null)
                     Card(child: ListTile(title: const Text('Cash Out data could not load'), subtitle: Text(_error!))),
-                  if (!adultApproved) ...[
+                  if (!cashoutEligible) ...[
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.lock_outline, color: Colors.orange),
@@ -356,6 +385,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       label: Text(_busy ? 'Please wait…' : 'Create Cash Out Password'),
                     ),
                   ] else ...[
+                    if (hostConversionAllowed) ...[
                     _section('CONVERT DIAMONDS TO CURRENCY WALLET'),
                     const Text('The conversion moves Diamonds into your selected currency wallet. It does not send money to a bank or payment provider.', style: TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
@@ -390,6 +420,13 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       icon: const Icon(Icons.lock_reset),
                       label: Text(_dashboard['password_reset_requested_at'] == null ? 'Forgot Cash Out password?' : 'Password reset request sent'),
                     ),
+                    ],
+                    if (!hostConversionAllowed)
+                      const Card(child: ListTile(
+                        leading: Icon(Icons.verified_user_outlined, color: Color(0xFF168A79)),
+                        title: Text('Agency commission wallet'),
+                        subtitle: Text('Approved agency commission is credited directly to this currency wallet. You can request withdrawal from the balance below.'),
+                      )),
                     _section('CURRENCY WALLETS'),
                     if (_wallets.isEmpty)
                       const Card(child: ListTile(title: Text('No converted currency balance yet.')))
@@ -412,7 +449,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                           trailing: Text((tx['amount'] ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
                         )),
                     _section('REQUEST FINAL WITHDRAWAL'),
-                    const Text('Final withdrawal requests also require at least USD 50 equivalent. Enter the payout destination. These details are stored privately and are visible only to you and the authorized Owner reviewer.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                    const Text('Submit a withdrawal request any time. The processing target is within 24 hours. The amount is reserved while the Owner reviews the request; it is not marked paid until the real payout is completed.', style: TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
                     _currencySelector(value: _withdrawCurrency, options: _wallets, onChanged: (v) => setState(() => _withdrawCurrency = v ?? _withdrawCurrency), label: 'Currency wallet'),
                     _field(_withdrawAmount, 'Withdrawal amount', keyboard: const TextInputType.numberWithOptions(decimal: true)),
@@ -465,7 +502,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       Card(child: ListTile(
                         leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF8B5CF6)),
                         title: Text('${row['amount'] ?? 0} ${row['currency'] ?? ''} • ${(row['request_status'] ?? 'pending').toString().toUpperCase()}'),
-                        subtitle: Text('${row['payout_method'] ?? ''} • ${(row['created_at'] ?? '').toString().split('T').first}'),
+                        subtitle: Text('${row['payout_method'] ?? ''} • ${(row['created_at'] ?? '').toString().split('T').first}\n${_processingTarget(row['processing_due_at'])}'),
                         trailing: row['provider_reference'] == null ? null : const Icon(Icons.verified, color: Colors.green),
                       )),
                   const SizedBox(height: 14),
