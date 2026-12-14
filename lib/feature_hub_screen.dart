@@ -421,7 +421,7 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
               ZoonlTopupOfferBanner(
                 home: true,
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => const ProfileSocialWalletScreen(),
+                  builder: (_) => const ProfileSocialWalletScreen(openTopupOnStart: true),
                 )),
               ),
               const SizedBox(height: 6),
