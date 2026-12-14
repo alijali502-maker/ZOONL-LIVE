@@ -387,7 +387,9 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                   Card(child: ListTile(title: const Text('Agency Commission Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['agency_commission_diamonds'] ?? 0).toString()))),
                   Card(child: ListTile(title: const Text('Host Earnings Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['host_earning_diamonds'] ?? 0).toString()))),
                   Card(child: ListTile(title: const Text('Owner / Platform Share Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['platform_retained_diamonds'] ?? 0).toString()))),
-                  Card(child: ListTile(title: const Text('Owner / Platform Share USD'), trailing: Text('\
+                  Card(child: ListTile(title: const Text('Owner / Platform Share USD'), trailing: Text('USD ' + (((_ownerReport['totals'] as Map)['platform_retained_usd'] ?? 0) as num).toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.teal)))),
+                ],
+                if (((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).isNotEmpty) ...[
                   const Text('BASIC SALARY PAID', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
                   for (final salary in ((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).whereType<Map>())
                     Card(child: ListTile(title: Text((salary['currency'] ?? '').toString()), trailing: Text((salary['amount'] ?? 0).toString()))),
