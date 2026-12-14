@@ -11,6 +11,7 @@ import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'host_verification_screen.dart';
 import 'cashout_screen.dart';
+import 'widgets/zoonl_topup_offer_banner.dart';
 
 const _agencyInk = Color(0xFF2E2140);
 const _agencyPurple = Color(0xFF8061A8);
@@ -1354,6 +1355,7 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
               ])),
             ]),
           ),
+          ZoonlTopupOfferBanner(onTap: () {}),
           if (error != null) Card(child: ListTile(leading: const Icon(Icons.error_outline, color: Colors.red), title: const Text('Portal data could not load'), subtitle: Text(error!))),
           const SizedBox(height: 12),
           const Text('YOUR OFFICIAL AGENCY ASSIGNMENTS', style: TextStyle(color: Color(0xFF62467F), fontWeight: FontWeight.w900, letterSpacing: .7)),
