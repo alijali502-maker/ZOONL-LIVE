@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' as material;
 import 'package:flutter/services.dart';
 
 import 'core/backend.dart';
@@ -111,8 +111,8 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
     final rate = double.tryParse(_usdPerUnit.text.trim());
     final validCode = code.length == 3 && code.codeUnits.every((value) => value >= 65 && value <= 90);
     if (!validCode || rate == null || rate <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid 3-letter currency code and USD-per-unit rate.')),
+      material.ScaffoldMessenger.of(context).showSnackBar(
+        const material.SnackBar(content: material.Text('Enter a valid 3-letter currency code and USD-per-unit rate.')),
       );
       return;
     }
@@ -125,9 +125,9 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
       _currencyCode.clear();
       _usdPerUnit.clear();
       await _load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(code + ' payout rate saved.')));
+      if (mounted) material.ScaffoldMessenger.of(context).showSnackBar(material.SnackBar(content: material.Text(code + ' payout rate saved.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Rate was not saved: ' + e.toString())));
+      if (mounted) material.ScaffoldMessenger.of(context).showSnackBar(material.SnackBar(content: material.Text('Rate was not saved: ' + e.toString())));
     }
   }
 
@@ -136,12 +136,12 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
     if (userId == null) return;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Clear Cash Out Password?'),
-        content: const Text('Only continue after verifying this account holder. The user will then create a new Cash Out password.'),
+      builder: (dialogContext) => material.AlertDialog(
+        title: const material.Text('Clear Cash Out Password?'),
+        content: const material.Text('Only continue after verifying this account holder. The user will then create a new Cash Out password.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Clear Password')),
+          material.TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const material.Text('Cancel')),
+          material.FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const material.Text('Clear Password')),
         ],
       ),
     );
@@ -149,9 +149,9 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
     try {
       await Backend.client.rpc('owner_clear_zoonl_cashout_password', params: {'p_user_id': userId});
       await _load();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Old Cash Out password cleared.')));
+      if (mounted) material.ScaffoldMessenger.of(context).showSnackBar(const material.SnackBar(content: material.Text('Old Cash Out password cleared.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Password reset failed: ' + e.toString())));
+      if (mounted) material.ScaffoldMessenger.of(context).showSnackBar(material.SnackBar(content: material.Text('Password reset failed: ' + e.toString())));
     }
   }
 
@@ -170,28 +170,28 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
         : <Map<String, dynamic>>[];
     await showDialog<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text((host['display_name'] ?? 'ZOONL Host').toString() + ' • Daily Ledger'),
-        content: SizedBox(
+      builder: (dialogContext) => material.AlertDialog(
+        title: material.Text((host['display_name'] ?? 'ZOONL Host').toString() + ' • Daily Ledger'),
+        content: material.SizedBox(
           width: 460,
           child: records.isEmpty
-              ? const Text('No daily earning records for this month.')
-              : SingleChildScrollView(
-                  child: Column(
+              ? const material.Text('No daily earning records for this month.')
+              : material.SingleChildScrollView(
+                  child: material.Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       for (final row in records)
-                        ListTile(
-                          title: Text((row['date'] ?? '').toString()),
-                          subtitle: Text('Gross: ' + (row['gross_diamonds'] ?? 0).toString() +
+                        material.ListTile(
+                          title: material.Text((row['date'] ?? '').toString()),
+                          subtitle: material.Text('Gross: ' + (row['gross_diamonds'] ?? 0).toString() +
                               ' • Agency: ' + (row['agency_commission_diamonds'] ?? 0).toString()),
-                          trailing: Text((row['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
+                          trailing: material.Text((row['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
                         ),
                     ],
                   ),
                 ),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+        actions: [material.TextButton(onPressed: () => Navigator.pop(dialogContext), child: const material.Text('CLOSE'))],
       ),
     );
   }
@@ -200,12 +200,12 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
     final monthStart = DateTime(_reportMonth.year, _reportMonth.month).toIso8601String().split('T').first;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Process Basic Salary?'),
-        content: Text('Run the idempotent Basic Salary settlement for ' + monthStart + '. Eligible approved adult hosts will be credited once.'),
+      builder: (dialogContext) => material.AlertDialog(
+        title: const material.Text('Process Basic Salary?'),
+        content: material.Text('Run the idempotent Basic Salary settlement for ' + monthStart + '. Eligible approved adult hosts will be credited once.'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Process Month')),
+          material.TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const material.Text('Cancel')),
+          material.FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const material.Text('Process Month')),
         ],
       ),
     );
@@ -218,11 +218,11 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
         final message = result['reason'] != null
             ? result['reason'].toString().replaceAll('_', ' ')
             : 'Processed: ' + (result['processed'] ?? 0).toString() + ' • Skipped: ' + (result['skipped'] ?? 0).toString();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        material.ScaffoldMessenger.of(context).showSnackBar(material.SnackBar(content: material.Text(message)));
       }
       await _load();
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Salary settlement failed: ' + e.toString())));
+      if (mounted) material.ScaffoldMessenger.of(context).showSnackBar(material.SnackBar(content: material.Text('Salary settlement failed: ' + e.toString())));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -267,20 +267,20 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
         'p_settings': settings,
       });
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Earning rules and salary settings saved.')),
+      material.ScaffoldMessenger.of(context).showSnackBar(
+        const material.SnackBar(content: material.Text('Earning rules and salary settings saved.')),
       );
       await _load();
     } on FormatException catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.message)),
+        material.ScaffoldMessenger.of(context).showSnackBar(
+          material.SnackBar(content: material.Text(e.message)),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Settings were not saved: $e')),
+        material.ScaffoldMessenger.of(context).showSnackBar(
+          material.SnackBar(content: material.Text('Settings were not saved: $e')),
         );
       }
     } finally {
@@ -289,20 +289,20 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
   }
 
   Widget _field(String key, String label, {bool decimal = false, bool numeric = true, String? helper}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: TextField(
+    return material.Padding(
+      padding: const material.EdgeInsets.only(bottom: 12),
+      child: material.TextField(
         controller: _fields[key],
         keyboardType: numeric ? TextInputType.numberWithOptions(decimal: decimal) : TextInputType.text,
         inputFormatters: numeric
             ? [FilteringTextInputFormatter.allow(decimal ? RegExp(r'[0-9.]') : RegExp(r'[0-9]'))]
             : [],
-        decoration: InputDecoration(
+        decoration: material.InputDecoration(
           labelText: label,
           helperText: helper,
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          border: material.OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
           filled: true,
-          fillColor: Colors.white,
+          fillColor: material.Colors.white,
         ),
       ),
     );
@@ -312,157 +312,157 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
   Widget build(BuildContext context) {
     final now = DateTime.now();
     final isCurrentReportMonth = _reportMonth.year == now.year && _reportMonth.month == now.month;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Owner Earning Controls'),
+    return material.Scaffold(
+      appBar: material.AppBar(
+        title: const material.Text('Owner Earning Controls'),
         actions: [
-          IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
+          material.IconButton(onPressed: _loading ? null : _load, icon: const material.Icon(material.Icons.refresh)),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
+          ? const material.Center(child: material.CircularProgressIndicator())
+          : material.ListView(
+              padding: const material.EdgeInsets.all(16),
               children: [
                 if (_error != null)
-                  Card(child: ListTile(
-                    title: const Text('Settings could not be loaded'),
-                    subtitle: Text(_error!),
+                  material.Card(child: material.ListTile(
+                    title: const material.Text('Settings could not be loaded'),
+                    subtitle: material.Text(_error!),
                   )),
-                Card(
-                  child: SwitchListTile(
+                material.Card(
+                  child: material.SwitchListTile(
                     value: _rulesEnabled,
                     onChanged: (value) => setState(() => _rulesEnabled = value),
-                    title: const Text('Enable monthly earning rules', style: TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: const Text('When disabled, Valid Days and grace-period rules do not block earning access. All earning records continue.'),
+                    title: const material.Text('Enable monthly earning rules', style: material.TextStyle(fontWeight: material.FontWeight.w800)),
+                    subtitle: const material.Text('When disabled, Valid Days and grace-period rules do not block earning access. All earning records continue.'),
                   ),
                 ),
-                const SizedBox(height: 12),
-                const Text('HOST ELIGIBILITY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 8),
+                const material.SizedBox(height: 12),
+                const material.Text('HOST ELIGIBILITY', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 8),
                 _field('grace_period_months', 'Individual grace period (months)', helper: 'Starts from each host registration date.'),
                 _field('valid_days_required', 'Valid Days required per month'),
                 _field('minimum_continuous_live_minutes', 'Minimum continuous Live minutes per Valid Day', helper: 'An interrupted session does not count as a Valid Day.'),
-                const SizedBox(height: 8),
-                const Text('DAILY SENDING BONUS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 8),
+                const material.SizedBox(height: 8),
+                const material.Text('DAILY SENDING BONUS', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 8),
                 _field('daily_sending_threshold_coins', 'Daily received sending threshold (Coins)'),
                 _field('daily_sending_bonus_diamonds', 'Daily bonus (Diamonds)'),
-                const SizedBox(height: 8),
-                const Text('EARNING SHARES', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 8),
+                const material.SizedBox(height: 8),
+                const material.Text('EARNING SHARES', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 8),
                 _field('direct_host_share_percent', 'Direct / Main Branch host share (%)', decimal: true),
-                const Text('Agency host commission is controlled separately for each approved agency in the Agency Registry.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                const SizedBox(height: 16),
-                const Text('COIN PURCHASE RATE', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 8),
+                const material.Text('Agency host commission is controlled separately for each approved agency in the Agency Registry.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                const material.SizedBox(height: 16),
+                const material.Text('COIN PURCHASE RATE', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 8),
                 _field('coins_per_usd', 'Coins per USD', decimal: true, helper: 'Global owner-controlled rate for all new top-ups. Initial rate: USD 100 = 450,000 Coins. Existing completed receipts keep their saved rate.'),
-                const SizedBox(height: 12),
-                const Text('CASH OUT AND CONVERSION', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 8),
+                const material.SizedBox(height: 12),
+                const material.Text('CASH OUT AND CONVERSION', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 8),
                 _field('cashout_minimum_usd', 'Minimum Cash Out (USD)', decimal: true),
                 _field('diamonds_per_usd', 'Diamonds per USD', decimal: true, helper: 'Used for the USD equivalent. Other payout currencies need their own verified rates before activation.'),
-                const SizedBox(height: 8),
-                const Text('BASIC SALARY', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 8),
+                const material.SizedBox(height: 8),
+                const material.Text('BASIC SALARY', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 8),
                 _field('basic_salary_target_diamonds', 'Basic Salary earning target (Diamonds)'),
                 _field('basic_salary_amount', 'Basic Salary amount', decimal: true, helper: 'Keep 0 until the actual salary amount is approved.'),
                 _field('basic_salary_currency', 'Basic Salary currency', numeric: false),
-                const SizedBox(height: 8),
-                const Text('Monthly Basic Salary is settled automatically on the first day of each month. Owner can safely run a completed month again; duplicate credits are blocked.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                OutlinedButton.icon(
+                const material.SizedBox(height: 8),
+                const material.Text('Monthly Basic Salary is settled automatically on the first day of each month. Owner can safely run a completed month again; duplicate credits are blocked.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                material.OutlinedButton.icon(
                   onPressed: _saving || isCurrentReportMonth ? null : _processSalary,
-                  icon: const Icon(Icons.payments_outlined),
-                  label: const Text('Process Selected Month Basic Salary'),
+                  icon: const material.Icon(material.Icons.payments_outlined),
+                  label: const material.Text('Process Selected Month Basic Salary'),
                 ),
-                const SizedBox(height: 18),
-                const Text('OWNER MONTHLY HOST & AGENCY REPORT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                Row(children: [
-                  IconButton(onPressed: () => _shiftReportMonth(-1), icon: const Icon(Icons.chevron_left)),
-                  Expanded(child: Center(child: Text(_reportMonth.year.toString() + '-' + _reportMonth.month.toString().padLeft(2, '0'), style: const TextStyle(fontWeight: FontWeight.w900)))),
-                  IconButton(onPressed: (_reportMonth.year == DateTime.now().year && _reportMonth.month == DateTime.now().month) ? null : () => _shiftReportMonth(1), icon: const Icon(Icons.chevron_right)),
+                const material.SizedBox(height: 18),
+                const material.Text('OWNER MONTHLY HOST & AGENCY REPORT', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                material.Row(children: [
+                  material.IconButton(onPressed: () => _shiftReportMonth(-1), icon: const material.Icon(material.Icons.chevron_left)),
+                  material.Expanded(child: material.Center(child: material.Text(_reportMonth.year.toString() + '-' + _reportMonth.month.toString().padLeft(2, '0'), style: const material.TextStyle(fontWeight: material.FontWeight.w900)))),
+                  material.IconButton(onPressed: (_reportMonth.year == DateTime.now().year && _reportMonth.month == DateTime.now().month) ? null : () => _shiftReportMonth(1), icon: const material.Icon(material.Icons.chevron_right)),
                 ]),
                 if (_ownerReport['totals'] is Map) ...[
-                  Card(child: ListTile(title: const Text('Gross Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['gross_diamonds'] ?? 0).toString()))),
-                  Card(child: ListTile(title: const Text('Agency Commission Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['agency_commission_diamonds'] ?? 0).toString()))),
-                  Card(child: ListTile(title: const Text('Host Earnings Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['host_earning_diamonds'] ?? 0).toString()))),
-                  Card(child: ListTile(title: const Text('Owner / Platform Share Diamonds'), trailing: Text(((_ownerReport['totals'] as Map)['platform_retained_diamonds'] ?? 0).toString()))),
-                  Card(child: ListTile(title: const Text('Owner / Platform Share USD'), trailing: Text('USD ' + (((_ownerReport['totals'] as Map)['platform_retained_usd'] ?? 0) as num).toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.teal)))),
+                  material.Card(child: material.ListTile(title: const material.Text('Gross Diamonds'), trailing: material.Text(((_ownerReport['totals'] as Map)['gross_diamonds'] ?? 0).toString()))),
+                  material.Card(child: material.ListTile(title: const material.Text('Agency Commission Diamonds'), trailing: material.Text(((_ownerReport['totals'] as Map)['agency_commission_diamonds'] ?? 0).toString()))),
+                  material.Card(child: material.ListTile(title: const material.Text('Host Earnings Diamonds'), trailing: material.Text(((_ownerReport['totals'] as Map)['host_earning_diamonds'] ?? 0).toString()))),
+                  material.Card(child: material.ListTile(title: const material.Text('Owner / Platform Share Diamonds'), trailing: material.Text(((_ownerReport['totals'] as Map)['platform_retained_diamonds'] ?? 0).toString()))),
+                  material.Card(child: material.ListTile(title: const material.Text('Owner / Platform Share USD'), trailing: material.Text('USD ' + (((_ownerReport['totals'] as Map)['platform_retained_usd'] ?? 0) as num).toStringAsFixed(2), style: const material.TextStyle(fontWeight: material.FontWeight.w900, color: material.Colors.teal)))),
                 ],
                 if (((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).isNotEmpty) ...[
-                  const Text('BASIC SALARY PAID', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  const material.Text('BASIC SALARY PAID', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                   for (final salary in ((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                    Card(child: ListTile(title: Text((salary['currency'] ?? '').toString()), trailing: Text((salary['amount'] ?? 0).toString()))),
+                    material.Card(child: material.ListTile(title: material.Text((salary['currency'] ?? '').toString()), trailing: material.Text((salary['amount'] ?? 0).toString()))),
                 ],
-                const Text('BRANCH TOTALS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('BRANCH TOTALS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final branch in ((_ownerReport['branches'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((branch['branch_name'] ?? 'Main Branch').toString()),
-                    subtitle: Text('ID: ' + (branch['branch_code'] ?? 'DIRECT').toString() + ' • Hosts: ' + (branch['host_count'] ?? 0).toString() + ' • Agency commission: ' + (branch['agency_commission_diamonds'] ?? 0).toString()),
-                    trailing: Text((branch['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((branch['branch_name'] ?? 'Main Branch').toString()),
+                    subtitle: material.Text('ID: ' + (branch['branch_code'] ?? 'DIRECT').toString() + ' • Hosts: ' + (branch['host_count'] ?? 0).toString() + ' • Agency commission: ' + (branch['agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: material.Text((branch['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
                   )),
-                const Text('HOST-BY-HOST MONTHLY RECORDS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('HOST-BY-HOST MONTHLY RECORDS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final host in ((_ownerReport['hosts'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((host['display_name'] ?? 'ZOONL Host').toString()),
-                    subtitle: Text('ZOONL ID: ' + (host['zoonl_id'] ?? '—').toString() + ' • ' + (host['agency_name'] ?? 'Main Branch').toString() + ' • Today: ' + (host['daily_diamonds'] ?? 0).toString() + ' Diamonds\nMonth gross: ' + (host['monthly_gross_diamonds'] ?? 0).toString() + ' • Agency: ' + (host['monthly_agency_commission_diamonds'] ?? 0).toString()),
-                    trailing: Text((host['monthly_host_earning_diamonds'] ?? 0).toString() + '\nDiamonds', textAlign: TextAlign.end),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((host['display_name'] ?? 'ZOONL Host').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (host['zoonl_id'] ?? '—').toString() + ' • ' + (host['agency_name'] ?? 'Main Branch').toString() + ' • Today: ' + (host['daily_diamonds'] ?? 0).toString() + ' Diamonds\nMonth gross: ' + (host['monthly_gross_diamonds'] ?? 0).toString() + ' • Agency: ' + (host['monthly_agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: material.Text((host['monthly_host_earning_diamonds'] ?? 0).toString() + '\nDiamonds', textAlign: material.TextAlign.end),
                     onTap: () => _showHostDailyReport(Map<String, dynamic>.from(host)),
                   )),
-                const SizedBox(height: 16),
-                const SizedBox(height: 18),
-                const Text('OWNER CASH OUT & SALARY AUDIT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const Text('Owner-only ledger view. Payout destination details remain in the protected Withdrawal Review screen.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                const Text('DIAMOND CONVERSIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.SizedBox(height: 16),
+                const material.SizedBox(height: 18),
+                const material.Text('OWNER CASH OUT & SALARY AUDIT', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.Text('Owner-only ledger view. Payout destination details remain in the protected Withdrawal Review screen.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                const material.Text('DIAMOND CONVERSIONS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['conversions'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['currency_code'] ?? '').toString()),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['diamonds_spent'] ?? 0).toString() + ' Diamonds • Rate: ' + (row['usd_per_unit'] ?? 0).toString() + ' USD/unit • ' + (row['created_at'] ?? '').toString().split('T').first),
-                    trailing: Text((row['currency_amount'] ?? 0).toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['currency_code'] ?? '').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['diamonds_spent'] ?? 0).toString() + ' Diamonds • Rate: ' + (row['usd_per_unit'] ?? 0).toString() + ' USD/unit • ' + (row['created_at'] ?? '').toString().split('T').first),
+                    trailing: material.Text((row['currency_amount'] ?? 0).toString()),
                   )),
-                const Text('CURRENCY WALLET TRANSACTIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('CURRENCY WALLET TRANSACTIONS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['currency_transactions'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['transaction_type'] ?? '').toString().replaceAll('_', ' ')),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • Balance after: ' + (row['balance_after'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
-                    trailing: Text((row['amount'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['transaction_type'] ?? '').toString().replaceAll('_', ' ')),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • Balance after: ' + (row['balance_after'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                    trailing: material.Text((row['amount'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
                   )),
-                const Text('BASIC SALARY SETTLEMENTS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('BASIC SALARY SETTLEMENTS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['salary_settlements'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['salary_currency'] ?? '').toString()),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['month_start'] ?? '').toString() + ' • Target actual: ' + (row['actual_earning_diamonds'] ?? 0).toString() + ' • Valid days: ' + (row['valid_days'] ?? 0).toString() + ' • Live min: ' + (row['live_minutes'] ?? 0).toString()),
-                    trailing: Text((row['salary_amount'] ?? 0).toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['salary_currency'] ?? '').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['month_start'] ?? '').toString() + ' • Target actual: ' + (row['actual_earning_diamonds'] ?? 0).toString() + ' • Valid days: ' + (row['valid_days'] ?? 0).toString() + ' • Live min: ' + (row['live_minutes'] ?? 0).toString()),
+                    trailing: material.Text((row['salary_amount'] ?? 0).toString()),
                   )),
-                const SizedBox(height: 18),
-                const Text('PAYOUT CURRENCY RATES', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 6),
-                const Text('Only currencies with an Owner-entered verified rate can be selected for Cash Out. 1 currency unit = the USD value entered here.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                const SizedBox(height: 8),
+                const material.SizedBox(height: 18),
+                const material.Text('PAYOUT CURRENCY RATES', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 6),
+                const material.Text('Only currencies with an Owner-entered verified rate can be selected for Cash Out. 1 currency unit = the USD value entered here.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                const material.SizedBox(height: 8),
                 for (final rate in _currencyRates)
-                  Card(child: ListTile(
-                    title: Text((rate['currency_code'] ?? '').toString()),
-                    subtitle: Text('1 ${(rate['currency_code'] ?? '').toString()} = ${(rate['usd_per_unit'] ?? 0)} USD'),
-                    trailing: Text(rate['enabled'] == true ? 'ENABLED' : 'DISABLED', style: TextStyle(fontWeight: FontWeight.w800, color: rate['enabled'] == true ? Colors.green : Colors.grey)),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((rate['currency_code'] ?? '').toString()),
+                    subtitle: material.Text('1 ${(rate['currency_code'] ?? '').toString()} = ${(rate['usd_per_unit'] ?? 0)} USD'),
+                    trailing: material.Text(rate['enabled'] == true ? 'ENABLED' : 'DISABLED', style: material.TextStyle(fontWeight: material.FontWeight.w800, color: rate['enabled'] == true ? material.Colors.green : material.Colors.grey)),
                     onTap: () {
                       _currencyCode.text = (rate['currency_code'] ?? '').toString();
                       _usdPerUnit.text = (rate['usd_per_unit'] ?? '').toString();
                       setState(() => _rateEnabled = rate['enabled'] == true);
                     },
                   )),
-                DropdownButtonFormField<String>(
+                material.DropdownButtonFormField<String>(
                   value: _countryCurrencies.containsValue(_currencyCode.text)
                       ? _selectedCurrencyCountry
                       : 'United Arab Emirates',
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: const material.InputDecoration(
                     labelText: 'Payout country',
                     helperText: 'Choose a country. The currency code is filled automatically.',
                   ),
                   items: _countryCurrencies.entries.map((entry) =>
-                    DropdownMenuItem<String>(
+                    material.DropdownMenuItem<String>(
                       value: entry.key,
-                      child: Text('${entry.key} (${entry.value})'),
+                      child: material.Text('${entry.key} (${entry.value})'),
                     )).toList(),
                   onChanged: (country) {
                     if (country == null) return;
@@ -472,133 +472,133 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                     });
                   },
                 ),
-                const SizedBox(height: 8),
-                InputDecorator(
-                  decoration: const InputDecoration(
+                const material.SizedBox(height: 8),
+                material.InputDecorator(
+                  decoration: const material.InputDecoration(
                     labelText: 'Selected currency code',
-                    border: OutlineInputBorder(),
+                    border: material.OutlineInputBorder(),
                   ),
-                  child: Text(_currencyCode.text, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  child: material.Text(_currencyCode.text, style: const material.TextStyle(fontWeight: material.FontWeight.w800)),
                 ),
-                TextField(
+                material.TextField(
                   controller: _usdPerUnit,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                  decoration: const InputDecoration(labelText: 'USD value of 1 currency unit', helperText: 'Owner enters the verified rate. This value is used for conversions.'),
+                  decoration: const material.InputDecoration(labelText: 'USD value of 1 currency unit', helperText: 'Owner enters the verified rate. This value is used for conversions.'),
                 ),
-                SwitchListTile(
+                material.SwitchListTile(
                   value: _rateEnabled,
                   onChanged: (value) => setState(() => _rateEnabled = value),
-                  title: const Text('Enable this payout currency'),
-                  contentPadding: EdgeInsets.zero,
+                  title: const material.Text('Enable this payout currency'),
+                  contentPadding: material.EdgeInsets.zero,
                 ),
-                OutlinedButton.icon(
+                material.OutlinedButton.icon(
                   onPressed: _saving ? null : _saveRate,
-                  icon: const Icon(Icons.currency_exchange),
-                  label: const Text('Add / Update Currency Rate'),
+                  icon: const material.Icon(material.Icons.currency_exchange),
+                  label: const material.Text('Add / Update Currency Rate'),
                 ),
-                const SizedBox(height: 16),
-                const Text('CASH OUT PASSWORD RESET REQUESTS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const Text('Verify the account holder before clearing an old password.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                const material.SizedBox(height: 16),
+                const material.Text('CASH OUT PASSWORD RESET REQUESTS', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.Text('Verify the account holder before clearing an old password.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
                 if (_resetRequests.isEmpty)
-                  const ListTile(title: Text('No password reset requests.'))
+                  const material.ListTile(title: material.Text('No password reset requests.'))
                 else
                   for (final request in _resetRequests)
-                    Card(child: ListTile(
-                      title: Text((request['display_name'] ?? 'ZOONL User').toString()),
-                      subtitle: Text('ZOONL ID: ${(request['zoonl_id'] ?? '—')} • ${(request['reset_requested_at'] ?? '').toString()}'),
-                      trailing: TextButton(
+                    material.Card(child: material.ListTile(
+                      title: material.Text((request['display_name'] ?? 'ZOONL User').toString()),
+                      subtitle: material.Text('ZOONL ID: ${(request['zoonl_id'] ?? '—')} • ${(request['reset_requested_at'] ?? '').toString()}'),
+                      trailing: material.TextButton(
                         onPressed: () => _clearPassword(request),
-                        child: const Text('Clear after verification'),
+                        child: const material.Text('Clear after verification'),
                       ),
                     )),
-                const SizedBox(height: 8),
-                FilledButton.icon(
+                const material.SizedBox(height: 8),
+                material.FilledButton.icon(
                   onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.save_outlined),
-                  label: Text(_saving ? 'Saving…' : 'Save Owner Settings'),
+                  icon: const material.Icon(material.Icons.save_outlined),
+                  label: material.Text(_saving ? 'Saving…' : 'Save Owner Settings'),
                 ),
               ],
             ),
     );
   }
 }
- + (((_ownerReport['totals'] as Map)['platform_retained_usd'] ?? 0) as num).toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.teal)))),
+ + (((_ownerReport['totals'] as Map)['platform_retained_usd'] ?? 0) as num).toStringAsFixed(2), style: const material.TextStyle(fontWeight: material.FontWeight.w900, color: material.Colors.teal)))),
                 ],
                 if (((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).isNotEmpty) ...[
-                  const Text('BASIC SALARY PAID', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  const material.Text('BASIC SALARY PAID', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                   for (final salary in ((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                    Card(child: ListTile(title: Text((salary['currency'] ?? '').toString()), trailing: Text((salary['amount'] ?? 0).toString()))),
+                    material.Card(child: material.ListTile(title: material.Text((salary['currency'] ?? '').toString()), trailing: material.Text((salary['amount'] ?? 0).toString()))),
                 ],
-                const Text('BRANCH TOTALS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('BRANCH TOTALS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final branch in ((_ownerReport['branches'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((branch['branch_name'] ?? 'Main Branch').toString()),
-                    subtitle: Text('ID: ' + (branch['branch_code'] ?? 'DIRECT').toString() + ' • Hosts: ' + (branch['host_count'] ?? 0).toString() + ' • Agency commission: ' + (branch['agency_commission_diamonds'] ?? 0).toString()),
-                    trailing: Text((branch['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((branch['branch_name'] ?? 'Main Branch').toString()),
+                    subtitle: material.Text('ID: ' + (branch['branch_code'] ?? 'DIRECT').toString() + ' • Hosts: ' + (branch['host_count'] ?? 0).toString() + ' • Agency commission: ' + (branch['agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: material.Text((branch['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
                   )),
-                const Text('HOST-BY-HOST MONTHLY RECORDS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('HOST-BY-HOST MONTHLY RECORDS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final host in ((_ownerReport['hosts'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((host['display_name'] ?? 'ZOONL Host').toString()),
-                    subtitle: Text('ZOONL ID: ' + (host['zoonl_id'] ?? '—').toString() + ' • ' + (host['agency_name'] ?? 'Main Branch').toString() + ' • Today: ' + (host['daily_diamonds'] ?? 0).toString() + ' Diamonds\nMonth gross: ' + (host['monthly_gross_diamonds'] ?? 0).toString() + ' • Agency: ' + (host['monthly_agency_commission_diamonds'] ?? 0).toString()),
-                    trailing: Text((host['monthly_host_earning_diamonds'] ?? 0).toString() + '\nDiamonds', textAlign: TextAlign.end),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((host['display_name'] ?? 'ZOONL Host').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (host['zoonl_id'] ?? '—').toString() + ' • ' + (host['agency_name'] ?? 'Main Branch').toString() + ' • Today: ' + (host['daily_diamonds'] ?? 0).toString() + ' Diamonds\nMonth gross: ' + (host['monthly_gross_diamonds'] ?? 0).toString() + ' • Agency: ' + (host['monthly_agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: material.Text((host['monthly_host_earning_diamonds'] ?? 0).toString() + '\nDiamonds', textAlign: material.TextAlign.end),
                     onTap: () => _showHostDailyReport(Map<String, dynamic>.from(host)),
                   )),
-                const SizedBox(height: 16),
-                const SizedBox(height: 18),
-                const Text('OWNER CASH OUT & SALARY AUDIT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const Text('Owner-only ledger view. Payout destination details remain in the protected Withdrawal Review screen.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                const Text('DIAMOND CONVERSIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.SizedBox(height: 16),
+                const material.SizedBox(height: 18),
+                const material.Text('OWNER CASH OUT & SALARY AUDIT', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.Text('Owner-only ledger view. Payout destination details remain in the protected Withdrawal Review screen.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                const material.Text('DIAMOND CONVERSIONS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['conversions'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['currency_code'] ?? '').toString()),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['diamonds_spent'] ?? 0).toString() + ' Diamonds • Rate: ' + (row['usd_per_unit'] ?? 0).toString() + ' USD/unit • ' + (row['created_at'] ?? '').toString().split('T').first),
-                    trailing: Text((row['currency_amount'] ?? 0).toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['currency_code'] ?? '').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['diamonds_spent'] ?? 0).toString() + ' Diamonds • Rate: ' + (row['usd_per_unit'] ?? 0).toString() + ' USD/unit • ' + (row['created_at'] ?? '').toString().split('T').first),
+                    trailing: material.Text((row['currency_amount'] ?? 0).toString()),
                   )),
-                const Text('CURRENCY WALLET TRANSACTIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('CURRENCY WALLET TRANSACTIONS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['currency_transactions'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['transaction_type'] ?? '').toString().replaceAll('_', ' ')),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • Balance after: ' + (row['balance_after'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
-                    trailing: Text((row['amount'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['transaction_type'] ?? '').toString().replaceAll('_', ' ')),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • Balance after: ' + (row['balance_after'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                    trailing: material.Text((row['amount'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
                   )),
-                const Text('BASIC SALARY SETTLEMENTS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('BASIC SALARY SETTLEMENTS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['salary_settlements'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['salary_currency'] ?? '').toString()),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['month_start'] ?? '').toString() + ' • Target actual: ' + (row['actual_earning_diamonds'] ?? 0).toString() + ' • Valid days: ' + (row['valid_days'] ?? 0).toString() + ' • Live min: ' + (row['live_minutes'] ?? 0).toString()),
-                    trailing: Text((row['salary_amount'] ?? 0).toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['salary_currency'] ?? '').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['month_start'] ?? '').toString() + ' • Target actual: ' + (row['actual_earning_diamonds'] ?? 0).toString() + ' • Valid days: ' + (row['valid_days'] ?? 0).toString() + ' • Live min: ' + (row['live_minutes'] ?? 0).toString()),
+                    trailing: material.Text((row['salary_amount'] ?? 0).toString()),
                   )),
-                const SizedBox(height: 18),
-                const Text('PAYOUT CURRENCY RATES', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 6),
-                const Text('Only currencies with an Owner-entered verified rate can be selected for Cash Out. 1 currency unit = the USD value entered here.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                const SizedBox(height: 8),
+                const material.SizedBox(height: 18),
+                const material.Text('PAYOUT CURRENCY RATES', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 6),
+                const material.Text('Only currencies with an Owner-entered verified rate can be selected for Cash Out. 1 currency unit = the USD value entered here.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                const material.SizedBox(height: 8),
                 for (final rate in _currencyRates)
-                  Card(child: ListTile(
-                    title: Text((rate['currency_code'] ?? '').toString()),
-                    subtitle: Text('1 ${(rate['currency_code'] ?? '').toString()} = ${(rate['usd_per_unit'] ?? 0)} USD'),
-                    trailing: Text(rate['enabled'] == true ? 'ENABLED' : 'DISABLED', style: TextStyle(fontWeight: FontWeight.w800, color: rate['enabled'] == true ? Colors.green : Colors.grey)),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((rate['currency_code'] ?? '').toString()),
+                    subtitle: material.Text('1 ${(rate['currency_code'] ?? '').toString()} = ${(rate['usd_per_unit'] ?? 0)} USD'),
+                    trailing: material.Text(rate['enabled'] == true ? 'ENABLED' : 'DISABLED', style: material.TextStyle(fontWeight: material.FontWeight.w800, color: rate['enabled'] == true ? material.Colors.green : material.Colors.grey)),
                     onTap: () {
                       _currencyCode.text = (rate['currency_code'] ?? '').toString();
                       _usdPerUnit.text = (rate['usd_per_unit'] ?? '').toString();
                       setState(() => _rateEnabled = rate['enabled'] == true);
                     },
                   )),
-                DropdownButtonFormField<String>(
+                material.DropdownButtonFormField<String>(
                   value: _countryCurrencies.containsValue(_currencyCode.text)
                       ? _selectedCurrencyCountry
                       : 'United Arab Emirates',
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: const material.InputDecoration(
                     labelText: 'Payout country',
                     helperText: 'Choose a country. The currency code is filled automatically.',
                   ),
                   items: _countryCurrencies.entries.map((entry) =>
-                    DropdownMenuItem<String>(
+                    material.DropdownMenuItem<String>(
                       value: entry.key,
-                      child: Text('${entry.key} (${entry.value})'),
+                      child: material.Text('${entry.key} (${entry.value})'),
                     )).toList(),
                   onChanged: (country) {
                     if (country == null) return;
@@ -608,133 +608,133 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                     });
                   },
                 ),
-                const SizedBox(height: 8),
-                InputDecorator(
-                  decoration: const InputDecoration(
+                const material.SizedBox(height: 8),
+                material.InputDecorator(
+                  decoration: const material.InputDecoration(
                     labelText: 'Selected currency code',
-                    border: OutlineInputBorder(),
+                    border: material.OutlineInputBorder(),
                   ),
-                  child: Text(_currencyCode.text, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  child: material.Text(_currencyCode.text, style: const material.TextStyle(fontWeight: material.FontWeight.w800)),
                 ),
-                TextField(
+                material.TextField(
                   controller: _usdPerUnit,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                  decoration: const InputDecoration(labelText: 'USD value of 1 currency unit', helperText: 'Owner enters the verified rate. This value is used for conversions.'),
+                  decoration: const material.InputDecoration(labelText: 'USD value of 1 currency unit', helperText: 'Owner enters the verified rate. This value is used for conversions.'),
                 ),
-                SwitchListTile(
+                material.SwitchListTile(
                   value: _rateEnabled,
                   onChanged: (value) => setState(() => _rateEnabled = value),
-                  title: const Text('Enable this payout currency'),
-                  contentPadding: EdgeInsets.zero,
+                  title: const material.Text('Enable this payout currency'),
+                  contentPadding: material.EdgeInsets.zero,
                 ),
-                OutlinedButton.icon(
+                material.OutlinedButton.icon(
                   onPressed: _saving ? null : _saveRate,
-                  icon: const Icon(Icons.currency_exchange),
-                  label: const Text('Add / Update Currency Rate'),
+                  icon: const material.Icon(material.Icons.currency_exchange),
+                  label: const material.Text('Add / Update Currency Rate'),
                 ),
-                const SizedBox(height: 16),
-                const Text('CASH OUT PASSWORD RESET REQUESTS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const Text('Verify the account holder before clearing an old password.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                const material.SizedBox(height: 16),
+                const material.Text('CASH OUT PASSWORD RESET REQUESTS', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.Text('Verify the account holder before clearing an old password.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
                 if (_resetRequests.isEmpty)
-                  const ListTile(title: Text('No password reset requests.'))
+                  const material.ListTile(title: material.Text('No password reset requests.'))
                 else
                   for (final request in _resetRequests)
-                    Card(child: ListTile(
-                      title: Text((request['display_name'] ?? 'ZOONL User').toString()),
-                      subtitle: Text('ZOONL ID: ${(request['zoonl_id'] ?? '—')} • ${(request['reset_requested_at'] ?? '').toString()}'),
-                      trailing: TextButton(
+                    material.Card(child: material.ListTile(
+                      title: material.Text((request['display_name'] ?? 'ZOONL User').toString()),
+                      subtitle: material.Text('ZOONL ID: ${(request['zoonl_id'] ?? '—')} • ${(request['reset_requested_at'] ?? '').toString()}'),
+                      trailing: material.TextButton(
                         onPressed: () => _clearPassword(request),
-                        child: const Text('Clear after verification'),
+                        child: const material.Text('Clear after verification'),
                       ),
                     )),
-                const SizedBox(height: 8),
-                FilledButton.icon(
+                const material.SizedBox(height: 8),
+                material.FilledButton.icon(
                   onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.save_outlined),
-                  label: Text(_saving ? 'Saving…' : 'Save Owner Settings'),
+                  icon: const material.Icon(material.Icons.save_outlined),
+                  label: material.Text(_saving ? 'Saving…' : 'Save Owner Settings'),
                 ),
               ],
             ),
     );
   }
 }
- + (((_ownerReport['totals'] as Map)['platform_retained_usd'] ?? 0) as num).toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.teal)))),
+ + (((_ownerReport['totals'] as Map)['platform_retained_usd'] ?? 0) as num).toStringAsFixed(2), style: const material.TextStyle(fontWeight: material.FontWeight.w900, color: material.Colors.teal)))),
                 ],
                 if (((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).isNotEmpty) ...[
-                  const Text('BASIC SALARY PAID', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  const material.Text('BASIC SALARY PAID', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                   for (final salary in ((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                    Card(child: ListTile(title: Text((salary['currency'] ?? '').toString()), trailing: Text((salary['amount'] ?? 0).toString()))),
+                    material.Card(child: material.ListTile(title: material.Text((salary['currency'] ?? '').toString()), trailing: material.Text((salary['amount'] ?? 0).toString()))),
                 ],
-                const Text('BRANCH TOTALS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('BRANCH TOTALS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final branch in ((_ownerReport['branches'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((branch['branch_name'] ?? 'Main Branch').toString()),
-                    subtitle: Text('ID: ' + (branch['branch_code'] ?? 'DIRECT').toString() + ' • Hosts: ' + (branch['host_count'] ?? 0).toString() + ' • Agency commission: ' + (branch['agency_commission_diamonds'] ?? 0).toString()),
-                    trailing: Text((branch['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((branch['branch_name'] ?? 'Main Branch').toString()),
+                    subtitle: material.Text('ID: ' + (branch['branch_code'] ?? 'DIRECT').toString() + ' • Hosts: ' + (branch['host_count'] ?? 0).toString() + ' • Agency commission: ' + (branch['agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: material.Text((branch['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
                   )),
-                const Text('HOST-BY-HOST MONTHLY RECORDS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('HOST-BY-HOST MONTHLY RECORDS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final host in ((_ownerReport['hosts'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((host['display_name'] ?? 'ZOONL Host').toString()),
-                    subtitle: Text('ZOONL ID: ' + (host['zoonl_id'] ?? '—').toString() + ' • ' + (host['agency_name'] ?? 'Main Branch').toString() + ' • Today: ' + (host['daily_diamonds'] ?? 0).toString() + ' Diamonds\nMonth gross: ' + (host['monthly_gross_diamonds'] ?? 0).toString() + ' • Agency: ' + (host['monthly_agency_commission_diamonds'] ?? 0).toString()),
-                    trailing: Text((host['monthly_host_earning_diamonds'] ?? 0).toString() + '\nDiamonds', textAlign: TextAlign.end),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((host['display_name'] ?? 'ZOONL Host').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (host['zoonl_id'] ?? '—').toString() + ' • ' + (host['agency_name'] ?? 'Main Branch').toString() + ' • Today: ' + (host['daily_diamonds'] ?? 0).toString() + ' Diamonds\nMonth gross: ' + (host['monthly_gross_diamonds'] ?? 0).toString() + ' • Agency: ' + (host['monthly_agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: material.Text((host['monthly_host_earning_diamonds'] ?? 0).toString() + '\nDiamonds', textAlign: material.TextAlign.end),
                     onTap: () => _showHostDailyReport(Map<String, dynamic>.from(host)),
                   )),
-                const SizedBox(height: 16),
-                const SizedBox(height: 18),
-                const Text('OWNER CASH OUT & SALARY AUDIT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const Text('Owner-only ledger view. Payout destination details remain in the protected Withdrawal Review screen.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                const Text('DIAMOND CONVERSIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.SizedBox(height: 16),
+                const material.SizedBox(height: 18),
+                const material.Text('OWNER CASH OUT & SALARY AUDIT', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.Text('Owner-only ledger view. Payout destination details remain in the protected Withdrawal Review screen.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                const material.Text('DIAMOND CONVERSIONS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['conversions'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['currency_code'] ?? '').toString()),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['diamonds_spent'] ?? 0).toString() + ' Diamonds • Rate: ' + (row['usd_per_unit'] ?? 0).toString() + ' USD/unit • ' + (row['created_at'] ?? '').toString().split('T').first),
-                    trailing: Text((row['currency_amount'] ?? 0).toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['currency_code'] ?? '').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['diamonds_spent'] ?? 0).toString() + ' Diamonds • Rate: ' + (row['usd_per_unit'] ?? 0).toString() + ' USD/unit • ' + (row['created_at'] ?? '').toString().split('T').first),
+                    trailing: material.Text((row['currency_amount'] ?? 0).toString()),
                   )),
-                const Text('CURRENCY WALLET TRANSACTIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('CURRENCY WALLET TRANSACTIONS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['currency_transactions'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['transaction_type'] ?? '').toString().replaceAll('_', ' ')),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • Balance after: ' + (row['balance_after'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
-                    trailing: Text((row['amount'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['transaction_type'] ?? '').toString().replaceAll('_', ' ')),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • Balance after: ' + (row['balance_after'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                    trailing: material.Text((row['amount'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
                   )),
-                const Text('BASIC SALARY SETTLEMENTS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('BASIC SALARY SETTLEMENTS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['salary_settlements'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['salary_currency'] ?? '').toString()),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['month_start'] ?? '').toString() + ' • Target actual: ' + (row['actual_earning_diamonds'] ?? 0).toString() + ' • Valid days: ' + (row['valid_days'] ?? 0).toString() + ' • Live min: ' + (row['live_minutes'] ?? 0).toString()),
-                    trailing: Text((row['salary_amount'] ?? 0).toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['salary_currency'] ?? '').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['month_start'] ?? '').toString() + ' • Target actual: ' + (row['actual_earning_diamonds'] ?? 0).toString() + ' • Valid days: ' + (row['valid_days'] ?? 0).toString() + ' • Live min: ' + (row['live_minutes'] ?? 0).toString()),
+                    trailing: material.Text((row['salary_amount'] ?? 0).toString()),
                   )),
-                const SizedBox(height: 18),
-                const Text('PAYOUT CURRENCY RATES', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 6),
-                const Text('Only currencies with an Owner-entered verified rate can be selected for Cash Out. 1 currency unit = the USD value entered here.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                const SizedBox(height: 8),
+                const material.SizedBox(height: 18),
+                const material.Text('PAYOUT CURRENCY RATES', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 6),
+                const material.Text('Only currencies with an Owner-entered verified rate can be selected for Cash Out. 1 currency unit = the USD value entered here.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                const material.SizedBox(height: 8),
                 for (final rate in _currencyRates)
-                  Card(child: ListTile(
-                    title: Text((rate['currency_code'] ?? '').toString()),
-                    subtitle: Text('1 ${(rate['currency_code'] ?? '').toString()} = ${(rate['usd_per_unit'] ?? 0)} USD'),
-                    trailing: Text(rate['enabled'] == true ? 'ENABLED' : 'DISABLED', style: TextStyle(fontWeight: FontWeight.w800, color: rate['enabled'] == true ? Colors.green : Colors.grey)),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((rate['currency_code'] ?? '').toString()),
+                    subtitle: material.Text('1 ${(rate['currency_code'] ?? '').toString()} = ${(rate['usd_per_unit'] ?? 0)} USD'),
+                    trailing: material.Text(rate['enabled'] == true ? 'ENABLED' : 'DISABLED', style: material.TextStyle(fontWeight: material.FontWeight.w800, color: rate['enabled'] == true ? material.Colors.green : material.Colors.grey)),
                     onTap: () {
                       _currencyCode.text = (rate['currency_code'] ?? '').toString();
                       _usdPerUnit.text = (rate['usd_per_unit'] ?? '').toString();
                       setState(() => _rateEnabled = rate['enabled'] == true);
                     },
                   )),
-                DropdownButtonFormField<String>(
+                material.DropdownButtonFormField<String>(
                   value: _countryCurrencies.containsValue(_currencyCode.text)
                       ? _selectedCurrencyCountry
                       : 'United Arab Emirates',
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: const material.InputDecoration(
                     labelText: 'Payout country',
                     helperText: 'Choose a country. The currency code is filled automatically.',
                   ),
                   items: _countryCurrencies.entries.map((entry) =>
-                    DropdownMenuItem<String>(
+                    material.DropdownMenuItem<String>(
                       value: entry.key,
-                      child: Text('${entry.key} (${entry.value})'),
+                      child: material.Text('${entry.key} (${entry.value})'),
                     )).toList(),
                   onChanged: (country) {
                     if (country == null) return;
@@ -744,133 +744,133 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                     });
                   },
                 ),
-                const SizedBox(height: 8),
-                InputDecorator(
-                  decoration: const InputDecoration(
+                const material.SizedBox(height: 8),
+                material.InputDecorator(
+                  decoration: const material.InputDecoration(
                     labelText: 'Selected currency code',
-                    border: OutlineInputBorder(),
+                    border: material.OutlineInputBorder(),
                   ),
-                  child: Text(_currencyCode.text, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  child: material.Text(_currencyCode.text, style: const material.TextStyle(fontWeight: material.FontWeight.w800)),
                 ),
-                TextField(
+                material.TextField(
                   controller: _usdPerUnit,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                  decoration: const InputDecoration(labelText: 'USD value of 1 currency unit', helperText: 'Owner enters the verified rate. This value is used for conversions.'),
+                  decoration: const material.InputDecoration(labelText: 'USD value of 1 currency unit', helperText: 'Owner enters the verified rate. This value is used for conversions.'),
                 ),
-                SwitchListTile(
+                material.SwitchListTile(
                   value: _rateEnabled,
                   onChanged: (value) => setState(() => _rateEnabled = value),
-                  title: const Text('Enable this payout currency'),
-                  contentPadding: EdgeInsets.zero,
+                  title: const material.Text('Enable this payout currency'),
+                  contentPadding: material.EdgeInsets.zero,
                 ),
-                OutlinedButton.icon(
+                material.OutlinedButton.icon(
                   onPressed: _saving ? null : _saveRate,
-                  icon: const Icon(Icons.currency_exchange),
-                  label: const Text('Add / Update Currency Rate'),
+                  icon: const material.Icon(material.Icons.currency_exchange),
+                  label: const material.Text('Add / Update Currency Rate'),
                 ),
-                const SizedBox(height: 16),
-                const Text('CASH OUT PASSWORD RESET REQUESTS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const Text('Verify the account holder before clearing an old password.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                const material.SizedBox(height: 16),
+                const material.Text('CASH OUT PASSWORD RESET REQUESTS', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.Text('Verify the account holder before clearing an old password.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
                 if (_resetRequests.isEmpty)
-                  const ListTile(title: Text('No password reset requests.'))
+                  const material.ListTile(title: material.Text('No password reset requests.'))
                 else
                   for (final request in _resetRequests)
-                    Card(child: ListTile(
-                      title: Text((request['display_name'] ?? 'ZOONL User').toString()),
-                      subtitle: Text('ZOONL ID: ${(request['zoonl_id'] ?? '—')} • ${(request['reset_requested_at'] ?? '').toString()}'),
-                      trailing: TextButton(
+                    material.Card(child: material.ListTile(
+                      title: material.Text((request['display_name'] ?? 'ZOONL User').toString()),
+                      subtitle: material.Text('ZOONL ID: ${(request['zoonl_id'] ?? '—')} • ${(request['reset_requested_at'] ?? '').toString()}'),
+                      trailing: material.TextButton(
                         onPressed: () => _clearPassword(request),
-                        child: const Text('Clear after verification'),
+                        child: const material.Text('Clear after verification'),
                       ),
                     )),
-                const SizedBox(height: 8),
-                FilledButton.icon(
+                const material.SizedBox(height: 8),
+                material.FilledButton.icon(
                   onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.save_outlined),
-                  label: Text(_saving ? 'Saving…' : 'Save Owner Settings'),
+                  icon: const material.Icon(material.Icons.save_outlined),
+                  label: material.Text(_saving ? 'Saving…' : 'Save Owner Settings'),
                 ),
               ],
             ),
     );
   }
 }
- + (((_ownerReport['totals'] as Map)['platform_retained_usd'] ?? 0) as num).toStringAsFixed(2), style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.teal)))),
+ + (((_ownerReport['totals'] as Map)['platform_retained_usd'] ?? 0) as num).toStringAsFixed(2), style: const material.TextStyle(fontWeight: material.FontWeight.w900, color: material.Colors.teal)))),
                 ],
                 if (((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).isNotEmpty) ...[
-                  const Text('BASIC SALARY PAID', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  const material.Text('BASIC SALARY PAID', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                   for (final salary in ((_ownerReport['salary_payments'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                    Card(child: ListTile(title: Text((salary['currency'] ?? '').toString()), trailing: Text((salary['amount'] ?? 0).toString()))),
+                    material.Card(child: material.ListTile(title: material.Text((salary['currency'] ?? '').toString()), trailing: material.Text((salary['amount'] ?? 0).toString()))),
                 ],
-                const Text('BRANCH TOTALS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('BRANCH TOTALS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final branch in ((_ownerReport['branches'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((branch['branch_name'] ?? 'Main Branch').toString()),
-                    subtitle: Text('ID: ' + (branch['branch_code'] ?? 'DIRECT').toString() + ' • Hosts: ' + (branch['host_count'] ?? 0).toString() + ' • Agency commission: ' + (branch['agency_commission_diamonds'] ?? 0).toString()),
-                    trailing: Text((branch['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((branch['branch_name'] ?? 'Main Branch').toString()),
+                    subtitle: material.Text('ID: ' + (branch['branch_code'] ?? 'DIRECT').toString() + ' • Hosts: ' + (branch['host_count'] ?? 0).toString() + ' • Agency commission: ' + (branch['agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: material.Text((branch['host_earning_diamonds'] ?? 0).toString() + ' Diamonds'),
                   )),
-                const Text('HOST-BY-HOST MONTHLY RECORDS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('HOST-BY-HOST MONTHLY RECORDS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final host in ((_ownerReport['hosts'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((host['display_name'] ?? 'ZOONL Host').toString()),
-                    subtitle: Text('ZOONL ID: ' + (host['zoonl_id'] ?? '—').toString() + ' • ' + (host['agency_name'] ?? 'Main Branch').toString() + ' • Today: ' + (host['daily_diamonds'] ?? 0).toString() + ' Diamonds\nMonth gross: ' + (host['monthly_gross_diamonds'] ?? 0).toString() + ' • Agency: ' + (host['monthly_agency_commission_diamonds'] ?? 0).toString()),
-                    trailing: Text((host['monthly_host_earning_diamonds'] ?? 0).toString() + '\nDiamonds', textAlign: TextAlign.end),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((host['display_name'] ?? 'ZOONL Host').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (host['zoonl_id'] ?? '—').toString() + ' • ' + (host['agency_name'] ?? 'Main Branch').toString() + ' • Today: ' + (host['daily_diamonds'] ?? 0).toString() + ' Diamonds\nMonth gross: ' + (host['monthly_gross_diamonds'] ?? 0).toString() + ' • Agency: ' + (host['monthly_agency_commission_diamonds'] ?? 0).toString()),
+                    trailing: material.Text((host['monthly_host_earning_diamonds'] ?? 0).toString() + '\nDiamonds', textAlign: material.TextAlign.end),
                     onTap: () => _showHostDailyReport(Map<String, dynamic>.from(host)),
                   )),
-                const SizedBox(height: 16),
-                const SizedBox(height: 18),
-                const Text('OWNER CASH OUT & SALARY AUDIT', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const Text('Owner-only ledger view. Payout destination details remain in the protected Withdrawal Review screen.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                const Text('DIAMOND CONVERSIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.SizedBox(height: 16),
+                const material.SizedBox(height: 18),
+                const material.Text('OWNER CASH OUT & SALARY AUDIT', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.Text('Owner-only ledger view. Payout destination details remain in the protected Withdrawal Review screen.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                const material.Text('DIAMOND CONVERSIONS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['conversions'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['currency_code'] ?? '').toString()),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['diamonds_spent'] ?? 0).toString() + ' Diamonds • Rate: ' + (row['usd_per_unit'] ?? 0).toString() + ' USD/unit • ' + (row['created_at'] ?? '').toString().split('T').first),
-                    trailing: Text((row['currency_amount'] ?? 0).toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['currency_code'] ?? '').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['diamonds_spent'] ?? 0).toString() + ' Diamonds • Rate: ' + (row['usd_per_unit'] ?? 0).toString() + ' USD/unit • ' + (row['created_at'] ?? '').toString().split('T').first),
+                    trailing: material.Text((row['currency_amount'] ?? 0).toString()),
                   )),
-                const Text('CURRENCY WALLET TRANSACTIONS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('CURRENCY WALLET TRANSACTIONS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['currency_transactions'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['transaction_type'] ?? '').toString().replaceAll('_', ' ')),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • Balance after: ' + (row['balance_after'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
-                    trailing: Text((row['amount'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['transaction_type'] ?? '').toString().replaceAll('_', ' ')),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • Balance after: ' + (row['balance_after'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
+                    trailing: material.Text((row['amount'] ?? 0).toString() + ' ' + (row['currency_code'] ?? '').toString()),
                   )),
-                const Text('BASIC SALARY SETTLEMENTS', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                const material.Text('BASIC SALARY SETTLEMENTS', style: material.TextStyle(fontWeight: material.FontWeight.w800, fontSize: 12)),
                 for (final row in ((_cashoutAudit['salary_settlements'] as List?) ?? const <dynamic>[]).whereType<Map>())
-                  Card(child: ListTile(
-                    title: Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['salary_currency'] ?? '').toString()),
-                    subtitle: Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['month_start'] ?? '').toString() + ' • Target actual: ' + (row['actual_earning_diamonds'] ?? 0).toString() + ' • Valid days: ' + (row['valid_days'] ?? 0).toString() + ' • Live min: ' + (row['live_minutes'] ?? 0).toString()),
-                    trailing: Text((row['salary_amount'] ?? 0).toString()),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((row['display_name'] ?? 'ZOONL User').toString() + ' • ' + (row['salary_currency'] ?? '').toString()),
+                    subtitle: material.Text('ZOONL ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + (row['month_start'] ?? '').toString() + ' • Target actual: ' + (row['actual_earning_diamonds'] ?? 0).toString() + ' • Valid days: ' + (row['valid_days'] ?? 0).toString() + ' • Live min: ' + (row['live_minutes'] ?? 0).toString()),
+                    trailing: material.Text((row['salary_amount'] ?? 0).toString()),
                   )),
-                const SizedBox(height: 18),
-                const Text('PAYOUT CURRENCY RATES', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 6),
-                const Text('Only currencies with an Owner-entered verified rate can be selected for Cash Out. 1 currency unit = the USD value entered here.', style: TextStyle(fontSize: 11, color: Colors.black54)),
-                const SizedBox(height: 8),
+                const material.SizedBox(height: 18),
+                const material.Text('PAYOUT CURRENCY RATES', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.SizedBox(height: 6),
+                const material.Text('Only currencies with an Owner-entered verified rate can be selected for Cash Out. 1 currency unit = the USD value entered here.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
+                const material.SizedBox(height: 8),
                 for (final rate in _currencyRates)
-                  Card(child: ListTile(
-                    title: Text((rate['currency_code'] ?? '').toString()),
-                    subtitle: Text('1 ${(rate['currency_code'] ?? '').toString()} = ${(rate['usd_per_unit'] ?? 0)} USD'),
-                    trailing: Text(rate['enabled'] == true ? 'ENABLED' : 'DISABLED', style: TextStyle(fontWeight: FontWeight.w800, color: rate['enabled'] == true ? Colors.green : Colors.grey)),
+                  material.Card(child: material.ListTile(
+                    title: material.Text((rate['currency_code'] ?? '').toString()),
+                    subtitle: material.Text('1 ${(rate['currency_code'] ?? '').toString()} = ${(rate['usd_per_unit'] ?? 0)} USD'),
+                    trailing: material.Text(rate['enabled'] == true ? 'ENABLED' : 'DISABLED', style: material.TextStyle(fontWeight: material.FontWeight.w800, color: rate['enabled'] == true ? material.Colors.green : material.Colors.grey)),
                     onTap: () {
                       _currencyCode.text = (rate['currency_code'] ?? '').toString();
                       _usdPerUnit.text = (rate['usd_per_unit'] ?? '').toString();
                       setState(() => _rateEnabled = rate['enabled'] == true);
                     },
                   )),
-                DropdownButtonFormField<String>(
+                material.DropdownButtonFormField<String>(
                   value: _countryCurrencies.containsValue(_currencyCode.text)
                       ? _selectedCurrencyCountry
                       : 'United Arab Emirates',
                   isExpanded: true,
-                  decoration: const InputDecoration(
+                  decoration: const material.InputDecoration(
                     labelText: 'Payout country',
                     helperText: 'Choose a country. The currency code is filled automatically.',
                   ),
                   items: _countryCurrencies.entries.map((entry) =>
-                    DropdownMenuItem<String>(
+                    material.DropdownMenuItem<String>(
                       value: entry.key,
-                      child: Text('${entry.key} (${entry.value})'),
+                      child: material.Text('${entry.key} (${entry.value})'),
                     )).toList(),
                   onChanged: (country) {
                     if (country == null) return;
@@ -880,51 +880,51 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                     });
                   },
                 ),
-                const SizedBox(height: 8),
-                InputDecorator(
-                  decoration: const InputDecoration(
+                const material.SizedBox(height: 8),
+                material.InputDecorator(
+                  decoration: const material.InputDecoration(
                     labelText: 'Selected currency code',
-                    border: OutlineInputBorder(),
+                    border: material.OutlineInputBorder(),
                   ),
-                  child: Text(_currencyCode.text, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  child: material.Text(_currencyCode.text, style: const material.TextStyle(fontWeight: material.FontWeight.w800)),
                 ),
-                TextField(
+                material.TextField(
                   controller: _usdPerUnit,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                  decoration: const InputDecoration(labelText: 'USD value of 1 currency unit', helperText: 'Owner enters the verified rate. This value is used for conversions.'),
+                  decoration: const material.InputDecoration(labelText: 'USD value of 1 currency unit', helperText: 'Owner enters the verified rate. This value is used for conversions.'),
                 ),
-                SwitchListTile(
+                material.SwitchListTile(
                   value: _rateEnabled,
                   onChanged: (value) => setState(() => _rateEnabled = value),
-                  title: const Text('Enable this payout currency'),
-                  contentPadding: EdgeInsets.zero,
+                  title: const material.Text('Enable this payout currency'),
+                  contentPadding: material.EdgeInsets.zero,
                 ),
-                OutlinedButton.icon(
+                material.OutlinedButton.icon(
                   onPressed: _saving ? null : _saveRate,
-                  icon: const Icon(Icons.currency_exchange),
-                  label: const Text('Add / Update Currency Rate'),
+                  icon: const material.Icon(material.Icons.currency_exchange),
+                  label: const material.Text('Add / Update Currency Rate'),
                 ),
-                const SizedBox(height: 16),
-                const Text('CASH OUT PASSWORD RESET REQUESTS', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const Text('Verify the account holder before clearing an old password.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                const material.SizedBox(height: 16),
+                const material.Text('CASH OUT PASSWORD RESET REQUESTS', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
+                const material.Text('Verify the account holder before clearing an old password.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
                 if (_resetRequests.isEmpty)
-                  const ListTile(title: Text('No password reset requests.'))
+                  const material.ListTile(title: material.Text('No password reset requests.'))
                 else
                   for (final request in _resetRequests)
-                    Card(child: ListTile(
-                      title: Text((request['display_name'] ?? 'ZOONL User').toString()),
-                      subtitle: Text('ZOONL ID: ${(request['zoonl_id'] ?? '—')} • ${(request['reset_requested_at'] ?? '').toString()}'),
-                      trailing: TextButton(
+                    material.Card(child: material.ListTile(
+                      title: material.Text((request['display_name'] ?? 'ZOONL User').toString()),
+                      subtitle: material.Text('ZOONL ID: ${(request['zoonl_id'] ?? '—')} • ${(request['reset_requested_at'] ?? '').toString()}'),
+                      trailing: material.TextButton(
                         onPressed: () => _clearPassword(request),
-                        child: const Text('Clear after verification'),
+                        child: const material.Text('Clear after verification'),
                       ),
                     )),
-                const SizedBox(height: 8),
-                FilledButton.icon(
+                const material.SizedBox(height: 8),
+                material.FilledButton.icon(
                   onPressed: _saving ? null : _save,
-                  icon: const Icon(Icons.save_outlined),
-                  label: Text(_saving ? 'Saving…' : 'Save Owner Settings'),
+                  icon: const material.Icon(material.Icons.save_outlined),
+                  label: material.Text(_saving ? 'Saving…' : 'Save Owner Settings'),
                 ),
               ],
             ),
