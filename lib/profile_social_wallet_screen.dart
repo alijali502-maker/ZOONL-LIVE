@@ -614,11 +614,33 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 DropdownButtonFormField<double>(
                   value: selectedAmount,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Choose USD package'),
-                  items: packages.map((value) => DropdownMenuItem<double>(
-                    value: value,
-                    child: Text('USD ${value.toStringAsFixed(0)}'),
-                  )).toList(),
+                  decoration: const InputDecoration(
+                    labelText: 'Choose Top-up Package',
+                    helperText: 'Each package shows base coins, bonus percentage, extra coins and total coins.',
+                  ),
+                  items: packages.map((value) {
+                    final base = (value * coinsPerUsd).round();
+                    final percent = _manualTopupBonusPercent(value);
+                    final bonus = (base * percent / 100).round();
+                    final total = base + bonus;
+                    return DropdownMenuItem<double>(
+                      value: value,
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('USD ${value.toStringAsFixed(0)}  •  $base Coins',
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+                            Text('Bonus ${percent.toStringAsFixed(0)}% (+$bonus)  •  TOTAL $total Coins',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
+                                color: percent > 0 ? const Color(0xFF16845D) : const Color(0xFF756783))),
+                          ],
+                        ),
+                      ),
+                    );
+                  }).toList(),
                   onChanged: (value) => setDialogState(() {
                     selectedAmount = value;
                     amount.text = value?.toStringAsFixed(0) ?? '';
