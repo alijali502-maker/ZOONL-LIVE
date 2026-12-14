@@ -19,12 +19,47 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
   String? _error;
   List<Map<String, dynamic>> _rows = [];
   List<Map<String, dynamic>> _agencies = [];
+  final TextEditingController _searchController = TextEditingController();
+  String _statusFilter = 'all';
 
   @override
   void initState() {
     super.initState();
     _load();
   }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  bool _matchesSearch(Map<String, dynamic> row) {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return true;
+    return [
+      row['agency_name'], row['agency_code'], row['agency_type'], row['country'],
+      row['application_status'], row['proposed_name'],
+    ].any((value) => (value ?? '').toString().toLowerCase().contains(query));
+  }
+
+  Widget _summaryCard(String label, String value, IconData icon) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: const Color(0xFF263644),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFF3C4D5A)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(icon, color: _gold, size: 19),
+        const SizedBox(height: 6),
+        Text(value, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+        Text(label, maxLines: 2, style: const TextStyle(color: _muted, fontSize: 9, fontWeight: FontWeight.w800)),
+      ]),
+    ),
+  );
+
 
   Future<void> _load() async {
     if (mounted) setState(() {
@@ -475,8 +510,18 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
               Text('OFFICIAL AGENCY ID: ${row['agency_code'] ?? '—'}',
                   style: const TextStyle(color: _gold, fontWeight: FontWeight.w800, fontSize: 11)),
             ])),
-            Text((row['agency_status'] ?? '').toString().toUpperCase(),
-                style: const TextStyle(color: Colors.greenAccent, fontSize: 10, fontWeight: FontWeight.w900)),
+            Text(
+              (row['agency_status'] ?? '').toString().toUpperCase(),
+              style: TextStyle(
+                color: row['agency_status'] == 'approved'
+                    ? Colors.greenAccent
+                    : row['agency_status'] == 'suspended'
+                        ? Colors.orangeAccent
+                        : Colors.redAccent,
+                fontSize: 10,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
             PopupMenuButton<String>(
               tooltip: 'Agency owner controls',
               onSelected: (action) {
@@ -522,6 +567,18 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final filteredAgencies = _agencies.where((row) {
+      final status = (row['agency_status'] ?? '').toString().toLowerCase();
+      final statusMatches = _statusFilter == 'all' ||
+          (_statusFilter == 'active' && status == 'approved') ||
+          (_statusFilter == 'suspended' && status == 'suspended');
+      return statusMatches && _matchesSearch(row);
+    }).toList();
+    final filteredApplications = _rows.where(_matchesSearch).toList();
+    final activeCount = _agencies.where((row) => row['agency_status'] == 'approved').length;
+    final suspendedCount = _agencies.where((row) => row['agency_status'] == 'suspended').length;
+    final pendingCount = _rows.where((row) =>
+        ['inquiry', 'upload_requested', 'documents_submitted', 'pending'].contains(row['application_status'])).length;
     return Column(
       children: [
         Padding(
@@ -554,6 +611,48 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
               style: const TextStyle(color: Color(0xFFE47777)),
             ),
           ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+          child: Column(children: [
+            Row(children: [
+              _summaryCard('TOTAL AGENCIES', _agencies.length.toString(), Icons.business_outlined),
+              const SizedBox(width: 7),
+              _summaryCard('ACTIVE', activeCount.toString(), Icons.verified_outlined),
+              const SizedBox(width: 7),
+              _summaryCard('SUSPENDED', suspendedCount.toString(), Icons.pause_circle_outline),
+              const SizedBox(width: 7),
+              _summaryCard('OPEN REQUESTS', pendingCount.toString(), Icons.assignment_outlined),
+            ]),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _searchController,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: 'Search agency name, ID, type or country',
+                filled: true,
+                fillColor: const Color(0xFF263644),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)),
+                suffixIcon: _searchController.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: () { _searchController.clear(); setState(() {}); },
+                        icon: const Icon(Icons.close),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Wrap(spacing: 7, children: [
+              ChoiceChip(label: const Text('ALL'), selected: _statusFilter == 'all',
+                onSelected: (_) => setState(() => _statusFilter = 'all')),
+              ChoiceChip(label: const Text('ACTIVE'), selected: _statusFilter == 'active',
+                onSelected: (_) => setState(() => _statusFilter = 'active')),
+              ChoiceChip(label: const Text('SUSPENDED'), selected: _statusFilter == 'suspended',
+                onSelected: (_) => setState(() => _statusFilter = 'suspended')),
+            ]),
+          ]),
+        ),
         Expanded(
           child: ListView(
             padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
@@ -561,16 +660,16 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
               const Text('OFFICIAL AGENCY DIRECTORY',
                   style: TextStyle(color: _sectionAccent, fontWeight: FontWeight.w900, letterSpacing: .8)),
               const SizedBox(height: 8),
-              if (_agencies.isEmpty && !_loading)
+              if (filteredAgencies.isEmpty && !_loading)
                 const Text('No approved agencies are registered yet.', style: TextStyle(color: Color(0xFF51465F))),
-              for (final agency in _agencies) _agencyCard(agency),
+              for (final agency in filteredAgencies) _agencyCard(agency),
               const SizedBox(height: 14),
               const Text('AGENCY APPLICATION REVIEW QUEUE',
                   style: TextStyle(color: _sectionAccent, fontWeight: FontWeight.w900, letterSpacing: .8)),
               const SizedBox(height: 8),
-              if (_rows.isEmpty && !_loading)
+              if (filteredApplications.isEmpty && !_loading)
                 const Text('No agency applications have reached the server yet. Ask the applicant to check the submission status and any validation message.', style: TextStyle(color: Color(0xFF51465F))),
-              for (final row in _rows) _applicationCard(row),
+              for (final row in filteredApplications) _applicationCard(row),
             ],
           ),
         ),

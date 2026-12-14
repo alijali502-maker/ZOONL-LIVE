@@ -250,6 +250,110 @@ class _OfficialAgencyPortalScreenState
     }
   }
 
+  Future<void> _editAgencySettings(Map<String, dynamic> agency) async {
+    Map<String, dynamic>? app;
+    final agencyId = (agency['id'] ?? '').toString();
+    for (final candidate in _applications) {
+      if (candidate['agency_id']?.toString() == agencyId) {
+        app = candidate;
+        break;
+      }
+    }
+    if (app == null) {
+      _message('The original agency application could not be found. Contact the Owner to review this agency record.');
+      return;
+    }
+    final status = (app['application_status'] ?? '').toString();
+    if (!['approved', 'documents_submitted'].contains(status)) {
+      _message('Agency settings unlock after the Owner requests and reviews the required documents.');
+      return;
+    }
+    final contact = app['contact_details'] is Map
+        ? Map<String, dynamic>.from(app['contact_details'])
+        : <String, dynamic>{};
+    final phone = TextEditingController(text: (contact['phone'] ?? '').toString());
+    final whatsapp = TextEditingController(text: (contact['whatsapp'] ?? agency['official_whatsapp_number'] ?? '').toString());
+    final holder = TextEditingController(text: (app['bank_account_holder'] ?? '').toString());
+    final bank = TextEditingController(text: (app['bank_name'] ?? '').toString());
+    final iban = TextEditingController(text: (app['bank_iban'] ?? '').toString());
+    final country = TextEditingController(text: (app['bank_country'] ?? contact['country'] ?? agency['country'] ?? '').toString());
+    final currency = TextEditingController(text: (app['bank_currency'] ?? '').toString());
+    try {
+      final save = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Agency Settings'),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const _AgencyInfoCard(
+                  title: 'Official agency details',
+                  detail: 'Update the agency contact and its own settlement details. The server accepts changes only for an adult-verified agency owner.',
+                  icon: Icons.verified_user_outlined,
+                ),
+                TextField(controller: phone, keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Official contact number')),
+                TextField(controller: whatsapp, keyboardType: TextInputType.phone,
+                  decoration: const InputDecoration(labelText: 'Official WhatsApp number')),
+                const Divider(height: 22),
+                TextField(controller: holder, decoration: const InputDecoration(labelText: 'Bank account holder')),
+                TextField(controller: bank, decoration: const InputDecoration(labelText: 'Bank name')),
+                TextField(controller: iban, textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(labelText: 'IBAN / account number')),
+                TextField(controller: country, decoration: const InputDecoration(labelText: 'Bank country')),
+                TextField(controller: currency, textCapitalization: TextCapitalization.characters,
+                  decoration: const InputDecoration(labelText: 'Bank currency code (e.g. AED)')),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () {
+              final fields = [phone, whatsapp, holder, bank, iban, country, currency];
+              if (fields.any((field) => field.text.trim().isEmpty)) {
+                _message('Complete every agency contact and bank detail before saving.');
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            }, child: const Text('SAVE AGENCY SETTINGS')),
+          ],
+        ),
+      );
+      if (save != true) return;
+      final raw = await Backend.client.rpc('agency_update_own_payment_details', params: {
+        'p_application_id': app['id'].toString(),
+        'p_phone': phone.text.trim(),
+        'p_whatsapp': whatsapp.text.trim(),
+        'p_account_holder': holder.text.trim(),
+        'p_bank_name': bank.text.trim(),
+        'p_iban': iban.text.trim(),
+        'p_bank_country': country.text.trim(),
+        'p_bank_currency': currency.text.trim().toUpperCase(),
+      });
+      if (raw is Map && raw['success'] != true) {
+        throw StateError('The server did not confirm the agency settings update.');
+      }
+      _message('Agency settings saved. The Owner has been notified.');
+      await _load();
+    } on PostgrestException catch (error) {
+      final message = error.message.contains('ADULT_VERIFICATION_REQUIRED')
+          ? 'Approved 18+ identity verification is required to edit agency payment details.'
+          : error.message;
+      _message('Agency settings were not saved: $message');
+    } catch (error) {
+      _message('Agency settings were not saved: $error');
+    } finally {
+      phone.dispose();
+      whatsapp.dispose();
+      holder.dispose();
+      bank.dispose();
+      iban.dispose();
+      country.dispose();
+      currency.dispose();
+    }
+  }
+
   Future<void> _startApplication() async {
     final name = TextEditingController();
     final phone = TextEditingController();
@@ -485,7 +589,7 @@ class _OfficialAgencyPortalScreenState
                       _AgencyTopupAgentCard(
                         officialId: (agency['official_topup_id'] ?? 'Pending').toString(),
                         balance: (agency['topup_balance_coins'] as num?)?.toInt() ?? 0,
-                        onSell: agency['is_topup_agent'] == true ? () => _sellTopupCoins(agency) : null,
+                        onSell: agency['is_topup_agent'] == true && agency['agency_status'] == 'approved' ? () => _sellTopupCoins(agency) : null,
                       ),
                       const SizedBox(height: 10),
                       _AgencyTopupChannelCard(
@@ -498,7 +602,7 @@ class _OfficialAgencyPortalScreenState
                       children: [
                         Expanded(child: _MetricCard(label: 'ACTIVE HOSTS', value: '${agency['member_count'] ?? 0}', icon: Icons.groups_2)),
                         const SizedBox(width: 8),
-                        Expanded(child: _MetricCard(label: 'PORTAL STATUS', value: 'APPROVED', icon: Icons.verified)),
+                        Expanded(child: _MetricCard(label: 'PORTAL STATUS', value: (agency['agency_status'] ?? 'UNKNOWN').toString().toUpperCase(), icon: Icons.verified)),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -538,7 +642,21 @@ class _OfficialAgencyPortalScreenState
                       ),
                       icon: const Icon(Icons.open_in_new),
                       label: const Text('Open Agency Control Popup'),
-                    ),                    ],
+                    ),
+                    if (_applications.any((app) =>
+                        app['agency_id']?.toString() == agency['id']?.toString() &&
+                        ['approved', 'documents_submitted'].contains(app['application_status'])))
+                      Padding(
+                        padding: const EdgeInsets.only(top: 7),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            onPressed: () => _editAgencySettings(agency),
+                            icon: const Icon(Icons.settings_outlined),
+                            label: const Text('AGENCY SETTINGS'),
+                          ),
+                        ),
+                      ),                    ],
                   ],
                   if (_applications.isNotEmpty) ...[
                     const SizedBox(height: 18),
@@ -2112,10 +2230,21 @@ class _OfficialAgencyIdCard extends StatelessWidget {
           const SizedBox(height: 7),
           Text('AGENCY ID  $code', style: const TextStyle(color: Color(0xFFFFE6A8), fontWeight: FontWeight.w900, letterSpacing: 1)),
           const SizedBox(height: 5),
-          const Row(children: [
-            Icon(Icons.verified, color: Color(0xFF9FE1C0), size: 15),
-            SizedBox(width: 5),
-            Text('OWNER APPROVED • OFFICIAL', style: TextStyle(color: Color(0xFFBDEAD1), fontSize: 9, fontWeight: FontWeight.w800)),
+          Row(children: [
+            Icon(
+              agency['agency_status'] == 'approved' ? Icons.verified : Icons.pause_circle_filled,
+              color: agency['agency_status'] == 'approved' ? const Color(0xFF9FE1C0) : const Color(0xFFFFD18A),
+              size: 15,
+            ),
+            const SizedBox(width: 5),
+            Text(
+              agency['agency_status'] == 'approved' ? 'ACTIVE • OWNER APPROVED' : (agency['agency_status'] ?? 'INACTIVE').toString().toUpperCase() + ' • READ ONLY',
+              style: TextStyle(
+                color: agency['agency_status'] == 'approved' ? const Color(0xFFBDEAD1) : const Color(0xFFFFD18A),
+                fontSize: 9,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ]),
         ])),
       ]),
