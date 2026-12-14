@@ -927,6 +927,10 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 'Requested: ${request['amount'] ?? 0} ${request['currency'] ?? ''} • Method: ${request['payout_method'] ?? ''}',
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
+              Text(
+                'Processing target: within 24 hours • Due: ${request['processing_due_at'] ?? 'Not recorded'}',
+                style: const TextStyle(fontSize: 11, color: _muted),
+              ),
               if (payoutSummary.isNotEmpty)
                 Container(
                   width: double.infinity,
@@ -1508,7 +1512,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 itemCount: filtered.length,
                 itemBuilder: (_, i) {
                   final row = filtered[i];
-                  final title = selected == 20
+                  final title = selected == 12
+                      ? 'Withdrawal • ${row['amount'] ?? 0} ${row['currency'] ?? ''}'
+                      : selected == 20
                       ? '${(row['agencies'] is Map ? row['agencies']['agency_name'] : 'Agency')} • ${(row['month_start'] ?? '').toString().substring(0, 7)}'
                       : selected == 18 || selected == 1 || selected == 3 || selected == 4
                       ? (row['display_name'] ?? row['zoonl_id'] ?? 'ZOONL User')
@@ -1530,7 +1536,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               ? 'ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['country'] ?? ''} • ${row['is_blocked'] == true ? 'PERMANENTLY RESTRICTED' : 'ACTIVE'}${(row['block_reason'] ?? '').toString().isEmpty ? '' : ' • Reason: ${row['block_reason']}'}'
                               : selected == 19
                                   ? 'Reported user: ${row['reported_user_id'] ?? 'N/A'} • Reporter: ${row['reporter_id'] ?? 'N/A'} • ${row['description'] ?? ''}'
-                                  : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
+                                  : selected == 12
+                                      ? 'Status: ${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Payout: ${row['payout_method'] ?? '—'} • 24h due: ${row['processing_due_at'] ?? 'Not recorded'}'
+                                      : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
                   return Card(
                     color: _panel,
                     child: ListTile(
