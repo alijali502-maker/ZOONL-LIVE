@@ -1765,20 +1765,25 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                               ],
                             )
                           : selected == 18
-                          ? PopupMenuButton<String>(
-                              onSelected: (action) {
-                                if (action == 'allocate') _allocateTopupStock(row);
-                                if (action == 'history') _showTopupAgentHistory(row);
-                                if (action == 'whatsapp') _setTopupAgencyWhatsapp(row);
-                                if (action == 'commission') _setTopupAgentCommission(row);
-                              },
-                              itemBuilder: (_) => const [
-                                PopupMenuItem(value: 'allocate', child: Text('Allocate coins')),
-                                PopupMenuItem(value: 'history', child: Text('View top-up history')),
-                                PopupMenuItem(value: 'whatsapp', child: Text('Set official WhatsApp')),
-                                PopupMenuItem(value: 'commission', child: Text('Set agent commission %')),
-                              ],
-                            )
+                          ? Row(mainAxisSize: MainAxisSize.min, children: [
+                              IconButton(
+                                tooltip: 'Allocate top-up stock to this agency agent',
+                                icon: const Icon(Icons.add_card_rounded, color: _gold),
+                                onPressed: () => _allocateTopupStock(row),
+                              ),
+                              PopupMenuButton<String>(
+                                onSelected: (action) {
+                                  if (action == 'history') _showTopupAgentHistory(row);
+                                  if (action == 'whatsapp') _setTopupAgencyWhatsapp(row);
+                                  if (action == 'commission') _setTopupAgentCommission(row);
+                                },
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(value: 'history', child: Text('View top-up history')),
+                                  PopupMenuItem(value: 'whatsapp', child: Text('Set official WhatsApp')),
+                                  PopupMenuItem(value: 'commission', child: Text('Set agent commission %')),
+                                ],
+                              ),
+                            ])
                           : selected == 11
                            ? PopupMenuButton<String>(
                                onSelected: (action) {
