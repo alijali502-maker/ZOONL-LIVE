@@ -18,7 +18,8 @@ import 'widgets/zoonl_user_level_sticker.dart';
 import 'widgets/zoonl_topup_offer_banner.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
-  const ProfileSocialWalletScreen({super.key});
+  final bool openTopupOnStart;
+  const ProfileSocialWalletScreen({super.key, this.openTopupOnStart = false});
 
   @override
   State<ProfileSocialWalletScreen> createState() => _ProfileSocialWalletScreenState();
@@ -64,6 +65,11 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   void initState() {
     super.initState();
     _load();
+    if (widget.openTopupOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _openTopUpOptions();
+      });
+    }
     _scheduleDailyStarReset();
     if (uid.isNotEmpty) {
       _dailyStarChannel = db
