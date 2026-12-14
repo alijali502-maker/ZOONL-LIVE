@@ -206,6 +206,28 @@ class _EarningsScreenState extends State<EarningsScreen> {
         : salaryAmount > 0
             ? 'Configured: ${_money(salaryAmount)} $salaryCurrency • Target: $salaryTarget Diamonds'
             : 'Target: $salaryTarget Diamonds • Salary amount awaits Owner setup';
+    final ledgerRows = (dashboard['earnings'] as List?)
+        ?.whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList() ?? <Map<String, dynamic>>[];
+    num ledgerTotal(String key) {
+      num total = 0;
+      for (final row in ledgerRows) {
+        final metadata = row['metadata'] is Map
+            ? Map<String, dynamic>.from(row['metadata'] as Map)
+            : <String, dynamic>{};
+        total += (metadata[key] as num?) ?? 0;
+      }
+      return total;
+    }
+    final splitGrossCoins = ledgerTotal('creator_remuneration_coins');
+    final splitHostCoins = ledgerTotal('streamer_coins');
+    final splitAgencyCoins = ledgerTotal('agency_commission_coins');
+    final splitPlatformCoins = ledgerTotal('platform_retained_coins');
+    final splitGrossUsd = ledgerTotal('gross_usd');
+    final splitHostUsd = ledgerTotal('streamer_usd');
+    final splitAgencyUsd = ledgerTotal('agency_commission_usd');
+    final splitPlatformUsd = ledgerTotal('platform_retained_usd');
     final dailyLive = (dashboard['daily_live'] as List?)
         ?.whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
@@ -322,6 +344,23 @@ class _EarningsScreenState extends State<EarningsScreen> {
               loading ? 'Loading…' : '${actualDiamonds} Diamonds',
               Icons.trending_up_rounded,
             ),
+            if (!loading && splitGrossCoins > 0)
+              Card(
+                color: Colors.white.withOpacity(.96),
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('AUTOMATIC EARNING SPLIT', style: TextStyle(fontWeight: FontWeight.w900, color: ZoonlTheme.textPrimary)),
+                    const SizedBox(height: 6),
+                    Text('Total gross: ${_money(splitGrossCoins)} Coins • ${splitGrossUsd.toStringAsFixed(2)} USD'),
+                    const Divider(height: 18),
+                    ListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Your Host share • 70%'), trailing: Text('${_money(splitHostCoins)} Coins • ${splitHostUsd.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w900))),
+                    ListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Agency share'), trailing: Text('${_money(splitAgencyCoins)} Coins • ${splitAgencyUsd.toStringAsFixed(2)}')),
+                    ListTile(dense: true, contentPadding: EdgeInsets.zero, title: const Text('Owner / Platform share'), trailing: Text('${_money(splitPlatformCoins)} Coins • ${splitPlatformUsd.toStringAsFixed(2)}')),
+                    const Text('The split is recorded automatically when each eligible gift transaction completes. USD values use the configured Coins/USD rate.', style: TextStyle(fontSize: 10, color: ZoonlTheme.textSecondary)),
+                  ]),
+                ),
+              ),
             const SizedBox(height: 9),
             Row(children: [
               Expanded(child: _metricCard(
