@@ -298,6 +298,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
        topupBadge = loadedTopupBadge;
        isOwner = loadedOwner;
        coinsPerUsd = loadedCoinRate;
+       _topupOffer = loadedOffer;
       dailyStar = loadedDailyStar;
       dailyStarRecords = loadedDailyStarRecords;
       svipMembership = Map<String, dynamic>.from(svipRow ?? {});
