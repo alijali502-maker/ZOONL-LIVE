@@ -126,6 +126,7 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
       final a=int.parse(min1.text.trim()), b=int.parse(min2.text.trim()), c=int.parse(min3.text.trim());
       final p=double.parse(pct1.text.trim()), q=double.parse(pct2.text.trim()), r=double.parse(pct3.text.trim());
       final sd=int.parse(svipDays.text), vd=int.parse(vvipDays.text);
+      if (startsAt != null && endsAt != null && endsAt!.isBefore(startsAt!)) throw ArgumentError('Offer end date must be on or after the start date.');
       await db.rpc('owner_save_zoonl_topup_offer',params:{
         'p_is_enabled':enabled,'p_banner_image_path':bannerPath,'p_title':title.text.trim(),
         'p_subtitle':subtitle.text.trim(),'p_starts_at':startsAt?.toUtc().toIso8601String(),'p_ends_at':endsAt?.toUtc().toIso8601String(),
@@ -156,7 +157,7 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
       Card(child: Padding(padding:const EdgeInsets.all(12),child:Column(children:[
         Row(children:[const Icon(Icons.event_available_rounded,color:Color(0xFF7A45C5)),const SizedBox(width:8),const Expanded(child:Text('Offer start date')),TextButton(onPressed:saving?null:()=>_pickOfferDate(true),child:Text(_dateLabel(startsAt)))]),
         Row(children:[const Icon(Icons.event_busy_rounded,color:Color(0xFF7A45C5)),const SizedBox(width:8),const Expanded(child:Text('Offer end date')),TextButton(onPressed:saving?null:()=>_pickOfferDate(false),child:Text(_dateLabel(endsAt)))]),
-        Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>setState(()=>{startsAt=null,endsAt=null}),child:const Text('Clear dates'))),
+        Align(alignment:Alignment.centerRight,child:TextButton(onPressed:()=>setState(() { startsAt=null; endsAt=null; }),child:const Text('Clear dates'))),
       ]))),
       const SizedBox(height:8),
       _slabCard('BONUS SLAB 01','SVIP reward tier',[
