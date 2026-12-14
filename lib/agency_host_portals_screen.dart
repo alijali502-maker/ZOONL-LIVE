@@ -671,7 +671,7 @@ class _OfficialAgencyPortalScreenState
                               contentPadding: EdgeInsets.zero,
                               leading: const Icon(Icons.business_outlined),
                               title: Text((app['proposed_name'] ?? 'Agency application').toString()),
-                              subtitle: Text('Status: ${app['application_status']} • Agreed deposit: ${app['negotiated_deposit_amount'] ?? 300} USD\\n${app['owner_upload_request'] ?? app['review_note'] ?? 'Waiting for Owner reply'}'),
+                              subtitle: Text('Status: ${app['application_status']} • Agreed deposit: ${app['negotiated_deposit_amount'] ?? 300} USD\n${app['owner_upload_request'] ?? app['review_note'] ?? 'Waiting for Owner reply'}'),
                             ),
                             FutureBuilder<List<dynamic>>(
                               future: Backend.client.from('agency_application_messages').select('sender_role,message,created_at').eq('application_id',app['id'].toString()).order('created_at'),
@@ -2568,7 +2568,7 @@ class _MetricCard extends StatelessWidget {
         builder: (ctx) => AlertDialog(
           title: const Text('REQUEST ADDITIONAL TOP-UP CREDIT'),
           content: SizedBox(width: 360, child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Commission earned: \${_usd(agent['commission_earned_usd'])}'),
+            Text('Commission earned: ${_usd(agent['commission_earned_usd'])}'),
             TextField(controller: coins, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Coins requested')),
             TextField(controller: note, maxLines: 3, decoration: const InputDecoration(labelText: 'Note (optional)')),
           ])),
