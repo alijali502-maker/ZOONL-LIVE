@@ -53,9 +53,13 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
       final bytes=await file.readAsBytes();
       final ext=file.name.contains('.')?file.name.split('.').last.toLowerCase():'jpg';
       final path='${db.auth.currentUser!.id}/topup_offer_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      final mime = file.mimeType ?? (ext=='png' ? 'image/png' : ext=='webp' ? 'image/webp' : ext=='gif' ? 'image/gif' : 'image/jpeg');
       await db.storage.from('zoonl-topup-banners').uploadBinary(path,bytes,
-        fileOptions:FileOptions(upsert:true,contentType:ext=='png'?'image/png':'image/jpeg'));
-      if(mounted)setState(()=>bannerPath=path);
+        fileOptions:FileOptions(upsert:false,contentType:mime));
+      if(mounted) {
+        setState(()=>bannerPath=path);
+        await _save();
+      }
     } catch(e) { if(mounted)setState(()=>error=e.toString()); }
     finally { if(mounted)setState(()=>saving=false); }
   }
@@ -89,7 +93,7 @@ class _OwnerTopupOfferManagerScreenState extends State<OwnerTopupOfferManagerScr
     body:loading?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(16),children:[
       SwitchListTile(title:const Text('Publish offer to users'),subtitle:const Text('When enabled, the active banner and offer are public in selected app areas.'),value:enabled,onChanged:(v)=>setState(()=>enabled=v)),
       if(bannerPath!=null) ClipRRect(borderRadius:BorderRadius.circular(14),child:Image.network(db.storage.from('zoonl-topup-banners').getPublicUrl(bannerPath!),height:110,fit:BoxFit.cover)),
-      OutlinedButton.icon(onPressed:saving?null:_pickBanner,icon:const Icon(Icons.image_outlined),label:const Text('Upload / Replace Banner Image')),
+      OutlinedButton.icon(onPressed:saving?null:_pickBanner,icon:const Icon(Icons.image_outlined),label:const Text('Upload & Publish Banner')),
       _field('Offer title',title),_field('Offer subtitle',subtitle),
       const Text('BONUS SLABS',style:TextStyle(fontWeight:FontWeight.w900)),
       _field('Tier 1 minimum coins',min1,number:true),_field('Tier 1 bonus %',pct1,number:true),
