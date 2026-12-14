@@ -1681,7 +1681,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                   final rowSubtitle = selected == 20
                       ? 'Agency ID: ${row['agencies'] is Map ? row['agencies']['agency_code'] ?? '—' : '—'} • Gross: ${statementTotals['gross_diamonds'] ?? 0} • Agency: ${statementTotals['agency_commission_diamonds'] ?? 0} • Host: ${statementTotals['host_earning_diamonds'] ?? 0} Diamonds'
                       : selected == 18
-                      ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • Commission: ${row['commission_percent'] ?? 0}% • Earned: $ ${row['commission_earned_usd'] ?? 0} • PIN: ${row['pin_is_set'] == true ? 'SET' : 'NOT SET'} • ${row['agency_name']}'
+                      ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • Commission: ${row['commission_percent'] ?? 0}% • Earned: \$ ${row['commission_earned_usd'] ?? 0} • PIN: ${row['pin_is_set'] == true ? 'SET' : 'NOT SET'} • ${row['agency_name']}'
                       : selected == 1
                           ? 'Admin ID: ${row['official_admin_id'] ?? 'Not assigned'} • ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['admin_role'] ?? 'Admin'} • ${row['is_active'] == true ? 'ACTIVE' : 'REVOKED'}'
                           : selected == 4
