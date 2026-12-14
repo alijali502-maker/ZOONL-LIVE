@@ -4,7 +4,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 class ZoonlTopupOfferBanner extends StatelessWidget {
   final VoidCallback onTap;
   final bool home;
-  const ZoonlTopupOfferBanner({super.key, required this.onTap, this.home = false});
+  final bool agency;
+  const ZoonlTopupOfferBanner({super.key, required this.onTap, this.home = false, this.agency = false});
 
   Future<Map<String, dynamic>?> _load() async {
     final raw = await Supabase.instance.client.rpc('get_public_zoonl_topup_offer');
@@ -18,7 +19,7 @@ class ZoonlTopupOfferBanner extends StatelessWidget {
     builder: (context, snapshot) {
       final data = snapshot.data;
       if (!snapshot.hasData || data == null || data['active'] != true ||
-          (home ? data['show_on_home'] != true : data['show_on_manual_topup'] != true)) {
+          (home ? data['show_on_home'] != true : agency ? data['show_on_agency_topup'] != true : data['show_on_manual_topup'] != true)) {
         return const SizedBox.shrink();
       }
       final path = (data['banner_image_path'] ?? '').toString();
