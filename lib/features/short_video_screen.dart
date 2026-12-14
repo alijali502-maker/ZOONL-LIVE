@@ -728,13 +728,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       };
       final likedIds = <String>{};
       final current = _userId;
-      final followedIds = <String>{};
+      final followingSet = <String>{};
       if (current != null && videos.isNotEmpty) {
         final likes = await _db.from('short_video_likes').select('video_id').eq('user_id', current);
         for (final like in likes) { likedIds.add(like['video_id'].toString()); }
         final follows = await _db.from('user_follows').select('following_id')
             .eq('follower_id', current).inFilter('following_id', ids);
-        for (final follow in follows) { followedIds.add(follow['following_id'].toString()); }
+        for (final follow in follows) { followingSet.add(follow['following_id'].toString()); }
       }
       final liveRows = videos.isEmpty ? <Map<String, dynamic>>[] :
           List<Map<String, dynamic>>.from(await _db.from('live_rooms')
@@ -748,7 +748,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       }
       _followingIds
         ..clear()
-        ..addAll(followedIds);
+        ..addAll(followingSet);
       for (final video in videos) {
         final userId = video['user_id'].toString();
         final profile = byId[userId] ?? <String, dynamic>{};
@@ -760,7 +760,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         video['author_avatar'] = publicProfile['avatar_url'] ?? profile['avatar_url'];
         video['author_zoonl_id'] = publicProfile['zoonl_id'] ?? '';
         video['author_is_me'] = userId == current;
-        video['author_is_followed'] = followedIds.contains(userId);
+        video['author_is_followed'] = followingSet.contains(userId);
         video['liked_by_me'] = likedIds.contains(video['id'].toString());
         final liveRoom = liveByOwner[userId];
         video['author_is_live'] = liveRoom != null;
