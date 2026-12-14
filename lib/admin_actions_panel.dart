@@ -163,13 +163,18 @@ class AdminActionsPanel extends StatelessWidget {
       final rateRaw = await Backend.client.rpc('get_public_zoonl_coin_rate');
       final rateData = rateRaw is Map ? Map<String, dynamic>.from(rateRaw) : <String, dynamic>{};
       rate = (rateData['coins_per_usd'] as num?)?.toDouble() ?? 0;
+      final limitRaw = await Backend.client.rpc('get_my_authorized_topup_agents');
+      final limits = limitRaw is Map ? Map<String, dynamic>.from(limitRaw) : <String, dynamic>{};
+      final maxPerTransaction = (limits['max_coins_per_transaction'] as num?)?.toInt() ?? 0;
+      final remainingToday = (limits['remaining_today'] as num?)?.toInt() ?? 0;
       final values = await showDialog<Map<String, String>>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           backgroundColor: _panel,
           title: const Text('TOP-UP USER WALLET', style: TextStyle(color: _gold)),
           content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Owner-granted limits apply. Official rate: 1 USD = ${rate.toStringAsFixed(0)} Coins'),
+            Text('Per transaction: $maxPerTransaction Coins • Remaining today: $remainingToday Coins'),
+            Text('Official rate: 1 USD = ${rate.toStringAsFixed(0)} Coins'),
             TextField(controller: zoonlId, keyboardType: TextInputType.number,
               decoration: const InputDecoration(labelText: 'Recipient ZOONL ID')),
             TextField(controller: amount, keyboardType: TextInputType.number,
