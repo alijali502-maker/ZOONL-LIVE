@@ -229,76 +229,6 @@ class AdminActionsPanel extends StatelessWidget {
     }
   }
 
-  Future<void> _topupUserWallet(BuildContext context) async {
-    final zoonlId = TextEditingController();
-    final coins = TextEditingController();
-    try {
-      final raw = await Backend.client.rpc('get_my_authorized_topup_agents');
-      final limits = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
-      final maxPerTransaction = (limits['max_coins_per_transaction'] as num?)?.toInt() ?? 0;
-      final dailyLimit = (limits['daily_coin_limit'] as num?)?.toInt() ?? 0;
-      final remainingToday = (limits['remaining_today'] as num?)?.toInt() ?? 0;
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          backgroundColor: _panel,
-          title: const Text('TOP-UP USER WALLET', style: TextStyle(color: _gold)),
-          content: SizedBox(width: 420, child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Owner-granted limit: ' + maxPerTransaction.toString() + ' Coins / transaction'),
-              Text('Daily limit: ' + dailyLimit.toString() + ' • Remaining today: ' + remainingToday.toString() + ' Coins'),
-              TextField(controller: zoonlId, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Recipient ZOONL ID')),
-              TextField(controller: coins, keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Coins to credit')),
-              const SizedBox(height: 6),
-              const Text('The server checks the recipient, permission, transaction limit and daily limit before crediting the wallet.',
-                style: TextStyle(color: _muted, fontSize: 11)),
-            ],
-          )),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
-            FilledButton(onPressed: () {
-              final amount = int.tryParse(coins.text.trim());
-              final targetId = int.tryParse(zoonlId.text.trim());
-              if (targetId == null || amount == null || amount <= 0 ||
-                  amount > maxPerTransaction || amount > remainingToday) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Enter a valid ZOONL ID and an amount within the remaining Owner-granted limits.')),
-                );
-                return;
-              }
-              Navigator.pop(dialogContext, true);
-            }, child: const Text('CREDIT WALLET')),
-          ],
-        ),
-      );
-      if (confirmed != true) return;
-      final result = await Backend.client.rpc('add_zoonl_coins', params: {
-        'p_zoonl_id': zoonlId.text.trim(),
-        'p_amount': int.parse(coins.text.trim()),
-        'p_description': 'ZOONL LIVE • Authorized Admin top-up',
-      });
-      final response = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
-      if (response['success'] != true) throw StateError('The server did not confirm the wallet credit.');
-      if (context.mounted) {
-        final credited = (response['coins_added'] ?? coins.text).toString();
-        final balance = (response['new_balance'] ?? 'updated').toString();
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-          'Wallet credited: ' + credited + ' Coins • New balance: ' + balance,
-        )));
-      }
-    } catch (error) {
-      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('User top-up failed: ' + error.toString())),
-      );
-    } finally {
-      zoonlId.dispose();
-      coins.dispose();
-    }
-  }
-
   String _titleFor(String action) {
     switch (action) {
       case 'warning':
@@ -319,17 +249,6 @@ class AdminActionsPanel extends StatelessWidget {
         'agency_stock',
         Icons.inventory_2_outlined,
         'ALLOCATE AGENCY TOP-UP STOCK',
-      ));
-      actions.add(Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: () => _topupUserWallet(context),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            label: const Text('TOP-UP USER WALLET'),
-          ),
-        ),
       ));
     }
     if (permissions['manage_users'] == true) {
