@@ -235,7 +235,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
         _provider.clear();
         _country.clear();
         _phone.clear();
-        _message('Withdrawal request submitted. Status: Pending Owner review.');
+        _message('Request submitted. 1% fee: ${result['fee_amount'] ?? 0} $_withdrawCurrency • Net payout: ${result['net_amount'] ?? 0} $_withdrawCurrency. Pending Owner review.');
         await _load();
       }
     } catch (e) {
@@ -312,6 +312,9 @@ class _CashOutScreenState extends State<CashOutScreen> {
     final previewDiamonds = int.tryParse(_diamonds.text.trim()) ?? 0;
     final previewUsd = previewDiamonds / diamondsPerUsd;
     final previewCurrency = usdPerUnit <= 0 ? 0.0 : previewUsd / usdPerUnit;
+    final withdrawalGross = double.tryParse(_withdrawAmount.text.trim()) ?? 0.0;
+    final withdrawalFee = (withdrawalGross * 0.01 * 100).round() / 100;
+    final withdrawalNet = (withdrawalGross - withdrawalFee).clamp(0.0, double.infinity);
     final agency = _dashboard['agency'] is Map ? Map<String, dynamic>.from(_dashboard['agency'] as Map) : null;
     final walletUsdValue = _wallets.fold<double>(0, (sum, wallet) {
       final code = (wallet['currency_code'] ?? '').toString();
@@ -450,7 +453,16 @@ class _CashOutScreenState extends State<CashOutScreen> {
                     const Text('Submit a withdrawal request any time. The processing target is within 24 hours. The amount is reserved while the Owner reviews the request; it is not marked paid until the real payout is completed.', style: TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
                     _currencySelector(value: _withdrawCurrency, options: _wallets, onChanged: (v) => setState(() => _withdrawCurrency = v ?? _withdrawCurrency), label: 'Currency wallet'),
-                    _field(_withdrawAmount, 'Withdrawal amount', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                    _field(_withdrawAmount, 'Withdrawal amount', keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {})),
+                    Card(
+                      color: Colors.white.withOpacity(.96),
+                      child: Column(children: [
+                        ListTile(title: const Text('Withdrawal amount'), trailing: Text('${withdrawalGross.toStringAsFixed(2)} $_withdrawCurrency')),
+                        ListTile(title: const Text('Withdrawal fee (1%)'), trailing: Text('-${withdrawalFee.toStringAsFixed(2)} $_withdrawCurrency', style: const TextStyle(color: Colors.redAccent))),
+                        const Divider(height: 1),
+                        ListTile(title: const Text('Estimated net payout', style: TextStyle(fontWeight: FontWeight.w900)), trailing: Text('${withdrawalNet.toStringAsFixed(2)} $_withdrawCurrency', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF168A79)))),
+                      ]),
+                    ),
                     DropdownButtonFormField<String>(
                       value: _payoutMethod,
                       decoration: InputDecoration(labelText: 'Payout method', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
@@ -500,7 +512,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       Card(child: ListTile(
                         leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF8B5CF6)),
                         title: Text('${row['amount'] ?? 0} ${row['currency'] ?? ''} • ${(row['request_status'] ?? 'pending').toString().toUpperCase()}'),
-                        subtitle: Text('${row['payout_method'] ?? ''} • ${(row['created_at'] ?? '').toString().split('T').first}\n${_processingTarget(row['processing_due_at'])}'),
+                        subtitle: Text('Fee: ${row['fee_amount'] ?? 0} ${row['currency'] ?? ''} (${row['fee_percent'] ?? 1}%) • Net: ${row['net_amount'] ?? row['amount'] ?? 0} ${row['currency'] ?? ''}\n${row['payout_method'] ?? ''} • ${(row['created_at'] ?? '').toString().split('T').first}\n${_processingTarget(row['processing_due_at'])}'),
                         trailing: row['provider_reference'] == null ? null : const Icon(Icons.verified, color: Colors.green),
                       )),
                   const SizedBox(height: 14),
