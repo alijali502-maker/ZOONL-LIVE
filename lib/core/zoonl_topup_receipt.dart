@@ -14,6 +14,9 @@ Future<void> showZoonlTopupConfirmation(
   required String balance,
   String? agencyName,
   String? rate,
+  String? baseCoins,
+  String? bonusPercent,
+  String? bonusCoins,
   DateTime? issuedAt,
 }) async {
   final issued = (issuedAt ?? DateTime.now()).toLocal();
@@ -26,7 +29,10 @@ Future<void> showZoonlTopupConfirmation(
     'Recipient': recipientName,
     'ZOONL ID': recipientId,
     if (agencyName != null && agencyName.isNotEmpty) 'Agency': agencyName,
-    'Coins': coins,
+    if (baseCoins != null) 'Base coins': baseCoins,
+    if (bonusPercent != null) 'Bonus percentage': '$bonusPercent%',
+    if (bonusCoins != null) 'Bonus coins received': '+$bonusCoins',
+    'Total coins credited': coins,
     if (rate != null && rate.isNotEmpty) 'Official rate': rate,
     'Issued by': source,
     'New balance / stock': balance,
