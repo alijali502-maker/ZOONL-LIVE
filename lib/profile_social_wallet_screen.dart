@@ -34,6 +34,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> wallet = {};
   Map<String, dynamic> topupBadge = {};
   double coinsPerUsd = 4500.0;
+  Map<String, dynamic> _topupOffer = <String, dynamic>{};
   Map<String, dynamic> dailyStar = {};
   List<Map<String, dynamic>> dailyStarRecords = <Map<String, dynamic>>[];
   Map<String, dynamic> talentLevelData = {};
@@ -160,6 +161,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           try { return await db.rpc('is_zoonl_owner'); }
           catch (_) { return false; }
         })(),
+        (() async {
+          try { return await db.rpc('get_public_zoonl_topup_offer'); }
+          catch (_) { return null; }
+        })(),
       ]);
       final profileRow = initialRows[0] as Map<String, dynamic>?;
       final publicRow = initialRows[1] as Map<String, dynamic>?;
@@ -173,6 +178,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final channelRows = initialRows[9] as List;
       final requestRows = initialRows[10] as List;
       final loadedOwner = initialRows[11] == true;
+      final loadedOffer = initialRows[12] is Map
+          ? Map<String, dynamic>.from(initialRows[12] as Map)
+          : <String, dynamic>{};
       double loadedCoinRate = coinsPerUsd;
       if (rateRaw is Map) {
         loadedCoinRate = (rateRaw['coins_per_usd'] as num?)?.toDouble() ?? loadedCoinRate;
@@ -494,9 +502,14 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   }
 
   double _manualTopupBonusPercent(double amountUsd) {
-    if (amountUsd >= 100) return 5;
-    if (amountUsd >= 50) return 2;
-    if (amountUsd >= 20) return 1;
+    final baseCoins = (amountUsd * coinsPerUsd).round();
+    final tiers = (_topupOffer['tiers'] is List ? _topupOffer['tiers'] as List : const [])
+        .whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+    if (_topupOffer['active'] != true || tiers.isEmpty) return 0;
+    for (final tier in tiers.reversed) {
+      final minCoins = (tier['min_coins'] as num?)?.toInt() ?? 0;
+      if (baseCoins >= minCoins) return (tier['bonus_percent'] as num?)?.toDouble() ?? 0;
+    }
     return 0;
   }
 
@@ -518,7 +531,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     final amount = TextEditingController();
     final reference = TextEditingController();
     double? selectedAmount;
-    final packages = <double>[3, 5, 10, 20, 50, 100, 200, 300];
+    final packages = List<double>.generate(300, (index) => (index + 1).toDouble());
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
