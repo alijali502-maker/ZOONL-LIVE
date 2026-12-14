@@ -191,7 +191,7 @@ class AdminActionsPanel extends StatelessWidget {
       if (values == null) return;
       final id = values['id'] ?? '';
       final coins = int.tryParse(values['coins'] ?? '');
-      if (!RegExp('^[0-9]+$').hasMatch(id) || coins == null || coins <= 0) {
+      if (int.tryParse(id) == null || coins == null || coins <= 0) {
         throw ArgumentError('Enter a valid ZOONL ID and positive coin amount.');
       }
       if (coins > maxPerTransaction || coins > remainingToday) {
