@@ -1719,7 +1719,24 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
 
   Widget _records() {
     final filtered = records.where((row) => row.toString().toLowerCase().contains(search.text.toLowerCase())).toList();
+    final totalAgentStock = selected == 18
+        ? records.fold<int>(0, (sum, row) => sum + ((row['topup_balance_coins'] as num?)?.toInt() ?? 0))
+        : 0;
+    final totalAgentCount = selected == 18 ? records.length : 0;
     return Column(children: [
+      if (selected == 18)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+          child: Card(
+            color: _panel,
+            child: ListTile(
+              leading: const Icon(Icons.account_balance_wallet_rounded, color: _gold, size: 30),
+              title: const Text('TOTAL TOP-UP AGENT STOCK', style: TextStyle(color: _portalText, fontWeight: FontWeight.w900, fontSize: 12)),
+              subtitle: Text('$totalAgentCount assigned agent(s)', style: const TextStyle(color: _muted, fontSize: 11)),
+              trailing: Text('$totalAgentStock Coins', style: const TextStyle(color: _portalText, fontWeight: FontWeight.w900, fontSize: 15)),
+            ),
+          ),
+        ),
       if (selected == 18)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
