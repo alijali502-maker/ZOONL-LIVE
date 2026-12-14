@@ -1107,6 +1107,10 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
   Future<void> _saveReceipt(Map<String, dynamic> r) async {
     final no = (r['transaction_number'] ?? 'TOPUP').toString().replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '');
     final date = DateTime.tryParse((r['created_at'] ?? '').toString())?.toLocal();
+    final dateLabel = date == null ? 'Date unavailable' :
+        '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
+    final timeLabel = date == null ? '—' :
+        '${date.hour.toString().padLeft(2, '0')}:${date.minute.toString().padLeft(2, '0')}';
     final pdf = pw.Document();
     final rows = <List<String>>[
       ['Recipient name', (r['receiver_name'] ?? 'ZOONL User').toString()],
@@ -1117,7 +1121,8 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
       ['Agency name', (r['agency_name'] ?? 'Official Agency').toString()],
       ['Official Agent ID', '#${r['official_topup_id'] ?? '—'}'],
       ['Transaction number', (r['transaction_number'] ?? '—').toString()],
-      ['Date', date?.toString() ?? '—'],
+      ['Transaction date', dateLabel],
+      ['Transaction time', timeLabel],
       ['Status', (r['status'] ?? 'COMPLETED').toString()],
     ];
     pdf.addPage(pw.Page(
@@ -1128,12 +1133,36 @@ class _OfficialTopupAgentPortalScreenState extends State<OfficialTopupAgentPorta
         padding: const pw.EdgeInsets.all(26),
         decoration: pw.BoxDecoration(
           border: pw.Border.all(color: PdfColors.deepPurple, width: 2),
-          borderRadius: pw.BorderRadius.circular(16),
+          borderRadius: pw.BorderRadius.circular(18),
+          color: PdfColors.grey100,
         ),
         child: pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, mainAxisSize: pw.MainAxisSize.min, children: [
-          pw.Text('ZOONL LIVE', style: pw.TextStyle(fontSize: 25, fontWeight: pw.FontWeight.bold, color: PdfColors.deepPurple)),
-          pw.SizedBox(height: 5),
-          pw.Text('OFFICIAL TOP-UP RECEIPT', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold, color: PdfColors.teal800)),
+          pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.symmetric(vertical: 20, horizontal: 18),
+            decoration: pw.BoxDecoration(
+              gradient: const pw.LinearGradient(colors: [PdfColor(0.16, 0.07, 0.34), PdfColor(0.36, 0.18, 0.58), PdfColor(0.05, 0.48, 0.55)]),
+              borderRadius: pw.BorderRadius.circular(18),
+            ),
+            child: pw.Column(children: [
+              pw.Container(
+                width: 54, height: 54,
+                decoration: pw.BoxDecoration(
+                  color: PdfColors.white,
+                  border: pw.Border.all(color: PdfColor(1, .82, .42), width: 2),
+                  borderRadius: pw.BorderRadius.circular(16),
+                ),
+                alignment: pw.Alignment.center,
+                child: pw.Text('ZL', style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: PdfColor(.22, .10, .43))),
+              ),
+              pw.SizedBox(height: 9),
+              pw.Text('ZOONL LIVE', style: pw.TextStyle(fontSize: 27, letterSpacing: 2.2, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+              pw.SizedBox(height: 4),
+              pw.Text('OFFICIAL DIGITAL TOP-UP', style: pw.TextStyle(fontSize: 9, letterSpacing: 1.8, fontWeight: pw.FontWeight.bold, color: PdfColor(1, .85, .55))),
+            ]),
+          ),
+          pw.SizedBox(height: 18),
+          pw.Center(child: pw.Text('OFFICIAL TOP-UP RECEIPT', style: pw.TextStyle(fontSize: 14, letterSpacing: 1.1, fontWeight: pw.FontWeight.bold, color: PdfColors.deepPurple))),
           pw.SizedBox(height: 18),
           pw.Container(padding: const pw.EdgeInsets.all(10), decoration: const pw.BoxDecoration(color: PdfColors.green50),
             child: pw.Text('COMPLETED', style: pw.TextStyle(color: PdfColors.green800, fontWeight: pw.FontWeight.bold))),
