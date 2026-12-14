@@ -1529,7 +1529,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     destination: 1,
                     fallbackIcon: Icons.mail_outline,
                   ),
-                  const SizedBox(width: 58),
+
                   _bottomDesignItem(
                     imageName: '1796823275709.png',
                     label: 'Support',
@@ -1551,165 +1551,10 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 ],
               ),
             ),
-            Positioned(
-              top: 0,
-              child: GestureDetector(
-                onTap: _openCenterLiveStartSheet,
-                child: Container(
-                  width: 58,
-                  height: 58,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: <Color>[
-                        Color(0xFFFFF0C2),
-                        Color(0xFFE4C77E),
-                        Color(0xFF76D9CA),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: const Color(0xFFFFF8E5),
-                      width: 1.7,
-                    ),
-                    boxShadow: const <BoxShadow>[
-                      BoxShadow(
-                        color: Color(0x55000000),
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
-                      ),
-                      BoxShadow(
-                        color: Color(0x5576D9CA),
-                        blurRadius: 13,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF496777),
-                      border: Border.all(
-                        color: const Color(0xFFE8D49A),
-                        width: 1,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Image.network(
-                      '${_cosmetics3dBase}1796823242642.png',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.videocam_rounded,
-                        color: Color(0xFFFFE6A6),
-                        size: 29,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
+
           ],
         ),
       ),
-    );
-  }
-
-  void _openCenterLiveStartSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFFF7F2FF),
-      builder: (BuildContext sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Text(
-                'Start Broadcast Mode',
-                style: TextStyle(
-                  color: Color(0xFF8B5CF6),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                leading: const Icon(
-                  Icons.live_tv,
-                  color: Color(0xFF8B5CF6),
-                ),
-                title: const Text('Video Live'),
-                subtitle: const Text(
-                  'Owner or approved Host (18+)',
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  if (!store.canStartLive()) {
-                    _showMessage(
-                      'Live के लिए Owner या approved Host status जरूरी है।',
-                    );
-                    return;
-                  }
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LiveScreen(
-                        userName: store.currentUser['name']?.toString() ?? 'ZOONL User',
-                        userId: store.currentUser['id']?.toString() ?? '',
-                      ),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.graphic_eq,
-                  color: Color(0xFF35C6D0),
-                ),
-                title: const Text('Audio Room'),
-                subtitle: const Text(
-                  'Audio room seats and call requests',
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  if (!store.canStartLive()) {
-                    _showMessage(
-                      'Live ke liye Level 5 ya verified streamer status chahiye.',
-                    );
-                    return;
-                  }
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LiveScreen(
-                        userName: store.currentUser['name']?.toString() ?? 'ZOONL User',
-                        userId: store.currentUser['id']?.toString() ?? '',
-                        roomType: 'audio',
-                      ),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.vpn_key,
-                  color: Colors.amberAccent,
-                ),
-                title: const Text('Private Room'),
-                subtitle: const Text(
-                  'Secure server key and invitation required',
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _showMessage(
-                    'Private Room needs secure server integration.',
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
