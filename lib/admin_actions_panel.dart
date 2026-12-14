@@ -251,9 +251,18 @@ class AdminActionsPanel extends StatelessWidget {
       final response = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
       if (response['success'] != true) throw StateError('The server did not confirm stock allocation.');
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
-          'Stock allocated. New agent balance: ' + (response['topup_balance_coins'] ?? 0).toString() + ' Coins.',
-        )));
+        final agent = agents.firstWhere((row) => row['member_id'].toString() == selectedMember);
+        final receiptNo = 'ZNL-ADMIN-STOCK-${DateTime.now().toUtc().millisecondsSinceEpoch}';
+        await showZoonlTopupConfirmation(context,
+          title: 'Agency top-up stock allocated successfully',
+          transactionNo: receiptNo,
+          recipientName: (agent['agent_name'] ?? 'Top-up Agent').toString(),
+          recipientId: (agent['agent_zoonl_id'] ?? '—').toString(),
+          agencyName: (agent['agency_name'] ?? 'Agency').toString(),
+          coins: amount.text.trim(),
+          source: 'Owner-authorized Admin',
+          balance: (response['topup_balance_coins'] ?? 'Updated').toString(),
+        );
       }
     } catch (error) {
       if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Agency stock allocation failed: ' + error.toString())));
