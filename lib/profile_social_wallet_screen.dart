@@ -16,6 +16,7 @@ import 'role_portals_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
 import 'widgets/zoonl_topup_offer_banner.dart';
+import 'widgets/zoonl_official_role_badge.dart';
 
 class ProfileSocialWalletScreen extends StatefulWidget {
   final bool openTopupOnStart;
@@ -34,6 +35,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Map<String, dynamic> publicProfile = {};
   Map<String, dynamic> wallet = {};
   Map<String, dynamic> topupBadge = {};
+  Map<String, dynamic> officialRoleBadges = <String, dynamic>{};
   double coinsPerUsd = 4500.0;
   Map<String, dynamic> _topupOffer = <String, dynamic>{};
   Map<String, dynamic> dailyStar = {};
@@ -65,6 +67,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadOfficialRoleBadges();
     if (widget.openTopupOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _openTopUpOptions();
@@ -126,6 +129,17 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     } catch (_) {
       // Keep the current profile visible if the midnight refresh is unavailable.
     }
+  }
+
+  Future<void> _loadOfficialRoleBadges() async {
+    final uid = db.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final result = await db.rpc('get_public_profile_official_badges', params: {'p_user_id': uid});
+      if (!mounted) return;
+      setState(() => officialRoleBadges = result is Map
+          ? Map<String, dynamic>.from(result) : <String, dynamic>{});
+    } catch (_) {}
   }
 
   Future<void> _load() async {
@@ -1209,19 +1223,27 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 ? const [Shadow(color: Color(0xFF4D8DFF), blurRadius: 14), Shadow(color: Color(0xFFBCEBFF), blurRadius: 5)]
                 : svipMembership.isNotEmpty
                     ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)] : null)),
-          Text('ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}', style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
-          if (topupBadge.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(top: 7),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFFFFE3AD), Color(0xFFE6D2FF), Color(0xFFC8F0FF)]),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFFFF1D4), width: 1.2),
-              ),
-              child: Text('OFFICIAL TOP-UP AGENT • ID ${topupBadge['official_topup_id']}',
-                style: const TextStyle(color: Color(0xFF51366F), fontSize: 10, fontWeight: FontWeight.w900)),
-            ),
+          Builder(builder: (context) {
+            final admin = officialRoleBadges['admin'] is Map
+                ? Map<String, dynamic>.from(officialRoleBadges['admin']) : <String, dynamic>{};
+            final agency = officialRoleBadges['agency'] is Map
+                ? Map<String, dynamic>.from(officialRoleBadges['agency']) : <String, dynamic>{};
+            final publicId = topupBadge['official_topup_id']?.toString()
+                ?? admin['public_id']?.toString()
+                ?? agency['public_id']?.toString();
+            final label = topupBadge.isNotEmpty
+                ? 'ZOONL LIVE • OFFICIAL TOP-UP AGENT'
+                : admin.isNotEmpty ? (admin['label'] ?? 'ZOONL LIVE • OFFICIAL ADMIN').toString()
+                : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
+                : '';
+            return Column(children: [
+              Text(publicId != null
+                  ? 'ID: $publicId  •  ${profile['country'] ?? 'Country not set'}'
+                  : 'ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}',
+                style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
+              if (label.isNotEmpty) ZoonlOfficialRoleBadge(label: label, publicId: publicId),
+            ]);
+          }),
           Builder(builder: (context) {
             final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
             final joined = DateTime.tryParse(profile['created_at']?.toString() ?? '');
