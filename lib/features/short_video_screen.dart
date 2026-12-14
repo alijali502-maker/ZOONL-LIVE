@@ -714,12 +714,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final rows = await query.order('created_at', ascending: false).limit(80);
       final videos = List<Map<String, dynamic>>.from(rows);
       final ids = videos.map((row) => row['user_id'].toString()).toSet().toList();
-      final profiles = ids.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await _db.from('profiles')
-          .select('id,display_name,username,avatar_url').inFilter('id', ids));
-      final byId = <String, Map<String, dynamic>>{
-        for (final profile in profiles) profile['id'].toString(): profile,
-      };
+      // Public feed identity must come only from the public profile view.
+      // The private profiles table intentionally limits reads to the owner.
       final publicProfiles = ids.isEmpty ? <Map<String, dynamic>>[] :
         List<Map<String, dynamic>>.from(await _db.from('user_public_profiles')
           .select('user_id,zoonl_id,display_name,username,avatar_url').inFilter('user_id', ids));
@@ -751,13 +747,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         ..addAll(followingSet);
       for (final video in videos) {
         final userId = video['user_id'].toString();
-        final profile = byId[userId] ?? <String, dynamic>{};
         final publicProfile = publicById[userId] ?? <String, dynamic>{};
         video['author_name'] = publicProfile['display_name'] ??
-            profile['display_name'] ?? publicProfile['username'] ??
-            profile['username'] ?? 'ZOONL Creator';
-        video['author_username'] = publicProfile['username'] ?? profile['username'];
-        video['author_avatar'] = publicProfile['avatar_url'] ?? profile['avatar_url'];
+            publicProfile['username'] ?? 'ZOONL Creator';
+        video['author_username'] = publicProfile['username'];
+        video['author_avatar'] = publicProfile['avatar_url'];
         video['author_zoonl_id'] = publicProfile['zoonl_id'] ?? '';
         video['author_is_me'] = userId == current;
         video['author_is_followed'] = followingSet.contains(userId);
@@ -940,14 +934,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
           .limit(100);
       final items = List<Map<String, dynamic>>.from(rows);
       final ids = items.map((row) => row['user_id'].toString()).toSet().toList();
-      final profiles = ids.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await _db.from('profiles')
-          .select('id,display_name,username,avatar_url').inFilter('id', ids));
-      final byId = <String, Map<String, dynamic>>{
-        for (final profile in profiles) profile['id'].toString(): profile,
+      final publicProfiles = ids.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await _db.from('user_public_profiles')
+          .select('user_id,display_name,username,avatar_url').inFilter('user_id', ids));
+      final publicById = <String, Map<String, dynamic>>{
+        for (final profile in publicProfiles) profile['user_id'].toString(): profile,
       };
       for (final item in items) {
-        final profile = byId[item['user_id'].toString()] ?? <String, dynamic>{};
+        final profile = publicById[item['user_id'].toString()] ?? <String, dynamic>{};
         item['author_name'] = profile['display_name'] ?? profile['username'] ?? 'ZOONL User';
         item['author_avatar'] = profile['avatar_url'];
       }
