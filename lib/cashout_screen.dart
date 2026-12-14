@@ -339,7 +339,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                     child: ListTile(
                       leading: const Icon(Icons.diamond, color: Color(0xFF8B5CF6), size: 34),
                       title: const Text('Available Diamonds', style: TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text('$minUsd minimum • $minDiamonds Diamonds required'),
+                      subtitle: Text('$minUsd minimum • $minDiamonds Diamonds required\nEstimated value: $ ${(diamonds / (diamondsPerUsd <= 0 ? 100 : diamondsPerUsd)).toStringAsFixed(2)} USD'),
                       trailing: Text('$diamonds', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19, color: Color(0xFF8B5CF6))),
                     ),
                   ),
