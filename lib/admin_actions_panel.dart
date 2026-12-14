@@ -260,7 +260,7 @@ class AdminActionsPanel extends StatelessWidget {
         final receiptNo = 'ZNL-ADMIN-STOCK-${DateTime.now().toUtc().millisecondsSinceEpoch}';
         await showZoonlTopupConfirmation(context,
           title: 'Agency top-up stock allocated successfully',
-          transactionNo: receiptNo,
+          transactionNo: (result['transaction_id'] ?? receiptNo).toString(),
           recipientName: (agent['agent_name'] ?? 'Top-up Agent').toString(),
           recipientId: (agent['agent_zoonl_id'] ?? '—').toString(),
           agencyName: (agent['agency_name'] ?? 'Agency').toString(),
