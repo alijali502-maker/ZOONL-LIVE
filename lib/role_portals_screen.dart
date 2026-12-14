@@ -1742,11 +1742,22 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   Widget _records() {
     final filtered = records.where((row) => row.toString().toLowerCase().contains(search.text.toLowerCase())).toList();
     return Column(children: [
+      if (selected == 5)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: loading ? null : _ownerTopupUserWallet,
+              icon: const Icon(Icons.account_balance_wallet_outlined),
+              label: const Text('DIRECT USER WALLET TOP-UP'),
+            ),
+          ),
+        ),
       if (selected == 18)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
           child: Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.icon(onPressed: loading ? null : _ownerTopupUserWallet, icon: const Icon(Icons.account_balance_wallet_outlined), label: const Text('DIRECT USER TOP-UP')),
             FilledButton.icon(onPressed: loading ? null : _assignTopupAgent, icon: const Icon(Icons.person_add_alt_1), label: const Text('ASSIGN AGENT')),
             OutlinedButton.icon(onPressed: loading ? null : _reviewTopupAgentCreditRequests, icon: const Icon(Icons.request_quote_outlined), label: const Text('CREDIT REQUESTS')),
             OutlinedButton.icon(onPressed: loading ? null : _showTopupStockAllocationHistory, icon: const Icon(Icons.receipt_long_outlined), label: const Text('STOCK HISTORY / PDF')),
