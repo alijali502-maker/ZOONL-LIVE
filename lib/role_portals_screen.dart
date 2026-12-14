@@ -1408,24 +1408,22 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           ),
         ),
       ),
-      Expanded(
-        child: (selected == 0
-            ? _overview()
-            : selected == 2
-                ? const OwnerAgencyReviewScreen()
-                : selected == 14
-                    ? const ZoonlCosmeticCatalogScreen(
-                        bagOnly: false,
-                        ownerManagement: true,
-                      )
-                    : selected == 15
-                        ? const SvipOwnerControlScreen()
-                        : selected == 17
-                            ? const OwnerEarningSettingsScreen()
-                            : _records()
-        ),
-      ),
+      Expanded(child: _ownerSectionContent()),
     ]);
+  }
+
+  Widget _ownerSectionContent() {
+    if (selected == 0) return _overview();
+    if (selected == 2) return const OwnerAgencyReviewScreen();
+    if (selected == 14) {
+      return const ZoonlCosmeticCatalogScreen(
+        bagOnly: false,
+        ownerManagement: true,
+      );
+    }
+    if (selected == 15) return const SvipOwnerControlScreen();
+    if (selected == 17) return const OwnerEarningSettingsScreen();
+    return _records();
   }
 
   Widget _overview() => ListView(
