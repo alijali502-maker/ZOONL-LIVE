@@ -500,18 +500,30 @@ class _OwnerEarningSettingsScreenState extends State<OwnerEarningSettingsScreen>
                 const material.SizedBox(height: 16),
                 const material.Text('CASH OUT PASSWORD RESET REQUESTS', style: material.TextStyle(fontWeight: material.FontWeight.w900, letterSpacing: .8)),
                 const material.Text('Verify the account holder before clearing an old password.', style: material.TextStyle(fontSize: 11, color: material.Colors.black54)),
-                if (_resetRequests.isEmpty)
-                  const material.ListTile(title: material.Text('No password reset requests.'))
-                else
-                  for (final request in _resetRequests)
-                    material.Card(child: material.ListTile(
-                      title: material.Text((request['display_name'] ?? 'ZOONL User').toString()),
-                      subtitle: material.Text('ZOONL ID: ${(request['zoonl_id'] ?? '—')} • ${(request['reset_requested_at'] ?? '').toString()}'),
-                      trailing: material.TextButton(
-                        onPressed: () => _clearPassword(request),
-                        child: const material.Text('Clear after verification'),
-                      ),
-                    )),
+                ...(_resetRequests.isEmpty
+                    ? <material.Widget>[
+                        const material.ListTile(
+                          title: material.Text('No password reset requests.'),
+                        ),
+                      ]
+                    : _resetRequests
+                        .map<material.Widget>(
+                          (request) => material.Card(
+                            child: material.ListTile(
+                              title: material.Text(
+                                (request['display_name'] ?? 'ZOONL User').toString(),
+                              ),
+                              subtitle: material.Text(
+                                'ZOONL ID: ${request['zoonl_id'] ?? '—'} • ${(request['reset_requested_at'] ?? '').toString()}',
+                              ),
+                              trailing: material.TextButton(
+                                onPressed: () => _clearPassword(request),
+                                child: const material.Text('Clear after verification'),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList()),
                 const material.SizedBox(height: 8),
                 material.FilledButton.icon(
                   onPressed: _saving ? null : _save,
