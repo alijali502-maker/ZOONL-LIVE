@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/backend.dart';
 import 'features/live_screen.dart';
 import 'role_portals_screen.dart';
+import 'profile_social_wallet_screen.dart';
+import 'widgets/zoonl_topup_offer_banner.dart';
 
 class FeatureHubScreen extends StatefulWidget {
   const FeatureHubScreen({super.key});
@@ -415,7 +417,14 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                 'Join a host who is broadcasting now.',
                 style: TextStyle(color: Color(0xFF766A83), fontSize: 13),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              ZoonlTopupOfferBanner(
+                home: true,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const ProfileSocialWalletScreen(),
+                )),
+              ),
+              const SizedBox(height: 6),
               if (_canSeeAdminPortal) ...[
                 _portalButton(
                   icon: Icons.admin_panel_settings_rounded,
