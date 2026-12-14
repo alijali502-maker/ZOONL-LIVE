@@ -252,9 +252,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         break;
       }
     }
-    if (filterKey != null) {
-      await processor.setFilter(filterKey, intensity: .75);
-    }
+    // Always send the selected filter state, including Natural, so a previous
+    // LUT is explicitly cleared instead of remaining active on the camera.
+    await processor.setFilter(filterKey, intensity: filterKey == null ? 0.0 : .75);
     await processor.setSmoothing(_smoothing.clamp(0.0, 1.0));
     await processor.setWhitening(_whitening.clamp(0.0, 1.0));
     await processor.setGlow(_glow.clamp(0.0, 1.0));
