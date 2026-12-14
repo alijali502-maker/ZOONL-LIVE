@@ -971,6 +971,16 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               MaterialPageRoute<void>(builder: (_) => const UserSearchScreen()),
             ),
           ),
+          if (bottomIndex == 0 && topTabIndex == 0)
+            actionButton(
+              tooltip: 'Create Short',
+              icon: Icons.add_rounded,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ShortVideoScreen(startInStudio: true),
+                ),
+              ),
+            ),
           actionButton(
             tooltip: 'Settings',
             icon: Icons.settings_rounded,
