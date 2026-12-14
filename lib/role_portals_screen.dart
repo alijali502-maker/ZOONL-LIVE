@@ -1580,6 +1580,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             .limit(200))
             .map((row) => Map<String, dynamic>.from(row))
             .toList();
+      } else if (selected == 5) {
+        final raw = await Backend.client.rpc('owner_list_direct_topup_history', params: {'p_limit': 300});
+        rows = raw is List
+            ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+            : <Map<String, dynamic>>[];
       } else if (selected == 18) {
         final raw = await Backend.client.rpc('owner_list_topup_agents');
         rows = raw is List
@@ -1783,7 +1788,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 itemCount: filtered.length,
                 itemBuilder: (_, i) {
                   final row = filtered[i];
-                  final title = selected == 10
+                  final title = selected == 5
+                      ? '${row['display_name'] ?? 'ZOONL User'} • ${row['amount'] ?? 0} Coins'
+                      : selected == 10
                       ? 'Manual Top-up • ${row['amount_usd'] ?? 0} USD'
                       : selected == 12
                       ? 'Withdrawal • ${row['amount'] ?? 0} ${row['currency'] ?? ''}'
@@ -1797,7 +1804,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                   final statementTotals = row['totals'] is Map
                       ? Map<String, dynamic>.from(row['totals'])
                       : <String, dynamic>{};
-                  final rowSubtitle = selected == 20
+                  final rowSubtitle = selected == 5
+                      ? 'ZOONL ID: ${row['zoonl_id'] ?? '—'} • ${row['transaction_type'] ?? 'top-up'} • ${row['created_at'] ?? ''}\n${row['description'] ?? ''}'
+                      : selected == 20
                       ? 'Agency ID: ${row['agencies'] is Map ? row['agencies']['agency_code'] ?? '—' : '—'} • Gross: ${statementTotals['gross_diamonds'] ?? 0} • Agency: ${statementTotals['agency_commission_diamonds'] ?? 0} • Host: ${statementTotals['host_earning_diamonds'] ?? 0} Diamonds'
                       : selected == 18
                       ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • Commission: ${row['commission_percent'] ?? 0}% • Earned: \$ ${row['commission_earned_usd'] ?? 0} • PIN: ${row['pin_is_set'] == true ? 'SET' : 'NOT SET'} • ${row['agency_name']}'
@@ -1823,7 +1832,21 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                       ),
                       title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
                       subtitle: Text(rowSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
-                      trailing: selected == 20
+                      trailing: selected == 5
+                          ? IconButton(
+                              tooltip: 'Open / save official PDF receipt',
+                              icon: const Icon(Icons.picture_as_pdf, color: _gold),
+                              onPressed: () => showZoonlTopupConfirmation(context,
+                                title: 'Historical user wallet top-up',
+                                transactionNo: (row['id'] ?? '').toString(),
+                                recipientName: (row['display_name'] ?? 'ZOONL User').toString(),
+                                recipientId: (row['zoonl_id'] ?? '—').toString(),
+                                coins: (row['amount'] ?? 0).toString(),
+                                source: (row['transaction_type'] ?? 'Owner/Admin').toString(),
+                                balance: 'Recorded in wallet ledger',
+                              ),
+                            )
+                          : selected == 20
                           ? IconButton(
                               tooltip: 'Open / save PDF statement',
                               icon: const Icon(Icons.download_rounded, color: _gold),
