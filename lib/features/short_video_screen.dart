@@ -3,7 +3,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
@@ -660,43 +659,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _photoBytes = await file.readAsBytes();
       _isPhoto = true;
       _recordedWithBeauty = false;
+      _selectedFilter = 'Original';
       await _openEditor();
     } catch (error) {
       _message('Photo could not be selected: $error');
       if (mounted && _tab == 0) unawaited(_openCamera());
     }
-  }
-
-  Widget _photoFilterChoices() {
-    const filters = <String>[
-      'Natural', 'Mono', 'Warm', 'Sunset', 'Cool', 'Ice', 'Rose',
-      'Peach', 'Vivid', 'Cinema', 'Mint', 'Lavender', 'Soft Glow',
-    ];
-    return SizedBox(
-      height: 38,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: filters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 6),
-        itemBuilder: (context, index) {
-          final filter = filters[index];
-          final selected = _selectedFilter == filter;
-          return ChoiceChip(
-            label: Text(filter),
-            selected: selected,
-            onSelected: (value) {
-              if (value) setState(() => _selectedFilter = filter);
-            },
-            selectedColor: const Color(0xFF7658D6),
-            backgroundColor: const Color(0xCC21172E),
-            labelStyle: TextStyle(color: Colors.white, fontSize: 10,
-              fontWeight: selected ? FontWeight.w900 : FontWeight.w600),
-            side: BorderSide(color: selected ? const Color(0xFF8DE7E0) : Colors.white24),
-            showCheckmark: false,
-          );
-        },
-      ),
-    );
   }
 
   Future<void> _openEditor() async {
@@ -719,57 +687,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       await player.play();
     }
     if (mounted) setState(() => _showEditor = true);
-  }
-
-  Future<Uint8List> _bakePhotoFilter(Uint8List bytes) async {
-    final completer = Completer<ui.Image>();
-    ui.decodeImageFromList(bytes, completer.complete);
-    final image = await completer.future;
-    final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
-    final paint = Paint()
-      ..filterQuality = FilterQuality.high
-      ..colorFilter = ColorFilter.matrix(_photoMatrix(_selectedFilter));
-    final rect = Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
-    canvas.drawImageRect(image, rect, rect, paint);
-    final picture = recorder.endRecording();
-    final output = await picture.toImage(image.width, image.height);
-    final data = await output.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    output.dispose();
-    picture.dispose();
-    if (data == null) throw StateError('Photo filter export failed.');
-    return data.buffer.asUint8List();
-  }
-
-  List<double> _photoMatrix(String filter) {
-    switch (filter) {
-      case 'Mono':
-        const r = .2126, g = .7152, b = .0722;
-        return <double>[r,g,b,0,0, r,g,b,0,0, r,g,b,0,0, 0,0,0,1,0];
-      case 'Warm':
-        return <double>[1.08,0,0,0,7, 0,1.02,0,0,2, 0,0,.92,0,-5, 0,0,0,1,0];
-      case 'Sunset':
-        return <double>[1.12,0,0,0,10, 0,1.02,0,0,0, 0,0,.90,0,-7, 0,0,0,1,0];
-      case 'Cool':
-      case 'Ice':
-        return <double>[.96,0,0,0,-2, 0,1.02,0,0,2, 0,0,1.10,0,9, 0,0,0,1,0];
-      case 'Rose':
-      case 'Peach':
-        return <double>[1.08,0,0,0,8, 0,.98,0,0,-1, 0,0,1.02,0,2, 0,0,0,1,0];
-      case 'Vivid':
-        return <double>[1.18,0,0,0,0, 0,1.18,0,0,0, 0,0,1.18,0,0, 0,0,0,1,0];
-      case 'Cinema':
-        return <double>[1.10,0,0,0,-4, 0,1.02,0,0,-2, 0,0,1.12,0,4, 0,0,0,1,0];
-      case 'Mint':
-        return <double>[.98,0,0,0,-2, 0,1.08,0,0,5, 0,0,1.00,0,1, 0,0,0,1,0];
-      case 'Lavender':
-        return <double>[1.03,0,0,0,4, 0,.98,0,0,0, 0,0,1.10,0,8, 0,0,0,1,0];
-      case 'Soft Glow':
-        return <double>[1.02,0,0,0,7, 0,1.02,0,0,7, 0,0,1.02,0,7, 0,0,0,1,0];
-      default:
-        return <double>[1,0,0,0,0, 0,1,0,0,0, 0,0,1,0,0, 0,0,0,1,0];
-    }
   }
 
   Future<void> _pickMusic() async {
@@ -868,13 +785,23 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     );
   }
 
-  Future<String> _exportPhotoWithMusic(Uint8List filteredPhoto) async {
+  Future<Uint8List> _normalizePhotoToPng(Uint8List bytes) async {
+    final completer = Completer<ui.Image>();
+    ui.decodeImageFromList(bytes, completer.complete);
+    final image = await completer.future;
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    if (data == null) throw StateError('Photo export failed.');
+    return data.buffer.asUint8List();
+  }
+
+  Future<String> _exportPhotoWithMusic(Uint8List photoBytes) async {
     final audioPath = _musicPath;
     if (audioPath == null) throw StateError('Choose a music track first.');
     final directory = await getTemporaryDirectory();
     final photoPath = '${directory.path}/zoonl_short_photo_${DateTime.now().microsecondsSinceEpoch}.png';
     final outputPath = '${directory.path}/zoonl_short_photo_music_${DateTime.now().microsecondsSinceEpoch}.mp4';
-    await File(photoPath).writeAsBytes(filteredPhoto, flush: true);
+    await File(photoPath).writeAsBytes(photoBytes, flush: true);
     if (mounted) setState(() { _exportProgress = 0; _uploading = true; });
     final result = await NativeVideoEditor.composeImageWithAudio(
       ImageVideoComposeRequest(
@@ -907,11 +834,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     var uploadStage = 'preparing media';
     try {
       final sourceBytes = _isPhoto ? (_photoBytes ?? await File(path).readAsBytes()) : null;
-      final filteredPhoto = _isPhoto ? await _bakePhotoFilter(sourceBytes!) : null;
+      final normalizedPhoto = _isPhoto ? await _normalizePhotoToPng(sourceBytes!) : null;
       final uploadIsPhoto = _isPhoto && _musicPath == null;
       uploadStage = 'exporting video';
       final uploadPath = _isPhoto
-          ? (_musicPath == null ? path : await _exportPhotoWithMusic(filteredPhoto!))
+          ? (_musicPath == null ? path : await _exportPhotoWithMusic(normalizedPhoto!))
           : await _exportVideoForPublish(path);
       final objectId = DateTime.now().microsecondsSinceEpoch.toString();
       final ext = uploadIsPhoto ? 'png' : 'mp4';
@@ -919,11 +846,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final storage = _db.storage.from('zoonl-shorts');
       uploadStage = 'uploading media to storage';
       if (uploadIsPhoto) {
-        final filtered = filteredPhoto!;
-        if (filtered.length > 100 * 1024 * 1024) {
+        final normalized = normalizedPhoto!;
+        if (normalized.length > 100 * 1024 * 1024) {
           throw StateError('Photo is larger than the 100 MB upload limit.');
         }
-        await storage.uploadBinary(storagePath, filtered,
+        await storage.uploadBinary(storagePath, normalized,
           fileOptions: const FileOptions(contentType: 'image/png', cacheControl: '3600', upsert: false));
       } else {
         final file = File(uploadPath);
@@ -1575,16 +1502,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20),
           border: Border.all(color: _gold.withOpacity(.55))),
         child: _isPhoto && _photoBytes != null
-            ? ColorFiltered(colorFilter: ColorFilter.matrix(_photoMatrix(_selectedFilter)), child: Image.memory(_photoBytes!, fit: BoxFit.contain))
+            ? Image.memory(_photoBytes!, fit: BoxFit.contain)
             : player != null && player.value.isInitialized
                 ? AspectRatio(aspectRatio: player.value.aspectRatio, child: VideoPlayer(player))
                 : const Center(child: CircularProgressIndicator(color: _gold))),
-      if (_isPhoto) ...[
-        const SizedBox(height: 10),
-        const Text('PHOTO FILTER', style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 7),
-        _photoFilterChoices(),
-      ],
       if (!_isPhoto && player != null && player.value.isInitialized) ...[
         const SizedBox(height: 10),
         Row(children: [
