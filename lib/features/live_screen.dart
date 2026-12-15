@@ -5812,7 +5812,14 @@ Future<void> _disconnectLiveKit() async {
             child: IconButton.filled(
               onPressed: _previewLoading ? null : _flipPreviewCamera,
               style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xCC70558E), foregroundColor: Colors.white),
+                backgroundColor: const Color(0xFF26AFC0),
+                foregroundColor: Colors.white,
+                fixedSize: const Size(42, 42),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: Color(0xFFB8F0EC), width: 1),
+                ),
+              ),
               icon: const Icon(Icons.flip_camera_android),
               tooltip: 'Switch camera',
             ),
@@ -5876,7 +5883,15 @@ Future<void> _disconnectLiveKit() async {
               ),
             IconButton.filled(
               onPressed: _previewLoading ? null : _flipPreviewCamera,
-              style: IconButton.styleFrom(backgroundColor: const Color(0xDD8A67B8), foregroundColor: Colors.white),
+              style: IconButton.styleFrom(
+                backgroundColor: const Color(0xFF26AFC0),
+                foregroundColor: Colors.white,
+                fixedSize: const Size(42, 42),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: const BorderSide(color: Color(0xFFB8F0EC), width: 1),
+                ),
+              ),
               icon: const Icon(Icons.flip_camera_android),
             ),
           ]),
