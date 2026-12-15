@@ -553,7 +553,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
         Expanded(child: OutlinedButton(
           onPressed: _loading ? null : () => _socialLogin(OAuthProvider.google),
           style: style(const Color(0xFF263238)),
-          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             ShaderMask(
               shaderCallback: (bounds) => LinearGradient(
                 colors: [Color(0xFF4285F4), Color(0xFF34A853), Color(0xFFFBBC05), Color(0xFFEA4335)],
