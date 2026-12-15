@@ -2968,7 +2968,7 @@ Future<void> _disconnectLiveKit() async {
       if (_selectedRoomType == 'audio') {
         final available = _guestSeats.where((seat) =>
           seat['seat_status'] == 'available' &&
-          seat['is_enabled'] != true && seat['is_locked'] != true).toList();
+          seat['is_enabled'] == true && seat['is_locked'] != true).toList();
         if (available.isEmpty) {
           _showMessage('No open audio call seat is accepting requests.');
           return;
@@ -6498,6 +6498,26 @@ Future<void> _disconnectLiveKit() async {
             if (active && frame.startsWith('http'))
               IgnorePointer(child: Image.network(frame, width: 54, height: 54,
                 fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            if (active && (seat['is_host_muted'] == true || seat['is_audio_enabled'] == false))
+              Positioned(right: 0, top: 0, child: Container(
+                width: 22, height: 22,
+                decoration: BoxDecoration(color: const Color(0xEEB32635), shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 1.2),
+                  boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 5)]),
+                child: const Icon(Icons.mic_off_rounded, color: Colors.white, size: 13),
+              )),
+            if (active && seatUserId == _myId)
+              Positioned(left: 0, top: 0, child: Material(
+                color: _microphoneEnabled ? const Color(0xDD245B49) : const Color(0xEEB32635),
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: _toggleMicrophone,
+                  child: Padding(padding: const EdgeInsets.all(5),
+                    child: Icon(_microphoneEnabled ? Icons.mic_rounded : Icons.mic_off_rounded,
+                      color: Colors.white, size: 13)),
+                ),
+              )),
           ]),
         ),
         const SizedBox(height: 3),
@@ -6820,6 +6840,9 @@ Future<void> _disconnectLiveKit() async {
       return [
         _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
         _chatFolderControl(),
+        if (_selectedRoomType == 'audio')
+          _control(icon: _microphoneEnabled ? Icons.mic_off_rounded : Icons.mic_rounded,
+            label: _microphoneEnabled ? 'Mute' : 'Unmute', onTap: _toggleMicrophone),
         if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
             row['user_id']?.toString() == _myId && row['seat_status'] == 'occupied'))
           _control(icon: Icons.emoji_emotions_rounded, label: 'Emoji', onTap: () {
@@ -6834,7 +6857,7 @@ Future<void> _disconnectLiveKit() async {
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
       _chatFolderControl(),
-      if (_selectedRoomType == 'video' && _guestCallOpen) _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
+      if (_guestCallOpen && !_isGuest) _control(icon: Icons.call_rounded, label: 'Call', onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
     ];
