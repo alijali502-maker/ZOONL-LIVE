@@ -88,6 +88,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirmPassword = TextEditingController();
   final _displayName = TextEditingController();
   final _firstName = TextEditingController();
   final _lastName = TextEditingController();
@@ -298,6 +299,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     try {
       final email = _email.text.trim().toLowerCase();
       final password = _password.text;
+      if (_register && password != _confirmPassword.text) {
+        _show('दोनों Password एक जैसे होने चाहिए।');
+        return;
+      }
 
       if (_register) {
         final result = await _supabase.auth.signUp(
@@ -688,6 +693,19 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 ? null
                 : 'Password कम से कम 6 characters का रखें',
           ),
+          if (_register) ...[
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _confirmPassword,
+              obscureText: _hidePassword,
+              autofillHints: const [AutofillHints.newPassword],
+              style: const TextStyle(color: Color(0xFF2D2140)),
+              decoration: _input('Confirm Password', Icons.lock_reset_rounded),
+              validator: (value) => (value ?? '').isNotEmpty
+                  ? ((value ?? '') == _password.text ? null : 'Password match नहीं हुआ')
+                  : 'Password दोबारा भरें',
+            ),
+          ],
           if (!_register)
             Align(
               alignment: Alignment.centerRight,
@@ -885,6 +903,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   void dispose() {
     _email.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     _displayName.dispose();
     _firstName.dispose();
     _lastName.dispose();
@@ -917,7 +936,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0x00000000), Color(0x220A0712), Color(0xCC0A0712)],
+                    colors: [Color(0x00000000), Color(0x110A0712), Color(0x660A0712)],
                     stops: [0.38, 0.62, 1],
                   ),
                 ),
@@ -936,14 +955,6 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(
-                          child: SizedBox(
-                            width: 64,
-                            height: 64,
-                            child: CustomPaint(painter: ZoonlLogoPainter()),
-                          ),
-                        ),
-                        const SizedBox(height: 7),
                         _authProviderRow(),
                         const SizedBox(height: 10),
                         _methodSelector(),
@@ -957,6 +968,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                                   setState(() {
                                     _register = !_register;
                                     _password.clear();
+                                     _confirmPassword.clear();
                                     _otp.clear();
                                     _otpSent = false;
                                   });
@@ -964,9 +976,9 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                           child: Text(
                             _register
                                 ? 'Already have an account? Sign in'
-                                : 'New here? Create your ZOONL ID',
+                                : 'New here? Create an account',
                             textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFFE8D29A)),
+                            style: const TextStyle(color: Color(0xFF7DE4DA), fontWeight: FontWeight.w800),
                           ),
                         ),
                         const Text(
