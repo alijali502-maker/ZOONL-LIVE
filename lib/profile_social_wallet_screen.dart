@@ -1238,11 +1238,11 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           ]),
           const SizedBox(height: 12),
           Text(name, style: TextStyle(
-            color: vvipMembership.isNotEmpty ? const Color(0xFF17121F)
+            color: vvipMembership.isNotEmpty ? const Color(0xFF9BCBFF)
                 : svipMembership.isNotEmpty ? const Color(0xFFFF3154) : Colors.white,
             fontSize: 24, fontWeight: FontWeight.bold,
             shadows: vvipMembership.isNotEmpty
-                ? const [Shadow(color: Color(0xAA000000), blurRadius: 5)]
+                ? const [Shadow(color: Color(0xFF4D8DFF), blurRadius: 14), Shadow(color: Color(0xFFBCEBFF), blurRadius: 5)]
                 : svipMembership.isNotEmpty
                     ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)] : null)),
           Builder(builder: (context) {
@@ -1377,17 +1377,16 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xFF17121F), Color(0xFF29202F), Color(0xFF17121F)]),
+            gradient: const LinearGradient(colors: [Color(0xFF55377C), Color(0xFF7C59A5), Color(0xFF329F9B)]),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFF9A7AAB), width: 1.3),
+            border: Border.all(color: const Color(0xFFFFE4B1), width: 1.3),
             boxShadow: const [BoxShadow(color: Color(0x33704C9B), blurRadius: 14, offset: Offset(0, 5))],
           ),
           child: ListTile(
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
             leading: const CircleAvatar(
               backgroundColor: Color(0xFFFFE7B6),
-              child: Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF17121F)),
+              child: Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF55377C)),
             ),
             title: const Text('OWNER MANAGEMENT CENTER',
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
