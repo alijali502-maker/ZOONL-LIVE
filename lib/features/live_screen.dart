@@ -645,6 +645,7 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _roomMusicPlaying = false;
   bool _roomMusicBusy = false;
   bool _roomMusicAutoAdvanceBusy = false;
+  bool _roomMusicListenerAttached = false;
   double _roomMusicVolume = 0.75;
   int _hostLevel = 1;
   int _hostStarDailyCoins = 0;
@@ -2268,15 +2269,15 @@ Future<void> _disconnectLiveKit() async {
     final url = (playlist[index]['url'] ?? '').toString();
     if (url.isEmpty) return;
     final player = _roomMusicPlayer ??= AudioPlayer();
-    if (identical(player, _roomMusicPlayer) && _isHost && !_roomMusicAutoAdvanceBusy) {
-      player.processingStateStream.listen((state) {
+    if (_isHost && !_roomMusicListenerAttached) {
+      _roomMusicListenerAttached = true;
+      player.processingStateStream.listen((state) => {
         if (state == ProcessingState.completed && _isHost && _roomMusicPlaying && !_roomMusicAutoAdvanceBusy && _roomMusicPlaylist.length > 1) {
           _roomMusicAutoAdvanceBusy = true;
           unawaited(_setRoomMusicPlayback(index: (_roomMusicIndex + 1) % _roomMusicPlaylist.length, playing: true)
             .whenComplete(() => _roomMusicAutoAdvanceBusy = false));
         }
       });
-      _roomMusicAutoAdvanceBusy = true;
     }
     try {
       if (_roomMusicCurrentUrl != url) {
