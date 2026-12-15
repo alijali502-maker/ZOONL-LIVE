@@ -4799,6 +4799,8 @@ Future<void> _disconnectLiveKit() async {
     _giftBannerTimer?.cancel();
     _entryBannerTimer?.cancel();
     if (!mounted) return;
+    final requestedDuration = (data['broadcast_duration_sec'] as num?)?.toInt() ?? 6;
+    final displayDuration = Duration(seconds: requestedDuration.clamp(3, 60).toInt());
     setState(() {
       _giftBanner = data;
       final receiverId = data['receiver_id']?.toString();
@@ -4807,11 +4809,9 @@ Future<void> _disconnectLiveKit() async {
       }
     });
     _seatGiftOverlayTimer?.cancel();
-    _seatGiftOverlayTimer = Timer(const Duration(seconds: 7), () {
+    _seatGiftOverlayTimer = Timer(displayDuration, () {
       if (mounted) setState(() => _seatGiftOverlays.clear());
     });
-    final requestedDuration = (data['broadcast_duration_sec'] as num?)?.toInt() ?? 6;
-    final displayDuration = Duration(seconds: requestedDuration.clamp(3, 60).toInt());
     _giftBannerTimer = Timer(displayDuration, () {
       if (mounted) setState(() { _giftBanner = null; _seatGiftOverlays.clear(); });
     });
