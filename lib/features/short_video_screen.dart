@@ -47,6 +47,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   bool _cameraPreviewReady = false;
   bool _loadingNosmaiFilters = false;
   bool _applyingNosmaiFilter = false;
+  bool _switchingCamera = false;
+  String _filterCatalogMessage = 'Loading Nosmai filter catalog…';
   List<NosmaiFilter> _nosmaiFilters = <NosmaiFilter>[];
   NosmaiFilter? _activeNosmaiFilter;
   VideoPlayerController? _editorPlayer;
@@ -227,14 +229,22 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final filters = unique.values.toList()
         ..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
       if (!mounted) return;
-      setState(() => _nosmaiFilters = filters);
+      setState(() {
+        _nosmaiFilters = filters;
+        _filterCatalogMessage = filters.isEmpty
+            ? 'No approved Nosmai Cloud Filters are available for this project yet. Built-in Nosmai presets below are ready to use.'
+            : '${filters.length} Nosmai Cloud Filters available.';
+      });
     } catch (error) {
       // Local and cloud catalogs are independent; keep any catalog that can load.
       try {
         final local = await NosmaiFlutter.instance.getLocalFilters();
         if (mounted) setState(() => _nosmaiFilters = local);
       } catch (_) {}
-      if (mounted) _message('Nosmai filter catalog could not be fully loaded: $error');
+      if (mounted) {
+        setState(() => _filterCatalogMessage = 'Cloud filter catalog unavailable. Built-in Nosmai presets are still available.');
+        _message('Nosmai cloud filters could not load: $error');
+      }
     } finally {
       if (mounted) setState(() => _loadingNosmaiFilters = false);
     }
@@ -269,12 +279,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Future<void> _flipCamera() async {
-    if (!_cameraPreviewReady || _recording || !_nosmaiInitialized) return;
+    if (!_cameraPreviewReady || _recording || !_nosmaiInitialized || _switchingCamera) return;
+    setState(() => _switchingCamera = true);
     try {
       final switched = await NosmaiFlutter.instance.switchCamera();
-      if (!switched) _message('Camera switch is busy. Try again in a moment.');
+      if (!switched) _message('Nosmai could not switch the camera. Wait for the preview, then try again.');
     } catch (error) {
       _message('Camera switch failed: $error');
+    } finally {
+      if (mounted) setState(() => _switchingCamera = false);
     }
   }
 
@@ -356,82 +369,135 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     }
   }
 
-  Widget _filterChoices() {
-    final visible = _nosmaiFilters.take(12).toList();
-    return SizedBox(
-      height: 94,
-      child: Row(children: [
-        GestureDetector(
-          onTap: _applyingNosmaiFilter ? null : _clearNosmaiFilters,
-          child: SizedBox(
-            width: 68,
-            child: Column(children: [
-              Container(
-                height: 64,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF30253D),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: _activeNosmaiFilter == null ? const Color(0xFF8DE7E0) : Colors.white24, width: 2),
-                ),
-                child: const Center(child: Icon(Icons.block_rounded, color: Colors.white70, size: 25)),
+  Future<void> _applyNosmaiPreset({
+    required String name,
+    required double smoothing,
+    required double whitening,
+    required double sharpening,
+  }) async {
+    if (!_cameraPreviewReady || _applyingNosmaiFilter) return;
+    setState(() => _applyingNosmaiFilter = true);
+    try {
+      final nosmai = NosmaiFlutter.instance;
+      await nosmai.clearAll();
+      await nosmai.prepareBeautyFilters();
+      await nosmai.applySkinSmoothing(smoothing);
+      await nosmai.applySkinWhitening(whitening);
+      await nosmai.applySharpening(sharpening);
+      await nosmai.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
+      if (!mounted) return;
+      setState(() {
+        _activeNosmaiFilter = null;
+        _selectedFilter = name;
+        _smoothing = smoothing;
+        _whitening = whitening;
+        _glow = sharpening;
+        _faceSlim = 0;
+        _recordingUsedBeauty = smoothing > 0 || whitening > 0 || sharpening > 0;
+      });
+    } catch (error) {
+      _message('Nosmai preset could not be applied: $error');
+    } finally {
+      if (mounted) setState(() => _applyingNosmaiFilter = false);
+    }
+  }
+
+  Widget _presetTile(String label, IconData icon, double smoothing, double whitening, double sharpening) {
+    final selected = _activeNosmaiFilter == null && _selectedFilter == label;
+    return GestureDetector(
+      onTap: _applyingNosmaiFilter ? null : () {
+        if (label == 'Original') {
+          unawaited(_clearNosmaiFilters());
+        } else {
+          unawaited(_applyNosmaiPreset(
+            name: label,
+            smoothing: smoothing,
+            whitening: whitening,
+            sharpening: sharpening,
+          ));
+        }
+      },
+      child: SizedBox(
+        width: 68,
+        child: Column(children: [
+          Container(
+            height: 64,
+            decoration: BoxDecoration(
+              color: const Color(0xFF30253D),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? const Color(0xFF8DE7E0) : Colors.white24,
+                width: selected ? 2 : 1,
               ),
-              const SizedBox(height: 4),
-              const Text('Original', maxLines: 1, overflow: TextOverflow.ellipsis,
-                style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
-            ]),
+            ),
+            child: Center(child: Icon(icon, color: selected ? const Color(0xFF8DE7E0) : Colors.white70, size: 25)),
           ),
-        ),
-        const SizedBox(width: 7),
-        Expanded(child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: visible.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 7),
-          itemBuilder: (context, index) {
-            final filter = visible[index];
-            final selected = _activeNosmaiFilter?.id == filter.id && _activeNosmaiFilter?.type == filter.type;
-            return GestureDetector(
-              onTap: _applyingNosmaiFilter ? null : () => _selectNosmaiFilter(filter),
-              child: SizedBox(
-                width: 68,
-                child: Column(children: [
-                  Container(
-                    height: 64,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: selected ? const Color(0xFF8DE7E0) : Colors.white24, width: selected ? 2 : 1),
-                    ),
-                    child: NosmaiFilterPreview(
-                      filter: filter,
-                      width: 68,
-                      height: 64,
-                      fit: BoxFit.cover,
-                      placeholder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.auto_awesome, color: Colors.white54))),
-                      errorBuilder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.white54))),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(filter.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
-                ]),
-              ),
-            );
-          },
-        )),
-        const SizedBox(width: 6),
-        GestureDetector(
-          onTap: _showAllNosmaiFilters,
-          child: const SizedBox(width: 38, child: Column(children: [
-            SizedBox(height: 64, child: Center(child: Icon(Icons.grid_view_rounded, color: Color(0xFFFFD58A), size: 24))),
-            SizedBox(height: 4),
-            Text('All', style: TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w900)),
-          ])),
-        ),
-      ]),
+          const SizedBox(height: 4),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
+        ]),
+      ),
     );
   }
 
-  Future<void> _showAllNosmaiFilters() async {
+  Widget _filterChoices() {
+    final tiles = <Widget>[
+      _presetTile('Original', Icons.block_rounded, 0, 0, 0),
+      _presetTile('Soft', Icons.blur_on_rounded, .58, .12, .08),
+      _presetTile('Bright', Icons.wb_sunny_outlined, .22, .42, .16),
+      _presetTile('Glow', Icons.auto_awesome_rounded, .36, .20, .52),
+      _presetTile('Clear', Icons.hd_rounded, .12, .10, .62),
+    ];
+    for (final filter in _nosmaiFilters.take(12)) {
+      final selected = _activeNosmaiFilter?.id == filter.id && _activeNosmaiFilter?.type == filter.type;
+      tiles.add(GestureDetector(
+        onTap: _applyingNosmaiFilter ? null : () => _selectNosmaiFilter(filter),
+        child: SizedBox(
+          width: 68,
+          child: Column(children: [
+            Container(
+              height: 64,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: selected ? const Color(0xFF8DE7E0) : Colors.white24, width: selected ? 2 : 1),
+              ),
+              child: NosmaiFilterPreview(
+                filter: filter,
+                width: 68,
+                height: 64,
+                fit: BoxFit.cover,
+                placeholder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.auto_awesome, color: Colors.white54))),
+                errorBuilder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.white54))),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(filter.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
+          ]),
+        ),
+      ));
+    }
+    tiles.add(GestureDetector(
+      onTap: _showAllNosmaiFilters,
+      child: const SizedBox(width: 48, child: Column(children: [
+        SizedBox(height: 64, child: Center(child: Icon(Icons.grid_view_rounded, color: Color(0xFFFFD58A), size: 24))),
+        SizedBox(height: 4),
+        Text('All', style: TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w900)),
+      ])),
+    ));
+    return SizedBox(
+      height: 94,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: tiles.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 7),
+        itemBuilder: (_, index) => tiles[index],
+      ),
+    );
+  }
+
+    Future<void> _showAllNosmaiFilters() async {
     if (!_cameraPreviewReady) return;
     await showModalBottomSheet<void>(
       context: context,
@@ -450,7 +516,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
             ),
             if (_loadingNosmaiFilters) const LinearProgressIndicator(minHeight: 2),
             Expanded(child: _nosmaiFilters.isEmpty
-              ? const Center(child: Text('No filters are available in this licensed catalog.', style: TextStyle(color: Colors.white70)))
+              ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_filterCatalogMessage, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))))
               : GridView.builder(
                   padding: const EdgeInsets.all(12),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1369,8 +1435,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                   style: const TextStyle(color: Colors.white70, fontSize: 11)),
               ])),
               IconButton.filledTonal(
-                onPressed: (_recording || _countingDown) ? null : _flipCamera,
-                icon: const Icon(Icons.flip_camera_android_rounded),
+                onPressed: (_recording || _countingDown || _switchingCamera || !_cameraPreviewReady) ? null : _flipCamera,
+                icon: _switchingCamera
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : const Icon(Icons.flip_camera_android_rounded),
                 tooltip: 'Flip camera',
               ),
             ]),
@@ -1389,7 +1457,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
             left: 0,
             right: 0,
             bottom: 0,
-            child: Container(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: constraints.maxHeight * .66),
+              child: SingleChildScrollView(
+                child: Container(
               padding: EdgeInsets.fromLTRB(14, 18, 14, MediaQuery.of(context).padding.bottom + 16),
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -1409,7 +1480,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 const Text('FILTERS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
                 const SizedBox(height: 7),
                 _filterChoices(),
-            if (_loadingNosmaiFilters) const Padding(padding: EdgeInsets.only(top: 3), child: LinearProgressIndicator(minHeight: 2)),
+                if (_loadingNosmaiFilters) const Padding(padding: EdgeInsets.only(top: 3), child: LinearProgressIndicator(minHeight: 2)),
+                if (!_loadingNosmaiFilters && _nosmaiFilters.isEmpty)
+                  Padding(padding: const EdgeInsets.only(top: 2), child: Text(_filterCatalogMessage, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 9))),
                 const SizedBox(height: 9),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
@@ -1474,6 +1547,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                   ),
                 ),
               ]),
+                ),
+              ),
             ),
           ),
         ],
