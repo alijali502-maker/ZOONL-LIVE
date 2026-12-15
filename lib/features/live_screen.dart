@@ -4949,6 +4949,7 @@ Future<void> _disconnectLiveKit() async {
     final sender = (gift['sender_name'] ?? 'Viewer').toString();
     final receiver = (gift['receiver_name'] ?? 'Host').toString();
     final giftName = (gift['gift_name'] ?? 'Gift').toString();
+    final coins = (gift['total_coins'] as num?)?.toInt() ?? 0;
     return IgnorePointer(child: ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: Container(
@@ -4966,7 +4967,7 @@ Future<void> _disconnectLiveKit() async {
             translation: Offset(value * .28, 0),
             child: child,
           ),
-          child: Center(child: Text('$sender sent $giftName to $receiver',
+          child: Center(child: Text('$sender sent $giftName to $receiver • $coins coins',
             maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Color(0xFFFFE8B5), fontSize: 9,
               fontWeight: FontWeight.w800))),
@@ -5027,7 +5028,7 @@ Future<void> _disconnectLiveKit() async {
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
                     const SizedBox(height: 3),
-                    Text('$sender  →  $receiver  •  ×${gift['quantity'] ?? 1}',
+                    Text('$sender  →  $receiver  •  ×${gift['quantity'] ?? 1}  •  ${gift['total_coins'] ?? 0} coins',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Color(0xFFECE2FF), fontSize: 11, fontWeight: FontWeight.w700)),
                   ],
