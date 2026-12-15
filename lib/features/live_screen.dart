@@ -6709,13 +6709,15 @@ Future<void> _disconnectLiveKit() async {
 
   Widget _audioLuxuryChair({required bool active, required bool locked}) {
     return SizedBox(
-      width: 70,
-      height: 66,
+      width: 64,
+      height: 60,
       child: Center(
         child: SizedBox(
             width: 76,
             height: 72,
-            child: Stack(children: [
+            child: Transform.scale(
+              scale: .84,
+              child: Stack(children: [
               const SizedBox.expand(),
               CustomPaint(
                 size: const Size(76, 72),
@@ -6725,6 +6727,7 @@ Future<void> _disconnectLiveKit() async {
                 const Positioned(top: 0, right: 1,
                   child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
             ]),
+            ),
         ),
       ),
     );
@@ -6772,7 +6775,7 @@ Future<void> _disconnectLiveKit() async {
       for (final item in _seatEmojis) {
         if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
       }
-      return SizedBox(width: 64, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      return SizedBox(width: 53, child: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
