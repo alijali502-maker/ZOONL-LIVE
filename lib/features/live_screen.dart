@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import '../camera_studio/zoonl_beauty_track_processor.dart';
 import '../event_control_screen.dart';
@@ -637,6 +638,13 @@ class _LiveScreenState extends State<LiveScreen> {
   String? _entryBannerEffect;
   String? _entryBannerMedia;
   AudioPlayer? _giftAudioPlayer;
+  AudioPlayer? _roomMusicPlayer;
+  List<Map<String, dynamic>> _roomMusicPlaylist = <Map<String, dynamic>>[];
+  int _roomMusicIndex = 0;
+  String? _roomMusicCurrentUrl;
+  bool _roomMusicPlaying = false;
+  bool _roomMusicBusy = false;
+  double _roomMusicVolume = 0.75;
   int _hostLevel = 1;
   int _hostStarDailyCoins = 0;
   int _hostStarCount = 0;
@@ -1789,7 +1797,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
       final room = await _supabase
           .from('live_rooms')
-          .select('room_name, owner_id, is_live, room_type, is_private, is_locked, video_filter_code, video_filter_strength, audio_theme_code, poster_url, audio_seat_capacity, audio_partner_seats_enabled')
+          .select('room_name, owner_id, is_live, room_type, is_private, is_locked, video_filter_code, video_filter_strength, audio_theme_code, poster_url, audio_seat_capacity, audio_partner_seats_enabled, room_music_playlist, room_music_index, room_music_playing, room_music_position_ms, room_music_started_at')
           .eq('id', roomId)
           .maybeSingle();
 
@@ -1817,6 +1825,7 @@ class _LiveScreenState extends State<LiveScreen> {
       _audioThemeCode = (room['audio_theme_code'] ?? 'aurora').toString();
       _audioSeatCapacity = (room['audio_seat_capacity'] as num?)?.toInt() ?? 8;
       _audioPartnerSeatsEnabled = room['audio_partner_seats_enabled'] == true;
+      if (_selectedRoomType == 'audio') unawaited(_applyRoomMusicState(room));
       _selectedRoomType = (room['room_type'] ?? 'video').toString().toLowerCase();
       _privateRoom = room['is_private'] == true;
       _lockedRoom = room['is_locked'] == true;
@@ -2217,6 +2226,215 @@ Future<void> _disconnectLiveKit() async {
                           trailing:Text((p['total_coins'] ?? 0).toString(),style:const TextStyle(color:Color(0xFFFFD36A),fontSize:13,fontWeight:FontWeight.w900)),
                         );
                       })),
+          ]),
+        ));
+      }),
+    );
+  }
+
+
+  Future<void> _applyRoomMusicState(Map<String, dynamic> row) async {
+    if (_selectedRoomType != 'audio') return;
+    final raw = row['room_music_playlist'];
+    final playlist = raw is List
+        ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    final index = ((row['room_music_index'] as num?)?.toInt() ?? 0)
+        .clamp(0, playlist.isEmpty ? 0 : playlist.length - 1);
+    final playing = row['room_music_playing'] == true;
+    final positionMs = (row['room_music_position_ms'] as num?)?.toInt() ?? 0;
+    final startedAt = DateTime.tryParse((row['room_music_started_at'] ?? '').toString());
+    var targetPosition = positionMs;
+    if (playing && startedAt != null) {
+      targetPosition += DateTime.now().toUtc().difference(startedAt.toUtc()).inMilliseconds.clamp(0, 86400000);
+    }
+    if (mounted) {
+      setState(() {
+        _roomMusicPlaylist = playlist;
+        _roomMusicIndex = index;
+        _roomMusicPlaying = playing;
+      });
+    } else {
+      _roomMusicPlaylist = playlist;
+      _roomMusicIndex = index;
+      _roomMusicPlaying = playing;
+    }
+    if (playlist.isEmpty || index >= playlist.length) {
+      _roomMusicCurrentUrl = null;
+      try { await _roomMusicPlayer?.stop(); } catch (_) {}
+      return;
+    }
+    final url = (playlist[index]['url'] ?? '').toString();
+    if (url.isEmpty) return;
+    final player = _roomMusicPlayer ??= AudioPlayer();
+    try {
+      if (_roomMusicCurrentUrl != url) {
+        await player.setUrl(url);
+        _roomMusicCurrentUrl = url;
+      }
+      await player.setVolume(_roomMusicVolume);
+      final duration = player.duration;
+      final safePosition = duration == null
+          ? Duration(milliseconds: targetPosition)
+          : Duration(milliseconds: targetPosition).compareTo(duration) > 0
+              ? duration
+              : Duration(milliseconds: targetPosition);
+      await player.seek(safePosition);
+      if (playing) {
+        if (!player.playing) unawaited(player.play());
+      } else if (player.playing) {
+        await player.pause();
+      }
+    } catch (error) {
+      if (mounted) _showMessage('Room music could not start: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _chooseRoomMusicFiles() async {
+    if (!_isHost || _roomId == null || _myId == null || _roomMusicBusy) return;
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.audio, allowMultiple: true, withData: false,
+    );
+    if (picked == null || picked.files.isEmpty) return;
+    setState(() => _roomMusicBusy = true);
+    try {
+      final playlist = List<Map<String, dynamic>>.from(_roomMusicPlaylist);
+      for (final item in picked.files) {
+        final path = item.path;
+        if (path == null || path.isEmpty) continue;
+        final file = File(path);
+        final ext = item.extension?.toLowerCase() ?? 'mp3';
+        final safeName = item.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+        final objectPath = '${_myId}/${_roomId}/${DateTime.now().microsecondsSinceEpoch}_$safeName';
+        final mime = switch (ext) {
+          'm4a' => 'audio/mp4',
+          'aac' => 'audio/aac',
+          'wav' => 'audio/wav',
+          'ogg' => 'audio/ogg',
+          _ => 'audio/mpeg',
+        };
+        await _supabase.storage.from('zoonl-room-music').upload(
+          objectPath, file, fileOptions: FileOptions(contentType: mime, upsert: true),
+        );
+        playlist.add(<String, dynamic>{
+          'name': item.name,
+          'url': _supabase.storage.from('zoonl-room-music').getPublicUrl(objectPath),
+        });
+      }
+      if (playlist.isEmpty) throw Exception('No readable audio files were selected.');
+      await _supabase.from('live_rooms').update({
+        'room_music_playlist': playlist,
+        'room_music_index': 0,
+        'room_music_playing': true,
+        'room_music_position_ms': 0,
+        'room_music_started_at': DateTime.now().toUtc().toIso8601String(),
+        'room_music_updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', _roomId!).eq('owner_id', _myId!);
+      await _applyRoomMusicState({
+        'room_music_playlist': playlist, 'room_music_index': 0,
+        'room_music_playing': true, 'room_music_position_ms': 0,
+        'room_music_started_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      if (mounted) _showMessage('Room playlist updated. Everyone in this room will hear it.');
+    } catch (error) {
+      if (mounted) _showMessage('Music upload failed: ${_readable(error)}');
+    } finally {
+      if (mounted) setState(() => _roomMusicBusy = false);
+    }
+  }
+
+  Future<void> _setRoomMusicPlayback({bool? playing, int? index}) async {
+    if (!_isHost || _roomId == null || _myId == null || _roomMusicPlaylist.isEmpty) return;
+    final nextIndex = (index ?? _roomMusicIndex).clamp(0, _roomMusicPlaylist.length - 1);
+    final nextPlaying = playing ?? _roomMusicPlaying;
+    final currentPosition = _roomMusicPlayer?.position.inMilliseconds ?? 0;
+    final now = DateTime.now().toUtc();
+    final startedAt = nextPlaying ? now.subtract(Duration(milliseconds: index == null ? currentPosition : 0)) : null;
+    try {
+      final patch = <String, dynamic>{
+        'room_music_index': nextIndex,
+        'room_music_playing': nextPlaying,
+        'room_music_position_ms': nextPlaying ? (index == null ? currentPosition : 0) : currentPosition,
+        'room_music_started_at': startedAt?.toIso8601String(),
+        'room_music_updated_at': now.toIso8601String(),
+      };
+      await _supabase.from('live_rooms').update(patch).eq('id', _roomId!).eq('owner_id', _myId!);
+      await _applyRoomMusicState({
+        'room_music_playlist': _roomMusicPlaylist,
+        ...patch,
+      });
+    } catch (error) {
+      if (mounted) _showMessage('Music control failed: ${_readable(error)}');
+    }
+  }
+
+  Future<void> _openRoomMusicPanel() async {
+    if (_roomMusicPlaylist.isEmpty && !_isHost) {
+      _showMessage('The host has not started room music yet.');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true,
+      backgroundColor: const Color(0xFF5A4779),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
+        final current = _roomMusicPlaylist.isEmpty ? 'No track selected' :
+          (_roomMusicPlaylist[_roomMusicIndex]['name'] ?? 'Room music').toString();
+        return SafeArea(child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('ROOM MUSIC', style: TextStyle(color: Color(0xFFFFE7B0), fontSize: 15, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text(current, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              IconButton(onPressed: _roomMusicPlaylist.isEmpty ? null : () async {
+                await _setRoomMusicPlayback(index: (_roomMusicIndex - 1).clamp(0, _roomMusicPlaylist.length - 1));
+                setSheetState(() {});
+              }, icon: const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 30)),
+              IconButton(onPressed: _roomMusicPlaylist.isEmpty ? null : () async {
+                await _setRoomMusicPlayback(playing: !_roomMusicPlaying);
+                setSheetState(() {});
+              }, icon: Icon(_roomMusicPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
+                color: const Color(0xFFFFE0A0), size: 44)),
+              IconButton(onPressed: _roomMusicPlaylist.isEmpty ? null : () async {
+                final next = (_roomMusicIndex + 1) % _roomMusicPlaylist.length;
+                await _setRoomMusicPlayback(index: next, playing: true);
+                setSheetState(() {});
+              }, icon: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 30)),
+            ]),
+            Row(children: [
+              const Icon(Icons.volume_down_rounded, color: Colors.white70),
+              Expanded(child: Slider(
+                value: _roomMusicVolume, min: 0, max: 1,
+                onChanged: (value) async {
+                  _roomMusicVolume = value;
+                  await _roomMusicPlayer?.setVolume(value);
+                  setSheetState(() {});
+                },
+              )),
+              const Icon(Icons.volume_up_rounded, color: Colors.white70),
+            ]),
+            if (_isHost) ...[
+              const Divider(color: Colors.white24),
+              SizedBox(width: double.infinity, child: OutlinedButton.icon(
+                onPressed: _roomMusicBusy ? null : () async {
+                  Navigator.pop(sheetContext);
+                  await _chooseRoomMusicFiles();
+                },
+                icon: _roomMusicBusy
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.library_music_rounded),
+                label: Text(_roomMusicBusy ? 'UPLOADING TRACKS' : 'ADD MUSIC FROM PHONE'),
+              )),
+              if (_roomMusicPlaylist.isNotEmpty)
+                Text('${_roomMusicPlaylist.length} tracks in the shared room playlist',
+                  style: const TextStyle(color: Colors.white70, fontSize: 11)),
+            ],
+            const SizedBox(height: 4),
+            const Text('Playback is synchronized for everyone in this room. Volume is local to each listener.',
+              textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, fontSize: 10)),
           ]),
         ));
       }),
@@ -3301,6 +3519,7 @@ Future<void> _disconnectLiveKit() async {
           ),
           callback: (payload) {
             final row = payload.newRecord;
+            if (_selectedRoomType == 'audio') unawaited(_applyRoomMusicState(row));
             if (!_isHost) {
               if (_selectedRoomType == 'audio') {
                 final theme = row['audio_theme_code']?.toString() ?? 'aurora';
@@ -5604,6 +5823,9 @@ Future<void> _disconnectLiveKit() async {
     final giftAudio = _giftAudioPlayer;
     _giftAudioPlayer = null;
     if (giftAudio != null) unawaited(giftAudio.dispose());
+    final roomMusic = _roomMusicPlayer;
+    _roomMusicPlayer = null;
+    if (roomMusic != null) unawaited(roomMusic.dispose());
     if (_isGuest && _guestSeatId != null) {
       unawaited(_supabase.rpc(
         'room_leave_guest_seat',
@@ -6549,7 +6771,7 @@ Future<void> _disconnectLiveKit() async {
       for (final item in _seatEmojis) {
         if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
       }
-      return SizedBox(width: 68, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      return SizedBox(width: 53, child: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
@@ -6590,7 +6812,7 @@ Future<void> _disconnectLiveKit() async {
                 ] : const [],
               ),
               child: active && avatar.startsWith('http')
-                ? ClipOval(child: Image.network(avatar, width: 42, height: 42, fit: BoxFit.cover,
+                ? ClipOval(child: Image.network(avatar, width: 34, height: 34, fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false)))
                 : _audioLuxuryChair(active: active, locked: locked),
             ),
@@ -6607,13 +6829,13 @@ Future<void> _disconnectLiveKit() async {
                       key: ValueKey('seat-$number-emoji-${emoji['id']}'),
                       imageUrl: _seatEmojiUrl(emoji),
                       displayName: (emoji['display_name'] ?? '').toString(),
-                      size: 64,
+                      size: 52,
                     ),
                   ),
                 ),
               ),
             if (active && frame.startsWith('http'))
-              IgnorePointer(child: Image.network(frame, width: 54, height: 54,
+              IgnorePointer(child: Image.network(frame, width: 46, height: 46,
                 fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
               Positioned(left: 0, bottom: 0, child: Container(
@@ -6670,9 +6892,7 @@ Future<void> _disconnectLiveKit() async {
         if (active && (seat['zoonl_id'] ?? '').toString().isNotEmpty)
           Text('ID ${seat['zoonl_id']}', maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Color(0xFFE5D8FF), fontSize: 7, fontWeight: FontWeight.w700)),
-        Text(hostSeat ? 'HOST' : active
-            ? ((seat['is_audio_enabled'] == false) ? 'MUTED' : 'LIVE')
-            : locked ? 'LOCKED' : enabled ? 'JOIN' : 'OFF',
+        if (active) Text(hostSeat ? 'HOST' : ((seat['is_audio_enabled'] == false) ? 'MUTED' : 'LIVE'),
           style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900)),
         if (_isHost && !hostSeat && active)
           Row(mainAxisSize: MainAxisSize.min, children: [
@@ -6751,23 +6971,12 @@ Future<void> _disconnectLiveKit() async {
             color: const Color(0x66FFE0A0)),
           const SizedBox(height: 7),
         ],
-        Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 7,
-          children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 99) <= _audioSeatCapacity)
-              .map(buildSeatTile).toList()),
-        if (_selectedRoomType == 'audio' && _guestCallOpen && !_isHost && !_isGuest)
-          Padding(
-            padding: const EdgeInsets.only(top: 9, bottom: 2),
-            child: SizedBox(width: 190, height: 42, child: FilledButton.icon(
-              onPressed: _requestLiveCall,
-              icon: const Icon(Icons.call_rounded, size: 19),
-              label: const Text('CALL / JOIN SEAT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .4)),
-              style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF13AFC0), foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13),
-                  side: const BorderSide(color: Color(0xFFB9F4F0), width: 1)),
-              ),
-            )),
-          ),
+        LayoutBuilder(builder: (context, constraints) {
+          final columns = constraints.maxWidth >= 390 ? 6 : 5;
+          return Wrap(alignment: WrapAlignment.center, spacing: 3, runSpacing: 5,
+            children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 99) <= _audioSeatCapacity)
+                .map(buildSeatTile).toList());
+        }),
         if (ownSeatNumber != null)
           Padding(padding: const EdgeInsets.only(top: 6),
             child: OutlinedButton.icon(
@@ -6989,6 +7198,7 @@ Future<void> _disconnectLiveKit() async {
           onTap: _toggleMicrophone,
         ),
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
+      if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
       _chatFolderControl(),
       _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
       if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma_rounded, label: 'PK', onTap: _openPkBattle),
@@ -7001,6 +7211,7 @@ Future<void> _disconnectLiveKit() async {
     if (_isGuest) {
       return [
         _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
+        if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
         _chatFolderControl(),
         if (_selectedRoomType == 'audio')
           _control(icon: _microphoneEnabled ? Icons.mic_off_rounded : Icons.mic_rounded,
@@ -7018,7 +7229,9 @@ Future<void> _disconnectLiveKit() async {
     }
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
+      if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
       _chatFolderControl(),
+      if (_selectedRoomType == 'audio' && _guestCallOpen) _control(icon: Icons.call_rounded, label: 'Call / Join', onTap: _requestLiveCall),
       if (_selectedRoomType != 'audio' && _guestCallOpen && !_isGuest)
         _control(icon: Icons.call_rounded, label: 'Call', onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
