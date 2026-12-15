@@ -331,9 +331,17 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     if (!_nosmaiInitialized || !_cameraPreviewReady) return;
     try {
       await NosmaiFlutter.instance.clearAll();
+      await NosmaiFlutter.instance.applySkinSmoothing(0);
+      await NosmaiFlutter.instance.applySkinWhitening(0);
+      await NosmaiFlutter.instance.applySharpening(0);
+      await NosmaiFlutter.instance.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
       if (mounted) setState(() {
         _activeNosmaiFilter = null;
         _selectedFilter = 'Natural';
+        _smoothing = 0;
+        _whitening = 0;
+        _glow = 0;
+        _faceSlim = 0;
       });
     } catch (error) {
       _message('Could not reset Nosmai effects: $error');
@@ -634,6 +642,38 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _message('Photo could not be selected: $error');
       if (mounted && _tab == 0) unawaited(_openCamera());
     }
+  }
+
+  Widget _photoFilterChoices() {
+    const filters = <String>[
+      'Natural', 'Mono', 'Warm', 'Sunset', 'Cool', 'Ice', 'Rose',
+      'Peach', 'Vivid', 'Cinema', 'Mint', 'Lavender', 'Soft Glow',
+    ];
+    return SizedBox(
+      height: 38,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: filters.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 6),
+        itemBuilder: (context, index) {
+          final filter = filters[index];
+          final selected = _selectedFilter == filter;
+          return ChoiceChip(
+            label: Text(filter),
+            selected: selected,
+            onSelected: (value) {
+              if (value) setState(() => _selectedFilter = filter);
+            },
+            selectedColor: const Color(0xFF7658D6),
+            backgroundColor: const Color(0xCC21172E),
+            labelStyle: TextStyle(color: Colors.white, fontSize: 10,
+              fontWeight: selected ? FontWeight.w900 : FontWeight.w600),
+            side: BorderSide(color: selected ? const Color(0xFF8DE7E0) : Colors.white24),
+            showCheckmark: false,
+          );
+        },
+      ),
+    );
   }
 
   Future<void> _openEditor() async {
@@ -1507,7 +1547,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         const SizedBox(height: 10),
         const Text('PHOTO FILTER', style: TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w900)),
         const SizedBox(height: 7),
-        _filterChoices(),
+        _photoFilterChoices(),
       ],
       if (!_isPhoto && player != null && player.value.isInitialized) ...[
         const SizedBox(height: 10),
