@@ -163,32 +163,31 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final position = _frontCamera ? utd.CameraPosition.front : utd.CameraPosition.back;
       nextProcessor = VideoEffectsProcessor.create();
 
-      // Attempt native attachment even when the package's preflight support
-      // flag is false. Some Android builds report that flag before the camera
-      // processor has completed its native capability handshake. The actual
-      // processedTrack is the definitive check for a usable effects pipeline.
-      final reportedSupport = nextProcessor.isSupported;
-      try {
-        nextTrack = await utd.LocalVideoTrack.createCameraTrack(utd.CameraCaptureOptions(
-          cameraPosition: position,
-          maxFrameRate: 30,
-          processor: nextProcessor,
-        ));
-        webrtc.MediaStreamTrack? processedTrack;
-        for (var attempt = 0; attempt < 30; attempt++) {
-          processedTrack = nextProcessor.processedTrack;
-          if (processedTrack != null) break;
-          await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (nextProcessor.isSupported) {
+        try {
+          nextTrack = await utd.LocalVideoTrack.createCameraTrack(utd.CameraCaptureOptions(
+            cameraPosition: position,
+            maxFrameRate: 30,
+            processor: nextProcessor,
+          ));
+          webrtc.MediaStreamTrack? processedTrack;
+          for (var attempt = 0; attempt < 30; attempt++) {
+            processedTrack = nextProcessor.processedTrack;
+            if (processedTrack != null) break;
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+          if (processedTrack == null) {
+            throw StateError('Native effects did not provide a processed camera track after initialization.');
+          }
+          await _applyProcessorSettings(nextProcessor);
+          _beautyError = null;
+        } catch (error) {
+          _beautyError = 'Native effects could not attach: $error';
+          try { nextProcessor.dispose(); } catch (_) {}
+          nextProcessor = null;
         }
-        if (processedTrack == null) {
-          throw StateError(reportedSupport
-              ? 'Native effects did not provide a processed camera track.'
-              : 'Native effects reported this device/platform as unsupported and returned no processed track.');
-        }
-        await _applyProcessorSettings(nextProcessor);
-        _beautyError = null;
-      } catch (error) {
-        _beautyError = 'Native effects could not attach: $error';
+      } else {
+        _beautyError = 'Native effects report this platform/device as unsupported. The effects package requires Android API 24 (Android 7.0) or newer.';
         try { nextProcessor.dispose(); } catch (_) {}
         nextProcessor = null;
       }
@@ -390,14 +389,36 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _message('Camera is not ready yet.');
       return;
     }
-    final sourceTrack = processor?.processedTrack ?? cameraTrack.mediaStreamTrack;
-    _recordingUsedBeauty = processor?.processedTrack != null;
+    final processedTrack = processor?.processedTrack;
+    _recordingUsedBeauty = processedTrack != null;
     if (!_recordingUsedBeauty) {
-      _message('Beauty filters are unavailable. Recording will continue without effects.');
+      _message('Native filters are unavailable on this device. The video will record without effects.');
     }
     try {
       final dir = await getTemporaryDirectory();
+      await dir.create(recursive: true);
       final path = '${dir.path}/zoonl_short_${DateTime.now().millisecondsSinceEpoch}.mp4';
+      final output = File(path);
+      if (await output.exists()) await output.delete();
+
+      // flutter_webrtc's Android recorder consumes a real stream video track.
+      // Use a stream containing the processed track when effects are active;
+      // otherwise take the camera's own stream track rather than the wrapper
+      // field, which may not be the track currently feeding the native capturer.
+      final recordingStream = processedTrack == null
+          ? cameraTrack.mediaStream
+          : await webrtc.createLocalMediaStream(
+              'zoonl-short-record-${DateTime.now().microsecondsSinceEpoch}',
+            );
+      if (processedTrack != null) {
+        await recordingStream.addTrack(processedTrack);
+      }
+      final videoTracks = await recordingStream.getVideoTracks();
+      if (videoTracks.isEmpty) {
+        if (processedTrack != null) await recordingStream.dispose();
+        throw StateError('Camera did not provide a video track to the recorder.');
+      }
+      final sourceTrack = videoTracks.first;
       final recorder = webrtc.MediaRecorder();
       await recorder.start(
         path,
@@ -440,8 +461,17 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       if (recordedPath == null || !File(recordedPath).existsSync()) {
         throw StateError('Recorded file was not found.');
       }
-      if (await File(recordedPath).length() < 1024) {
-        throw StateError('The recorded video is empty or incomplete.');
+      final recordedFile = File(recordedPath);
+      var recordedBytes = await recordedFile.length();
+      // Native Android muxers can finish flushing the MP4 container just
+      // after stop() resolves. Give the file a short bounded settle window.
+      for (var attempt = 0; recordedBytes < 1024 && attempt < 20; attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        if (!await recordedFile.exists()) break;
+        recordedBytes = await recordedFile.length();
+      }
+      if (recordedBytes < 1024) {
+        throw StateError('Android recorder produced no complete video data. Keep the camera open and record for at least 2 seconds, then stop.');
       }
       _mediaPath = recordedPath;
       _isPhoto = false;
