@@ -47,105 +47,96 @@ class _AudioSeatChairPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final shell = occupied
-        ? const [Color(0xFFFFEAB7), Color(0xFFC98543), Color(0xFF71402B)]
-        : const [Color(0xFFF0E6FF), Color(0xFFAA8BCF), Color(0xFF51396F)];
+        ? const [Color(0xFFFFE8B8), Color(0xFFD69B5B), Color(0xFF8C5A91)]
+        : const [Color(0xFFE8FBFF), Color(0xFF91C8E8), Color(0xFF8272C8)];
     final cushion = occupied
-        ? const [Color(0xFFFFF6DA), Color(0xFFE0AD68), Color(0xFFA96038)]
-        : const [Color(0xFFFFF9FF), Color(0xFFD2BDEB), Color(0xFF8060A5)];
-    Paint gradientPaint(Rect rect, List<Color> colors) => Paint()
+        ? const [Color(0xFFFFF8E8), Color(0xFFF2C98D), Color(0xFFC68CC2)]
+        : const [Color(0xFFFFFFFF), Color(0xFFBCEBFA), Color(0xFFB7A7F1)];
+    Paint glass(Rect rect, List<Color> colors) => Paint()
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: colors,
       ).createShader(rect);
-    final outline = Paint()
-      ..color = const Color(0xFFFFEBC8)
+    final rim = Paint()
+      ..color = const Color(0xCCFFFFFF)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.15;
+      ..strokeWidth = 1.35;
+    final glow = Paint()
+      ..color = occupied ? const Color(0x66FFD98A) : const Color(0x668DEBFF)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
     final shadow = Paint()
-      ..color = const Color(0x55000000)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+      ..color = const Color(0x660B1028)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3.5);
 
-    canvas.drawOval(const Rect.fromLTWH(13, 62, 50, 7), shadow);
+    canvas.drawOval(const Rect.fromLTWH(14, 63, 48, 6), shadow);
+    // Sculpted floating base and short crystal feet.
+    final base = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(19, 56, 38, 8), const Radius.circular(4));
+    canvas.drawRRect(base, glass(base.outerRect, shell));
+    canvas.drawRRect(base, rim);
+    final footPaint = glass(const Rect.fromLTWH(20, 60, 36, 9),
+      const [Color(0xCCFFFFFF), Color(0x6688BFEA), Color(0x667B69C5)]);
+    canvas.drawRRect(RRect.fromRectAndRadius(
+      const Rect.fromLTWH(22, 61, 5, 8), const Radius.circular(2)), footPaint);
+    canvas.drawRRect(RRect.fromRectAndRadius(
+      const Rect.fromLTWH(49, 61, 5, 8), const Radius.circular(2)), footPaint);
 
-    final legPaint = gradientPaint(const Rect.fromLTWH(15, 51, 46, 18),
-      const [Color(0xFFFFE2A0), Color(0xFF9A6339), Color(0xFF553629)]);
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(20, 55, 6, 13), const Radius.circular(2)), legPaint);
-    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(50, 55, 6, 13), const Radius.circular(2)), legPaint);
+    // Curved wing-back silhouette.
+    final back = Path()
+      ..moveTo(17, 43)
+      ..cubicTo(9, 34, 9, 18, 18, 7)
+      ..cubicTo(25, -1, 51, -1, 58, 7)
+      ..cubicTo(67, 18, 67, 34, 59, 43)
+      ..quadraticBezierTo(38, 50, 17, 43)
+      ..close();
+    canvas.drawShadow(back, const Color(0xAA17213D), 6, true);
+    canvas.drawPath(back, glow);
+    canvas.drawPath(back, glass(const Rect.fromLTWH(9, 0, 58, 51), shell));
+    canvas.drawPath(back, rim);
 
-    final back = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(14, 3, 48, 48),
-      const Radius.circular(18),
-    );
-    canvas.drawShadow(Path()..addRRect(back), const Color(0x99000000), 7, true);
-    canvas.drawRRect(back, gradientPaint(back.outerRect, shell));
-    canvas.drawRRect(back, outline);
-
-    final backInset = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(19, 9, 38, 35),
-      const Radius.circular(14),
-    );
-    canvas.drawRRect(backInset, gradientPaint(backInset.outerRect, cushion));
-    canvas.drawRRect(backInset, Paint()
-      ..color = const Color(0x88FFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1);
-    final shine = Paint()
+    final inset = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(20, 8, 36, 34), const Radius.circular(15));
+    canvas.drawRRect(inset, glass(inset.outerRect, cushion));
+    canvas.drawRRect(inset, Paint()
       ..color = const Color(0x99FFFFFF)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
+      ..strokeWidth = 1);
+    // Fine glass reflections.
+    final reflection = Paint()
+      ..color = const Color(0xBFFFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
-    final shinePath = Path()
-      ..moveTo(24, 11)
-      ..quadraticBezierTo(38, 5, 52, 11);
-    canvas.drawPath(shinePath, shine);
+    final reflectionPath = Path()
+      ..moveTo(24, 12)
+      ..cubicTo(31, 5, 45, 5, 52, 12);
+    canvas.drawPath(reflectionPath, reflection);
+    final sideReflection = Paint()
+      ..color = const Color(0x77FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1;
+    canvas.drawArc(const Rect.fromLTWH(12, 9, 15, 32), 2.1, 1.3, false, sideReflection);
+    canvas.drawArc(const Rect.fromLTWH(49, 9, 15, 32), -1.2, 1.3, false, sideReflection);
 
-    final leftArm = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(4, 34, 18, 27),
-      const Radius.circular(9),
-    );
-    final rightArm = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(54, 34, 18, 27),
-      const Radius.circular(9),
-    );
-    canvas.drawRRect(leftArm, shadow);
-    canvas.drawRRect(rightArm, shadow);
-    canvas.drawRRect(leftArm, gradientPaint(leftArm.outerRect, shell));
-    canvas.drawRRect(rightArm, gradientPaint(rightArm.outerRect, shell));
-    canvas.drawRRect(leftArm, outline);
-    canvas.drawRRect(rightArm, outline);
-
+    // Deep, rounded seat with a luminous front edge.
     final seat = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(14, 40, 48, 21),
-      const Radius.circular(10),
-    );
+      const Rect.fromLTWH(13, 39, 50, 20), const Radius.circular(9));
     canvas.drawRRect(seat, shadow);
-    canvas.drawRRect(seat, gradientPaint(seat.outerRect, cushion));
-    canvas.drawRRect(seat, outline);
-
-    final seatHighlight = RRect.fromRectAndRadius(
-      const Rect.fromLTWH(19, 42, 38, 13),
-      const Radius.circular(7),
-    );
-    canvas.drawRRect(seatHighlight, Paint()
-      ..color = const Color(0x44FFFFFF)
+    canvas.drawRRect(seat, glass(seat.outerRect, cushion));
+    canvas.drawRRect(seat, rim);
+    final frontGlow = Paint()
+      ..color = occupied ? const Color(0xFFFFE4A6) : const Color(0xFFB6F5FF)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1);
+      ..strokeWidth = 1.6
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
+    canvas.drawLine(const Offset(21, 56), const Offset(55, 56), frontGlow);
 
-    final jewel = Path()
-      ..moveTo(38, 18)
-      ..lineTo(43, 23)
-      ..lineTo(38, 28)
-      ..lineTo(33, 23)
-      ..close();
-    canvas.drawPath(jewel, Paint()..color = const Color(0xFFFFF0C6));
-    canvas.drawPath(jewel, Paint()
-      ..color = occupied ? const Color(0xFF9C5B31) : const Color(0xFF74518F)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1);
-    final rivet = Paint()..color = const Color(0xFFFFF0C6);
-    canvas.drawCircle(const Offset(12, 45), 1.2, rivet);
-    canvas.drawCircle(const Offset(64, 45), 1.2, rivet);
+    // Small crystal accents instead of the old central jewel.
+    final accent = Paint()..color = const Color(0xDDFFFFFF);
+    canvas.drawCircle(const Offset(17, 43), 1.15, accent);
+    canvas.drawCircle(const Offset(59, 43), 1.15, accent);
+    canvas.drawCircle(const Offset(38, 5), 1.5, accent);
   }
 
   @override
@@ -1359,7 +1350,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                 ),
                 if (_hostFrameUrl.startsWith('http'))
-                  IgnorePointer(child: Image.network(_hostFrameUrl, width: 42, height: 42,
+                  IgnorePointer(child: Image.network(_hostFrameUrl, width: 34, height: 34,
                     fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
               ]),
             ),
@@ -6845,7 +6836,7 @@ Future<void> _disconnectLiveKit() async {
                 ),
               ),
             if (active && frame.startsWith('http'))
-              IgnorePointer(child: Image.network(frame, width: 54, height: 54,
+              IgnorePointer(child: Image.network(frame, width: 46, height: 46,
                 fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
               Positioned(left: 0, bottom: 0, child: Container(
@@ -6982,7 +6973,7 @@ Future<void> _disconnectLiveKit() async {
           const SizedBox(height: 7),
         ],
         LayoutBuilder(builder: (context, constraints) {
-          return Wrap(alignment: WrapAlignment.center, spacing: 2, runSpacing: 5,
+          return Wrap(alignment: WrapAlignment.center, spacing: 3, runSpacing: 5,
             children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 99) <= _audioSeatCapacity)
                 .map(buildSeatTile).toList());
         }),
