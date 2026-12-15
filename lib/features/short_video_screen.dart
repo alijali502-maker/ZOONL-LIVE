@@ -64,6 +64,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
 
   bool _cameraLoading = false;
   bool _recording = false;
+  bool _stoppingRecording = false;
   bool _uploading = false;
   bool _feedLoading = true;
   bool _frontCamera = true;
@@ -162,37 +163,32 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final position = _frontCamera ? utd.CameraPosition.front : utd.CameraPosition.back;
       nextProcessor = VideoEffectsProcessor.create();
 
-      // The effects kit and camera track now use the same UTD media engine.
-      // A native-effects failure must not stop plain camera recording.
-      if (nextProcessor.isSupported) {
-        try {
-          nextTrack = await utd.LocalVideoTrack.createCameraTrack(utd.CameraCaptureOptions(
-            cameraPosition: position,
-            maxFrameRate: 30,
-            processor: nextProcessor,
-          ));
-          // Native camera processors can finish attaching just after the
-          // camera track future completes. Wait briefly before declaring the
-          // effects engine unavailable, otherwise the UI can report "not active"
-          // while the native track is still being initialized.
-          webrtc.MediaStreamTrack? processedTrack;
-          for (var attempt = 0; attempt < 30; attempt++) {
-            processedTrack = nextProcessor.processedTrack;
-            if (processedTrack != null) break;
-            await Future<void>.delayed(const Duration(milliseconds: 100));
-          }
-          if (processedTrack == null) {
-            throw StateError('The native effects engine did not attach a processed camera track.');
-          }
-          await _applyProcessorSettings(nextProcessor);
-          _beautyError = null;
-        } catch (error) {
-          _beautyError = 'Native effects could not attach: $error';
-          try { nextProcessor.dispose(); } catch (_) {}
-          nextProcessor = null;
+      // Attempt native attachment even when the package's preflight support
+      // flag is false. Some Android builds report that flag before the camera
+      // processor has completed its native capability handshake. The actual
+      // processedTrack is the definitive check for a usable effects pipeline.
+      final reportedSupport = nextProcessor.isSupported;
+      try {
+        nextTrack = await utd.LocalVideoTrack.createCameraTrack(utd.CameraCaptureOptions(
+          cameraPosition: position,
+          maxFrameRate: 30,
+          processor: nextProcessor,
+        ));
+        webrtc.MediaStreamTrack? processedTrack;
+        for (var attempt = 0; attempt < 30; attempt++) {
+          processedTrack = nextProcessor.processedTrack;
+          if (processedTrack != null) break;
+          await Future<void>.delayed(const Duration(milliseconds: 100));
         }
-      } else {
-        _beautyError = 'Native video effects are not supported on this device.';
+        if (processedTrack == null) {
+          throw StateError(reportedSupport
+              ? 'Native effects did not provide a processed camera track.'
+              : 'Native effects reported this device/platform as unsupported and returned no processed track.');
+        }
+        await _applyProcessorSettings(nextProcessor);
+        _beautyError = null;
+      } catch (error) {
+        _beautyError = 'Native effects could not attach: $error';
         try { nextProcessor.dispose(); } catch (_) {}
         nextProcessor = null;
       }
@@ -426,7 +422,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Future<void> _stopRecording() async {
-    if (!_recording) return;
+    if (!_recording || _stoppingRecording) return;
+    _stoppingRecording = true;
+    if (mounted) setState(() {});
     _recordTimer?.cancel();
     _recordTimer = null;
     try {
@@ -450,10 +448,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       _recordedWithBeauty = _recordingUsedBeauty;
       await _disposeCamera();
       await _openEditor();
+      if (mounted && _showEditor) {
+        _message('Recording saved. Review your video, then tap PUBLISH SHORT to upload it.');
+      }
     } catch (error) {
       _message('Recording could not be saved: $error');
     } finally {
-      if (mounted) setState(() => _recording = false);
+      _recording = false;
+      _stoppingRecording = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -1299,7 +1302,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                   width: double.infinity,
                   height: 54,
                   child: FilledButton.icon(
-                    onPressed: track == null || _cameraLoading ? null : (_recording ? _stopRecording : _startRecording),
+                    onPressed: track == null || _cameraLoading || _stoppingRecording ? null : (_recording ? _stopRecording : _startRecording),
                     style: FilledButton.styleFrom(
                       backgroundColor: _recording ? const Color(0xFFE44F73) : const Color(0xFF7658D6),
                       foregroundColor: Colors.white,
@@ -1307,7 +1310,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                     ),
                     icon: Icon(_recording ? Icons.stop_rounded : Icons.fiber_manual_record_rounded),
                     label: Text(
-                      _recording ? 'STOP RECORDING  •  ${_time(_recordSeconds)}' : 'RECORD SHORT VIDEO',
+                      _stoppingRecording ? 'SAVING RECORDING…' : (_recording ? 'STOP RECORDING  •  ${_time(_recordSeconds)}' : 'RECORD SHORT VIDEO'),
                       style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .3),
                     ),
                   ),
