@@ -1362,7 +1362,7 @@ class _LiveScreenState extends State<LiveScreen> {
               children: [
                 Row(mainAxisSize: MainAxisSize.min, children: [
                   Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))),
+                    style: const TextStyle(color: const Color(0xFF493568), fontSize: 11, fontWeight: FontWeight.w900))),
                   const SizedBox(width: 2),
                   IconButton(
                     tooltip: _chatFollowing.contains(ownerId) ? 'Following' : 'Follow streamer',
@@ -4460,7 +4460,7 @@ Future<void> _disconnectLiveKit() async {
                   decoration: InputDecoration(
                     hintText: 'Find friend by name or ZOONL ID',
                     hintStyle: const TextStyle(color: Colors.white54, fontSize: 11),
-                    prefixIcon: const Icon(Icons.search, color: Colors.white60, size: 18),
+                    prefixIcon: const Icon(Icons.search, color: const Color(0xFF74658C), size: 18),
                     filled: true, fillColor: const Color(0xFF38284D),
                     contentPadding: const EdgeInsets.symmetric(vertical: 7),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
