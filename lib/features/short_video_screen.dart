@@ -76,7 +76,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   bool _recordedWithBeauty = false;
   bool _recordingUsedBeauty = false;
   String? _beautyError;
-  String _selectedFilter = 'Natural';
+  String _selectedFilter = 'Original';
   String? _mediaPath;
   Uint8List? _photoBytes;
   int _recordSeconds = 0;
@@ -283,7 +283,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     setState(() => _switchingCamera = true);
     try {
       final switched = await NosmaiFlutter.instance.switchCamera();
-      if (!switched) _message('Nosmai could not switch the camera. Wait for the preview, then try again.');
+      if (!switched) {
+        _message('Nosmai could not switch the camera. Wait for the preview, then try again.');
+      } else if (mounted) {
+        setState(() => _frontCamera = !_frontCamera);
+      }
     } catch (error) {
       _message('Camera switch failed: $error');
     } finally {
@@ -358,7 +362,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       await NosmaiFlutter.instance.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
       if (mounted) setState(() {
         _activeNosmaiFilter = null;
-        _selectedFilter = 'Natural';
+        _selectedFilter = 'Original';
         _smoothing = 0;
         _whitening = 0;
         _glow = 0;
@@ -515,6 +519,20 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
               ]),
             ),
             if (_loadingNosmaiFilters) const LinearProgressIndicator(minHeight: 2),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('BUILT-IN NOSMAI PRESETS', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  _presetTile('Original', Icons.block_rounded, 0, 0, 0),
+                  _presetTile('Soft', Icons.blur_on_rounded, .58, .12, .08),
+                  _presetTile('Bright', Icons.wb_sunny_outlined, .22, .42, .16),
+                  _presetTile('Glow', Icons.auto_awesome_rounded, .36, .20, .52),
+                  _presetTile('Clear', Icons.hd_rounded, .12, .10, .62),
+                ]),
+              ]),
+            ),
             Expanded(child: _nosmaiFilters.isEmpty
               ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_filterCatalogMessage, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))))
               : GridView.builder(
