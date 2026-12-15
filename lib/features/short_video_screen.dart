@@ -175,7 +175,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
           // camera track future completes. Wait briefly before declaring the
           // effects engine unavailable, otherwise the UI can report "not active"
           // while the native track is still being initialized.
-          MediaStreamTrack? processedTrack;
+          webrtc.MediaStreamTrack? processedTrack;
           for (var attempt = 0; attempt < 30; attempt++) {
             processedTrack = nextProcessor.processedTrack;
             if (processedTrack != null) break;
