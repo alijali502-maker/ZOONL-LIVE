@@ -37,6 +37,7 @@ dependencies:
   model_viewer_plus: ^1.9.3
   utd_media_client: 2.14.1
   utd_video_effects_kit: 0.16.2
+  nosmai_effects_sdk: ^2.0.3
 
 dependency_overrides:
   # image 4.11.0 uses ZLibDecoder.decodeLazy, added after archive 4.0.9.
