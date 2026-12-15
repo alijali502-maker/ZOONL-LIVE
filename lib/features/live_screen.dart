@@ -990,9 +990,9 @@ class _LiveScreenState extends State<LiveScreen> {
       onTap: _showDailyStarHistory,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 150),
-        margin: const EdgeInsets.only(top: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        constraints: const BoxConstraints(maxWidth: 140),
+        margin: const EdgeInsets.only(top: 1),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -1024,7 +1024,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   style: const TextStyle(color: Color(0xFF38234F), fontSize: 7, fontWeight: FontWeight.w900)),
               ],
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             SizedBox(
               width: 122,
               height: 17,
@@ -1045,10 +1045,10 @@ class _LiveScreenState extends State<LiveScreen> {
                 ),
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Color(0xFF38234F), fontSize: 8, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 2),
+            const SizedBox(height: 1),
             ClipRRect(
               borderRadius: BorderRadius.circular(5),
               child: Container(
@@ -1319,8 +1319,8 @@ class _LiveScreenState extends State<LiveScreen> {
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 224),
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+          constraints: const BoxConstraints(maxWidth: 216),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
             color: const Color(0x554C3A65),
             borderRadius: BorderRadius.circular(14),
@@ -1379,7 +1379,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 3),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [Color(0xFFFFE7A6), Color(0xFFB8792E), Color(0xFF70421F)],
@@ -6277,7 +6277,7 @@ Future<void> _disconnectLiveKit() async {
       ),
       Positioned(
         left: 12,
-        top: MediaQuery.of(context).padding.top + 5,
+        top: MediaQuery.of(context).padding.top + 2,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
