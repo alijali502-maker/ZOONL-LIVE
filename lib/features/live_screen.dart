@@ -594,7 +594,7 @@ class _LiveScreenState extends State<LiveScreen> {
   String? _roomId;
   String? _roomOwnerId;
   String _roomName = '';
-  int _audioSeatCapacity = 8;
+  int _audioSeatCapacity = 10;
   bool _audioPartnerSeatsEnabled = false;
 
   RealtimeChannel? _channel;
@@ -6531,7 +6531,7 @@ Future<void> _disconnectLiveKit() async {
         ),
       ),
       if (_selectedRoomType == 'audio')
-        Positioned(left: 12, right: 12, top: MediaQuery.of(context).padding.top + 208, child: _audioSeatStage()),
+        Positioned(left: 12, right: 12, top: MediaQuery.of(context).padding.top + 176, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null && _selectedRoomType == 'audio')
@@ -6687,6 +6687,7 @@ Future<void> _disconnectLiveKit() async {
                   segments: const [
                     ButtonSegment(value: 4, label: Text('4')),
                     ButtonSegment(value: 8, label: Text('8')),
+                    ButtonSegment(value: 10, label: Text('10')),
                     ButtonSegment(value: 12, label: Text('12')),
                   ],
                   selected: <int>{capacity},
@@ -6717,12 +6718,10 @@ Future<void> _disconnectLiveKit() async {
 
   Widget _audioLuxuryChair({required bool active, required bool locked}) {
     return SizedBox(
-      width: 64,
-      height: 60,
+      width: 70,
+      height: 66,
       child: Center(
-        child: Transform.scale(
-          scale: .84,
-          child: SizedBox(
+        child: SizedBox(
             width: 76,
             height: 72,
             child: Stack(children: [
@@ -6735,7 +6734,6 @@ Future<void> _disconnectLiveKit() async {
                 const Positioned(top: 0, right: 1,
                   child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
             ]),
-          ),
         ),
       ),
     );
@@ -6783,7 +6781,7 @@ Future<void> _disconnectLiveKit() async {
       for (final item in _seatEmojis) {
         if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
       }
-      return SizedBox(width: 53, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      return SizedBox(width: 64, child: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
@@ -6824,7 +6822,7 @@ Future<void> _disconnectLiveKit() async {
                 ] : const [],
               ),
               child: active && avatar.startsWith('http')
-                ? ClipOval(child: Image.network(avatar, width: 34, height: 34, fit: BoxFit.cover,
+                ? ClipOval(child: Image.network(avatar, width: 42, height: 42, fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false)))
                 : _audioLuxuryChair(active: active, locked: locked),
             ),
@@ -6847,7 +6845,7 @@ Future<void> _disconnectLiveKit() async {
                 ),
               ),
             if (active && frame.startsWith('http'))
-              IgnorePointer(child: Image.network(frame, width: 46, height: 46,
+              IgnorePointer(child: Image.network(frame, width: 54, height: 54,
                 fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
               Positioned(left: 0, bottom: 0, child: Container(
@@ -6984,7 +6982,7 @@ Future<void> _disconnectLiveKit() async {
           const SizedBox(height: 7),
         ],
         LayoutBuilder(builder: (context, constraints) {
-          return Wrap(alignment: WrapAlignment.center, spacing: 3, runSpacing: 5,
+          return Wrap(alignment: WrapAlignment.center, spacing: 2, runSpacing: 5,
             children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 99) <= _audioSeatCapacity)
                 .map(buildSeatTile).toList());
         }),
