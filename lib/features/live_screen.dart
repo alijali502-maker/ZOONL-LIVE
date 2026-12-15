@@ -26,6 +26,19 @@ import '../widgets/zoonl_user_level_sticker.dart';
 // chat_messages (room_id, sender_id, message).
 
 
+const Map<String, String> _audioThemeImageUrls = <String, String>{
+  'aurora': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062569734.jpg',
+  'rose_garden': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062543223.jpg',
+  'moonlight': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062565899.jpg',
+  'golden_palace': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062574500.jpg',
+  'waterfall': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062642981.jpg',
+  'ocean_dream': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062673397.jpg',
+  'sakura': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062693359.jpg',
+  'starfall': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062842946.jpg',
+  'rainy_window': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/file_0000000079e08208aad0653be6c068de.png',
+  'butterfly': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/file_0000000083088208aa11d94d1f9111f8.png',
+};
+
 class _AudioSeatChairPainter extends CustomPainter {
   const _AudioSeatChairPainter({required this.occupied});
   final bool occupied;
@@ -182,20 +195,28 @@ class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop>
   @override
   Widget build(BuildContext context) {
     final colors = _palettes[widget.themeCode] ?? _palettes['aurora']!;
+    final imageUrl = _audioThemeImageUrls[widget.themeCode] ??
+        _audioThemeImageUrls['aurora']!;
     return AnimatedBuilder(
       animation: _motion,
       builder: (context, _) => Stack(
         fit: StackFit.expand,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: colors,
+          Image.network(
+            imageUrl,
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            errorBuilder: (_, __, ___) => DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: colors,
+                ),
               ),
             ),
           ),
+          const ColoredBox(color: Color(0x330B0813)),
           CustomPaint(
             painter: _AudioThemePainter(
               themeCode: widget.themeCode,
@@ -703,7 +724,9 @@ class _LiveScreenState extends State<LiveScreen> {
               .select('theme_code').eq('user_id', userId);
       if (!mounted) return;
       setState(() {
-        _audioThemeCatalog = List<Map<String, dynamic>>.from(rows);
+        _audioThemeCatalog = List<Map<String, dynamic>>.from(rows)
+            .where((row) => _audioThemeImageUrls.containsKey(row['theme_code']))
+            .toList();
         for (final row in owned as List) {
           _audioThemeUnlocked.add(row['theme_code'].toString());
         }
@@ -809,7 +832,7 @@ class _LiveScreenState extends State<LiveScreen> {
                     style: TextStyle(color: Color(0xFFE6C47A),
                         fontWeight: FontWeight.bold, fontSize: 16)),
               ),
-              const Text('4 free themes • More themes unlock with coins',
+              const Text('10 FREE AUDIO ROOM THEMES',
                   style: TextStyle(color: Colors.white60, fontSize: 12)),
               const SizedBox(height: 10),
               Expanded(
@@ -818,20 +841,25 @@ class _LiveScreenState extends State<LiveScreen> {
                   itemBuilder: (context, index) {
                     final item = _audioThemeCatalog[index];
                     final code = item['theme_code'].toString();
-                    final price = (item['coin_price'] as num?)?.toInt() ?? 0;
-                    final owned = price == 0 || _audioThemeUnlocked.contains(code);
+                    final price = 0;
+                    final owned = true;
+                    final imageUrl = _audioThemeImageUrls[code];
                     return ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: const Color(0xFF49305E),
-                        child: Icon(
-                          code == 'waterfall' || code == 'ocean_dream'
-                              ? Icons.water
-                              : code == 'rose_garden' || code == 'sakura'
-                                  ? Icons.local_florist
-                                  : code == 'starfall' || code == 'moonlight'
-                                      ? Icons.nights_stay
-                                      : Icons.auto_awesome,
-                          color: const Color(0xFFE6C47A),
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: SizedBox(
+                          width: 54,
+                          height: 54,
+                          child: imageUrl == null
+                              ? const ColoredBox(
+                                  color: Color(0xFF49305E),
+                                  child: Icon(Icons.wallpaper, color: Color(0xFFE6C47A)),
+                                )
+                              : Image.network(imageUrl, fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => const ColoredBox(
+                                    color: Color(0xFF49305E),
+                                    child: Icon(Icons.wallpaper, color: Color(0xFFE6C47A)),
+                                  )),
                         ),
                       ),
                       title: Text(item['theme_name'].toString(),
@@ -1225,7 +1253,7 @@ class _LiveScreenState extends State<LiveScreen> {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Container(
-              width: 46, height: 46,
+              width: 38, height: 38,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 1.5),
@@ -6154,7 +6182,7 @@ Future<void> _disconnectLiveKit() async {
       ),
       Positioned(
         left: 12,
-        top: MediaQuery.of(context).padding.top + 10,
+        top: MediaQuery.of(context).padding.top + 5,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -6174,9 +6202,9 @@ Future<void> _disconnectLiveKit() async {
         ),
       ),
       if (_selectedRoomType == 'audio')
-        Positioned(left: 12, right: 12, top: 150, child: _audioSeatStage()),
-      if ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest)
-        Positioned(right: 12, top: 165, child: _guestMiniOverlay()),
+        Positioned(left: 12, right: 12, top: 126, child: _audioSeatStage()),
+      if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
+        Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null) Positioned.fill(child: _liveGiftBanner()),
       if (_chatEnabled && _messages.isNotEmpty)
         Positioned(
@@ -6778,9 +6806,9 @@ Future<void> _disconnectLiveKit() async {
 
   List<Widget> _hostControls() {
     return [
-      _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
+      _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
       _chatFolderControl(),
-      _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
+      if (_selectedRoomType == 'video') _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
       if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma_rounded, label: 'PK', onTap: _openPkBattle),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.power_settings_new_rounded, label: 'End', color: const Color(0x995D496F), onTap: _endLive),
@@ -6806,7 +6834,7 @@ Future<void> _disconnectLiveKit() async {
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
       _chatFolderControl(),
-      if (_guestCallOpen) _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
+      if (_selectedRoomType == 'video' && _guestCallOpen) _control(icon: Icons.video_call_rounded, label: 'Call', onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
     ];
