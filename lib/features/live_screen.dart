@@ -650,6 +650,7 @@ class _LiveScreenState extends State<LiveScreen> {
   String? _hostAvatarUrl;
   String _hostFrameUrl = '';
   String? _myAvatarUrl;
+  String _myFrameUrl = '';
   bool _isTrustedOwner = false;
   bool get _canUsePrivateRooms => _isTrustedOwner || _hostLevel >= 10;
 
@@ -1207,13 +1208,47 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+  Future<Map<String, String>> _loadAvatarFrameUrls(List<String> userIds) async {
+    if (userIds.isEmpty) return <String, String>{};
+    try {
+      final styles = await _supabase.from('zoonl_live_active_styles')
+          .select('user_id,active_frame_code')
+          .eq('project_name', 'ZOONL LIVE')
+          .inFilter('user_id', userIds);
+      final styleRows = List<Map<String, dynamic>>.from(
+          (styles as List).map((row) => Map<String, dynamic>.from(row)));
+      final codes = styleRows.map((row) => (row['active_frame_code'] ?? '').toString())
+          .where((code) => code.isNotEmpty).toSet().toList();
+      if (codes.isEmpty) return <String, String>{};
+      final items = await _supabase.from('zoonl_live_cosmetics')
+          .select('zoonl_item_code,media_url')
+          .eq('item_type', 'AVATAR_FRAME')
+          .inFilter('zoonl_item_code', codes);
+      final urlsByCode = <String, String>{
+        for (final item in items as List)
+          (item['zoonl_item_code'] ?? '').toString(): (item['media_url'] ?? '').toString(),
+      };
+      return <String, String>{
+        for (final row in styleRows)
+          (row['user_id'] ?? '').toString():
+              (urlsByCode[(row['active_frame_code'] ?? '').toString()] ?? ''),
+      };
+    } catch (_) {
+      return <String, String>{};
+    }
+  }
+
   Future<void> _loadMyAvatar() async {
     final uid = _myId;
     if (uid == null) return;
     try {
       final profile = await _supabase.from('user_public_profiles')
           .select('avatar_url').eq('user_id', uid).maybeSingle();
-      if (mounted) setState(() => _myAvatarUrl = profile?['avatar_url']?.toString());
+      final frames = await _loadAvatarFrameUrls([uid]);
+      if (mounted) setState(() {
+        _myAvatarUrl = profile?['avatar_url']?.toString();
+        _myFrameUrl = frames[uid] ?? '';
+      });
     } catch (_) {}
   }
 
@@ -2412,9 +2447,12 @@ Future<void> _disconnectLiveKit() async {
             for (final row in profiles as List)
               row['user_id'].toString(): Map<String, dynamic>.from(row as Map),
           };
+          final framesByUser = await _loadAvatarFrameUrls(guestIds);
           for (final seat in seats) {
-            final profile = byId[seat['user_id']?.toString()];
+            final seatUserId = seat['user_id']?.toString() ?? '';
+            final profile = byId[seatUserId];
             if (profile != null) seat.addAll(profile);
+            seat['frame_url'] = framesByUser[seatUserId] ?? '';
           }
         }
         if (mounted) {
@@ -3107,6 +3145,9 @@ Future<void> _disconnectLiveKit() async {
               child: (_myAvatarUrl ?? '').startsWith('http') ? null :
                 const Icon(Icons.person, color: Colors.white, size: 34),
             ),
+          if (_myFrameUrl.startsWith('http'))
+            IgnorePointer(child: Image.network(_myFrameUrl, width: 112, height: 112,
+              fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
           Positioned(left: 4, right: 4, bottom: 4,
             child: Text(widget.userName, maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -3162,6 +3203,9 @@ Future<void> _disconnectLiveKit() async {
                     ? CircleAvatar(radius: 25, backgroundImage: NetworkImage(avatar))
                     : const Icon(Icons.person, color: Colors.white70, size: 28),
                 ),
+              if ((seat['frame_url'] ?? '').toString().startsWith('http'))
+                IgnorePointer(child: Image.network(seat['frame_url'].toString(),
+                  fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
               Positioned(left: 3, right: 3, bottom: 3,
                 child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontSize: 9,
