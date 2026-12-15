@@ -2271,7 +2271,7 @@ Future<void> _disconnectLiveKit() async {
     final player = _roomMusicPlayer ??= AudioPlayer();
     if (_isHost && !_roomMusicListenerAttached) {
       _roomMusicListenerAttached = true;
-      player.processingStateStream.listen((state) => {
+      player.processingStateStream.listen((state) {
         if (state == ProcessingState.completed && _isHost && _roomMusicPlaying && !_roomMusicAutoAdvanceBusy && _roomMusicPlaylist.length > 1) {
           _roomMusicAutoAdvanceBusy = true;
           unawaited(_setRoomMusicPlayback(index: (_roomMusicIndex + 1) % _roomMusicPlaylist.length, playing: true)
