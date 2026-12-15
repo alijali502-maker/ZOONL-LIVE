@@ -293,7 +293,15 @@ jobs:
 
       - name: Build release APK
         if: "!contains(github.event.head_commit.message, '[skip-apk]')"
-        run: flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }}
+        env:
+          NOSMAI_ANDROID_LICENSE_KEY: ${{ secrets.NOSMAI_ANDROID_LICENSE_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${NOSMAI_ANDROID_LICENSE_KEY:-}" ]; then
+            echo "Missing required repository secret: NOSMAI_ANDROID_LICENSE_KEY"
+            exit 1
+          fi
+          flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }} --target-platform android-arm,android-arm64 --dart-define=NOSMAI_ANDROID_LICENSE_KEY="$NOSMAI_ANDROID_LICENSE_KEY"
 
       - name: Give APK an explicit versioned filename
         if: "!contains(github.event.head_commit.message, '[skip-apk]')"
