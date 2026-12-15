@@ -30,7 +30,7 @@ begin
    if v_seat_number is null then raise exception 'VIDEO_CALL_FULL'; end if;
  else
    -- Audio seat assignment is deferred until the host accepts the call.
-   v_seat_number:=0;
+   v_seat_number:=2;
  end if;
  insert into public.room_guest_call_requests(room_id,requester_id,host_id,seat_number)
  values(p_room_id,v_user,v_room.owner_id,v_seat_number) returning id into v_request;
