@@ -233,6 +233,29 @@ jobs:
           print("Kept one byte-identical noise AAR to avoid duplicate Android classes.")
           PY
 
+      - name: Resolve duplicate LiteRT native GPU library
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          if "libtensorflowlite_gpu_jni.so" not in source:
+              block = """
+          packaging {
+              jniLibs {
+                  pickFirsts += "**/libtensorflowlite_gpu_jni.so"
+              }
+          }
+          """
+              anchor = "\nandroid {"
+              if anchor not in source:
+                  raise SystemExit("Android Gradle configuration block was not found.")
+              source = source.replace(anchor, anchor + block, 1)
+              path.write_text(source)
+          print("Configured Gradle to package one copy of the shared LiteRT GPU JNI library.")
+          PY
+
       - name: Clean project
         run: flutter clean
 
