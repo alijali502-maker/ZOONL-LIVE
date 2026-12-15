@@ -685,7 +685,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   _hidePassword
                       ? Icons.visibility_off
                       : Icons.visibility,
-                  color: Colors.white70,
+                  color: const Color(0xFF5D477C),
                 ),
               ),
             ),
@@ -968,7 +968,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                                   setState(() {
                                     _register = !_register;
                                     _password.clear();
-                                     _confirmPassword.clear();
+                                    _confirmPassword.clear();
                                     _otp.clear();
                                     _otpSent = false;
                                   });
