@@ -1342,7 +1342,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         ? Image.network(_hostAvatarUrl!, fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => const ColoredBox(
                               color: Color(0xFFB99AD7),
-                              child: Icon(Icons.person, color: Colors.white, size: 25),
+                              child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
                             ))
                         : const ColoredBox(
                             color: Color(0xFF242424),
@@ -4460,7 +4460,7 @@ Future<void> _disconnectLiveKit() async {
                   decoration: InputDecoration(
                     hintText: 'Find friend by name or ZOONL ID',
                     hintStyle: const TextStyle(color: Colors.white54, fontSize: 11),
-                    prefixIcon: const Icon(Icons.search, color: const Color(0xFF74658C), size: 18),
+                    prefixIcon: const Icon(Icons.search, color: Colors.white60, size: 18),
                     filled: true, fillColor: const Color(0xFF38284D),
                     contentPadding: const EdgeInsets.symmetric(vertical: 7),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
