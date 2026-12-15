@@ -1076,7 +1076,7 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<void> _showDailyStarHistory() async {
-    final activeRoomId = _roomId;
+    final broadcasterId = _roomOwnerId ?? (_isHost ? _myId : null);
     if (broadcasterId == null) {
       _showMessage('Star history is not available for this room yet.');
       return;
@@ -4470,6 +4470,54 @@ Future<void> _disconnectLiveKit() async {
       await video?.dispose();
       await audio?.dispose();
     }
+  }
+
+  Future<Map<String, dynamic>?> _chooseAudioGiftRecipient() async {
+    final recipients = _guestSeats.where((seat) =>
+      (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted') &&
+      seat['user_id'] != null && seat['user_id'].toString() != _myId).toList()
+      ..sort((a,b) => ((a['seat_number'] as num?)?.toInt() ?? 0)
+          .compareTo((b['seat_number'] as num?)?.toInt() ?? 0));
+    if (recipients.isEmpty || !mounted) {
+      _showMessage('No other occupied seat is available for gifting.');
+      return null;
+    }
+    return showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      backgroundColor: const Color(0xFF241832),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (sheetContext) => SafeArea(child: SizedBox(
+        height: math.min(MediaQuery.of(sheetContext).size.height * .62, 480),
+        child: Column(children: [
+          const Padding(padding: EdgeInsets.all(14), child: Text(
+            'SEND GIFT TO A SEAT',
+            style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900))),
+          Expanded(child: ListView.builder(
+            itemCount: recipients.length,
+            itemBuilder: (_, index) {
+              final seat = recipients[index];
+              final avatar = (seat['avatar_url'] ?? '').toString();
+              final number = (seat['seat_number'] as num?)?.toInt() ?? 0;
+              return ListTile(
+                leading: CircleAvatar(
+                  backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                  child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white)),
+                title: Text((seat['display_name'] ?? 'ZOONL User').toString(),
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                subtitle: Text('Seat $number • ID ${seat['zoonl_id'] ?? 'Not set'}',
+                  style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                trailing: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD36A)),
+                onTap: () => Navigator.pop(sheetContext, <String, dynamic>{
+                  'user_id': seat['user_id'].toString(),
+                  'display_name': (seat['display_name'] ?? 'ZOONL User').toString(),
+                }),
+              );
+            },
+          )),
+        ]),
+      )),
+    );
   }
 
   Future<void> _openGiftPanel({String? receiverId, String? receiverName}) async {
