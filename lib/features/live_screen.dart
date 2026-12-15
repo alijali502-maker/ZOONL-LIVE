@@ -6385,18 +6385,27 @@ Future<void> _disconnectLiveKit() async {
 
   Widget _audioLuxuryChair({required bool active, required bool locked}) {
     return SizedBox(
-      width: 76,
-      height: 72,
-      child: Stack(children: [
-        const SizedBox.expand(),
-        CustomPaint(
-          size: const Size(76, 72),
-          painter: _AudioSeatChairPainter(occupied: active),
+      width: 64,
+      height: 60,
+      child: Center(
+        child: Transform.scale(
+          scale: .84,
+          child: SizedBox(
+            width: 76,
+            height: 72,
+            child: Stack(children: [
+              const SizedBox.expand(),
+              CustomPaint(
+                size: const Size(76, 72),
+                painter: _AudioSeatChairPainter(occupied: active),
+              ),
+              if (locked && !active)
+                const Positioned(top: 0, right: 1,
+                  child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
+            ]),
+          ),
         ),
-        if (locked && !active)
-          const Positioned(top: 0, right: 1,
-            child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
-      ]),
+      ),
     );
   }
 
@@ -6442,7 +6451,19 @@ Future<void> _disconnectLiveKit() async {
       for (final item in _seatEmojis) {
         if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
       }
-      return SizedBox(width: 78, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      return SizedBox(width: 68, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+          decoration: BoxDecoration(
+            color: hostSeat ? const Color(0xFFE9BD65) : const Color(0xCC281C3A),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: const Color(0x99FFE8B3), width: .7),
+          ),
+          child: Text('SEAT $number', style: TextStyle(
+            color: hostSeat ? const Color(0xFF35213A) : Colors.white,
+            fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .45)),
+        ),
+        const SizedBox(height: 2),
         InkWell(
           onTap: active
               ? () {
@@ -6472,7 +6493,7 @@ Future<void> _disconnectLiveKit() async {
               ),
               child: ClipOval(
                 child: active && avatar.startsWith('http')
-                  ? Image.network(avatar, width: 45, height: 45, fit: BoxFit.cover,
+                  ? Image.network(avatar, width: 42, height: 42, fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false))
                   : _audioLuxuryChair(active: active, locked: locked),
               ),
@@ -6496,7 +6517,7 @@ Future<void> _disconnectLiveKit() async {
                 ),
               ),
             if (active && frame.startsWith('http'))
-              IgnorePointer(child: Image.network(frame, width: 54, height: 54,
+              IgnorePointer(child: Image.network(frame, width: 50, height: 50,
                 fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             if (active && (seat['is_host_muted'] == true || seat['is_audio_enabled'] == false))
               Positioned(right: 0, top: 0, child: Container(
@@ -6828,7 +6849,7 @@ Future<void> _disconnectLiveKit() async {
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
       _chatFolderControl(),
-      if (_selectedRoomType == 'video') _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
+      _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
       if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma_rounded, label: 'PK', onTap: _openPkBattle),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.power_settings_new_rounded, label: 'End', color: const Color(0x995D496F), onTap: _endLive),
