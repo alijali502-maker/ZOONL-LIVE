@@ -2,7 +2,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, RemoteAudioTrack, LocalVideoTrack, LocalAudioTrack, TrackSource;
+import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, CameraCaptureOptions, CameraPosition, VideoTrack, VideoTrackRenderer, RemoteAudioTrack, LocalVideoTrack, LocalAudioTrack, TrackSource;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/zoonl_theme.dart';
 
@@ -587,10 +587,10 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         // The live screen already owns the active camera and microphone.
         // Reuse only its published tracks; never request/reopen hardware for PK.
         micPermission = widget.sourceAudioTrack == null
-            ? await Permission.microphone.status
+            ? await Permission.microphone.request()
             : PermissionStatus.granted;
         cameraPermission = widget.sourceVideoTrack == null
-            ? await Permission.camera.status
+            ? await Permission.camera.request()
             : PermissionStatus.granted;
       }
       final response = await _db.functions.invoke('livekit-token', body: {
@@ -628,9 +628,13 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           } else {
             await clonedStream.dispose();
           }
+        } else if (sourceVideo == null && cameraPermission?.isGranted == true) {
+          // If the Live room has no published local camera track, let PK
+          // capture its own camera rather than silently disabling PK video.
+          await localParticipant?.setCameraEnabled(true,
+            cameraCaptureOptions: const CameraCaptureOptions(
+              cameraPosition: CameraPosition.front, maxFrameRate: 24));
         } else {
-          // Missing source track means no PK camera. Keep the existing Live
-          // camera untouched instead of opening a second capture session.
           await localParticipant?.setCameraEnabled(false);
         }
 
@@ -645,18 +649,18 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
           } else {
             await clonedStream.dispose();
           }
+        } else if (sourceAudio == null) {
+          await localParticipant?.setMicrophoneEnabled(micPermission?.isGranted == true);
         } else {
-          // Never start a second microphone capture while the original Live
-          // broadcast owns the device.
           await localParticipant?.setMicrophoneEnabled(false);
         }
       }
 
       if (mounted) setState(() {
-        _pkMicEnabled = !spectator && widget.sourceAudioTrack != null &&
-            widget.sourceMicEnabled && micPermission?.isGranted == true;
-        _pkCameraEnabled = !spectator && widget.sourceVideoTrack != null &&
-            widget.sourceCameraEnabled && cameraPermission?.isGranted == true;
+        _pkMicEnabled = !spectator && micPermission?.isGranted == true &&
+            (widget.sourceAudioTrack == null || widget.sourceMicEnabled);
+        _pkCameraEnabled = !spectator && cameraPermission?.isGranted == true &&
+            (widget.sourceVideoTrack == null || widget.sourceCameraEnabled);
         _pkMediaError = null;
       });
     } catch (error) {
@@ -712,20 +716,32 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
 
   Future<void> _togglePkMic() async {
     final track = _pkLocalAudioTrack;
-    if (track == null) return;
+    final participant = _pkRoom?.localParticipant;
+    if (track == null && participant == null) return;
     final next = !_pkMicEnabled;
     try {
-      track.mediaStreamTrack.enabled = next;
+      if (track != null) {
+        track.mediaStreamTrack.enabled = next;
+      } else {
+        await participant!.setMicrophoneEnabled(next);
+      }
       if (mounted) setState(() => _pkMicEnabled = next);
     } catch (error) { _message('Microphone control failed: $error'); }
   }
 
   Future<void> _togglePkCamera() async {
     final track = _pkLocalVideoTrack;
-    if (track == null) return;
+    final participant = _pkRoom?.localParticipant;
+    if (track == null && participant == null) return;
     final next = !_pkCameraEnabled;
     try {
-      track.mediaStreamTrack.enabled = next;
+      if (track != null) {
+        track.mediaStreamTrack.enabled = next;
+      } else {
+        await participant!.setCameraEnabled(next,
+          cameraCaptureOptions: next ? const CameraCaptureOptions(
+            cameraPosition: CameraPosition.front, maxFrameRate: 24) : null);
+      }
       if (mounted) setState(() => _pkCameraEnabled = next);
     } catch (error) { _message('Camera control failed: $error'); }
   }
