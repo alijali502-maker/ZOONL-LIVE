@@ -51,6 +51,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   NosmaiFilter? _activeNosmaiFilter;
   VideoPlayerController? _editorPlayer;
   Timer? _recordTimer;
+  Timer? _countdownTimer;
   Stopwatch? _recordWatch;
   String? _recordingPath;
   String? _musicPath;
@@ -63,6 +64,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
 
   bool _cameraLoading = false;
   bool _recording = false;
+  bool _countingDown = false;
   bool _stoppingRecording = false;
   bool _uploading = false;
   bool _feedLoading = true;
@@ -76,6 +78,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   String? _mediaPath;
   Uint8List? _photoBytes;
   int _recordSeconds = 0;
+  int _countdownValue = 3;
+  int _maxRecordingSeconds = 60;
   int _activeFeedIndex = 0;
   int _tab = 1;
   double _smoothing = .42;
@@ -125,6 +129,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     WidgetsBinding.instance.removeObserver(this);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     _recordTimer?.cancel();
+    _countdownTimer?.cancel();
     _caption.dispose();
     _feedPager.dispose();
     _editorPlayer?.dispose();
@@ -236,6 +241,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Future<void> _disposeCamera() async {
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    _countingDown = false;
     if (_recording) {
       try {
         await _stopRecording();
@@ -551,29 +559,44 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Future<void> _startRecording() async {
-    if (!_cameraPreviewReady || !_nosmaiInitialized || _recording || _stoppingRecording) {
+    if (!_cameraPreviewReady || !_nosmaiInitialized || _recording || _stoppingRecording || _countingDown) {
       _message('Nosmai camera preview is not ready yet.');
       return;
     }
+    setState(() { _countingDown = true; _countdownValue = 3; });
+    _countdownTimer?.cancel();
+    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
+      if (!mounted || !_cameraPreviewReady) {
+        timer.cancel();
+        if (mounted) setState(() => _countingDown = false);
+        return;
+      }
+      if (_countdownValue > 1) { setState(() => _countdownValue--); return; }
+      timer.cancel();
+      _countdownTimer = null;
+      setState(() => _countingDown = false);
+      await _beginNativeRecording();
+    });
+  }
+
+  Future<void> _beginNativeRecording() async {
+    if (!_cameraPreviewReady || _recording || _stoppingRecording) return;
     try {
       final started = await NosmaiFlutter.instance.startRecording();
       if (!started) throw StateError('Nosmai did not start recording. Wait for the camera preview to become ready.');
-      _recordingUsedBeauty = _activeNosmaiFilter != null ||
-          _smoothing > 0 || _whitening > 0 || _glow > 0 || _faceSlim != 0;
+      _recordingUsedBeauty = _activeNosmaiFilter != null || _smoothing > 0 || _whitening > 0 || _glow > 0 || _faceSlim != 0;
       _recordWatch = Stopwatch()..start();
       if (mounted) setState(() { _recording = true; _recordSeconds = 0; });
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted && _recording) {
-          setState(() => _recordSeconds = _recordWatch?.elapsed.inSeconds ?? 0);
-          if (_recordSeconds >= 60) unawaited(_stopRecording());
+          final elapsed = _recordWatch?.elapsed.inSeconds ?? 0;
+          setState(() => _recordSeconds = elapsed.clamp(0, _maxRecordingSeconds));
+          if (elapsed >= _maxRecordingSeconds) unawaited(_stopRecording());
         }
       });
-    } catch (error) {
-      _message('Recording could not start: $error');
-    }
+    } catch (error) { _message('Recording could not start: $error'); }
   }
-
   Future<void> _stopRecording() async {
     if (!_recording || _stoppingRecording) return;
     _stoppingRecording = true;
@@ -1414,16 +1437,22 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
               const SizedBox(width: 8),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('RECORD SHORT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .8)),
-                Text(_recording ? 'Recording  •  ${_time(_recordSeconds)}' : 'Full-screen camera studio',
+                Text(_recording ? 'Recording  •  ${_time(_recordSeconds)} / ${_time(_maxRecordingSeconds)}' : (_countingDown ? 'Get ready…' : 'Full-screen camera studio'),
                   style: const TextStyle(color: Colors.white70, fontSize: 11)),
               ])),
               IconButton.filledTonal(
-                onPressed: _recording ? null : _flipCamera,
+                onPressed: (_recording || _countingDown) ? null : _flipCamera,
                 icon: const Icon(Icons.flip_camera_android_rounded),
                 tooltip: 'Flip camera',
               ),
             ]),
           ),
+          if (_countingDown)
+            Center(child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 30, vertical: 22),
+              decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFF8DE7E0), width: 2)),
+              child: Text('$_countdownValue', style: const TextStyle(color: Colors.white, fontSize: 64, fontWeight: FontWeight.w900)),
+            )),
           if (_recording)
             const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
               decoration: BoxDecoration(border: Border.fromBorderSide(BorderSide(color: Color(0xFFFF5C7A), width: 3))),
@@ -1442,6 +1471,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 ),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Expanded(child: Text('CLIP LENGTH', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8))),
+                  for (final seconds in <int>[15, 30, 60])
+                    Padding(padding: const EdgeInsets.only(left: 6), child: _pill('${seconds}s', active: _maxRecordingSeconds == seconds,
+                      onTap: (_recording || _countingDown || _stoppingRecording) ? null : () => setState(() => _maxRecordingSeconds = seconds))),
+                ]),
+                const SizedBox(height: 10),
                 const Text('FILTERS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
                 const SizedBox(height: 7),
                 _filterChoices(),
@@ -1449,21 +1485,21 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 const SizedBox(height: 9),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
-                    onPressed: _recording ? null : _pickVideo,
+                    onPressed: (_recording || _countingDown) ? null : _pickVideo,
                     icon: const Icon(Icons.video_library_rounded, size: 18),
                     label: const Text('VIDEO'),
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
                   )),
                   const SizedBox(width: 7),
                   Expanded(child: OutlinedButton.icon(
-                    onPressed: _recording ? null : _pickPhoto,
+                    onPressed: (_recording || _countingDown) ? null : _pickPhoto,
                     icon: const Icon(Icons.photo_library_rounded, size: 18),
                     label: const Text('GALLERY'),
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
                   )),
                   const SizedBox(width: 7),
                   Expanded(child: OutlinedButton.icon(
-                    onPressed: !_cameraPreviewReady || _recording ? null : _capturePhotoWithEffects,
+                    onPressed: !_cameraPreviewReady || _recording || _countingDown ? null : _capturePhotoWithEffects,
                     icon: const Icon(Icons.camera_alt_rounded, size: 18),
                     label: const Text('SNAP'),
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
@@ -1473,7 +1509,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: !_cameraPreviewReady || _recording ? null : _openRealEffects,
+                    onPressed: !_cameraPreviewReady || _recording || _countingDown ? null : _openRealEffects,
                     icon: const Icon(Icons.face_retouching_natural_rounded),
                     label: const Text('BEGIN BEAUTY • MAKEUP • LENS • ACCESSORIES'),
                     style: FilledButton.styleFrom(
@@ -1496,7 +1532,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                   width: double.infinity,
                   height: 54,
                   child: FilledButton.icon(
-                    onPressed: !_cameraPreviewReady || _cameraLoading || _stoppingRecording ? null : (_recording ? _stopRecording : _startRecording),
+                    onPressed: !_cameraPreviewReady || _cameraLoading || _stoppingRecording || _countingDown ? null : (_recording ? _stopRecording : _startRecording),
                     style: FilledButton.styleFrom(
                       backgroundColor: _recording ? const Color(0xFFE44F73) : const Color(0xFF7658D6),
                       foregroundColor: Colors.white,
@@ -1504,7 +1540,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                     ),
                     icon: Icon(_recording ? Icons.stop_rounded : Icons.fiber_manual_record_rounded),
                     label: Text(
-                      _stoppingRecording ? 'SAVING RECORDING…' : (_recording ? 'STOP RECORDING  •  ${_time(_recordSeconds)}' : 'RECORD SHORT VIDEO'),
+                      _stoppingRecording ? 'SAVING RECORDING…' : (_recording ? 'STOP  •  ${_time(_recordSeconds)} / ${_time(_maxRecordingSeconds)}' : (_countingDown ? 'GET READY…' : 'RECORD SHORT VIDEO')),
                       style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .3),
                     ),
                   ),
