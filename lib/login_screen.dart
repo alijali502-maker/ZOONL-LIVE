@@ -540,30 +540,39 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
 
   Widget _authProviderRow() {
-    ButtonStyle style() => OutlinedButton.styleFrom(
-      foregroundColor: Colors.white,
-      side: const BorderSide(color: Color(0xFFDCCFF4)),
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-      textStyle: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800),
+    ButtonStyle style(Color foreground) => OutlinedButton.styleFrom(
+      foregroundColor: foreground,
+      backgroundColor: const Color(0xF7FFFFFF),
+      side: const BorderSide(color: Color(0xFFE5E7EB)),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
     );
     return Row(
       children: [
-        Expanded(child: OutlinedButton.icon(
+        Expanded(child: OutlinedButton(
           onPressed: _loading ? null : () => _socialLogin(OAuthProvider.google),
-          icon: const Icon(Icons.g_mobiledata, size: 22),
-          label: const Text('Google', maxLines: 1),
-          style: style(),
+          style: style(const Color(0xFF263238)),
+          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            ShaderMask(
+              shaderCallback: (bounds) => const LinearGradient(
+                colors: [Color(0xFF4285F4), Color(0xFF34A853), Color(0xFFFBBC05), Color(0xFFEA4335)],
+              ).createShader(bounds),
+              child: Text('G', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
+            ),
+            SizedBox(width: 5),
+            Text('Google', maxLines: 1),
+          ]),
         )),
-        const SizedBox(width: 7),
+        const SizedBox(width: 6),
         Expanded(child: OutlinedButton.icon(
           onPressed: _loading ? null : () => _socialLogin(OAuthProvider.facebook),
-          icon: const Icon(Icons.facebook, size: 18),
+          icon: const Icon(Icons.facebook, size: 18, color: Color(0xFF1877F2)),
           label: const Text('Facebook', maxLines: 1),
-          style: style(),
+          style: style(const Color(0xFF263238)),
         )),
-        const SizedBox(width: 7),
-        Expanded(child: OutlinedButton.icon(
+        const SizedBox(width: 6),
+        Expanded(child: OutlinedButton(
           onPressed: _loading ? null : () {
             setState(() {
               _phoneMode = true;
@@ -571,9 +580,12 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
               _otpSent = false;
             });
           },
-          icon: const Icon(Icons.chat, size: 17),
-          label: const Text('WhatsApp', maxLines: 1),
-          style: style(),
+          style: style(const Color(0xFF176B3A)),
+          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.chat_rounded, size: 16, color: Color(0xFF25D366)),
+            SizedBox(width: 4),
+            Text('WhatsApp', maxLines: 1),
+          ]),
         )),
       ],
     );
@@ -888,66 +900,86 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFF171022),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: Color(0x55000712)),
-          SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 8),
-                  _authProviderRow(),
-                  const SizedBox(height: 9),
-                  const Text(
-                    'Google / Facebook sign-in or WhatsApp one-time code',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white60, fontSize: 10),
+          Image.network(
+            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Login%20profile/1797339966720.jpg',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF171022)),
+          ),
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00000000), Color(0x220A0712), Color(0xCC0A0712)],
+                    stops: [0.38, 0.62, 1],
                   ),
-                  const SizedBox(height: 15),
-                  _methodSelector(),
-                  const SizedBox(height: 16),
-                  if (_phoneMode) _phoneForm() else _emailForm(),
-                  const SizedBox(height: 14),
-                  TextButton(
-                    onPressed: _loading
-                        ? null
-                        : () {
-                            setState(() {
-                              _register = !_register;
-                              _password.clear();
-                              _otp.clear();
-                              _otpSent = false;
-                            });
-                          },
-                    child: Text(
-                      _register
-                          ? 'Already have an account? Sign in'
-                          : 'New here? Create your ZOONL ID',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFFE8D29A),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Your permanent ZOONL ID is assigned by the secure registration system.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 12,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Center(
+                          child: SizedBox(
+                            width: 64,
+                            height: 64,
+                            child: CustomPaint(painter: ZoonlLogoPainter()),
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        _authProviderRow(),
+                        const SizedBox(height: 10),
+                        _methodSelector(),
+                        const SizedBox(height: 12),
+                        if (_phoneMode) _phoneForm() else _emailForm(),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _loading
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _register = !_register;
+                                    _password.clear();
+                                    _otp.clear();
+                                    _otpSent = false;
+                                  });
+                                },
+                          child: Text(
+                            _register
+                                ? 'Already have an account? Sign in'
+                                : 'New here? Create your ZOONL ID',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Color(0xFFE8D29A)),
+                          ),
+                        ),
+                        const Text(
+                          'Your permanent ZOONL ID is assigned by the secure registration system.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.35),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
