@@ -1404,6 +1404,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                       topTabIndex = 1;
                     }),
                   ),
+                  _centerLiveItem(),
                   _bottomDesignItem(
                     imageName: '1796823194239.png',
                     label: 'Message',
@@ -1434,6 +1435,112 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             ),
 
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _centerLiveItem() {
+    return Expanded(
+      child: InkWell(
+        onTap: _openCenterLiveStartSheet,
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          height: 66,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 49,
+                height: 49,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFFFFE8A8), Color(0xFF55D7C7), Color(0xFF7650B6)],
+                  ),
+                  border: Border.all(color: const Color(0xFFFFF2C7), width: 1.4),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0xAA28163D), blurRadius: 9, offset: Offset(0, 3)),
+                    BoxShadow(color: Color(0x8875E9D8), blurRadius: 8, spreadRadius: 1),
+                  ],
+                ),
+                child: ClipOval(
+                  child: Image.network(
+                    'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_tab_live.jpeg.png',
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.videocam_rounded, color: Colors.white, size: 28),
+                  ),
+                ),
+              ),
+              const Text('LIVE', style: TextStyle(
+                color: Color(0xFFFFE7A4), fontSize: 8, fontWeight: FontWeight.w900,
+                letterSpacing: .7, shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+              )),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openCenterLiveStartSheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF302044),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('START BROADCAST',
+                style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, fontSize: 16)),
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.videocam_rounded, color: Color(0xFFFFD98B), size: 30),
+                title: const Text('Video Live', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                subtitle: const Text('Start your live camera broadcast', style: TextStyle(color: Colors.white60, fontSize: 11)),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  if (!store.canStartLive()) {
+                    _showMessage('Live शुरू करने के लिए Owner या approved Host status जरूरी है।');
+                    return;
+                  }
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => LiveScreen(
+                      userName: store.currentUser['name']?.toString() ?? 'ZOONL User',
+                      userId: store.currentUser['id']?.toString() ?? '',
+                    ),
+                  ));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF55D7C7), size: 30),
+                title: const Text('Audio Room', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                subtitle: const Text('Start an audio broadcast with seats', style: TextStyle(color: Colors.white60, fontSize: 11)),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  if (!store.canStartLive()) {
+                    _showMessage('Audio Room शुरू करने के लिए Owner या approved Host status जरूरी है।');
+                    return;
+                  }
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => LiveScreen(
+                      userName: store.currentUser['name']?.toString() ?? 'ZOONL User',
+                      userId: store.currentUser['id']?.toString() ?? '',
+                      roomType: 'audio',
+                    ),
+                  ));
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
