@@ -171,10 +171,21 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
             maxFrameRate: 30,
             processor: nextProcessor,
           ));
+          // Native camera processors can finish attaching just after the
+          // camera track future completes. Wait briefly before declaring the
+          // effects engine unavailable, otherwise the UI can report "not active"
+          // while the native track is still being initialized.
+          MediaStreamTrack? processedTrack;
+          for (var attempt = 0; attempt < 30; attempt++) {
+            processedTrack = nextProcessor.processedTrack;
+            if (processedTrack != null) break;
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          }
+          if (processedTrack == null) {
+            throw StateError('The native effects engine did not attach a processed camera track.');
+          }
           await _applyProcessorSettings(nextProcessor);
-          _beautyError = nextProcessor.processedTrack == null
-              ? 'The native effects engine did not provide a processed camera track.'
-              : null;
+          _beautyError = null;
         } catch (error) {
           _beautyError = 'Native effects could not attach: $error';
           try { nextProcessor.dispose(); } catch (_) {}
@@ -594,6 +605,24 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     if (outputSeconds > 60.0) {
       throw StateError('At this speed, the edited Short would exceed the 60-second limit. Shorten the selected clip.');
     }
+    final source = File(inputPath);
+    if (!await source.exists() || await source.length() < 1024) {
+      throw StateError('The recorded video file is missing or incomplete.');
+    }
+    _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
+
+    // Do not re-encode a normal recording just to upload it. The editor's
+    // native export is only needed when the user actually trims, changes speed,
+    // or adds music. This avoids an unnecessary failure point on the default
+    // record -> publish path.
+    final sourceDuration = _editorPlayer?.value.duration.inMilliseconds ?? 0;
+    final isFullLength = _trimStart <= 0.01 &&
+        sourceDuration > 0 &&
+        _trimEnd >= sourceDuration / 1000.0 - 0.08;
+    if (isFullLength && _speed == 1 && _musicPath == null) {
+      return inputPath;
+    }
+
     final directory = await getTemporaryDirectory();
     final outputPath = '${directory.path}/zoonl_short_edit_${DateTime.now().microsecondsSinceEpoch}.mp4';
     if (mounted) setState(() { _exportProgress = 0; _uploading = true; });
@@ -609,7 +638,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
       },
     );
-    _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
+    final editedFile = File(editedPath);
+    if (!await editedFile.exists() || await editedFile.length() < 1024) {
+      throw StateError('Video editor returned an empty export file.');
+    }
     if (_musicPath == null) return editedPath;
     final mixedPath = '${directory.path}/zoonl_short_mix_${DateTime.now().microsecondsSinceEpoch}.mp4';
     if (mounted) setState(() => _exportProgress = 0);
@@ -662,10 +694,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     if (_uploading) return;
     setState(() { _uploading = true; _exportProgress = 0; });
     String? storagePath;
+    var uploadStage = 'preparing media';
     try {
       final sourceBytes = _isPhoto ? (_photoBytes ?? await File(path).readAsBytes()) : null;
       final filteredPhoto = _isPhoto ? await _bakePhotoFilter(sourceBytes!) : null;
       final uploadIsPhoto = _isPhoto && _musicPath == null;
+      uploadStage = 'exporting video';
       final uploadPath = _isPhoto
           ? (_musicPath == null ? path : await _exportPhotoWithMusic(filteredPhoto!))
           : await _exportVideoForPublish(path);
@@ -673,6 +707,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       final ext = uploadIsPhoto ? 'png' : 'mp4';
       storagePath = '$userId/$objectId.$ext';
       final storage = _db.storage.from('zoonl-shorts');
+      uploadStage = 'uploading media to storage';
       if (uploadIsPhoto) {
         final filtered = filteredPhoto!;
         if (filtered.length > 100 * 1024 * 1024) {
@@ -689,6 +724,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
           fileOptions: const FileOptions(contentType: 'video/mp4', cacheControl: '3600', upsert: false));
       }
       final url = storage.getPublicUrl(storagePath);
+      uploadStage = 'saving Short details';
       final duration = uploadIsPhoto ? 1 : _preparedDurationSeconds.clamp(1, 60).toInt();
       await _db.from('short_videos').insert(<String, dynamic>{
         'user_id': userId,
@@ -728,7 +764,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       if (storagePath != null) {
         try { await _db.storage.from('zoonl-shorts').remove(<String>[storagePath]); } catch (_) {}
       }
-      _message('Upload failed: $error');
+      _message('Upload failed while $uploadStage: $error');
     } finally {
       if (mounted) setState(() { _uploading = false; _exportProgress = 0; });
     }
