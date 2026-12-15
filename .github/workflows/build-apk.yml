@@ -193,6 +193,7 @@ jobs:
           additions = [
               "-dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile",
               "-dontwarn com.google.mediapipe.proto.GraphTemplateProto$CalculatorGraphTemplate",
+              "-dontwarn javax.xml.stream.**",
           ]
           for rule in additions:
               if rule not in existing.splitlines():
