@@ -2978,7 +2978,7 @@ Future<void> _disconnectLiveKit() async {
     final roomId = _roomId;
     if (roomId == null || _isHost || _isGuest) return;
     try {
-      const seatNumber = 1; // Audio RPC assigns the first available seat only after host acceptance.
+      const seatNumber = 2; // Valid request placeholder; the RPC assigns the actual seat after host acceptance.
       await _supabase.rpc('room_request_guest_call', params: <String, dynamic>{
         'p_room_id': roomId,
         'p_seat_number': seatNumber,
