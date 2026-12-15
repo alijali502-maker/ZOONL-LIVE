@@ -2004,48 +2004,6 @@ Future<void> _disconnectLiveKit() async {
     ));
   }
 
-  Future<void> _showAudioSeatList() async {
-    final occupied = _guestSeats.where((seat) =>
-      (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted') &&
-      seat['user_id'] != null).toList()
-      ..sort((a,b) => ((a['seat_number'] as num?)?.toInt() ?? 0)
-          .compareTo((b['seat_number'] as num?)?.toInt() ?? 0));
-    if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFF302044),
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-      builder: (sheetContext) => SafeArea(child: SizedBox(
-        height: MediaQuery.of(sheetContext).size.height * .58,
-        child: Column(children: [
-          const Padding(padding: EdgeInsets.all(16), child: Text('AUDIO ROOM PARTICIPANTS',
-            style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 14, fontWeight: FontWeight.w900))),
-          Expanded(child: ListView.separated(
-            itemCount: occupied.length,
-            separatorBuilder: (_,__) => const Divider(color: Color(0x22FFFFFF), height: 1),
-            itemBuilder: (_, index) {
-              final seat = occupied[index];
-              final avatar = (seat['avatar_url'] ?? '').toString();
-              final number = (seat['seat_number'] as num?)?.toInt() ?? 0;
-              return ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: const Color(0xFF695184),
-                  backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                  child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white)),
-                title: Text((seat['display_name'] ?? 'ZOONL User').toString(),
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-                subtitle: Text('ZOONL ID ${seat['zoonl_id'] ?? 'Not set'}',
-                  style: const TextStyle(color: Color(0xFFE4D5FF), fontSize: 11)),
-                trailing: Text(seat['user_id']?.toString() == _roomOwnerId ? 'HOST' : number >= 13 ? 'PARTNER' : 'SEAT $number',
-                  style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 9, fontWeight: FontWeight.w900)),
-              );
-            },
-          )),
-        ]),
-      )),
-    );
-  }
-
   void _onRoomChanged() {
     if (!mounted) return;
 
