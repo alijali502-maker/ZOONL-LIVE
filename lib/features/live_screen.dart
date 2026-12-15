@@ -628,6 +628,8 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _giftLoading = false;
   List<Map<String, dynamic>> _giftCatalog = <Map<String, dynamic>>[];
   Map<String, dynamic>? _giftBanner;
+  final Map<String, Map<String, dynamic>> _seatGiftOverlays = <String, Map<String, dynamic>>{};
+  Timer? _seatGiftOverlayTimer;
   Timer? _giftBannerTimer;
   Timer? _entryBannerTimer;
   Timer? _liveSessionHeartbeatTimer;
@@ -2110,14 +2112,14 @@ Future<void> _disconnectLiveKit() async {
         return SafeArea(child: SizedBox(height: MediaQuery.of(context).size.height * .72,
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16,14,16,10), child: Row(children: [
-              Expanded(child: Text(tab == 0 ? 'LIVE VIEWERS • ${ids.length}' : 'TOP LIVE SENDERS',
+              Expanded(child: Text(tab == 0 ? 'LIVE VIEWERS • ${ids.length}' : (_selectedRoomType == 'audio' ? 'TOP ROOM GIFTERS' : 'TOP LIVE SENDERS'),
                 style: const TextStyle(color: Colors.white,fontSize:15,fontWeight:FontWeight.w900))),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close,color:Colors.white70)),
             ])),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
               Expanded(child: _control(icon: Icons.visibility_rounded,label:'Viewers',onTap:()=>setSheetState(()=>tab=0))),
               const SizedBox(width: 8),
-              Expanded(child: _control(icon: Icons.leaderboard_rounded,label:'History',onTap:(){
+              Expanded(child: _control(icon: Icons.leaderboard_rounded,label:_selectedRoomType == 'audio' ? 'Top Gifters' : 'History',onTap:(){
                 setSheetState(()=>tab=1);
                 if (rankingRows.isEmpty && !rankingLoading) unawaited(loadRanking(setSheetState));
               })),
@@ -4880,11 +4882,21 @@ Future<void> _disconnectLiveKit() async {
     _giftBannerTimer?.cancel();
     _entryBannerTimer?.cancel();
     if (!mounted) return;
-    setState(() => _giftBanner = data);
+    setState(() {
+      _giftBanner = data;
+      final receiverId = data['receiver_id']?.toString();
+      if (receiverId != null && receiverId.isNotEmpty) {
+        _seatGiftOverlays[receiverId] = Map<String, dynamic>.from(data);
+      }
+    });
+    _seatGiftOverlayTimer?.cancel();
+    _seatGiftOverlayTimer = Timer(const Duration(seconds: 7), () {
+      if (mounted) setState(() => _seatGiftOverlays.clear());
+    });
     final requestedDuration = (data['broadcast_duration_sec'] as num?)?.toInt() ?? 6;
     final displayDuration = Duration(seconds: requestedDuration.clamp(3, 60).toInt());
     _giftBannerTimer = Timer(displayDuration, () {
-      if (mounted) setState(() => _giftBanner = null);
+      if (mounted) setState(() { _giftBanner = null; _seatGiftOverlays.clear(); });
     });
   }
 
@@ -4922,6 +4934,7 @@ Future<void> _disconnectLiveKit() async {
         'sound_url': soundUrl,
         'sender_name': sender?['display_name'] ?? 'Viewer',
         'receiver_name': receiver?['display_name'] ?? _hostDisplayName,
+        'receiver_id': row['receiver_id']?.toString(),
         'quantity': 1,
         'total_coins': row['coins_spent'] ?? 0,
       });
@@ -5553,6 +5566,7 @@ Future<void> _disconnectLiveKit() async {
     _seatEmojiTimers.clear();
     _chatSvipRefreshTimer?.cancel();
     _giftBannerTimer?.cancel();
+    _seatGiftOverlayTimer?.cancel();
     final giftAudio = _giftAudioPlayer;
     _giftAudioPlayer = null;
     if (giftAudio != null) unawaited(giftAudio.dispose());
@@ -6520,12 +6534,10 @@ Future<void> _disconnectLiveKit() async {
                   BoxShadow(color: Color(0xAA48F0B0), blurRadius: 12, spreadRadius: 2)
                 ] : const [],
               ),
-              child: ClipOval(
-                child: active && avatar.startsWith('http')
-                  ? Image.network(avatar, width: 42, height: 42, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false))
-                  : _audioLuxuryChair(active: active, locked: locked),
-              ),
+              child: active && avatar.startsWith('http')
+                ? ClipOval(child: Image.network(avatar, width: 42, height: 42, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false)))
+                : _audioLuxuryChair(active: active, locked: locked),
             ),
             if (active && emoji != null && _activeSeatEmojiIds[number] == int.tryParse(emoji['id'].toString()))
               Positioned.fill(
@@ -6548,6 +6560,30 @@ Future<void> _disconnectLiveKit() async {
             if (active && frame.startsWith('http'))
               IgnorePointer(child: Image.network(frame, width: 50, height: 50,
                 fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+            if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
+              Positioned(left: 0, bottom: 0, child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFFFE9A8), Color(0xFFD49A38)]),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFFFF4D6), width: .6),
+                ),
+                child: Text(seat['prime_badge'].toString().toUpperCase(),
+                  style: const TextStyle(color: Color(0xFF39233F), fontSize: 6, fontWeight: FontWeight.w900)),
+              )),
+            if (active && seatUserId != null && _seatGiftOverlays.containsKey(seatUserId))
+              Positioned.fill(child: IgnorePointer(child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFFFD36A), width: 2),
+                  boxShadow: const [BoxShadow(color: Color(0xFFFFD36A), blurRadius: 12, spreadRadius: 2)],
+                ),
+                child: ClipOval(child: Image.network(
+                  (_seatGiftOverlays[seatUserId]!['image_url'] ?? '').toString(),
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD36A), size: 26),
+                )),
+              ))),
             if (active && (seat['is_host_muted'] == true || seat['is_audio_enabled'] == false))
               Positioned(right: 0, top: 0, child: Container(
                 width: 22, height: 22,
