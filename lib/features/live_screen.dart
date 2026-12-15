@@ -1313,7 +1313,7 @@ class _LiveScreenState extends State<LiveScreen> {
   Widget _hostIdentityGlass() {
     final name = _hostDisplayName.isEmpty ? widget.userName : _hostDisplayName;
     final zoonlId = _hostZoonlId.isEmpty ? widget.userId : _hostZoonlId;
-    final ownerId = ownerId ?? '';
+    final ownerId = _roomOwnerId ?? '';
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: BackdropFilter(
