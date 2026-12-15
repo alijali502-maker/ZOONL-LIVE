@@ -1107,14 +1107,14 @@ class _LiveScreenState extends State<LiveScreen> {
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text('DAILY STAR • PATTI HISTORY',
-                    style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 15)),
+                    style: TextStyle(color: Color(0xFF493568), fontWeight: FontWeight.w900, fontSize: 15)),
                 ),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     children: [
                       const Text('STAR MILESTONES',
-                        style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11)),
+                        style: TextStyle(color: Color(0xFF493568), fontWeight: FontWeight.w900, fontSize: 11)),
                       const SizedBox(height: 7),
                       for (var index = 0; index < _starThresholds.length; index++)
                         Builder(builder: (context) {
@@ -1378,7 +1378,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                 ]),
                 Text('ID $zoonlId', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(color: Color(0xFF74658C), fontSize: 9, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
