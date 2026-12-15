@@ -2583,47 +2583,6 @@ Future<void> _disconnectLiveKit() async {
     }
   }
 
-  Future<void> _joinAudioSeat(int seatNumber, {required bool request}) async {
-    final roomId = _roomId;
-    if (roomId == null || _isHost || _isGuest) return;
-    try {
-      final mic = await Permission.microphone.request();
-      if (!mic.isGranted) {
-        _showMessage('Microphone permission is required to join an audio seat.');
-        return;
-      }
-      if (request) {
-        await _supabase.rpc('room_request_guest_call', params: <String, dynamic>{
-          'p_room_id': roomId,
-          'p_seat_number': seatNumber,
-        });
-        _showMessage('JOIN CALL request sent to the host.');
-      } else {
-        final seatId = await _supabase.rpc('room_join_open_guest_seat',
-            params: <String, dynamic>{
-              'p_room_id': roomId,
-              'p_seat_number': seatNumber,
-            });
-        if (seatId == null) {
-          _showMessage('This seat is no longer available.');
-          return;
-        }
-        await _disconnectLiveKit();
-        await _connectLiveKit(roomId);
-        if (mounted) {
-          setState(() {
-            _isGuest = true;
-            _guestSeatId = seatId.toString();
-          });
-        }
-        _showMessage('You joined the audio seat.');
-      }
-      await _refreshGuestState();
-    } catch (error) {
-      _showMessage('Could not join this seat: ${_readable(error)}');
-    }
-  }
-
   Future<void> _setAudioSeat(int seatNumber, {bool? enabled, bool? locked}) async {
     final roomId = _roomId;
     if (!_isHost || roomId == null || seatNumber == 1) return;
