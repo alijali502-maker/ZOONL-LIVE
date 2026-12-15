@@ -6297,7 +6297,7 @@ Future<void> _disconnectLiveKit() async {
         ),
       ),
       if (_selectedRoomType == 'audio')
-        Positioned(left: 12, right: 12, top: MediaQuery.of(context).padding.top + 174, child: _audioSeatStage()),
+        Positioned(left: 12, right: 12, top: MediaQuery.of(context).padding.top + 208, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null && _selectedRoomType == 'audio')
@@ -6714,18 +6714,14 @@ Future<void> _disconnectLiveKit() async {
       ]));
     }
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-          decoration: BoxDecoration(
-            color: const Color(0x556C568A),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0x55FFE0A0)),
-          ),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0x1A6C568A),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0x22FFE0A0)),
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           const Expanded(child: Text('AUDIO BROADCAST',
             style: TextStyle(color: Colors.white, fontSize: 10,
@@ -6758,6 +6754,20 @@ Future<void> _disconnectLiveKit() async {
         Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 7,
           children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 99) <= _audioSeatCapacity)
               .map(buildSeatTile).toList()),
+        if (_selectedRoomType == 'audio' && _guestCallOpen && !_isHost && !_isGuest)
+          Padding(
+            padding: const EdgeInsets.only(top: 9, bottom: 2),
+            child: SizedBox(width: 190, height: 42, child: FilledButton.icon(
+              onPressed: _requestLiveCall,
+              icon: const Icon(Icons.call_rounded, size: 19),
+              label: const Text('CALL / JOIN SEAT', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .4)),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF13AFC0), foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13),
+                  side: const BorderSide(color: Color(0xFFB9F4F0), width: 1)),
+              ),
+            )),
+          ),
         if (ownSeatNumber != null)
           Padding(padding: const EdgeInsets.only(top: 6),
             child: OutlinedButton.icon(
@@ -6770,8 +6780,6 @@ Future<void> _disconnectLiveKit() async {
                 textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900)),
             )),
           ]),
-        ),
-      ),
     );
   }
 
@@ -7011,20 +7019,6 @@ Future<void> _disconnectLiveKit() async {
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
       _chatFolderControl(),
-      if (_selectedRoomType == 'audio' && _guestCallOpen && !_isGuest)
-        SizedBox(height: 48, child: FilledButton.icon(
-          onPressed: _requestLiveCall,
-          icon: const Icon(Icons.call_rounded, size: 21),
-          label: const Text('CALL / JOIN', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .5)),
-          style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF13AFC0),
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15),
-              side: const BorderSide(color: Color(0xFFB9F4F0), width: 1)),
-            elevation: 4,
-          ),
-        )),
       if (_selectedRoomType != 'audio' && _guestCallOpen && !_isGuest)
         _control(icon: Icons.call_rounded, label: 'Call', onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
