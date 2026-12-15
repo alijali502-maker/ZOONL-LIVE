@@ -1313,6 +1313,7 @@ class _LiveScreenState extends State<LiveScreen> {
   Widget _hostIdentityGlass() {
     final name = _hostDisplayName.isEmpty ? widget.userName : _hostDisplayName;
     final zoonlId = _hostZoonlId.isEmpty ? widget.userId : _hostZoonlId;
+    final ownerId = ownerId ?? '';
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: BackdropFilter(
@@ -1362,15 +1363,15 @@ class _LiveScreenState extends State<LiveScreen> {
                     style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900))),
                   const SizedBox(width: 2),
                   IconButton(
-                    tooltip: _chatFollowing.contains(_roomOwnerId) ? 'Following' : 'Follow streamer',
+                    tooltip: _chatFollowing.contains(ownerId) ? 'Following' : 'Follow streamer',
                     visualDensity: VisualDensity.compact,
                     constraints: const BoxConstraints.tightFor(width: 22, height: 22),
                     padding: EdgeInsets.zero,
-                    onPressed: _roomOwnerId.isEmpty || _chatFollowing.contains(_roomOwnerId)
-                        ? null : () => _followFromLiveChat(_roomOwnerId),
-                    icon: Icon(_chatFollowing.contains(_roomOwnerId)
+                    onPressed: ownerId.isEmpty || _chatFollowing.contains(ownerId)
+                        ? null : () => _followFromLiveChat(ownerId),
+                    icon: Icon(_chatFollowing.contains(ownerId)
                         ? Icons.check_circle_rounded : Icons.add_circle_rounded,
-                      color: _chatFollowing.contains(_roomOwnerId)
+                      color: _chatFollowing.contains(ownerId)
                           ? Colors.white54 : const Color(0xFFFF405D), size: 17),
                   ),
                 ]),
