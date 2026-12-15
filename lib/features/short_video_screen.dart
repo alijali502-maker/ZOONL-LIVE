@@ -140,9 +140,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     try {
       final cameraPermission = await Permission.camera.request();
       if (!cameraPermission.isGranted) throw StateError('Camera permission is required.');
-      final micPermission = await Permission.microphone.request();
-      if (!micPermission.isGranted) throw StateError('Microphone permission is required.');
-
       if (!NosmaiFlutter.instance.isInitialized) {
         const licenseKey = String.fromEnvironment('NOSMAI_ANDROID_LICENSE_KEY');
         if (licenseKey.isEmpty) {
@@ -367,9 +364,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         }
       }
       if (path.isEmpty) throw StateError('Nosmai did not provide a local effect package path.');
-      if (!filter.isCloudFilter && !await File(path).exists()) {
-        throw StateError('The local Nosmai package is missing: $path');
-      }
       final applied = await nosmai.applyEffect(path);
       if (!applied) throw StateError('Nosmai did not apply this effect package.');
       if (!mounted) return;
@@ -644,6 +638,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _message('Nosmai camera preview is not ready yet.');
       return;
     }
+    final micPermission = await Permission.microphone.request();
+    if (!micPermission.isGranted) {
+      _message('Microphone permission is required to record a video.');
+      return;
+    }
+    if (!mounted || !_cameraPreviewReady) return;
     setState(() { _countingDown = true; _countdownValue = 3; });
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
