@@ -1223,6 +1223,17 @@ class _LiveScreenState extends State<LiveScreen> {
           .select('display_name,avatar_url').eq('id', userId).maybeSingle();
       final publicProfile = await _supabase.from('user_public_profiles')
           .select('zoonl_id').eq('user_id', userId).maybeSingle();
+      var hostAlreadyFollows = false;
+      try {
+        if (_myId != null && _myId != userId) {
+          final followRow = await _supabase.from('user_follows')
+              .select('id')
+              .eq('follower_id', _myId!)
+              .eq('following_id', userId)
+              .maybeSingle();
+          hostAlreadyFollows = followRow != null;
+        }
+      } catch (_) {}
       var hostFrameUrl = '';
       try {
         final activeStyle = await _supabase.from('zoonl_live_active_styles')
@@ -1248,6 +1259,11 @@ class _LiveScreenState extends State<LiveScreen> {
         _hostAvatarUrl = profile?['avatar_url']?.toString();
         _hostZoonlId = (publicProfile?['zoonl_id'] ?? widget.userId).toString();
         _hostFrameUrl = hostFrameUrl;
+        if (hostAlreadyFollows) {
+          _chatFollowing.add(userId);
+        } else {
+          _chatFollowing.remove(userId);
+        }
       });
       unawaited(_loadHostStarProgress(userId));
     } catch (_) {
@@ -6655,13 +6671,18 @@ Future<void> _disconnectLiveKit() async {
       ]));
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0x556C568A), borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x55FFE0A0)),
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0x556C568A),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0x55FFE0A0)),
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           const Expanded(child: Text('AUDIO BROADCAST',
             style: TextStyle(color: Colors.white, fontSize: 10,
@@ -6716,7 +6737,9 @@ Future<void> _disconnectLiveKit() async {
                   textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
               ),
             ])),
-      ]),
+          ]),
+        ),
+      ),
     );
   }
 
