@@ -1,3 +1,4 @@
+# Rebuild using the current repository secrets when this workflow is triggered.
 
 name: Build ZOONL LIVE APK
 
