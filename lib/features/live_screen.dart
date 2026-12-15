@@ -2033,7 +2033,7 @@ Future<void> _disconnectLiveKit() async {
     final participants = room == null ? [] : room.remoteParticipants.values.where((p) =>
       _isHost || p.identity != _roomOwnerId).toList();
     final ids = participants.map((p) => p.identity).where((id) => id.isNotEmpty).toList();
-    final broadcasterId = _roomOwnerId ?? (_isHost ? _myId : null);
+    final activeRoomId = _roomId;
     var tab = 0;
     var periodKey = 'daily';
     var rankingLoading = false;
