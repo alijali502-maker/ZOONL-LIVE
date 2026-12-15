@@ -1345,7 +1345,7 @@ class _LiveScreenState extends State<LiveScreen> {
                               child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
                             ))
                         : const ColoredBox(
-                            color: Color(0xFF242424),
+                            color: Color(0xFFB7DFF4),
                             child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
                           ),
                   ),
