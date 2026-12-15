@@ -6166,7 +6166,10 @@ Future<void> _disconnectLiveKit() async {
         Positioned(left: 12, right: 12, top: 126, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
-      if (_giftBanner != null) Positioned.fill(child: _liveGiftBanner()),
+      if (_giftBanner != null && _selectedRoomType == 'audio')
+        Positioned(left: 12, right: 12, top: 90, child: _audioGiftTicker()),
+      if (_giftBanner != null && _selectedRoomType != 'audio')
+        Positioned.fill(child: _liveGiftBanner()),
       if (_chatEnabled && _messages.isNotEmpty)
         Positioned(
           left: 12,
