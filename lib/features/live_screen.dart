@@ -6986,6 +6986,12 @@ Future<void> _disconnectLiveKit() async {
 
   List<Widget> _hostControls() {
     return [
+      if (_selectedRoomType == 'audio')
+        _control(
+          icon: _microphoneEnabled ? Icons.mic_off_rounded : Icons.mic_rounded,
+          label: _microphoneEnabled ? 'Mute' : 'Unmute',
+          onTap: _toggleMicrophone,
+        ),
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
       _chatFolderControl(),
       _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
