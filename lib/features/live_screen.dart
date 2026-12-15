@@ -991,9 +991,9 @@ class _LiveScreenState extends State<LiveScreen> {
       onTap: _showDailyStarHistory,
       borderRadius: BorderRadius.circular(10),
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 140),
+        constraints: const BoxConstraints(maxWidth: 190),
         margin: const EdgeInsets.only(top: 1),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -1018,17 +1018,17 @@ class _LiveScreenState extends State<LiveScreen> {
                 Text(
                   star == 0 ? '0 STAR' : '${star.toString()} STAR • ${_starTierTitle(star).toUpperCase()}',
                   style: const TextStyle(color: Color(0xFF38234F),
-                    fontSize: 8, fontWeight: FontWeight.w900),
+                    fontSize: 10, fontWeight: FontWeight.w900),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 6),
                 Text(_hostStarDailyCoins.toString(),
-                  style: const TextStyle(color: Color(0xFF38234F), fontSize: 7, fontWeight: FontWeight.w900)),
+                  style: const TextStyle(color: Color(0xFF38234F), fontSize: 9, fontWeight: FontWeight.w900)),
               ],
             ),
             const SizedBox(height: 1),
             SizedBox(
-              width: 122,
-              height: 17,
+              width: 166,
+              height: 30,
               child: ColorFiltered(
                 colorFilter: star == 0
                     ? const ColorFilter.matrix(<double>[
@@ -1048,12 +1048,12 @@ class _LiveScreenState extends State<LiveScreen> {
             ),
             const SizedBox(height: 1),
             Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF38234F), fontSize: 8, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 1),
+              style: const TextStyle(color: Color(0xFF38234F), fontSize: 9, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
             ClipRRect(
               borderRadius: BorderRadius.circular(5),
               child: Container(
-                height: 3,
+                height: 4,
                 color: tierColor.withOpacity(.18),
                 alignment: Alignment.centerLeft,
                 child: FractionallySizedBox(
@@ -1095,7 +1095,7 @@ class _LiveScreenState extends State<LiveScreen> {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF151020),
+        backgroundColor: const Color(0xFFE8E8FF),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
@@ -1126,7 +1126,7 @@ class _LiveScreenState extends State<LiveScreen> {
                             margin: const EdgeInsets.only(bottom: 6),
                             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF272036),
+                              gradient: const LinearGradient(colors: [Color(0xFFEAF8FF), Color(0xFFF6E9FF)]),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(color: completed ? const Color(0xFFFFD66E) : Colors.white12),
                             ),
@@ -1156,9 +1156,9 @@ class _LiveScreenState extends State<LiveScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text('${_starTierTitle(tier)} • ${milestone.toString()} Coins',
-                                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                                        style: const TextStyle(color: Color(0xFF493568), fontWeight: FontWeight.w800, fontSize: 11)),
                                       Text(completed ? 'Completed today' : '${left.toString()} coins remaining',
-                                        style: const TextStyle(color: Colors.white60, fontSize: 10)),
+                                        style: const TextStyle(color: Color(0xFF74658C), fontSize: 10)),
                                     ],
                                   ),
                                 ),
@@ -1323,9 +1323,10 @@ class _LiveScreenState extends State<LiveScreen> {
           constraints: const BoxConstraints(maxWidth: 216),
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
-            color: const Color(0x554C3A65),
+            gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
+              colors: [Color(0xBDEBFAFF), Color(0xA9E8D9FF), Color(0xA9FFDFF0)]),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0x66F0D5FF), width: .8),
+            border: Border.all(color: const Color(0xBFFFFFFF), width: 1),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
