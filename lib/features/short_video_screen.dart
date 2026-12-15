@@ -10,14 +10,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:native_video_editor/native_video_editor.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_webrtc/flutter_webrtc.dart' as webrtc;
 import 'package:image_picker/image_picker.dart';
-import 'package:utd_media_client/utd_media_client.dart' as utd;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
-import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
+import 'package:nosmai_effects_sdk/nosmai_effects_sdk.dart';
 
 import '../core/backend.dart';
 import '../public_user_profile_screen.dart';
@@ -44,12 +42,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   final PageController _feedPager = PageController();
   final AudioPlayer _musicPlayer = AudioPlayer();
 
-  utd.LocalVideoTrack? _cameraTrack;
-  VideoEffectsProcessor? _processor;
-  final webrtc.RTCVideoRenderer _cameraRenderer = webrtc.RTCVideoRenderer();
-  webrtc.MediaStream? _cameraPreviewStream;
-  bool _cameraRendererInitialized = false;
-  webrtc.MediaRecorder? _recorder;
+  bool _nosmaiInitialized = false;
+  bool _cameraMounted = false;
+  bool _cameraPreviewReady = false;
+  bool _loadingNosmaiFilters = false;
+  bool _applyingNosmaiFilter = false;
+  List<NosmaiFilter> _nosmaiFilters = <NosmaiFilter>[];
+  NosmaiFilter? _activeNosmaiFilter;
   VideoPlayerController? _editorPlayer;
   Timer? _recordTimer;
   Stopwatch? _recordWatch;
@@ -82,7 +81,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   double _smoothing = .42;
   double _whitening = .20;
   double _glow = .16;
-  double _warmth = 0;
+  double _faceSlim = 0;
   List<Map<String, dynamic>> _feed = <Map<String, dynamic>>[];
   final Set<String> _followingIds = <String>{};
 
@@ -130,9 +129,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     _feedPager.dispose();
     _editorPlayer?.dispose();
     unawaited(_musicPlayer.dispose());
-    unawaited(_disposeCamera().whenComplete(() async {
-      if (_cameraRendererInitialized) await _cameraRenderer.dispose();
-    }));
+    unawaited(_disposeCamera());
     super.dispose();
   }
 
@@ -146,289 +143,417 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Future<void> _openCamera() async {
-    if (_cameraLoading || _cameraTrack != null || !mounted || _showEditor || _tab != 0) return;
-    setState(() => _cameraLoading = true);
-    utd.LocalVideoTrack? nextTrack;
-    VideoEffectsProcessor? nextProcessor;
+    if (_cameraLoading || _cameraMounted || !mounted || _showEditor || _tab != 0) return;
+    setState(() {
+      _cameraLoading = true;
+      _cameraPreviewReady = false;
+      _beautyError = null;
+    });
     try {
       final cameraPermission = await Permission.camera.request();
       if (!cameraPermission.isGranted) throw StateError('Camera permission is required.');
       final micPermission = await Permission.microphone.request();
       if (!micPermission.isGranted) throw StateError('Microphone permission is required.');
 
-      if (!_cameraRendererInitialized) {
-        await _cameraRenderer.initialize();
-        _cameraRendererInitialized = true;
-      }
-      final position = _frontCamera ? utd.CameraPosition.front : utd.CameraPosition.back;
-      nextProcessor = VideoEffectsProcessor.create();
-
-      if (nextProcessor.isSupported) {
-        try {
-          nextTrack = await utd.LocalVideoTrack.createCameraTrack(utd.CameraCaptureOptions(
-            cameraPosition: position,
-            maxFrameRate: 30,
-            processor: nextProcessor,
-          ));
-          webrtc.MediaStreamTrack? processedTrack;
-          for (var attempt = 0; attempt < 30; attempt++) {
-            processedTrack = nextProcessor.processedTrack;
-            if (processedTrack != null) break;
-            await Future<void>.delayed(const Duration(milliseconds: 100));
-          }
-          if (processedTrack == null) {
-            throw StateError('Native effects did not provide a processed camera track after initialization.');
-          }
-          await _applyProcessorSettings(nextProcessor);
-          _beautyError = null;
-        } catch (error) {
-          _beautyError = 'Native effects could not attach: $error';
-          try { nextProcessor.dispose(); } catch (_) {}
-          nextProcessor = null;
+      if (!NosmaiFlutter.instance.isInitialized) {
+        const licenseKey = String.fromEnvironment('NOSMAI_ANDROID_LICENSE_KEY');
+        if (licenseKey.isEmpty) {
+          throw StateError('Nosmai Android license key was not included in this build.');
         }
-      } else {
-        _beautyError = 'Native effects report this platform/device as unsupported. The effects package requires Android API 24 (Android 7.0) or newer.';
-        try { nextProcessor.dispose(); } catch (_) {}
-        nextProcessor = null;
+        final initialized = await NosmaiFlutter.initialize(licenseKey);
+        if (!initialized) throw StateError('Nosmai rejected the license key for this app identity.');
       }
-
-      nextTrack ??= await utd.LocalVideoTrack.createCameraTrack(utd.CameraCaptureOptions(
-        cameraPosition: position,
-        maxFrameRate: 30,
-      ));
-
-      if (!mounted) {
-        await nextTrack.stop();
-        await nextTrack.dispose();
-        nextProcessor?.dispose();
-        return;
-      }
-      await _attachCameraPreview(nextTrack, nextProcessor);
-      _cameraTrack = nextTrack;
-      _processor = nextProcessor;
-      nextTrack = null;
-      nextProcessor = null;
-      setState(() {});
-      if (_beautyError != null) {
-        _message('Camera is ready. Beauty filters are unavailable: $_beautyError');
-      }
+      _nosmaiInitialized = true;
+      if (!mounted) return;
+      setState(() {
+        _cameraMounted = true;
+        _cameraLoading = true;
+      });
     } catch (error) {
-      try { await nextTrack?.stop(); await nextTrack?.dispose(); } catch (_) {}
-      try { nextProcessor?.dispose(); } catch (_) {}
-      _message('Camera could not start: $error');
-    } finally {
+      _beautyError = error.toString();
+      _message('Nosmai camera could not start: $error');
       if (mounted) setState(() => _cameraLoading = false);
     }
   }
 
-  Future<void> _attachCameraPreview(
-    utd.LocalVideoTrack track,
-    VideoEffectsProcessor? processor,
-  ) async {
-    final oldStream = _cameraPreviewStream;
-    _cameraPreviewStream = null;
-    if (_cameraRendererInitialized) _cameraRenderer.srcObject = null;
-    if (oldStream != null) {
-      final oldTracks = await oldStream.getTracks();
-      for (final oldTrack in oldTracks) {
-        try { await oldStream.removeTrack(oldTrack); } catch (_) {}
-      }
-      try { await oldStream.dispose(); } catch (_) {}
-    }
+  void _onNosmaiPreviewInitialized() {
+    unawaited(_finishNosmaiPreviewInitialization());
+  }
 
-    final processed = processor?.processedTrack;
-    if (processed != null) {
-      final preview = await webrtc.createLocalMediaStream(
-        'zoonl-short-preview-${DateTime.now().microsecondsSinceEpoch}',
-      );
-      await preview.addTrack(processed);
-      _cameraPreviewStream = preview;
-      if (_cameraRendererInitialized) _cameraRenderer.srcObject = preview;
-    } else if (_cameraRendererInitialized) {
-      _cameraRenderer.srcObject = track.mediaStream;
+  Future<void> _finishNosmaiPreviewInitialization() async {
+    try {
+      final nosmai = NosmaiFlutter.instance;
+      await nosmai.prepareBeautyFilters();
+      await nosmai.applySkinSmoothing(_smoothing);
+      await nosmai.applySkinWhitening(_whitening);
+      await nosmai.applySharpening(_glow);
+      if (!mounted) return;
+      setState(() {
+        _cameraPreviewReady = true;
+        _cameraLoading = false;
+        _beautyError = null;
+      });
+      unawaited(_loadNosmaiFilters());
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _cameraPreviewReady = true;
+        _cameraLoading = false;
+        _beautyError = 'Nosmai preview is active, but some beauty controls did not initialize: $error';
+      });
+      unawaited(_loadNosmaiFilters());
+    }
+  }
+
+  Future<void> _loadNosmaiFilters() async {
+    if (!_nosmaiInitialized || _loadingNosmaiFilters) return;
+    setState(() => _loadingNosmaiFilters = true);
+    try {
+      final nosmai = NosmaiFlutter.instance;
+      final results = await Future.wait<List<NosmaiFilter>>([
+        nosmai.getLocalFilters(),
+        nosmai.getCloudFilters(),
+      ]);
+      final unique = <String, NosmaiFilter>{};
+      for (final filter in [...results[0], ...results[1]]) {
+        final key = '${filter.type}:${filter.cloudIdentifier}:${filter.path}';
+        unique[key] = filter;
+      }
+      final filters = unique.values.toList()
+        ..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
+      if (!mounted) return;
+      setState(() => _nosmaiFilters = filters);
+    } catch (error) {
+      // Local and cloud catalogs are independent; keep any catalog that can load.
+      try {
+        final local = await NosmaiFlutter.instance.getLocalFilters();
+        if (mounted) setState(() => _nosmaiFilters = local);
+      } catch (_) {}
+      if (mounted) _message('Nosmai filter catalog could not be fully loaded: $error');
+    } finally {
+      if (mounted) setState(() => _loadingNosmaiFilters = false);
     }
   }
 
   Future<void> _disposeCamera() async {
-    final track = _cameraTrack;
-    final processor = _processor;
-    _cameraTrack = null;
-    _processor = null;
-    if (_cameraRendererInitialized) _cameraRenderer.srcObject = null;
-    final previewStream = _cameraPreviewStream;
-    _cameraPreviewStream = null;
-    if (previewStream != null) {
+    if (_recording) {
       try {
-        final previewTracks = await previewStream.getTracks();
-        for (final previewTrack in previewTracks) {
-          try { await previewStream.removeTrack(previewTrack); } catch (_) {}
-        }
-        await previewStream.dispose();
+        await _stopRecording();
       } catch (_) {}
     }
-    if (track != null) {
-      try { await track.stop(); } catch (_) {}
-      try { await track.dispose(); } catch (_) {}
+    if (_nosmaiInitialized && _cameraMounted) {
+      try {
+        await NosmaiFlutter.instance.endCameraSession();
+      } catch (error) {
+        _beautyError = 'Camera session cleanup reported: $error';
+      }
     }
-    if (processor != null) {
-      try { processor.dispose(); } catch (_) {}
+    if (mounted) {
+      setState(() {
+        _cameraMounted = false;
+        _cameraPreviewReady = false;
+        _cameraLoading = false;
+      });
+    } else {
+      _cameraMounted = false;
+      _cameraPreviewReady = false;
     }
-    if (mounted) setState(() {});
   }
 
   Future<void> _flipCamera() async {
-    final track = _cameraTrack;
-    if (track == null || _recording) return;
+    if (!_cameraPreviewReady || _recording || !_nosmaiInitialized) return;
     try {
-      await track.restartTrack(utd.CameraCaptureOptions(cameraPosition: _frontCamera ? utd.CameraPosition.back : utd.CameraPosition.front, maxFrameRate: 30, processor: _processor));
-      await _attachCameraPreview(track, _processor);
-      if (mounted) setState(() => _frontCamera = !_frontCamera);
+      final switched = await NosmaiFlutter.instance.switchCamera();
+      if (!switched) _message('Camera switch is busy. Try again in a moment.');
     } catch (error) {
       _message('Camera switch failed: $error');
     }
   }
 
-  Future<void> _applyProcessorSettings(VideoEffectsProcessor processor) async {
-    await processor.setEnabled(true);
-    String? filterKey;
-    for (final filter in VideoEffectsFilters.all) {
-      if (filter.label.trim().toLowerCase() == _selectedFilter.trim().toLowerCase() ||
-          filter.key.trim().toLowerCase() == _selectedFilter.trim().toLowerCase()) {
-        filterKey = filter.key;
-        break;
-      }
-    }
-    // Always send the selected filter state, including Natural, so a previous
-    // LUT is explicitly cleared instead of remaining active on the camera.
-    await processor.setFilter(filterKey, intensity: filterKey == null ? 0.0 : .75);
-    await processor.setSmoothing(_smoothing.clamp(0.0, 1.0));
-    await processor.setWhitening(_whitening.clamp(0.0, 1.0));
-    await processor.setGlow(_glow.clamp(0.0, 1.0));
-    await processor.setSkinToneShift(_warmth.clamp(-1.0, 1.0));
-  }
-
-  Future<void> _applyBeauty({double? smoothing, double? whitening, double? glow, double? warmth}) async {
+  Future<void> _applyBeauty({
+    double? smoothing,
+    double? whitening,
+    double? glow,
+    double? faceSlim,
+  }) async {
     setState(() {
       if (smoothing != null) _smoothing = smoothing;
       if (whitening != null) _whitening = whitening;
       if (glow != null) _glow = glow;
-      if (warmth != null) _warmth = warmth;
+      if (faceSlim != null) _faceSlim = faceSlim;
     });
-    final processor = _processor;
-    if (processor == null) return;
-    await _applyProcessorSettings(processor);
+    if (!_nosmaiInitialized || !_cameraPreviewReady) return;
+    final nosmai = NosmaiFlutter.instance;
+    try {
+      if (smoothing != null) await nosmai.applySkinSmoothing(_smoothing);
+      if (whitening != null) await nosmai.applySkinWhitening(_whitening);
+      if (glow != null) await nosmai.applySharpening(_glow);
+      if (faceSlim != null) {
+        await nosmai.setReshape(type: NosmaiReshapeType.faceSlim, value: _faceSlim);
+      }
+    } catch (error) {
+      _message('Nosmai beauty control could not be applied: $error');
+    }
   }
 
-  Future<void> _selectFilter(String filter) async {
-    if (_selectedFilter == filter) return;
-    setState(() => _selectedFilter = filter);
-    final processor = _processor;
-    if (processor != null && processor.processedTrack != null) {
-      try {
-        await _applyProcessorSettings(processor);
-      } catch (error) {
-        _message('Filter could not be applied: $error');
+  Future<void> _selectNosmaiFilter(NosmaiFilter filter) async {
+    if (_applyingNosmaiFilter || !_cameraPreviewReady) return;
+    setState(() => _applyingNosmaiFilter = true);
+    try {
+      final nosmai = NosmaiFlutter.instance;
+      String path = filter.path;
+      if (filter.isCloudFilter && (!filter.isDownloaded || path.isEmpty)) {
+        final response = await nosmai.downloadCloudFilter(filter.cloudIdentifier);
+        final success = response['success'] == true;
+        final downloadedPath = response['path'] ?? response['localPath'];
+        if (!success || downloadedPath is! String || downloadedPath.isEmpty) {
+          throw StateError(response['error']?.toString() ?? 'Nosmai filter download failed.');
+        }
+        path = downloadedPath;
       }
-    } else {
-      _message(_beautyError ?? 'Native filter engine is not active on this camera.');
+      if (path.isEmpty) throw StateError('Nosmai did not provide a local effect package path.');
+      final applied = await nosmai.applyEffect(path);
+      if (!applied) throw StateError('Nosmai did not apply this effect package.');
+      if (!mounted) return;
+      setState(() {
+        _activeNosmaiFilter = filter;
+        _selectedFilter = filter.displayName;
+        _recordingUsedBeauty = true;
+      });
+    } catch (error) {
+      _message('Filter could not be applied: $error');
+    } finally {
+      if (mounted) setState(() => _applyingNosmaiFilter = false);
+    }
+  }
+
+  Future<void> _clearNosmaiFilters() async {
+    if (!_nosmaiInitialized || !_cameraPreviewReady) return;
+    try {
+      await NosmaiFlutter.instance.clearAll();
+      if (mounted) setState(() {
+        _activeNosmaiFilter = null;
+        _selectedFilter = 'Natural';
+      });
+    } catch (error) {
+      _message('Could not reset Nosmai effects: $error');
     }
   }
 
   Widget _filterChoices() {
-    final filters = <String>[
-      'Natural',
-      ...VideoEffectsFilters.all.map((filter) => filter.label),
-    ];
+    final visible = _nosmaiFilters.take(12).toList();
     return SizedBox(
-      height: 40,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: filters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 7),
-        itemBuilder: (context, index) {
-          final filter = filters[index];
-          final selected = _selectedFilter == filter;
-          return ChoiceChip(
-            label: Text(filter),
-            selected: selected,
-            onSelected: _uploading ? null : (_) => _selectFilter(filter),
-            selectedColor: const Color(0xFF7658D6),
-            backgroundColor: const Color(0xCC21172E),
-            labelStyle: TextStyle(
-              color: Colors.white,
-              fontSize: 10,
-              fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+      height: 94,
+      child: Row(children: [
+        GestureDetector(
+          onTap: _applyingNosmaiFilter ? null : _clearNosmaiFilters,
+          child: SizedBox(
+            width: 68,
+            child: Column(children: [
+              Container(
+                height: 64,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF30253D),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _activeNosmaiFilter == null ? const Color(0xFF8DE7E0) : Colors.white24, width: 2),
+                ),
+                child: const Center(child: Icon(Icons.block_rounded, color: Colors.white70, size: 25)),
+              ),
+              const SizedBox(height: 4),
+              const Text('Original', maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700)),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 7),
+        Expanded(child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: visible.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 7),
+          itemBuilder: (context, index) {
+            final filter = visible[index];
+            final selected = _activeNosmaiFilter?.id == filter.id && _activeNosmaiFilter?.type == filter.type;
+            return GestureDetector(
+              onTap: _applyingNosmaiFilter ? null : () => _selectNosmaiFilter(filter),
+              child: SizedBox(
+                width: 68,
+                child: Column(children: [
+                  Container(
+                    height: 64,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: selected ? const Color(0xFF8DE7E0) : Colors.white24, width: selected ? 2 : 1),
+                    ),
+                    child: NosmaiFilterPreview(
+                      filter: filter,
+                      width: 68,
+                      height: 64,
+                      fit: BoxFit.cover,
+                      placeholder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.auto_awesome, color: Colors.white54))),
+                      errorBuilder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.white54))),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(filter.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
+                ]),
+              ),
+            );
+          },
+        )),
+        const SizedBox(width: 6),
+        GestureDetector(
+          onTap: _showAllNosmaiFilters,
+          child: const SizedBox(width: 38, child: Column(children: [
+            SizedBox(height: 64, child: Center(child: Icon(Icons.grid_view_rounded, color: Color(0xFFFFD58A), size: 24))),
+            SizedBox(height: 4),
+            Text('All', style: TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w900)),
+          ])),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _showAllNosmaiFilters() async {
+    if (!_cameraPreviewReady) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF17111F),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .78,
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+              child: Row(children: [
+                const Expanded(child: Text('NOSMAI FILTER LIBRARY', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .6))),
+                IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white70)),
+              ]),
             ),
-            side: BorderSide(
-              color: selected ? const Color(0xFF8DE7E0) : Colors.white24,
-            ),
-            showCheckmark: false,
-          );
-        },
+            if (_loadingNosmaiFilters) const LinearProgressIndicator(minHeight: 2),
+            Expanded(child: _nosmaiFilters.isEmpty
+              ? const Center(child: Text('No filters are available in this licensed catalog.', style: TextStyle(color: Colors.white70)))
+              : GridView.builder(
+                  padding: const EdgeInsets.all(12),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3, crossAxisSpacing: 10, mainAxisSpacing: 12, childAspectRatio: .78,
+                  ),
+                  itemCount: _nosmaiFilters.length,
+                  itemBuilder: (context, index) {
+                    final filter = _nosmaiFilters[index];
+                    final selected = _activeNosmaiFilter?.id == filter.id && _activeNosmaiFilter?.type == filter.type;
+                    return InkWell(
+                      onTap: _applyingNosmaiFilter ? null : () {
+                        Navigator.pop(sheetContext);
+                        unawaited(_selectNosmaiFilter(filter));
+                      },
+                      borderRadius: BorderRadius.circular(12),
+                      child: Column(children: [
+                        Expanded(child: Container(
+                          width: double.infinity,
+                          clipBehavior: Clip.antiAlias,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: selected ? const Color(0xFF8DE7E0) : Colors.white24, width: selected ? 2 : 1),
+                          ),
+                          child: NosmaiFilterPreview(
+                            filter: filter, width: 120, height: 140, fit: BoxFit.cover,
+                            placeholder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.auto_awesome, color: Colors.white54))),
+                            errorBuilder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.white54))),
+                          ),
+                        )),
+                        const SizedBox(height: 5),
+                        Text(filter.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                        Text(filter.filterCategory.name, maxLines: 1, style: const TextStyle(color: Colors.white38, fontSize: 8)),
+                      ]),
+                    );
+                  },
+                )),
+          ]),
+        ),
       ),
     );
   }
 
   Future<void> _openRealEffects() async {
-    final processor = _processor;
-    if (processor == null || processor.processedTrack == null) {
-      _message(_beautyError ?? 'Beauty engine is not active. Start the camera again and check effects support.');
+    if (!_cameraPreviewReady || !_nosmaiInitialized) {
+      _message('Nosmai camera preview is not ready yet.');
       return;
     }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF21172E),
+      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
+        return SafeArea(child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('NOSMAI BEAUTY CONTROLS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            const SizedBox(height: 12),
+            _beautySlider('Skin smoothing', _smoothing, (v) { setSheetState(() {}); unawaited(_applyBeauty(smoothing: v)); }),
+            _beautySlider('Skin whitening', _whitening, (v) { setSheetState(() {}); unawaited(_applyBeauty(whitening: v)); }),
+            _beautySlider('Sharpening', _glow, (v) { setSheetState(() {}); unawaited(_applyBeauty(glow: v)); }),
+            _beautySlider('Face reshape', (_faceSlim + 1) / 2, (v) { setSheetState(() {}); unawaited(_applyBeauty(faceSlim: v * 2 - 1)); }),
+            const SizedBox(height: 8),
+            SizedBox(width: double.infinity, child: OutlinedButton(
+              onPressed: () async {
+                await NosmaiFlutter.instance.removeAllBeautyEffects();
+                await NosmaiFlutter.instance.applySkinSmoothing(0);
+                await NosmaiFlutter.instance.applySkinWhitening(0);
+                await NosmaiFlutter.instance.applySharpening(0);
+                await NosmaiFlutter.instance.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
+                if (mounted) setState(() { _smoothing = 0; _whitening = 0; _glow = 0; _faceSlim = 0; });
+                setSheetState(() {});
+              },
+              child: const Text('RESET BEAUTY'),
+            )),
+          ]),
+        ));
+      }),
+    );
+  }
+
+  Future<void> _capturePhotoWithEffects() async {
+    if (!_cameraPreviewReady || !_nosmaiInitialized || _recording) return;
     try {
-      await VideoEffectsSheet.show(context, processor: processor, heightFactor: .84);
+      final result = await NosmaiFlutter.instance.capturePhoto();
+      if (!result.success) throw StateError(result.error ?? 'Nosmai photo capture failed.');
+      Uint8List? bytes;
+      if (result.imagePath != null && await File(result.imagePath!).exists()) {
+        bytes = await File(result.imagePath!).readAsBytes();
+      } else if (result.imageData != null) {
+        bytes = Uint8List.fromList(result.imageData!);
+      }
+      if (bytes == null || bytes.isEmpty) throw StateError('Nosmai returned an empty photo.');
+      final dir = await getTemporaryDirectory();
+      final path = result.imagePath ?? '${dir.path}/zoonl_nosmai_photo_${DateTime.now().microsecondsSinceEpoch}.jpg';
+      if (result.imagePath == null) await File(path).writeAsBytes(bytes, flush: true);
+      _mediaPath = path;
+      _photoBytes = bytes;
+      _isPhoto = true;
+      _recordedWithBeauty = true;
+      await _disposeCamera();
+      await _openEditor();
     } catch (error) {
-      _message('Beauty effects could not open: $error');
+      _message('Photo capture failed: $error');
     }
   }
 
   Future<void> _startRecording() async {
-    final cameraTrack = _cameraTrack;
-    final processor = _processor;
-    if (cameraTrack == null) {
-      _message('Camera is not ready yet.');
+    if (!_cameraPreviewReady || !_nosmaiInitialized || _recording || _stoppingRecording) {
+      _message('Nosmai camera preview is not ready yet.');
       return;
     }
-    final processedTrack = processor?.processedTrack;
-    _recordingUsedBeauty = processedTrack != null;
-    if (!_recordingUsedBeauty) {
-      _message('Native filters are unavailable on this device. The video will record without effects.');
-    }
     try {
-      final dir = await getTemporaryDirectory();
-      await dir.create(recursive: true);
-      final path = '${dir.path}/zoonl_short_${DateTime.now().millisecondsSinceEpoch}.mp4';
-      final output = File(path);
-      if (await output.exists()) await output.delete();
-
-      // flutter_webrtc's Android recorder consumes a real stream video track.
-      // Use a stream containing the processed track when effects are active;
-      // otherwise take the camera's own stream track rather than the wrapper
-      // field, which may not be the track currently feeding the native capturer.
-      final recordingStream = processedTrack == null
-          ? cameraTrack.mediaStream
-          : await webrtc.createLocalMediaStream(
-              'zoonl-short-record-${DateTime.now().microsecondsSinceEpoch}',
-            );
-      if (processedTrack != null) {
-        await recordingStream.addTrack(processedTrack);
-      }
-      final videoTracks = await recordingStream.getVideoTracks();
-      if (videoTracks.isEmpty) {
-        if (processedTrack != null) await recordingStream.dispose();
-        throw StateError('Camera did not provide a video track to the recorder.');
-      }
-      final sourceTrack = videoTracks.first;
-      final recorder = webrtc.MediaRecorder();
-      await recorder.start(
-        path,
-        videoTrack: sourceTrack,
-        audioChannel: Platform.isAndroid ? webrtc.RecorderAudioChannel.INPUT : null,
-      );
-      _recorder = recorder;
-      _recordingPath = path;
+      final started = await NosmaiFlutter.instance.startRecording();
+      if (!started) throw StateError('Nosmai did not start recording. Wait for the camera preview to become ready.');
+      _recordingUsedBeauty = _activeNosmaiFilter != null ||
+          _smoothing > 0 || _whitening > 0 || _glow > 0 || _faceSlim != 0;
       _recordWatch = Stopwatch()..start();
-      setState(() { _recording = true; _recordSeconds = 0; });
+      if (mounted) setState(() { _recording = true; _recordSeconds = 0; });
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted && _recording) {
@@ -437,7 +562,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         }
       });
     } catch (error) {
-      _recorder = null;
       _message('Recording could not start: $error');
     }
   }
@@ -449,37 +573,27 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     _recordTimer?.cancel();
     _recordTimer = null;
     try {
-      await _recorder?.stop();
+      final result = await NosmaiFlutter.instance.stopRecording();
       _recordWatch?.stop();
-      _recorder = null;
-      if ((_recordWatch?.elapsed.inSeconds ?? 0) < 1) {
+      if (!result.success || result.videoPath == null) {
+        throw StateError(result.error ?? 'Nosmai could not finalize the video.');
+      }
+      if (result.duration < 1) {
+        try { await File(result.videoPath!).delete(); } catch (_) {}
         _message('Record for at least one second before editing.');
         return;
       }
-      final recordedPath = _recordingPath;
-      _recordingPath = null;
-      if (recordedPath == null || !File(recordedPath).existsSync()) {
-        throw StateError('Recorded file was not found.');
+      final recordedFile = File(result.videoPath!);
+      if (!await recordedFile.exists() || await recordedFile.length() < 1024) {
+        throw StateError('Nosmai returned an incomplete recording file.');
       }
-      final recordedFile = File(recordedPath);
-      var recordedBytes = await recordedFile.length();
-      // Native Android muxers can finish flushing the MP4 container just
-      // after stop() resolves. Give the file a short bounded settle window.
-      for (var attempt = 0; recordedBytes < 1024 && attempt < 20; attempt++) {
-        await Future<void>.delayed(const Duration(milliseconds: 150));
-        if (!await recordedFile.exists()) break;
-        recordedBytes = await recordedFile.length();
-      }
-      if (recordedBytes < 1024) {
-        throw StateError('Android recorder produced no complete video data. Keep the camera open and record for at least 2 seconds, then stop.');
-      }
-      _mediaPath = recordedPath;
+      _mediaPath = result.videoPath!;
       _isPhoto = false;
       _recordedWithBeauty = _recordingUsedBeauty;
       await _disposeCamera();
       await _openEditor();
       if (mounted && _showEditor) {
-        _message('Recording saved. Review your video, then tap PUBLISH SHORT to upload it.');
+        _message('Nosmai recording finalized. Review the clip, then tap PUBLISH SHORT.');
       }
     } catch (error) {
       _message('Recording could not be saved: $error');
@@ -1210,17 +1324,21 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Widget _buildStudio() {
-    final track = _cameraTrack;
     return LayoutBuilder(builder: (context, constraints) {
       return Stack(
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Color(0xFF090812)),
-          if (track != null && _cameraRendererInitialized)
-            webrtc.RTCVideoView(
-              _cameraRenderer,
-              objectFit: webrtc.RTCVideoViewObjectFit.RTCVideoViewObjectFitCover,
-            )
+          if (_cameraMounted && _nosmaiInitialized)
+            RepaintBoundary(child: NosmaiCameraPreview(
+              onInitialized: _onNosmaiPreviewInitialized,
+              onError: (error) {
+                if (mounted) setState(() {
+                  _beautyError = error;
+                  _cameraLoading = false;
+                });
+              },
+            ))
           else
             const DecoratedBox(
               decoration: BoxDecoration(gradient: LinearGradient(
@@ -1232,7 +1350,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
             ),
           if (_cameraLoading)
             const Center(child: CircularProgressIndicator(color: Color(0xFF8DE7E0))),
-          if (track == null && !_cameraLoading)
+          if (!_cameraMounted && !_cameraLoading)
             Center(child: FilledButton.icon(
               onPressed: _openCamera,
               icon: const Icon(Icons.camera_alt_rounded),
@@ -1287,6 +1405,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 const Text('FILTERS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
                 const SizedBox(height: 7),
                 _filterChoices(),
+            if (_loadingNosmaiFilters) const Padding(padding: EdgeInsets.only(top: 3), child: LinearProgressIndicator(minHeight: 2)),
                 const SizedBox(height: 9),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
@@ -1299,7 +1418,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                   Expanded(child: OutlinedButton.icon(
                     onPressed: _recording ? null : _pickPhoto,
                     icon: const Icon(Icons.photo_library_rounded, size: 18),
-                    label: const Text('PHOTO'),
+                    label: const Text('GALLERY'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                  )),
+                  const SizedBox(width: 7),
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: !_cameraPreviewReady || _recording ? null : _capturePhotoWithEffects,
+                    icon: const Icon(Icons.camera_alt_rounded, size: 18),
+                    label: const Text('SNAP'),
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
                   )),
                 ]),
@@ -1307,9 +1433,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
-                    onPressed: track == null || _recording || _processor?.processedTrack == null
-                        ? null
-                        : _openRealEffects,
+                    onPressed: !_cameraPreviewReady || _recording ? null : _openRealEffects,
                     icon: const Icon(Icons.face_retouching_natural_rounded),
                     label: const Text('BEGIN BEAUTY • MAKEUP • LENS • ACCESSORIES'),
                     style: FilledButton.styleFrom(
@@ -1319,7 +1443,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                     ),
                   ),
                 ),
-                if (track != null && _beautyError != null)
+                if (_cameraMounted && _beautyError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
                     child: Text(
@@ -1332,7 +1456,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                   width: double.infinity,
                   height: 54,
                   child: FilledButton.icon(
-                    onPressed: track == null || _cameraLoading || _stoppingRecording ? null : (_recording ? _stopRecording : _startRecording),
+                    onPressed: !_cameraPreviewReady || _cameraLoading || _stoppingRecording ? null : (_recording ? _stopRecording : _startRecording),
                     style: FilledButton.styleFrom(
                       backgroundColor: _recording ? const Color(0xFFE44F73) : const Color(0xFF7658D6),
                       foregroundColor: Colors.white,
