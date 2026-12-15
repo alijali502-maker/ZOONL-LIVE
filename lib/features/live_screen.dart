@@ -1074,7 +1074,7 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
   Future<void> _showDailyStarHistory() async {
-    final broadcasterId = _roomOwnerId ?? (_isHost ? _myId : null);
+    final activeRoomId = _roomId;
     if (broadcasterId == null) {
       _showMessage('Star history is not available for this room yet.');
       return;
@@ -1948,7 +1948,7 @@ Future<void> _disconnectLiveKit() async {
         ? audioSeats.take(4).toList()
         : _viewerPreviewProfiles.take(4).toList();
     return Material(color: Colors.transparent, child: InkWell(
-      onTap: _selectedRoomType == 'audio' ? _showAudioSeatList : _showLiveViewerList,
+      onTap: _showLiveViewerList,
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
@@ -2075,7 +2075,7 @@ Future<void> _disconnectLiveKit() async {
     final ids = participants.map((p) => p.identity).where((id) => id.isNotEmpty).toList();
     final broadcasterId = _roomOwnerId ?? (_isHost ? _myId : null);
     var tab = 0;
-    var periodDays = 1;
+    var periodKey = 'daily';
     var rankingLoading = false;
     var rankingRows = <Map<String, dynamic>>[];
     String? rankingError;
@@ -2088,36 +2088,15 @@ Future<void> _disconnectLiveKit() async {
       }
     } catch (_) {}
     Future<void> loadRanking(void Function(void Function()) update) async {
-      if (broadcasterId == null) return;
+      if (activeRoomId == null) return;
       update(() { rankingLoading = true; rankingError = null; });
       try {
-        final since = DateTime.now().toUtc().subtract(const Duration(days: 30)).toIso8601String();
-        final rows = await _supabase.from('zoonl_live_gift_transactions')
-            .select('sender_id,coins_spent,created_at')
-            .eq('receiver_id', broadcasterId)
-            .eq('status', 'ZOONL_LIVE_COMPLETED')
-            .gte('created_at', since);
-        final cutoff = DateTime.now().toUtc().subtract(Duration(days: periodDays));
-        final totals = <String, int>{};
-        for (final raw in rows as List) {
-          final row = Map<String, dynamic>.from(raw as Map);
-          final created = DateTime.tryParse((row['created_at'] ?? '').toString())?.toUtc();
-          final sender = (row['sender_id'] ?? '').toString();
-          if (created == null || sender.isEmpty || created.isBefore(cutoff)) continue;
-          totals[sender] = (totals[sender] ?? 0) + ((row['coins_spent'] as num?)?.toInt() ?? 0);
-        }
-        final sorted = totals.entries.toList()..sort((a,b) => b.value.compareTo(a.value));
-        final top = sorted.take(8).toList();
-        final userIds = top.map((e) => e.key).toList();
-        final profiles = userIds.isEmpty ? <dynamic>[] : await _supabase.from('user_public_profiles')
-            .select('user_id,display_name,username,avatar_url,zoonl_id').inFilter('user_id', userIds);
-        final byId = <String, Map<String, dynamic>>{
-          for (final p in profiles as List) p['user_id'].toString(): Map<String, dynamic>.from(p as Map),
-        };
-        final next = <Map<String, dynamic>>[];
-        for (var i=0;i<top.length;i++) {
-          next.add(<String,dynamic>{'rank':i+1,'user_id':top[i].key,'amount':top[i].value,...(byId[top[i].key] ?? <String,dynamic>{})});
-        }
+        final rows = await _supabase.rpc('room_top_gifters', params: <String, dynamic>{
+          'p_room_id': activeRoomId,
+          'p_period': periodKey,
+        });
+        final next = List<Map<String, dynamic>>.from(
+          (rows as List).map((row) => Map<String, dynamic>.from(row as Map)));
         update(() { rankingRows = next; rankingLoading = false; });
       } catch (error) {
         update(() { rankingError = _readable(error); rankingLoading = false; });
@@ -2143,15 +2122,16 @@ Future<void> _disconnectLiveKit() async {
                 if (rankingRows.isEmpty && !rankingLoading) unawaited(loadRanking(setSheetState));
               })),
             ])),
-            if (tab == 1) Padding(padding: const EdgeInsets.fromLTRB(12,8,12,4), child: SegmentedButton<int>(
+            if (tab == 1) Padding(padding: const EdgeInsets.fromLTRB(8,8,8,4), child: SegmentedButton<String>(
               segments: const [
-                ButtonSegment(value:1,label:Text('Daily')),
-                ButtonSegment(value:7,label:Text('Weekly')),
-                ButtonSegment(value:30,label:Text('Monthly')),
+                ButtonSegment(value:'daily',label:Text('Daily')),
+                ButtonSegment(value:'weekly',label:Text('Weekly')),
+                ButtonSegment(value:'monthly',label:Text('Monthly')),
+                ButtonSegment(value:'all_time',label:Text('History')),
               ],
-              selected: <int>{periodDays},
+              selected: <String>{periodKey},
               onSelectionChanged: (values) {
-                periodDays=values.first;
+                periodKey=values.first;
                 rankingRows=[];
                 unawaited(loadRanking(setSheetState));
               },
@@ -2186,7 +2166,7 @@ Future<void> _disconnectLiveKit() async {
                           ]),
                           title:Text((p['display_name']??p['username']??'Sender').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
                           subtitle:Text('ZOONL ID: ${p['zoonl_id']??'Not set'}',style:const TextStyle(color:Colors.white54,fontSize:9)),
-                          trailing:Text(p['amount'].toString(),style:const TextStyle(color:Color(0xFFFFD36A),fontSize:13,fontWeight:FontWeight.w900)),
+                          trailing:Text((p['total_coins'] ?? 0).toString(),style:const TextStyle(color:Color(0xFFFFD36A),fontSize:13,fontWeight:FontWeight.w900)),
                         );
                       })),
           ]),
@@ -2283,7 +2263,7 @@ Future<void> _disconnectLiveKit() async {
                     return ListTile(dense:true,
                       leading:CircleAvatar(backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,child:avatar.startsWith('http')?null:const Icon(Icons.person)),
                       title:Text((req['display_name']??req['username']??'Viewer').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
-                      subtitle:Text('Call request • Seat ${req['seat_number']}',style:const TextStyle(color:Colors.white60,fontSize:10)),
+                      subtitle:Text(_selectedRoomType == 'audio' ? 'Waiting for host acceptance • Next available seat' : 'Call request • Seat ${req['seat_number']}',style:const TextStyle(color:Colors.white60,fontSize:10)),
                       trailing:Wrap(children:[
                         IconButton(onPressed:()async{await _respondToCallRequest(req,false);if(sheetContext.mounted)setSheetState((){});},icon:const Icon(Icons.close,color:Colors.redAccent)),
                         IconButton(onPressed:()async{await _respondToCallRequest(req,true);if(sheetContext.mounted)setSheetState((){});},icon:const Icon(Icons.check_circle,color:Color(0xFF62E6B5))),
@@ -2665,6 +2645,59 @@ Future<void> _disconnectLiveKit() async {
     }
   }
 
+  Future<void> _openAudioSeatPicker() async {
+    final roomId = _roomId;
+    if (roomId == null || !_isGuest || _isHost) return;
+    final available = _guestSeats.where((seat) =>
+      seat['seat_status'] == 'available' &&
+      seat['is_enabled'] == true && seat['is_locked'] != true &&
+      ((seat['seat_number'] as num?)?.toInt() ?? 0) != 1).toList()
+      ..sort((a,b) => ((a['seat_number'] as num?)?.toInt() ?? 0)
+          .compareTo((b['seat_number'] as num?)?.toInt() ?? 0));
+    if (!mounted) return;
+    if (available.isEmpty) {
+      _showMessage('No other open seat is available right now.');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF241832),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheetContext) => SafeArea(child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Padding(padding: EdgeInsets.all(14), child: Text(
+            'CHOOSE AN EMPTY SEAT',
+            style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900))),
+          ...available.map((seat) {
+            final number = (seat['seat_number'] as num).toInt();
+            return ListTile(
+              leading: const Icon(Icons.event_seat_rounded, color: Color(0xFFFFE0A0)),
+              title: Text('Seat $number', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+              subtitle: const Text('Available', style: TextStyle(color: Colors.white60, fontSize: 10)),
+              trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white70),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                try {
+                  final moved = await _supabase.rpc('room_move_guest_seat',
+                    params: <String, dynamic>{'p_room_id': roomId, 'p_seat_number': number});
+                  if (moved == null) throw StateError('Seat change was not completed.');
+                  if (mounted) setState(() => _guestSeatId = moved.toString());
+                  await _refreshGuestState();
+                  _showMessage('You moved to Seat $number.');
+                } catch (error) {
+                  _showMessage('Could not change seat: ${_readable(error)}');
+                }
+              },
+            );
+          }),
+          const SizedBox(height: 8),
+        ],
+      )),
+    );
+  }
+
   Future<void> _openSeatEmojiPicker(int seatNumber) async {
     final roomId = _roomId;
     final userId = _myId;
@@ -2964,17 +2997,7 @@ Future<void> _disconnectLiveKit() async {
     final roomId = _roomId;
     if (roomId == null || _isHost || _isGuest) return;
     try {
-      var seatNumber = 1;
-      if (_selectedRoomType == 'audio') {
-        final available = _guestSeats.where((seat) =>
-          seat['seat_status'] == 'available' &&
-          seat['is_enabled'] == true && seat['is_locked'] != true).toList();
-        if (available.isEmpty) {
-          _showMessage('No open audio call seat is accepting requests.');
-          return;
-        }
-        seatNumber = (available.first['seat_number'] as num).toInt();
-      }
+      const seatNumber = 1; // Audio RPC assigns the first available seat only after host acceptance.
       await _supabase.rpc('room_request_guest_call', params: <String, dynamic>{
         'p_room_id': roomId,
         'p_seat_number': seatNumber,
@@ -4532,8 +4555,14 @@ Future<void> _disconnectLiveKit() async {
 
   Future<void> _openGiftPanel({String? receiverId, String? receiverName}) async {
     final roomId = _roomId;
-    final giftReceiverId = receiverId ?? _roomOwnerId;
-    final giftReceiverName = receiverName ?? (_hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host');
+    String? giftReceiverId = receiverId ?? _roomOwnerId;
+    String giftReceiverName = receiverName ?? (_hostDisplayName.isNotEmpty ? _hostDisplayName : 'Host');
+    if (_selectedRoomType == 'audio' && receiverId == null) {
+      final selectedRecipient = await _chooseAudioGiftRecipient();
+      if (selectedRecipient == null) return;
+      giftReceiverId = selectedRecipient['user_id']?.toString();
+      giftReceiverName = (selectedRecipient['display_name'] ?? 'ZOONL User').toString();
+    }
     if (roomId == null || !_isLive || _giftLoading) return;
     setState(() => _giftLoading = true);
     try {
@@ -6412,7 +6441,7 @@ Future<void> _disconnectLiveKit() async {
   // Audio-room seat UI is backed by the room seat snapshot RPC.
   Widget _audioSeatStage() {
     final ownSeatMatches = _guestSeats.where((seat) =>
-        seat['user_id']?.toString() == _myId && seat['seat_status'] == 'occupied').toList();
+        seat['user_id']?.toString() == _myId && (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted')).toList();
     final ownSeatNumber = ownSeatMatches.isEmpty ? null
         : (ownSeatMatches.first['seat_number'] as num?)?.toInt();
     final seats = <Map<String, dynamic>>[];
@@ -6476,7 +6505,7 @@ Future<void> _disconnectLiveKit() async {
                 }
               : _isHost
                   ? (locked ? null : () => _moveHostToAudioSeat(number))
-                  : (locked ? null : () => _joinAudioSeat(number, request: !enabled)),
+                  : (_isGuest && !locked ? _openAudioSeatPicker : null),
           child: Stack(alignment: Alignment.center, children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 180),
@@ -6635,15 +6664,26 @@ Future<void> _disconnectLiveKit() async {
               .map(buildSeatTile).toList()),
         if (ownSeatNumber != null)
           Padding(padding: const EdgeInsets.only(top: 8),
-            child: OutlinedButton.icon(
-              onPressed: () => _openSeatEmojiPicker(ownSeatNumber),
-              icon: const Icon(Icons.emoji_emotions_rounded, size: 17),
-              label: const Text('EMOJI FOLDER'),
-              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFE7AE),
-                side: const BorderSide(color: Color(0xFFFFE7AE)),
-                padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-                textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
-            )),
+            child: Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+              OutlinedButton.icon(
+                onPressed: _openAudioSeatPicker,
+                icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
+                label: const Text('CHANGE SEAT'),
+                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF9CEBFF),
+                  side: const BorderSide(color: Color(0xFF9CEBFF)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _openSeatEmojiPicker(ownSeatNumber),
+                icon: const Icon(Icons.emoji_emotions_rounded, size: 17),
+                label: const Text('EMOJI'),
+                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFE7AE),
+                  side: const BorderSide(color: Color(0xFFFFE7AE)),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+              ),
+            ])),
       ]),
     );
   }
@@ -6865,10 +6905,10 @@ Future<void> _disconnectLiveKit() async {
           _control(icon: _microphoneEnabled ? Icons.mic_off_rounded : Icons.mic_rounded,
             label: _microphoneEnabled ? 'Mute' : 'Unmute', onTap: _toggleMicrophone),
         if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
-            row['user_id']?.toString() == _myId && row['seat_status'] == 'occupied'))
+            row['user_id']?.toString() == _myId && (row['seat_status'] == 'occupied' || row['seat_status'] == 'muted')))
           _control(icon: Icons.emoji_emotions_rounded, label: 'Emoji', onTap: () {
             final ownSeat = _guestSeats.firstWhere((row) =>
-                row['user_id']?.toString() == _myId && row['seat_status'] == 'occupied');
+                row['user_id']?.toString() == _myId && (row['seat_status'] == 'occupied' || row['seat_status'] == 'muted'));
             _openSeatEmojiPicker((ownSeat['seat_number'] as num).toInt());
           }),
         _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
