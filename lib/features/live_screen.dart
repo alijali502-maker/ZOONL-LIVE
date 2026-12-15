@@ -6496,11 +6496,13 @@ Future<void> _disconnectLiveKit() async {
                   border: Border.all(color: const Color(0xFFFFD36A), width: 2),
                   boxShadow: const [BoxShadow(color: Color(0xFFFFD36A), blurRadius: 12, spreadRadius: 2)],
                 ),
-                child: ClipOval(child: Image.network(
-                  (_seatGiftOverlays[seatUserId]!['image_url'] ?? '').toString(),
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD36A), size: 26),
-                )),
+                child: ClipOval(child: (() {
+                  final giftImage = (_seatGiftOverlays[seatUserId]!['image_url'] ?? '').toString();
+                  return giftImage.startsWith('http')
+                    ? Image.network(giftImage, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD36A), size: 26))
+                    : const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD36A), size: 26);
+                })()),
               ))),
             if (active && (seat['is_host_muted'] == true || seat['is_audio_enabled'] == false))
               Positioned(right: 0, top: 0, child: Container(
@@ -6619,7 +6621,7 @@ Future<void> _disconnectLiveKit() async {
         if (ownSeatNumber != null)
           Padding(padding: const EdgeInsets.only(top: 8),
             child: Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
-              OutlinedButton.icon(
+              if (_isGuest) OutlinedButton.icon(
                 onPressed: _openAudioSeatPicker,
                 icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
                 label: const Text('CHANGE SEAT'),
