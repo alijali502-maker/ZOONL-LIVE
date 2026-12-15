@@ -555,7 +555,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
           style: style(const Color(0xFF263238)),
           child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
+              shaderCallback: (bounds) => LinearGradient(
                 colors: [Color(0xFF4285F4), Color(0xFF34A853), Color(0xFFFBBC05), Color(0xFFEA4335)],
               ).createShader(bounds),
               child: Text('G', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
