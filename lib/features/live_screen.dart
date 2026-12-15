@@ -2304,8 +2304,9 @@ Future<void> _disconnectLiveKit() async {
           final mySeat = rows.where((seat) =>
               seat['user_id']?.toString() == myId &&
               (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted')).toList();
-          if (mySeat.isNotEmpty && mySeat.first['is_host_muted'] == true &&
-              _microphoneEnabled) {
+          if (mySeat.isNotEmpty &&
+               (mySeat.first['is_host_muted'] == true || mySeat.first['is_audio_enabled'] == false) &&
+               _microphoneEnabled) {
             try {
               await _lk?.localParticipant?.setMicrophoneEnabled(false);
               if (mounted) setState(() => _microphoneEnabled = false);
