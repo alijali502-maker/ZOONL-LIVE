@@ -6574,7 +6574,7 @@ Future<void> _disconnectLiveKit() async {
                 }
               : _isHost
                   ? (locked ? null : () => _moveHostToAudioSeat(number))
-                  : (_isGuest && !locked ? _openAudioSeatPicker : null),
+                  : null,
           child: Stack(alignment: Alignment.center, children: [
             AnimatedContainer(
               duration: const Duration(milliseconds: 180),
