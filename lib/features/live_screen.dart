@@ -17,7 +17,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer, VideoPlayerController;
 import 'package:url_launcher/url_launcher.dart';
-import 'package:just_audio/just_audio.dart' show AudioPlayer;
+import 'package:just_audio/just_audio.dart' show AudioPlayer, ProcessingState;
 import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 
 import 'pk_battle_screen.dart';
@@ -644,6 +644,7 @@ class _LiveScreenState extends State<LiveScreen> {
   String? _roomMusicCurrentUrl;
   bool _roomMusicPlaying = false;
   bool _roomMusicBusy = false;
+  bool _roomMusicAutoAdvanceBusy = false;
   double _roomMusicVolume = 0.75;
   int _hostLevel = 1;
   int _hostStarDailyCoins = 0;
@@ -2267,6 +2268,16 @@ Future<void> _disconnectLiveKit() async {
     final url = (playlist[index]['url'] ?? '').toString();
     if (url.isEmpty) return;
     final player = _roomMusicPlayer ??= AudioPlayer();
+    if (identical(player, _roomMusicPlayer) && _isHost && !_roomMusicAutoAdvanceBusy) {
+      player.processingStateStream.listen((state) {
+        if (state == ProcessingState.completed && _isHost && _roomMusicPlaying && !_roomMusicAutoAdvanceBusy && _roomMusicPlaylist.length > 1) {
+          _roomMusicAutoAdvanceBusy = true;
+          unawaited(_setRoomMusicPlayback(index: (_roomMusicIndex + 1) % _roomMusicPlaylist.length, playing: true)
+            .whenComplete(() => _roomMusicAutoAdvanceBusy = false));
+        }
+      });
+      _roomMusicAutoAdvanceBusy = true;
+    }
     try {
       if (_roomMusicCurrentUrl != url) {
         await player.setUrl(url);
@@ -6972,7 +6983,6 @@ Future<void> _disconnectLiveKit() async {
           const SizedBox(height: 7),
         ],
         LayoutBuilder(builder: (context, constraints) {
-          final columns = constraints.maxWidth >= 390 ? 6 : 5;
           return Wrap(alignment: WrapAlignment.center, spacing: 3, runSpacing: 5,
             children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 99) <= _audioSeatCapacity)
                 .map(buildSeatTile).toList());
