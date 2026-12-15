@@ -2656,57 +2656,27 @@ Future<void> _disconnectLiveKit() async {
     }
   }
 
-  Future<void> _openAudioSeatPicker() async {
+  Future<void> _moveGuestToAudioSeat(int seatNumber) async {
     final roomId = _roomId;
-    if (roomId == null || !_isGuest || _isHost) return;
-    final available = _guestSeats.where((seat) =>
+    if (roomId == null || !_isGuest || _isHost || _guestCallOpen) return;
+    final targets = _guestSeats.where((seat) =>
+      (seat['seat_number'] as num?)?.toInt() == seatNumber &&
       seat['seat_status'] == 'available' &&
-      seat['is_enabled'] == true && seat['is_locked'] != true &&
-      ((seat['seat_number'] as num?)?.toInt() ?? 0) != 1).toList()
-      ..sort((a,b) => ((a['seat_number'] as num?)?.toInt() ?? 0)
-          .compareTo((b['seat_number'] as num?)?.toInt() ?? 0));
-    if (!mounted) return;
-    if (available.isEmpty) {
-      _showMessage('No other open seat is available right now.');
+      seat['is_enabled'] == true && seat['is_locked'] != true).toList();
+    if (targets.isEmpty || seatNumber == 1) {
+      _showMessage('That seat is not available.');
       return;
     }
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: const Color(0xFF241832),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (sheetContext) => SafeArea(child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Padding(padding: EdgeInsets.all(14), child: Text(
-            'CHOOSE AN EMPTY SEAT',
-            style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900))),
-          ...available.map((seat) {
-            final number = (seat['seat_number'] as num).toInt();
-            return ListTile(
-              leading: const Icon(Icons.event_seat_rounded, color: Color(0xFFFFE0A0)),
-              title: Text('Seat $number', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
-              subtitle: const Text('Available', style: TextStyle(color: Colors.white60, fontSize: 10)),
-              trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white70),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                try {
-                  final moved = await _supabase.rpc('room_move_guest_seat',
-                    params: <String, dynamic>{'p_room_id': roomId, 'p_seat_number': number});
-                  if (moved == null) throw StateError('Seat change was not completed.');
-                  if (mounted) setState(() => _guestSeatId = moved.toString());
-                  await _refreshGuestState();
-                  _showMessage('You moved to Seat $number.');
-                } catch (error) {
-                  _showMessage('Could not change seat: ${_readable(error)}');
-                }
-              },
-            );
-          }),
-          const SizedBox(height: 8),
-        ],
-      )),
-    );
+    try {
+      final moved = await _supabase.rpc('room_move_guest_seat',
+        params: <String, dynamic>{'p_room_id': roomId, 'p_seat_number': seatNumber});
+      if (moved == null) throw StateError('Seat change was not completed.');
+      if (mounted) setState(() => _guestSeatId = moved.toString());
+      await _refreshGuestState();
+      _showMessage('You moved to Seat $seatNumber.');
+    } catch (error) {
+      _showMessage('Could not change seat: ${_readable(error)}');
+    }
   }
 
   Future<void> _openSeatEmojiPicker(int seatNumber) async {
@@ -6327,7 +6297,7 @@ Future<void> _disconnectLiveKit() async {
         ),
       ),
       if (_selectedRoomType == 'audio')
-        Positioned(left: 12, right: 12, top: 146, child: _audioSeatStage()),
+        Positioned(left: 12, right: 12, top: MediaQuery.of(context).padding.top + 174, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null && _selectedRoomType == 'audio')
@@ -6679,6 +6649,19 @@ Future<void> _disconnectLiveKit() async {
                   boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 5)]),
                 child: const Icon(Icons.mic_off_rounded, color: Colors.white, size: 13),
               )),
+            if (_isGuest && ownSeatNumber != null && !_guestCallOpen &&
+                !active && enabled && !locked && number != 1)
+              Positioned(right: 0, bottom: 0, child: Material(
+                color: const Color(0xFF16AFC0),
+                shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 1.3)),
+                elevation: 4,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => _moveGuestToAudioSeat(number),
+                  child: const SizedBox(width: 25, height: 25,
+                    child: Icon(Icons.add_rounded, color: Colors.white, size: 20)),
+                ),
+              )),
           ]),
         ),
         const SizedBox(height: 3),
@@ -6776,27 +6759,16 @@ Future<void> _disconnectLiveKit() async {
           children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 99) <= _audioSeatCapacity)
               .map(buildSeatTile).toList()),
         if (ownSeatNumber != null)
-          Padding(padding: const EdgeInsets.only(top: 8),
-            child: Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
-              if (_isGuest) OutlinedButton.icon(
-                onPressed: _openAudioSeatPicker,
-                icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
-                label: const Text('CHANGE SEAT'),
-                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF9CEBFF),
-                  side: const BorderSide(color: Color(0xFF9CEBFF)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _openSeatEmojiPicker(ownSeatNumber),
-                icon: const Icon(Icons.emoji_emotions_rounded, size: 17),
-                label: const Text('EMOJI'),
-                style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFE7AE),
-                  side: const BorderSide(color: Color(0xFFFFE7AE)),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  textStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
-              ),
-            ])),
+          Padding(padding: const EdgeInsets.only(top: 6),
+            child: OutlinedButton.icon(
+              onPressed: () => _openSeatEmojiPicker(ownSeatNumber),
+              icon: const Icon(Icons.emoji_emotions_rounded, size: 16),
+              label: const Text('EMOJI'),
+              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFE7AE),
+                side: const BorderSide(color: Color(0xFFFFE7AE)),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900)),
+            )),
           ]),
         ),
       ),
@@ -7039,7 +7011,22 @@ Future<void> _disconnectLiveKit() async {
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
       _chatFolderControl(),
-      if (_guestCallOpen && !_isGuest) _control(icon: Icons.call_rounded, label: 'Call', onTap: _openCallControlPanel),
+      if (_selectedRoomType == 'audio' && _guestCallOpen && !_isGuest)
+        SizedBox(height: 48, child: FilledButton.icon(
+          onPressed: _requestLiveCall,
+          icon: const Icon(Icons.call_rounded, size: 21),
+          label: const Text('CALL / JOIN', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, letterSpacing: .5)),
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF13AFC0),
+            foregroundColor: Colors.white,
+            padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15),
+              side: const BorderSide(color: Color(0xFFB9F4F0), width: 1)),
+            elevation: 4,
+          ),
+        )),
+      if (_selectedRoomType != 'audio' && _guestCallOpen && !_isGuest)
+        _control(icon: Icons.call_rounded, label: 'Call', onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
     ];
