@@ -32,8 +32,7 @@ class ShortVideoScreen extends StatefulWidget {
   State<ShortVideoScreen> createState() => _ShortVideoScreenState();
 }
 
-class _ShortVideoScreenState extends State<ShortVideoScreen>
-    with WidgetsBindingObserver {
+class _ShortVideoScreenState extends State<ShortVideoScreen> {
   static const Color _ink = Color(0xFF160F25);
   static const Color _panel = Color(0xFF281B3C);
   static const Color _gold = Color(0xFFFFD58A);
@@ -45,6 +44,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   bool _nosmaiInitialized = false;
   bool _cameraMounted = false;
   bool _cameraPreviewReady = false;
+  bool _previewInitializationInProgress = false;
   bool _loadingNosmaiFilters = false;
   bool _applyingNosmaiFilter = false;
   bool _switchingCamera = false;
@@ -97,7 +97,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     if (widget.startInStudio) {
       _tab = 0;
@@ -109,26 +108,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.paused ||
-        state == AppLifecycleState.detached) {
-      if (_recording) {
-        unawaited(() async {
-          await _stopRecording();
-          await _disposeCamera();
-        }());
-      } else {
-        unawaited(_disposeCamera());
-      }
-    } else if (state == AppLifecycleState.resumed && _tab == 0 && !_showEditor) {
-      unawaited(_openCamera());
-    }
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     _recordTimer?.cancel();
     _countdownTimer?.cancel();
@@ -136,7 +116,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     _feedPager.dispose();
     _editorPlayer?.dispose();
     unawaited(_musicPlayer.dispose());
-    unawaited(_disposeCamera());
+    // NosmaiCameraPreview owns its PlatformView disposal. Do not start an
+    // asynchronous global camera teardown from State.dispose().
     super.dispose();
   }
 
@@ -188,6 +169,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
   }
 
   Future<void> _finishNosmaiPreviewInitialization() async {
+    if (_previewInitializationInProgress || _cameraPreviewReady) return;
+    _previewInitializationInProgress = true;
     try {
       final nosmai = NosmaiFlutter.instance;
       await nosmai.prepareBeautyFilters();
@@ -209,21 +192,62 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
         _beautyError = 'Nosmai preview is active, but some beauty controls did not initialize: $error';
       });
       unawaited(_loadNosmaiFilters());
+    } finally {
+      _previewInitializationInProgress = false;
     }
   }
 
   Future<void> _loadNosmaiFilters() async {
     if (!_nosmaiInitialized || _loadingNosmaiFilters) return;
     setState(() => _loadingNosmaiFilters = true);
+    final nosmai = NosmaiFlutter.instance;
+    final collected = <NosmaiFilter>[];
+    final errors = <String>[];
     try {
-      final nosmai = NosmaiFlutter.instance;
-      final results = await Future.wait<List<NosmaiFilter>>([
-        nosmai.getLocalFilters(),
-        nosmai.getCloudFilters(),
-      ]);
+      // Production local filters are manifest-discovered and returned by category.
+      try {
+        final localGroups = await nosmai.getAllLocalFilters(forceRefresh: true);
+        for (final group in localGroups.values) {
+          collected.addAll(group);
+        }
+      } catch (error) {
+        errors.add('Local catalog: $error');
+        try {
+          collected.addAll(await nosmai.getLocalFilters(forceRefresh: true));
+        } catch (fallbackError) {
+          errors.add('Local fallback: $fallbackError');
+        }
+      }
+
+      // Request every licensed Cloud Filter category and let the SDK follow
+      // pagination. One unavailable category must not hide the other results.
+      bool cloudEnabled = false;
+      try {
+        cloudEnabled = await nosmai.isCloudFilterEnabled();
+      } catch (error) {
+        errors.add('Cloud capability: $error');
+      }
+      if (cloudEnabled) {
+        for (final cloudType in NosmaiCloudFilterType.values) {
+          try {
+            collected.addAll(await nosmai.getCloudFilters(
+              filterType: cloudType,
+              limit: 50,
+              fetchAllPages: true,
+            ));
+          } catch (error) {
+            errors.add('${cloudType.name}: $error');
+          }
+        }
+      } else {
+        errors.add('Cloud Filters are not enabled for this Nosmai project/license.');
+      }
+
       final unique = <String, NosmaiFilter>{};
-      for (final filter in [...results[0], ...results[1]]) {
-        final key = '${filter.type}:${filter.cloudIdentifier}:${filter.path}';
+      for (final filter in collected) {
+        final key = filter.isCloudFilter
+            ? 'cloud:${filter.cloudIdentifier}'
+            : 'local:${filter.type}:${filter.path}';
         unique[key] = filter;
       }
       final filters = unique.values.toList()
@@ -232,18 +256,19 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
       setState(() {
         _nosmaiFilters = filters;
         _filterCatalogMessage = filters.isEmpty
-            ? 'No approved Nosmai Cloud Filters are available for this project yet. Built-in Nosmai presets below are ready to use.'
-            : '${filters.length} Nosmai Cloud Filters available.';
+            ? (errors.isEmpty
+                ? 'No local filter packages or licensed Cloud Filters were returned by Nosmai.'
+                : 'Nosmai returned no filters. Check project licensing, local manifests, and catalog access.')
+            : '${filters.length} Nosmai filters and effects loaded'
+                '${errors.isEmpty ? '' : ' • some categories unavailable'}';
       });
+      if (filters.isEmpty && errors.isNotEmpty) {
+        _message('Nosmai filter catalog check: ${errors.take(2).join(' | ')}');
+      }
     } catch (error) {
-      // Local and cloud catalogs are independent; keep any catalog that can load.
-      try {
-        final local = await NosmaiFlutter.instance.getLocalFilters();
-        if (mounted) setState(() => _nosmaiFilters = local);
-      } catch (_) {}
       if (mounted) {
-        setState(() => _filterCatalogMessage = 'Cloud filter catalog unavailable. Built-in Nosmai presets are still available.');
-        _message('Nosmai cloud filters could not load: $error');
+        setState(() => _filterCatalogMessage = 'Nosmai catalog could not be read: $error');
+        _message('Nosmai filter catalog failed: $error');
       }
     } finally {
       if (mounted) setState(() => _loadingNosmaiFilters = false);
@@ -327,16 +352,24 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     try {
       final nosmai = NosmaiFlutter.instance;
       String path = filter.path;
-      if (filter.isCloudFilter && (!filter.isDownloaded || path.isEmpty)) {
-        final response = await nosmai.downloadCloudFilter(filter.cloudIdentifier);
-        final success = response['success'] == true;
-        final downloadedPath = response['path'] ?? response['localPath'];
-        if (!success || downloadedPath is! String || downloadedPath.isEmpty) {
-          throw StateError(response['error']?.toString() ?? 'Nosmai filter download failed.');
+      if (filter.isCloudFilter) {
+        final cachedPathExists = path.isNotEmpty && await File(path).exists();
+        if (!filter.isDownloaded || !cachedPathExists) {
+          final response = await nosmai.downloadCloudFilter(filter.cloudIdentifier);
+          final success = response['success'] == true;
+          final downloadedPath = response['path'];
+          if (!success || downloadedPath is! String || downloadedPath.isEmpty ||
+              !await File(downloadedPath).exists()) {
+            throw StateError(response['error']?.toString() ??
+                'Nosmai did not return a completed local filter package.');
+          }
+          path = downloadedPath;
         }
-        path = downloadedPath;
       }
       if (path.isEmpty) throw StateError('Nosmai did not provide a local effect package path.');
+      if (!filter.isCloudFilter && !await File(path).exists()) {
+        throw StateError('The local Nosmai package is missing: $path');
+      }
       final applied = await nosmai.applyEffect(path);
       if (!applied) throw StateError('Nosmai did not apply this effect package.');
       if (!mounted) return;
@@ -373,207 +406,171 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
     }
   }
 
-  Future<void> _applyNosmaiPreset({
-    required String name,
-    required double smoothing,
-    required double whitening,
-    required double sharpening,
-  }) async {
-    if (!_cameraPreviewReady || _applyingNosmaiFilter) return;
-    setState(() => _applyingNosmaiFilter = true);
-    try {
-      final nosmai = NosmaiFlutter.instance;
-      await nosmai.clearAll();
-      await nosmai.prepareBeautyFilters();
-      await nosmai.applySkinSmoothing(smoothing);
-      await nosmai.applySkinWhitening(whitening);
-      await nosmai.applySharpening(sharpening);
-      await nosmai.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
-      if (!mounted) return;
-      setState(() {
-        _activeNosmaiFilter = null;
-        _selectedFilter = name;
-        _smoothing = smoothing;
-        _whitening = whitening;
-        _glow = sharpening;
-        _faceSlim = 0;
-        _recordingUsedBeauty = smoothing > 0 || whitening > 0 || sharpening > 0;
-      });
-    } catch (error) {
-      _message('Nosmai preset could not be applied: $error');
-    } finally {
-      if (mounted) setState(() => _applyingNosmaiFilter = false);
+  Future<void> _showAllNosmaiFilters() async {
+    if (!_cameraPreviewReady) {
+      _message('Wait until the Nosmai camera preview is ready.');
+      return;
     }
-  }
-
-  Widget _presetTile(String label, IconData icon, double smoothing, double whitening, double sharpening) {
-    final selected = _activeNosmaiFilter == null && _selectedFilter == label;
-    return GestureDetector(
-      onTap: _applyingNosmaiFilter ? null : () {
-        if (label == 'Original') {
-          unawaited(_clearNosmaiFilters());
-        } else {
-          unawaited(_applyNosmaiPreset(
-            name: label,
-            smoothing: smoothing,
-            whitening: whitening,
-            sharpening: sharpening,
-          ));
-        }
-      },
-      child: SizedBox(
-        width: 68,
-        child: Column(children: [
-          Container(
-            height: 64,
-            decoration: BoxDecoration(
-              color: const Color(0xFF30253D),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: selected ? const Color(0xFF8DE7E0) : Colors.white24,
-                width: selected ? 2 : 1,
-              ),
-            ),
-            child: Center(child: Icon(icon, color: selected ? const Color(0xFF8DE7E0) : Colors.white70, size: 25)),
-          ),
-          const SizedBox(height: 4),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
-        ]),
-      ),
-    );
-  }
-
-  Widget _filterChoices() {
-    final tiles = <Widget>[
-      _presetTile('Original', Icons.block_rounded, 0, 0, 0),
-      _presetTile('Soft', Icons.blur_on_rounded, .58, .12, .08),
-      _presetTile('Bright', Icons.wb_sunny_outlined, .22, .42, .16),
-      _presetTile('Glow', Icons.auto_awesome_rounded, .36, .20, .52),
-      _presetTile('Clear', Icons.hd_rounded, .12, .10, .62),
-    ];
-    for (final filter in _nosmaiFilters.take(12)) {
-      final selected = _activeNosmaiFilter?.id == filter.id && _activeNosmaiFilter?.type == filter.type;
-      tiles.add(GestureDetector(
-        onTap: _applyingNosmaiFilter ? null : () => _selectNosmaiFilter(filter),
-        child: SizedBox(
-          width: 68,
-          child: Column(children: [
-            Container(
-              height: 64,
-              clipBehavior: Clip.antiAlias,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: selected ? const Color(0xFF8DE7E0) : Colors.white24, width: selected ? 2 : 1),
-              ),
-              child: NosmaiFilterPreview(
-                filter: filter,
-                width: 68,
-                height: 64,
-                fit: BoxFit.cover,
-                placeholder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.auto_awesome, color: Colors.white54))),
-                errorBuilder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.white54))),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(filter.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: selected ? FontWeight.w900 : FontWeight.w600)),
-          ]),
-        ),
-      ));
-    }
-    tiles.add(GestureDetector(
-      onTap: _showAllNosmaiFilters,
-      child: const SizedBox(width: 48, child: Column(children: [
-        SizedBox(height: 64, child: Center(child: Icon(Icons.grid_view_rounded, color: Color(0xFFFFD58A), size: 24))),
-        SizedBox(height: 4),
-        Text('All', style: TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w900)),
-      ])),
-    ));
-    return SizedBox(
-      height: 94,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: tiles.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 7),
-        itemBuilder: (_, index) => tiles[index],
-      ),
-    );
-  }
-
-    Future<void> _showAllNosmaiFilters() async {
-    if (!_cameraPreviewReady) return;
+    String searchQuery = '';
+    String selectedCategory = 'all';
+    const categories = <String, String>{
+      'all': 'All',
+      'filter': 'Filters',
+      'beautyEffect': 'Beauty',
+      'effect': 'AR Effects',
+      'background': 'Backgrounds',
+      'game': 'Games',
+      'beauty': 'Legacy Beauty',
+      'unknown': 'Other',
+    };
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF17111F),
-      builder: (sheetContext) => SafeArea(
-        child: SizedBox(
-          height: MediaQuery.of(sheetContext).size.height * .78,
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-              child: Row(children: [
-                const Expanded(child: Text('NOSMAI FILTER LIBRARY', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .6))),
-                IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close, color: Colors.white70)),
-              ]),
-            ),
-            if (_loadingNosmaiFilters) const LinearProgressIndicator(minHeight: 2),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 8),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('BUILT-IN NOSMAI PRESETS', style: TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 8),
-                Wrap(spacing: 8, runSpacing: 8, children: [
-                  _presetTile('Original', Icons.block_rounded, 0, 0, 0),
-                  _presetTile('Soft', Icons.blur_on_rounded, .58, .12, .08),
-                  _presetTile('Bright', Icons.wb_sunny_outlined, .22, .42, .16),
-                  _presetTile('Glow', Icons.auto_awesome_rounded, .36, .20, .52),
-                  _presetTile('Clear', Icons.hd_rounded, .12, .10, .62),
-                ]),
-              ]),
-            ),
-            Expanded(child: _nosmaiFilters.isEmpty
-              ? Center(child: Padding(padding: const EdgeInsets.all(20), child: Text(_filterCatalogMessage, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))))
-              : GridView.builder(
-                  padding: const EdgeInsets.all(12),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 3, crossAxisSpacing: 10, mainAxisSpacing: 12, childAspectRatio: .78,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final query = searchQuery.trim().toLowerCase();
+          final visibleFilters = _nosmaiFilters.where((filter) {
+            final matchesCategory = selectedCategory == 'all' ||
+                filter.filterCategory.name == selectedCategory;
+            final searchable = '${filter.displayName} ${filter.name} ${filter.description} '
+                '${filter.category ?? ''} ${(filter.tags ?? const <String>[]).join(' ')}'
+                .toLowerCase();
+            return matchesCategory && (query.isEmpty || searchable.contains(query));
+          }).toList();
+          return SafeArea(
+            child: SizedBox(
+              height: MediaQuery.of(context).size.height * .86,
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
+                  child: Row(children: [
+                    const Expanded(child: Text('NOSMAI FILTER & EFFECT LIBRARY',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .4))),
+                    IconButton(onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close, color: Colors.white70)),
+                  ]),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                  child: TextField(
+                    onChanged: (value) => setSheetState(() => searchQuery = value),
+                    style: const TextStyle(color: Colors.white, fontSize: 13),
+                    decoration: InputDecoration(
+                      hintText: 'Search filters, makeup, effects…',
+                      hintStyle: const TextStyle(color: Colors.white54, fontSize: 12),
+                      prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFFFD58A)),
+                      filled: true, fillColor: const Color(0xFF2A2038),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none),
+                    ),
                   ),
-                  itemCount: _nosmaiFilters.length,
-                  itemBuilder: (context, index) {
-                    final filter = _nosmaiFilters[index];
-                    final selected = _activeNosmaiFilter?.id == filter.id && _activeNosmaiFilter?.type == filter.type;
-                    return InkWell(
-                      onTap: _applyingNosmaiFilter ? null : () {
-                        Navigator.pop(sheetContext);
-                        unawaited(_selectNosmaiFilter(filter));
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Column(children: [
-                        Expanded(child: Container(
-                          width: double.infinity,
-                          clipBehavior: Clip.antiAlias,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: selected ? const Color(0xFF8DE7E0) : Colors.white24, width: selected ? 2 : 1),
+                ),
+                SizedBox(
+                  height: 42,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    children: categories.entries.map((entry) => Padding(
+                      padding: const EdgeInsets.only(right: 7),
+                      child: ChoiceChip(
+                        label: Text(entry.value),
+                        selected: selectedCategory == entry.key,
+                        onSelected: (_) => setSheetState(() => selectedCategory = entry.key),
+                        selectedColor: const Color(0xFF7752C8),
+                        backgroundColor: const Color(0xFF2A2038),
+                        labelStyle: TextStyle(color: Colors.white,
+                          fontSize: 10, fontWeight: selectedCategory == entry.key
+                              ? FontWeight.w900 : FontWeight.w600),
+                        side: BorderSide(color: selectedCategory == entry.key
+                            ? const Color(0xFFFFD58A) : Colors.white24),
+                      ),
+                    )).toList(),
+                  ),
+                ),
+                if (_loadingNosmaiFilters)
+                  const Padding(padding: EdgeInsets.only(top: 6),
+                    child: LinearProgressIndicator(minHeight: 2)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+                  child: Align(alignment: Alignment.centerLeft,
+                    child: Text('${visibleFilters.length} AVAILABLE • ${_applyingNosmaiFilter ? 'APPLYING…' : 'TAP TO DOWNLOAD & APPLY'}',
+                      style: const TextStyle(color: Colors.white60, fontSize: 9,
+                        fontWeight: FontWeight.w800, letterSpacing: .5))),
+                ),
+                Expanded(
+                  child: visibleFilters.isEmpty
+                      ? Center(child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            _nosmaiFilters.isEmpty ? _filterCatalogMessage : 'No Nosmai items match this search/category.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Colors.white70, fontSize: 12),
                           ),
-                          child: NosmaiFilterPreview(
-                            filter: filter, width: 120, height: 140, fit: BoxFit.cover,
-                            placeholder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.auto_awesome, color: Colors.white54))),
-                            errorBuilder: (_) => const ColoredBox(color: Color(0xFF30253D), child: Center(child: Icon(Icons.image_not_supported_outlined, color: Colors.white54))),
+                        ))
+                      : GridView.builder(
+                          padding: const EdgeInsets.all(12),
+                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 3, crossAxisSpacing: 10,
+                            mainAxisSpacing: 12, childAspectRatio: .72,
                           ),
-                        )),
-                        const SizedBox(height: 5),
-                        Text(filter.displayName, maxLines: 1, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-                        Text(filter.filterCategory.name, maxLines: 1, style: const TextStyle(color: Colors.white38, fontSize: 8)),
-                      ]),
-                    );
-                  },
-                )),
-          ]),
-        ),
+                          itemCount: visibleFilters.length,
+                          itemBuilder: (context, index) {
+                            final filter = visibleFilters[index];
+                            final selected = _activeNosmaiFilter?.id == filter.id &&
+                                _activeNosmaiFilter?.type == filter.type;
+                            return InkWell(
+                              onTap: _applyingNosmaiFilter ? null : () {
+                                Navigator.pop(sheetContext);
+                                unawaited(_selectNosmaiFilter(filter));
+                              },
+                              borderRadius: BorderRadius.circular(13),
+                              child: Column(children: [
+                                Expanded(
+                                  child: Container(
+                                    width: double.infinity,
+                                    clipBehavior: Clip.antiAlias,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF30253D),
+                                      borderRadius: BorderRadius.circular(13),
+                                      border: Border.all(
+                                        color: selected ? const Color(0xFF8DE7E0) : Colors.white24,
+                                        width: selected ? 2 : 1,
+                                      ),
+                                    ),
+                                    child: NosmaiFilterPreview(
+                                      filter: filter, width: 150, height: 170,
+                                      fit: BoxFit.cover,
+                                      placeholder: (_) => const Center(
+                                        child: Icon(Icons.auto_awesome, color: Colors.white54)),
+                                      errorBuilder: (_) => const Center(
+                                        child: Icon(Icons.image_not_supported_outlined, color: Colors.white54)),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 5),
+                                Text(filter.displayName, maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white,
+                                    fontSize: 10, fontWeight: FontWeight.w800)),
+                                Text(categories[filter.filterCategory.name] ??
+                                    filter.filterCategory.name,
+                                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white54, fontSize: 8)),
+                              ]),
+                            );
+                          },
+                        ),
+                ),
+                if (_applyingNosmaiFilter)
+                  const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
+                    child: Text('Downloading and applying selected Nosmai package…',
+                      style: TextStyle(color: Color(0xFFFFD58A), fontSize: 10))),
+              ]),
+            ),
+          );
+        },
       ),
     );
   }
@@ -1494,37 +1491,45 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                     Padding(padding: const EdgeInsets.only(left: 6), child: _pill('${seconds}s', active: _maxRecordingSeconds == seconds,
                       onTap: (_recording || _countingDown || _stoppingRecording) ? null : () => setState(() => _maxRecordingSeconds = seconds))),
                 ]),
-                const SizedBox(height: 10),
-                const Text('FILTERS', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
-                const SizedBox(height: 7),
-                _filterChoices(),
-                if (_loadingNosmaiFilters) const Padding(padding: EdgeInsets.only(top: 3), child: LinearProgressIndicator(minHeight: 2)),
-                if (!_loadingNosmaiFilters && _nosmaiFilters.isEmpty)
-                  Padding(padding: const EdgeInsets.only(top: 2), child: Text(_filterCatalogMessage, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white54, fontSize: 9))),
-                const SizedBox(height: 9),
+                const SizedBox(height: 12),
                 Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: !_cameraPreviewReady || _recording || _countingDown || _applyingNosmaiFilter
+                        ? null : _showAllNosmaiFilters,
+                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                    label: const Text('FILTER LIBRARY'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFFFFD58A))),
+                  )),
+                  const SizedBox(width: 7),
                   Expanded(child: OutlinedButton.icon(
                     onPressed: (_recording || _countingDown) ? null : _pickVideo,
                     icon: const Icon(Icons.video_library_rounded, size: 18),
                     label: const Text('VIDEO'),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white38)),
                   )),
-                  const SizedBox(width: 7),
+                ]),
+                const SizedBox(height: 7),
+                Row(children: [
                   Expanded(child: OutlinedButton.icon(
                     onPressed: (_recording || _countingDown) ? null : _pickPhoto,
                     icon: const Icon(Icons.photo_library_rounded, size: 18),
                     label: const Text('GALLERY'),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white38)),
                   )),
                   const SizedBox(width: 7),
                   Expanded(child: OutlinedButton.icon(
-                    onPressed: !_cameraPreviewReady || _recording || _countingDown ? null : _capturePhotoWithEffects,
+                    onPressed: !_cameraPreviewReady || _recording || _countingDown
+                        ? null : _capturePhotoWithEffects,
                     icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                    label: const Text('SNAP'),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white38)),
+                    label: const Text('SNAP PHOTO'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white38)),
                   )),
                 ]),
-                const SizedBox(height: 8),
+                const SizedBox(height: 9),
                 SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -1546,23 +1551,38 @@ class _ShortVideoScreenState extends State<ShortVideoScreen>
                       style: const TextStyle(color: Color(0xFFFFB8C5), fontSize: 10),
                     ),
                   ),
-                const SizedBox(height: 8),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: FilledButton.icon(
-                    onPressed: !_cameraPreviewReady || _cameraLoading || _stoppingRecording || _countingDown ? null : (_recording ? _stopRecording : _startRecording),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _recording ? const Color(0xFFE44F73) : const Color(0xFF7658D6),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                const SizedBox(height: 10),
+                Center(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    SizedBox.square(
+                      dimension: 78,
+                      child: FilledButton(
+                        onPressed: !_cameraPreviewReady || _cameraLoading || _stoppingRecording || _countingDown
+                            ? null : (_recording ? _stopRecording : _startRecording),
+                        style: FilledButton.styleFrom(
+                          padding: EdgeInsets.zero,
+                          backgroundColor: _recording ? const Color(0xFFE44F73) : const Color(0xFF7658D6),
+                          foregroundColor: Colors.white,
+                          shape: const CircleBorder(
+                            side: BorderSide(color: Color(0xFFFFD58A), width: 3),
+                          ),
+                        ),
+                        child: _stoppingRecording
+                            ? const SizedBox.square(dimension: 25,
+                                child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                            : Icon(_recording ? Icons.stop_rounded : Icons.fiber_manual_record_rounded,
+                                size: 38),
+                      ),
                     ),
-                    icon: Icon(_recording ? Icons.stop_rounded : Icons.fiber_manual_record_rounded),
-                    label: Text(
-                      _stoppingRecording ? 'SAVING RECORDING…' : (_recording ? 'STOP  •  ${_time(_recordSeconds)} / ${_time(_maxRecordingSeconds)}' : (_countingDown ? 'GET READY…' : 'RECORD SHORT VIDEO')),
-                      style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: .3),
+                    const SizedBox(height: 6),
+                    Text(
+                      _stoppingRecording ? 'SAVING RECORDING…'
+                          : (_recording ? 'STOP • ${_time(_recordSeconds)} / ${_time(_maxRecordingSeconds)}'
+                              : (_countingDown ? 'GET READY…' : 'RECORD SHORT VIDEO')),
+                      style: const TextStyle(color: Colors.white,
+                        fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .4),
                     ),
-                  ),
+                  ]),
                 ),
               ]),
                 ),
