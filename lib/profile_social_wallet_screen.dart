@@ -1268,12 +1268,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   CircleAvatar(radius: 43, backgroundColor: const Color(0xFFBBA6F5),
                     backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
                     child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
-                  if (_profileThemeEnabled)
-                    IgnorePointer(
-                      child: Image.network(_profileInnerThemeFrameUrl,
-                        width: 140, height: 140, fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
-                    ),
                   if (profileFrameUrl.startsWith('http'))
                     IgnorePointer(
                       child: Image.network(
@@ -1308,59 +1302,95 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               icon: const Icon(Icons.edit, color: Colors.white))),
           ]),
           const SizedBox(height: 12),
-          Text(name, style: TextStyle(
-            color: vvipMembership.isNotEmpty ? const Color(0xFF9BCBFF)
-                : svipMembership.isNotEmpty ? const Color(0xFFFF3154) : Colors.white,
-            fontSize: 24, fontWeight: FontWeight.bold,
-            shadows: vvipMembership.isNotEmpty
-                ? const [Shadow(color: Color(0xFF4D8DFF), blurRadius: 14), Shadow(color: Color(0xFFBCEBFF), blurRadius: 5)]
-                : svipMembership.isNotEmpty
-                    ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)] : null)),
-          Builder(builder: (context) {
-            final admin = officialRoleBadges['admin'] is Map
-                ? Map<String, dynamic>.from(officialRoleBadges['admin']) : <String, dynamic>{};
-            final agency = officialRoleBadges['agency'] is Map
-                ? Map<String, dynamic>.from(officialRoleBadges['agency']) : <String, dynamic>{};
-            final publicId = topupBadge['official_topup_id']?.toString()
-                ?? admin['public_id']?.toString()
-                ?? agency['public_id']?.toString();
-            final label = topupBadge.isNotEmpty
-                ? 'ZOONL LIVE • OFFICIAL TOP-UP AGENT'
-                : admin.isNotEmpty ? (admin['label'] ?? 'ZOONL LIVE • OFFICIAL ADMIN').toString()
-                : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
-                : '';
-            return Column(children: [
-              Text(publicId != null
-                  ? 'ID: $publicId  •  ${profile['country'] ?? 'Country not set'}'
-                  : 'ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}',
-                style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
-              if (label.isNotEmpty) ZoonlOfficialRoleBadge(label: label, publicId: publicId),
-            ]);
-          }),
-          Builder(builder: (context) {
-            final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
-            final joined = DateTime.tryParse(profile['created_at']?.toString() ?? '');
-            final online = seen != null && DateTime.now().toUtc().difference(seen.toUtc()).inMinutes < 2;
-            final liveNow = publicProfile['is_live'] == true;
-            String ago(DateTime? value) {
-              if (value == null) return 'Not available';
-              final diff = DateTime.now().toUtc().difference(value.toUtc());
-              if (diff.inDays > 0) return diff.inDays.toString() + 'd ago';
-              if (diff.inHours > 0) return diff.inHours.toString() + 'h ago';
-              if (diff.inMinutes > 0) return diff.inMinutes.toString() + 'm ago';
-              return 'just now';
-            }
-            return Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Text(
-                (liveNow ? '● LIVE NOW' : (online ? '● ONLINE' : '● OFFLINE • ' + ago(seen))) +
-                    '  •  Joined ' + ago(joined),
-                style: TextStyle(color: liveNow ? Colors.redAccent : (online ? Colors.greenAccent : Colors.white70), fontSize: 11, fontWeight: FontWeight.w700),
-              ),
-            );
-          }),
-          if ((profile['bio'] ?? publicProfile['bio'] ?? '').toString().isNotEmpty)
-            Padding(padding: const EdgeInsets.only(top: 10), child: Text((profile['bio'] ?? publicProfile['bio']).toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
+          Container(
+            width: double.infinity,
+            margin: const EdgeInsets.only(top: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: _profileThemeEnabled
+                  ? const [
+                      BoxShadow(color: Color(0xAA9A69FF), blurRadius: 22, spreadRadius: 2),
+                      BoxShadow(color: Color(0x6673DFFF), blurRadius: 12, spreadRadius: 1),
+                    ]
+                  : const [],
+            ),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (_profileThemeEnabled)
+                  Positioned.fill(
+                    child: Opacity(
+                      opacity: .72,
+                      child: Image.network(
+                        _profileInnerThemeFrameUrl,
+                        fit: BoxFit.fill,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ),
+                  ),
+                Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                            Text(name, style: TextStyle(
+                              color: vvipMembership.isNotEmpty ? const Color(0xFF9BCBFF)
+                                  : svipMembership.isNotEmpty ? const Color(0xFFFF3154) : Colors.white,
+                              fontSize: 24, fontWeight: FontWeight.bold,
+                              shadows: vvipMembership.isNotEmpty
+                                  ? const [Shadow(color: Color(0xFF4D8DFF), blurRadius: 14), Shadow(color: Color(0xFFBCEBFF), blurRadius: 5)]
+                                  : svipMembership.isNotEmpty
+                                      ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)] : null)),
+                            Builder(builder: (context) {
+                              final admin = officialRoleBadges['admin'] is Map
+                                  ? Map<String, dynamic>.from(officialRoleBadges['admin']) : <String, dynamic>{};
+                              final agency = officialRoleBadges['agency'] is Map
+                                  ? Map<String, dynamic>.from(officialRoleBadges['agency']) : <String, dynamic>{};
+                              final publicId = topupBadge['official_topup_id']?.toString()
+                                  ?? admin['public_id']?.toString()
+                                  ?? agency['public_id']?.toString();
+                              final label = topupBadge.isNotEmpty
+                                  ? 'ZOONL LIVE • OFFICIAL TOP-UP AGENT'
+                                  : admin.isNotEmpty ? (admin['label'] ?? 'ZOONL LIVE • OFFICIAL ADMIN').toString()
+                                  : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
+                                  : '';
+                              return Column(children: [
+                                Text(publicId != null
+                                    ? 'ID: $publicId  •  ${profile['country'] ?? 'Country not set'}'
+                                    : 'ZOONL ID: $zoonlId  •  ${profile['country'] ?? 'Country not set'}',
+                                  style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w700)),
+                                if (label.isNotEmpty) ZoonlOfficialRoleBadge(label: label, publicId: publicId),
+                              ]);
+                            }),
+                            Builder(builder: (context) {
+                              final seen = DateTime.tryParse(publicProfile['last_seen_at']?.toString() ?? '');
+                              final joined = DateTime.tryParse(profile['created_at']?.toString() ?? '');
+                              final online = seen != null && DateTime.now().toUtc().difference(seen.toUtc()).inMinutes < 2;
+                              final liveNow = publicProfile['is_live'] == true;
+                              String ago(DateTime? value) {
+                                if (value == null) return 'Not available';
+                                final diff = DateTime.now().toUtc().difference(value.toUtc());
+                                if (diff.inDays > 0) return diff.inDays.toString() + 'd ago';
+                                if (diff.inHours > 0) return diff.inHours.toString() + 'h ago';
+                                if (diff.inMinutes > 0) return diff.inMinutes.toString() + 'm ago';
+                                return 'just now';
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 5),
+                                child: Text(
+                                  (liveNow ? '● LIVE NOW' : (online ? '● ONLINE' : '● OFFLINE • ' + ago(seen))) +
+                                      '  •  Joined ' + ago(joined),
+                                  style: TextStyle(color: liveNow ? Colors.redAccent : (online ? Colors.greenAccent : Colors.white70), fontSize: 11, fontWeight: FontWeight.w700),
+                                ),
+                              );
+                            }),
+                            if ((profile['bio'] ?? publicProfile['bio'] ?? '').toString().isNotEmpty)
+                              Padding(padding: const EdgeInsets.only(top: 10), child: Text((profile['bio'] ?? publicProfile['bio']).toString(), textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70))),
+                  
+                  ],
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 18),
           Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
             _stat('Friends', friends.length, () => _showConnections('Friends', friends)), _stat('Followers', followers.length, () => _showConnections('Followers', followers)), _stat('Following', following.length, () => _showConnections('Following', following)),
