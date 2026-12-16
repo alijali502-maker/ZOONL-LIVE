@@ -1470,6 +1470,11 @@ class _LiveScreenState extends State<LiveScreen> {
     final name = _hostDisplayName.isEmpty ? widget.userName : _hostDisplayName;
     final zoonlId = _hostZoonlId.isEmpty ? widget.userId : _hostZoonlId;
     final ownerId = _roomOwnerId ?? '';
+    // Audio broadcaster uses the supplied permanent live frame, independent
+    // of a user's optional equipped profile frame.
+    final identityFrameUrl = _selectedRoomType == 'audio'
+        ? _liveBroadcasterDefaultFrameUrl
+        : _hostFrameUrl;
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: BackdropFilter(
@@ -1485,30 +1490,37 @@ class _LiveScreenState extends State<LiveScreen> {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
-              width: 46, height: 46,
-              child: Stack(alignment: Alignment.center, children: [
-                Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 1),
+              width: 66, height: 66,
+              child: Stack(
+                alignment: Alignment.center,
+                clipBehavior: Clip.none,
+                children: [
+                  SizedBox(
+                    width: 48, height: 48,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1),
+                      ),
+                      child: ClipOval(
+                        child: (_hostAvatarUrl ?? '').trim().isNotEmpty
+                            ? Image.network(_hostAvatarUrl!, fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const ColoredBox(
+                                  color: Color(0xFFB99AD7),
+                                  child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
+                                ))
+                            : const ColoredBox(
+                                color: Color(0xFFB7DFF4),
+                                child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
+                              ),
+                      ),
+                    ),
                   ),
-                  child: ClipOval(
-                    child: (_hostAvatarUrl ?? '').trim().isNotEmpty
-                        ? Image.network(_hostAvatarUrl!, fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const ColoredBox(
-                              color: Color(0xFFB99AD7),
-                              child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
-                            ))
-                        : const ColoredBox(
-                            color: Color(0xFFB7DFF4),
-                            child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
-                          ),
-                  ),
-                ),
-                if (_hostFrameUrl.startsWith('http'))
-                  IgnorePointer(child: Image.network(_hostFrameUrl, width: 58, height: 58,
-                    fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-              ]),
+                  if (identityFrameUrl.startsWith('http'))
+                    IgnorePointer(child: Image.network(identityFrameUrl, width: 66, height: 66,
+                      fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                ],
+              ),
             ),
             const SizedBox(width: 9),
             Flexible(child: Column(
