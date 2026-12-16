@@ -6773,7 +6773,7 @@ Future<void> _disconnectLiveKit() async {
         ),
       ),
       if (_selectedRoomType == 'audio')
-        Positioned(left: 12, right: 12, top: MediaQuery.of(context).padding.top + 160, child: _audioSeatStage()),
+        Positioned(left: 12, right: 12, top: MediaQuery.of(context).padding.top + 125, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null && _selectedRoomType == 'audio')
@@ -6786,7 +6786,7 @@ Future<void> _disconnectLiveKit() async {
           right: 12,
           bottom: 58 + safeBottom,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 320),
+            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? 96 : 320),
             child: ListView.builder(
               reverse: true,
               shrinkWrap: true,
@@ -7222,7 +7222,7 @@ Future<void> _disconnectLiveKit() async {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 1,
             crossAxisSpacing: 1,
-            childAspectRatio: .49,
+            childAspectRatio: .56,
             children: mainSeats.map(buildSeatTile).toList(),
           );
         }),
