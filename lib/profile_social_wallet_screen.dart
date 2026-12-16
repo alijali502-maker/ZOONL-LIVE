@@ -52,6 +52,11 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Timer? _dailyStarResetTimer;
   RealtimeChannel? _dailyStarChannel;
   String profileFrameUrl = '';
+  bool _profileThemeEnabled = false;
+  String _profileThemeEffectId = '';
+  static const String _defaultProfileDpFrameUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410918202.png';
+  static const String _defaultProfileOuterFrameUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410727033.png';
+  static const String _profileInnerThemeFrameUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410705979.png';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
   List<Map<String, dynamic>> friends = [];
@@ -63,10 +68,63 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
 
   String get uid => db.auth.currentUser?.id ?? '';
 
+  Future<void> _loadProfileThemeState() async {
+    if (uid.isEmpty) return;
+    try {
+      final effect = await db.from('profile_visual_effect_catalog')
+          .select('id').eq('effect_type', 'PROFILE_THEME_FRAME')
+          .eq('is_active', true).maybeSingle();
+      final effectId = effect?['id']?.toString() ?? '';
+      if (effectId.isEmpty) return;
+      final enabled = await db.from('user_profile_visuals')
+          .select('id').eq('user_id', uid).eq('effect_id', effectId)
+          .eq('is_enabled', true).maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _profileThemeEffectId = effectId;
+        _profileThemeEnabled = enabled != null;
+      });
+    } catch (_) {
+      // Profile theme remains optional; the permanent frame still renders.
+    }
+  }
+
+  Future<void> _toggleProfileTheme() async {
+    if (uid.isEmpty || _profileThemeEffectId.isEmpty) {
+      _message('Profile theme is temporarily unavailable.');
+      return;
+    }
+    final wasEnabled = _profileThemeEnabled;
+    setState(() => _profileThemeEnabled = !wasEnabled);
+    try {
+      final existing = await db.from('user_profile_visuals')
+          .select('id').eq('user_id', uid)
+          .eq('effect_id', _profileThemeEffectId).maybeSingle();
+      if (wasEnabled) {
+        if (existing != null) {
+          await db.from('user_profile_visuals').delete().eq('id', existing['id']);
+        }
+      } else if (existing == null) {
+        await db.from('user_profile_visuals').insert({
+          'user_id': uid,
+          'effect_id': _profileThemeEffectId,
+          'is_enabled': true,
+        });
+      } else {
+        await db.from('user_profile_visuals').update({'is_enabled': true})
+            .eq('id', existing['id']);
+      }
+    } catch (error) {
+      if (mounted) setState(() => _profileThemeEnabled = wasEnabled);
+      _message('Profile theme could not be saved: $error');
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _load();
+    _loadProfileThemeState();
     _loadOfficialRoleBadges();
     if (widget.openTopupOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -300,7 +358,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       } catch (_) {
         // Cosmetic loading must never block the main profile.
       }
-      profileFrameUrl = loadedFrameUrl;
+      profileFrameUrl = loadedFrameUrl.isNotEmpty ? loadedFrameUrl : _defaultProfileDpFrameUrl;
       profile = Map<String, dynamic>.from(profileRow ?? {});
       final uploadedBackground = (profile['profile_background_url'] ?? '').toString();
       if (uploadedBackground.isEmpty && equippedBackgroundUrl.startsWith('http')) {
@@ -1191,6 +1249,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               )
             : null,        borderRadius: BorderRadius.circular(26),
         border: Border.all(color: const Color(0xFFD8C6EB))),
+        foregroundDecoration: BoxDecoration(
+          image: DecorationImage(
+            image: NetworkImage(_defaultProfileOuterFrameUrl),
+            fit: BoxFit.fill,
+            onError: (_, __) {},
+          ),
+        ),
         child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             const SizedBox(width: 44),
@@ -1203,6 +1268,12 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   CircleAvatar(radius: 43, backgroundColor: const Color(0xFFBBA6F5),
                     backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
                     child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
+                  if (_profileThemeEnabled)
+                    IgnorePointer(
+                      child: Image.network(_profileInnerThemeFrameUrl,
+                        width: 140, height: 140, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    ),
                   if (profileFrameUrl.startsWith('http'))
                     IgnorePointer(
                       child: Image.network(
@@ -1371,6 +1442,28 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 style: const TextStyle(color: Colors.white70, fontSize: 11),
               ),
             ),
+        ]),
+      ),
+      Container(
+        margin: const EdgeInsets.only(top: 10, bottom: 12),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [Color(0xFFF2E8FF), Color(0xFFE7F7FF)]),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFD8C6EB), width: 1.2),
+        ),
+        child: Row(children: [
+          Image.network(_profileInnerThemeFrameUrl, width: 54, height: 54, fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(Icons.auto_awesome, color: Color(0xFF8B5CF6), size: 34)),
+          const SizedBox(width: 10),
+          const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('PROFILE THEMES', style: TextStyle(color: Color(0xFF573B78), fontWeight: FontWeight.w900, fontSize: 12)),
+            SizedBox(height: 3),
+            Text('Purple Crystal Inner Frame', style: TextStyle(color: Color(0xFF65547B), fontSize: 11)),
+            Text('Permanent outer frame stays in place.', style: TextStyle(color: Color(0xFF806F95), fontSize: 9)),
+          ])),
+          Switch.adaptive(value: _profileThemeEnabled, onChanged: (_) => _toggleProfileTheme(),
+            activeColor: const Color(0xFF8B5CF6)),
         ]),
       ),
       if (isOwner) ...[
