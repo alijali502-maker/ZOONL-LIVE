@@ -326,7 +326,20 @@ jobs:
             echo "Missing required repository secret: NOSMAI_ANDROID_LICENSE_KEY"
             exit 1
           fi
-          flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }} --target-platform android-arm,android-arm64 --dart-define=NOSMAI_ANDROID_LICENSE_KEY="$NOSMAI_ANDROID_LICENSE_KEY"
+          export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000"
+          BUILD_COMMAND=(flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }} --target-platform android-arm,android-arm64 --dart-define=NOSMAI_ANDROID_LICENSE_KEY="$NOSMAI_ANDROID_LICENSE_KEY")
+          for attempt in 1 2; do
+            echo "APK build attempt $attempt of 2"
+            if "${BUILD_COMMAND[@]}"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 1 ]; then
+              echo "Gradle dependency download failed; waiting 60 seconds before one controlled retry."
+              sleep 60
+            fi
+          done
+          echo "APK build failed after the controlled retry."
+          exit 1
 
       - name: Give APK an explicit versioned filename
         if: "!contains(github.event.head_commit.message, '[skip-apk]')"
