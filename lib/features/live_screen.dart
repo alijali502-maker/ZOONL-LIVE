@@ -544,14 +544,23 @@ const List<Color> _audioSeatIndicatorColors = <Color>[
   Color(0xFF78F0B5),
 ];
 
+const List<Color> _audioSeatIndicatorSecondaryColors = <Color>[
+  Color(0xFFFFC85A), Color(0xFF6FFFF0), Color(0xFFFF83D0),
+  Color(0xFFFFE27A), Color(0xFF70F4FF), Color(0xFFFFA0D8),
+  Color(0xFF78FFF0), Color(0xFFFFD36A), Color(0xFF86B7FF),
+  Color(0xFFFFB5F0), Color(0xFF8CFFE0), Color(0xFFFFD18A),
+];
+
 class _AudioSeatActivityRing extends StatefulWidget {
   const _AudioSeatActivityRing({
     required this.active,
     required this.accent,
+    required this.secondary,
     required this.child,
   });
   final bool active;
   final Color accent;
+  final Color secondary;
   final Widget child;
 
   @override
@@ -604,6 +613,7 @@ class _AudioSeatActivityRingState extends State<_AudioSeatActivityRing>
                   child: CustomPaint(
                     painter: _AudioSeatRisingLightPainter(
                       color: widget.accent,
+                      secondary: widget.secondary,
                       progress: progress,
                     ),
                   ),
@@ -614,14 +624,19 @@ class _AudioSeatActivityRingState extends State<_AudioSeatActivityRing>
                   boxShadow: widget.active
                       ? [
                           BoxShadow(
-                            color: widget.accent.withOpacity(.58),
-                            blurRadius: 8 + 8 * math.sin(progress * math.pi),
-                            spreadRadius: 1.5 + 2 * math.sin(progress * math.pi),
+                            color: widget.accent.withOpacity(.76),
+                            blurRadius: 11 + 10 * math.sin(progress * math.pi),
+                            spreadRadius: 2.2 + 2.8 * math.sin(progress * math.pi),
                           ),
                           BoxShadow(
-                            color: widget.accent.withOpacity(.24),
-                            blurRadius: 18,
-                            spreadRadius: 3,
+                            color: widget.secondary.withOpacity(.52),
+                            blurRadius: 16,
+                            spreadRadius: 2.5,
+                          ),
+                          BoxShadow(
+                            color: widget.accent.withOpacity(.30),
+                            blurRadius: 22,
+                            spreadRadius: 4,
                           ),
                         ]
                       : const [],
@@ -642,10 +657,12 @@ class _AudioSeatActivityRingState extends State<_AudioSeatActivityRing>
 class _AudioSeatRisingLightPainter extends CustomPainter {
   const _AudioSeatRisingLightPainter({
     required this.color,
+    required this.secondary,
     required this.progress,
   });
 
   final Color color;
+  final Color secondary;
   final double progress;
 
   @override
@@ -660,8 +677,8 @@ class _AudioSeatRisingLightPainter extends CustomPainter {
         center: const Alignment(0, 1),
         radius: 1.05,
         colors: [
-          color.withOpacity(.34),
-          color.withOpacity(.12),
+          color.withOpacity(.48),
+          secondary.withOpacity(.20),
           color.withOpacity(0),
         ],
         stops: const [0, .48, 1],
@@ -683,24 +700,25 @@ class _AudioSeatRisingLightPainter extends CustomPainter {
         );
       final glowPaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 7
+        ..strokeWidth = 10
         ..strokeCap = StrokeCap.round
-        ..color = color.withOpacity(.18 * envelope)
+        ..color = (i.isEven ? color : secondary).withOpacity(.30 * envelope)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
       canvas.drawPath(wavePath, glowPaint);
 
       final linePaint = Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2
+        ..strokeWidth = 3.1
         ..strokeCap = StrokeCap.round
         ..shader = LinearGradient(
           colors: [
-            color.withOpacity(0),
-            color.withOpacity(.95 * envelope),
-            Colors.white.withOpacity(.72 * envelope),
-            color.withOpacity(0),
+            (i.isEven ? color : secondary).withOpacity(0),
+            (i.isEven ? color : secondary).withOpacity(envelope),
+            (i.isEven ? secondary : color).withOpacity(.98 * envelope),
+            Colors.white.withOpacity(.88 * envelope),
+            (i.isEven ? color : secondary).withOpacity(0),
           ],
-          stops: const [0, .35, .62, 1],
+          stops: const [0, .24, .52, .76, 1],
         ).createShader(bounds);
       canvas.drawPath(wavePath, linePaint);
     }
@@ -709,7 +727,8 @@ class _AudioSeatRisingLightPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AudioSeatRisingLightPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.progress != progress;
+      oldDelegate.color != color || oldDelegate.secondary != secondary ||
+      oldDelegate.progress != progress;
 }
 
 class LiveScreen extends StatefulWidget {
@@ -7055,6 +7074,7 @@ Future<void> _disconnectLiveKit() async {
             _AudioSeatActivityRing(
               active: seatAudioActive,
               accent: _audioSeatIndicatorColors[(number - 1) % _audioSeatIndicatorColors.length],
+              secondary: _audioSeatIndicatorSecondaryColors[(number - 1) % _audioSeatIndicatorSecondaryColors.length],
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
                 padding: const EdgeInsets.all(2),
