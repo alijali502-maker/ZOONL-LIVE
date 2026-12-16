@@ -6932,8 +6932,8 @@ Future<void> _disconnectLiveKit() async {
             Positioned(
               top: 10,
               child: Container(
-                width: 48,
-                height: 48,
+                width: 54,
+                height: 54,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(color: const Color(0xFFFFD7F2), width: 1.5),
@@ -6985,10 +6985,6 @@ Future<void> _disconnectLiveKit() async {
           ? (seat['display_name'] ?? (hostSeat ? _hostDisplayName : 'Guest')).toString()
           : 'Open Seat';
       final avatar = (seat['avatar_url'] ?? (hostSeat ? _hostAvatarUrl : null))?.toString() ?? '';
-      final savedFrame = seat['frame_url']?.toString() ?? '';
-      final frame = savedFrame.isNotEmpty
-          ? savedFrame
-          : (hostSeat ? _liveBroadcasterDefaultFrameUrl : '');
       final seatUserId = seat['user_id']?.toString();
       final speaking = active && (seatUserId == _myId
           ? (_lk?.localParticipant?.isSpeaking == true)
