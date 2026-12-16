@@ -607,8 +607,8 @@ class _AudioSeatActivityRingState extends State<_AudioSeatActivityRing>
       builder: (context, child) {
         final progress = widget.active ? _wave.value : 0.0;
         return SizedBox(
-          width: 53,
-          height: 53,
+          width: 88,
+          height: 86,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -1191,38 +1191,31 @@ class _LiveScreenState extends State<LiveScreen> {
     final star = _hostStarCount.clamp(0, 5).toInt();
     return InkWell(
       onTap: _showDailyStarHistory,
-      borderRadius: BorderRadius.circular(24),
-      child: Stack(
-        clipBehavior: Clip.none,
-        alignment: Alignment.center,
-        children: [
-          Image.network(
-            _liveStarDisplayAssetUrl,
-            width: 48,
-            height: 48,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const Icon(
-              Icons.star_rounded,
-              color: Color(0xFFFFD66E),
-              size: 42,
+      borderRadius: BorderRadius.circular(30),
+      child: SizedBox(
+        width: 66,
+        height: 66,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Image.network(
+              _liveStarDisplayAssetUrl,
+              width: 66,
+              height: 66,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.stars_rounded, color: Color(0xFFFFD66E), size: 58),
             ),
-          ),
-          if (star > 0)
-            Positioned(
-              right: -3,
-              bottom: -1,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFFFE7A3), Color(0xFFE5A83B)]),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.white, width: .8),
-                ),
-                child: Text('$star',
-                  style: const TextStyle(color: Color(0xFF49304F), fontSize: 9, fontWeight: FontWeight.w900)),
-              ),
+            Image.network(
+              _starAssetUrl(_starBadgeFile(star)),
+              width: 48,
+              height: 48,
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.workspace_premium_rounded, color: Color(0xFFFFE5A1), size: 38),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -6732,7 +6725,7 @@ Future<void> _disconnectLiveKit() async {
         ),
       ),
       if (_selectedRoomType == 'audio')
-        Positioned(left: 12, right: 12, top: MediaQuery.of(context).padding.top + 125, child: _audioSeatStage()),
+        Positioned(left: 10, right: 10, top: MediaQuery.of(context).padding.top + 105, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null && _selectedRoomType == 'audio')
@@ -6924,24 +6917,24 @@ Future<void> _disconnectLiveKit() async {
     String frameUrl = '',
   }) {
     return SizedBox(
-      width: 72,
-      height: 68,
+      width: 88,
+      height: 86,
       child: Stack(
         alignment: Alignment.center,
         children: [
           Image.network(
             _audioSeatChairAssetUrl,
-            width: 72,
-            height: 68,
+            width: 88,
+            height: 86,
             fit: BoxFit.contain,
             errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
           if (active && avatarUrl.startsWith('http'))
             Positioned(
-              top: 9,
+              top: 10,
               child: Container(
-                width: 34,
-                height: 34,
+                width: 48,
+                height: 48,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(color: const Color(0xFFFFD7F2), width: 1.5),
@@ -6954,7 +6947,7 @@ Future<void> _disconnectLiveKit() async {
               ),
             ),
           if (active && frameUrl.startsWith('http'))
-            IgnorePointer(child: Image.network(frameUrl, width: 42, height: 42,
+            IgnorePointer(child: Image.network(frameUrl, width: 66, height: 66,
               fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
           if (locked && !active)
             const Positioned(top: 3, right: 2,
@@ -7011,18 +7004,11 @@ Future<void> _disconnectLiveKit() async {
       for (final item in _seatEmojis) {
         if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
       }
-      return SizedBox(width: 72, child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-          decoration: BoxDecoration(
-            color: hostSeat ? const Color(0xFFE9BD65) : const Color(0xCC281C3A),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: const Color(0x99FFE8B3), width: .7),
-          ),
-          child: Text('SEAT $number', style: TextStyle(
-            color: hostSeat ? const Color(0xFF35213A) : Colors.white,
-            fontSize: 7, fontWeight: FontWeight.w900, letterSpacing: .45)),
-        ),
+      return SizedBox(width: 88, child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text('SEAT $number', style: TextStyle(
+          color: hostSeat ? const Color(0xFFFFD98B) : Colors.white,
+          fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .55,
+          shadows: const [Shadow(color: Color(0xCC170B25), blurRadius: 5)])),
         const SizedBox(height: 2),
         InkWell(
           onTap: _isHost
@@ -7115,17 +7101,20 @@ Future<void> _disconnectLiveKit() async {
                   boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 5)]),
                 child: const Icon(Icons.mic_off_rounded, color: Colors.white, size: 13),
               )),
-            if (_isGuest && ownSeatNumber != null && !_guestCallOpen &&
+            if (!_isHost && !_isGuest && _guestCallOpen &&
                 !active && enabled && !locked && number != 1)
-              Positioned(right: 0, bottom: 0, child: Material(
+              Positioned(right: -3, bottom: 2, child: Material(
                 color: const Color(0xFF16AFC0),
-                shape: const CircleBorder(side: BorderSide(color: Colors.white, width: 1.3)),
-                elevation: 4,
+                borderRadius: BorderRadius.circular(9),
+                elevation: 5,
                 child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => _moveGuestToAudioSeat(number),
-                  child: const SizedBox(width: 25, height: 25,
-                    child: Icon(Icons.add_rounded, color: Colors.white, size: 20)),
+                  borderRadius: BorderRadius.circular(9),
+                  onTap: _requestLiveCall,
+                  child: const Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+                    child: Text('JOIN', style: TextStyle(color: Colors.white,
+                      fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: .4)),
+                  ),
                 ),
               )),
           ]),
@@ -7211,7 +7200,7 @@ Future<void> _disconnectLiveKit() async {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 3,
             crossAxisSpacing: 3,
-            childAspectRatio: .70,
+            childAspectRatio: .82,
             children: mainSeats.map(buildSeatTile).toList(),
           );
         }),
