@@ -2231,7 +2231,7 @@ Future<void> _disconnectLiveKit() async {
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16,14,16,10), child: Row(children: [
               Expanded(child: Text(tab == 0 ? 'LIVE VIEWERS • ${ids.length}' : (_selectedRoomType == 'audio' ? 'TOP ROOM GIFTERS' : 'TOP LIVE SENDERS'),
-                style: const TextStyle(color: const Color(0xFF493568),fontSize:15,fontWeight:FontWeight.w900))),
+                style: const TextStyle(color: Color(0xFF493568),fontSize:15,fontWeight:FontWeight.w900))),
               IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close,color:Color(0xFF493568))),
             ])),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
@@ -2611,7 +2611,7 @@ Future<void> _disconnectLiveKit() async {
               SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:(){Navigator.pop(sheetContext);_showCallFriendPicker();},icon:const Icon(Icons.person_add_alt_1),label:const Text('INVITE ZOONL FRIEND'))),
             ] else ...[
               const Spacer(),
-              Text(_guestCallOpen?'Host is accepting call requests.':'Host has closed call requests.',style:const TextStyle(color:Color(0xFF493568))),
+              Text(_guestCallOpen?'Host is accepting call requests.':'Host has closed call requests.',style:const TextStyle(color:Colors.white70)),
               const SizedBox(height:12),
               SizedBox(width:double.infinity,child:FilledButton.icon(
                 onPressed:!_guestCallOpen||_isGuest?null:(){Navigator.pop(sheetContext);_requestLiveCall();},
@@ -5237,7 +5237,7 @@ Future<void> _disconnectLiveKit() async {
                 IconButton(onPressed: quantity < 99 && !sending ? () => setSheetState(() => quantity++) : null, icon: const Icon(Icons.add_circle_outline, color: Colors.white)),
                 const Spacer(),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                  const Text('YOUR COINS', style: TextStyle(color: Colors.white60, fontSize: 7, fontWeight: FontWeight.w800)),
+                  const Text('YOUR COINS', style: TextStyle(color: Colors.white60, fontSize: 8, fontWeight: FontWeight.w800)),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 17),
                     const SizedBox(width: 3),
