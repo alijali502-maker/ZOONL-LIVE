@@ -1,5 +1,6 @@
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, CameraCaptureOptions, CameraPosition, VideoTrack, VideoTrackRenderer, RemoteAudioTrack, LocalVideoTrack, LocalAudioTrack, TrackSource;
@@ -55,7 +56,7 @@ class _PkVersusIntroState extends State<_PkVersusIntro>
     required bool fromLeft,
     required double t,
   }) {
-    final eased = Curves.easeOutBack.transform(t.clamp(0.0, 1.0));
+    final eased = Curves.easeOutBack.transform(t.clamp(0.0, 1.0).toDouble());
     final x = fromLeft ? (-1.25 + 1.25 * eased) : (1.25 - 1.25 * eased);
     final angle = fromLeft ? (1.05 * (1 - eased)) : (-1.05 * (1 - eased));
     final scale = .58 + .42 * eased;
@@ -133,7 +134,7 @@ class _PkVersusIntroState extends State<_PkVersusIntro>
       animation: _controller,
       builder: (context, _) {
         final t = _controller.value;
-        final clash = Curves.easeOut.transform(((t - .56) / .20).clamp(0.0, 1.0));
+        final clash = Curves.easeOut.transform(((t - .56) / .20).clamp(0.0, 1.0).toDouble());
         final fade = t < .84 ? 1.0 : (1 - (t - .84) / .16).clamp(0.0, 1.0);
         final pulse = math.sin(clash * math.pi);
         return IgnorePointer(
@@ -165,7 +166,7 @@ class _PkVersusIntroState extends State<_PkVersusIntro>
                   child: Transform.scale(
                     scale: .45 + (1.0 * clash) + pulse * .18,
                     child: Opacity(
-                      opacity: clash.clamp(0.0, 1.0),
+                      opacity: clash.clamp(0.0, 1.0).toDouble(),
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 9),
                         decoration: BoxDecoration(
@@ -179,7 +180,7 @@ class _PkVersusIntroState extends State<_PkVersusIntro>
                           ],
                         ),
                         child: const Text('VS', style: TextStyle(
-                          color: Colors.white, fontSize: 46, fontWeight: FontWeight.w0 + FontWeight.w900,
+                          color: Colors.white, fontSize: 46, fontWeight: FontWeight.w900,
                           letterSpacing: 3, shadows: [
                             Shadow(color: Color(0xFF6A174B), blurRadius: 8, offset: Offset(0, 4)),
                           ],
