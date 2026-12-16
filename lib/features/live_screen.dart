@@ -540,82 +540,53 @@ class _AudioSeatActivityRing extends StatefulWidget {
 
 class _AudioSeatActivityRingState extends State<_AudioSeatActivityRing>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _rotation = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1250),
+  late final AnimationController _pulse = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 720),
   );
 
   @override
   void initState() {
     super.initState();
-    if (widget.active) _rotation.repeat();
+    if (widget.active) _pulse.repeat(reverse: true);
   }
 
   @override
   void didUpdateWidget(covariant _AudioSeatActivityRing oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !_rotation.isAnimating) {
-      _rotation.repeat();
-    } else if (!widget.active && _rotation.isAnimating) {
-      _rotation.stop();
-      _rotation.value = 0;
+    if (widget.active && !_pulse.isAnimating) _pulse.repeat(reverse: true);
+    if (!widget.active && _pulse.isAnimating) {
+      _pulse.stop();
+      _pulse.value = 0;
     }
   }
 
   @override
-  void dispose() {
-    _rotation.dispose();
-    super.dispose();
-  }
+  void dispose() { _pulse.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.active) return widget.child;
     return AnimatedBuilder(
-      animation: _rotation,
+      animation: _pulse,
       child: widget.child,
-      builder: (context, child) => CustomPaint(
-        painter: _AudioSeatActivityRingPainter(_rotation.value),
-        child: Padding(padding: const EdgeInsets.all(4), child: child),
-      ),
+      builder: (context, child) {
+        final t = widget.active ? Curves.easeInOut.transform(_pulse.value) : 0.0;
+        return Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: widget.active ? [
+              BoxShadow(color: Color.lerp(const Color(0x6655E8D0),
+                const Color(0xCC55E8D0), t)!, blurRadius: 5 + 13 * t,
+                spreadRadius: 1 + 4 * t),
+              BoxShadow(color: Color.lerp(const Color(0x443E9BFF),
+                const Color(0xAA9C72FF), t)!, blurRadius: 8 + 9 * (1 - t),
+                spreadRadius: 1 + 2 * (1 - t)),
+            ] : const [],
+          ),
+          child: Padding(padding: const EdgeInsets.all(2), child: child),
+        );
+      },
     );
   }
-}
-
-class _AudioSeatActivityRingPainter extends CustomPainter {
-  const _AudioSeatActivityRingPainter(this.progress);
-  final double progress;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final center = rect.center;
-    final radius = (size.shortestSide / 2) - 2;
-    final glow = Paint()
-      ..color = const Color(0x5548F0B0)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 6
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
-    canvas.drawCircle(center, radius, glow);
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..shader = const SweepGradient(
-        colors: [Color(0xFF42F5C5), Color(0xFF62D9FF), Color(0xFFFFD66E), Color(0xFF42F5C5)],
-      ).createShader(rect);
-    canvas.save();
-    canvas.translate(center.dx, center.dy);
-    canvas.rotate(progress * math.pi * 2);
-    canvas.translate(-center.dx, -center.dy);
-    canvas.drawArc(Rect.fromCircle(center: center, radius: radius),
-        -math.pi / 2, math.pi * 1.72, false, ring);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _AudioSeatActivityRingPainter oldDelegate) =>
-      oldDelegate.progress != progress;
 }
 
 class LiveScreen extends StatefulWidget {
@@ -1422,9 +1393,9 @@ class _LiveScreenState extends State<LiveScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xBDEBFAFF), Color(0xA9E8D9FF), Color(0xA9FFDFF0)]),
+              colors: [Color(0xC9B99DE8), Color(0xC98D75C6), Color(0xC96A9EAA)]),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xBFFFFFFF), width: 1),
+            border: Border.all(color: const Color(0xFFFFE0A0), width: 1),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
@@ -2253,15 +2224,15 @@ Future<void> _disconnectLiveKit() async {
     }
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true,
-      backgroundColor: const Color(0xFF171222),
+      backgroundColor: const Color(0xFFE7E8FF),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
         return SafeArea(child: SizedBox(height: MediaQuery.of(context).size.height * .72,
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16,14,16,10), child: Row(children: [
               Expanded(child: Text(tab == 0 ? 'LIVE VIEWERS • ${ids.length}' : (_selectedRoomType == 'audio' ? 'TOP ROOM GIFTERS' : 'TOP LIVE SENDERS'),
-                style: const TextStyle(color: Colors.white,fontSize:15,fontWeight:FontWeight.w900))),
-              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close,color:Colors.white70)),
+                style: const TextStyle(color: const Color(0xFF493568),fontSize:15,fontWeight:FontWeight.w900))),
+              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close,color:Color(0xFF493568))),
             ])),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
               Expanded(child: _control(icon: Icons.visibility_rounded,label:'Viewers',onTap:()=>setSheetState(()=>tab=0))),
@@ -2285,10 +2256,10 @@ Future<void> _disconnectLiveKit() async {
                 unawaited(loadRanking(setSheetState));
               },
             )),
-            const Divider(color: Color(0x33FFFFFF),height:1),
+            const Divider(color: Color(0x55493568),height:1),
             Expanded(child: tab == 0
               ? (viewerRows.isEmpty
-                ? const Center(child: Text('No viewers currently visible.',style:TextStyle(color:Colors.white60)))
+                ? const Center(child: Text('No viewers currently visible.',style:TextStyle(color:Color(0xFF493568))))
                 : ListView.builder(itemCount: viewerRows.length,itemBuilder:(_,i){
                     final p=viewerRows[i]; final avatar=(p['avatar_url']??'').toString();
                     return ListTile(dense:true,
@@ -2640,7 +2611,7 @@ Future<void> _disconnectLiveKit() async {
               SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:(){Navigator.pop(sheetContext);_showCallFriendPicker();},icon:const Icon(Icons.person_add_alt_1),label:const Text('INVITE ZOONL FRIEND'))),
             ] else ...[
               const Spacer(),
-              Text(_guestCallOpen?'Host is accepting call requests.':'Host has closed call requests.',style:const TextStyle(color:Colors.white70)),
+              Text(_guestCallOpen?'Host is accepting call requests.':'Host has closed call requests.',style:const TextStyle(color:Color(0xFF493568))),
               const SizedBox(height:12),
               SizedBox(width:double.infinity,child:FilledButton.icon(
                 onPressed:!_guestCallOpen||_isGuest?null:(){Navigator.pop(sheetContext);_requestLiveCall();},
@@ -2951,6 +2922,64 @@ Future<void> _disconnectLiveKit() async {
     } finally {
       _callRequestDialogShown = false;
     }
+  }
+
+  Future<void> _showHostSeatOptions(Map<String, dynamic> seat) async {
+    if (!_isHost) return;
+    final number = (seat['seat_number'] as num?)?.toInt() ?? 1;
+    if (number == 1) return;
+    final occupied = seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted';
+    final enabled = seat['is_enabled'] == true;
+    final locked = seat['is_locked'] == true;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF302044),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (sheetContext) => SafeArea(child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('SEAT $number CONTROL',
+            style: const TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          if (occupied)
+            const Text('This seat is occupied. Remove the guest first to change its lock.',
+              style: TextStyle(color: Colors.white70), textAlign: TextAlign.center)
+          else ...[
+            ListTile(
+              leading: Icon(locked ? Icons.lock_open_rounded : Icons.lock_rounded,
+                color: const Color(0xFFFFE0A0)),
+              title: Text(locked ? 'Unlock seat' : 'Lock seat',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                await _setAudioSeat(number, locked: !locked);
+              },
+            ),
+            ListTile(
+              leading: Icon(enabled ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                color: const Color(0xFF8CEBFF)),
+              title: Text(enabled ? 'Disable seat' : 'Enable seat',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                await _setAudioSeat(number, enabled: !enabled);
+              },
+            ),
+            if (!locked && enabled)
+              ListTile(
+                leading: const Icon(Icons.event_seat_rounded, color: Color(0xFF8CEBFF)),
+                title: const Text('Move host to this seat',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                onTap: () async {
+                  Navigator.pop(sheetContext);
+                  await _moveHostToAudioSeat(number);
+                },
+              ),
+          ],
+        ]),
+      )),
+    );
   }
 
   Future<void> _setAudioSeat(int seatNumber, {bool? enabled, bool? locked}) async {
@@ -5208,7 +5237,7 @@ Future<void> _disconnectLiveKit() async {
                 IconButton(onPressed: quantity < 99 && !sending ? () => setSheetState(() => quantity++) : null, icon: const Icon(Icons.add_circle_outline, color: Colors.white)),
                 const Spacer(),
                 Column(crossAxisAlignment: CrossAxisAlignment.end, mainAxisSize: MainAxisSize.min, children: [
-                  const Text('YOUR COINS', style: TextStyle(color: Colors.white60, fontSize: 8, fontWeight: FontWeight.w800)),
+                  const Text('YOUR COINS', style: TextStyle(color: Colors.white60, fontSize: 7, fontWeight: FontWeight.w800)),
                   Row(mainAxisSize: MainAxisSize.min, children: [
                     const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 17),
                     const SizedBox(width: 3),
@@ -6887,25 +6916,36 @@ Future<void> _disconnectLiveKit() async {
         ),
         const SizedBox(height: 2),
         InkWell(
-          onTap: active
-              ? () {
-                  final seatedUserId = seat['user_id']?.toString();
-                  if (seatedUserId == _myId) {
-                    _openSeatEmojiPicker(number);
-                  } else if ((_isHost || _isGuest) && seatedUserId != null && seatedUserId.isNotEmpty) {
-                    _openGiftPanel(receiverId: seatedUserId, receiverName: name);
-                  }
-                }
-              : _isHost
-                  ? (locked ? null : () => _moveHostToAudioSeat(number))
+          onTap: _isHost
+              ? () => _showHostSeatOptions(seat)
+              : active
+                  ? () {
+                      final seatedUserId = seat['user_id']?.toString();
+                      if (seatedUserId == _myId) {
+                        _openSeatEmojiPicker(number);
+                      } else if (_isGuest && seatedUserId != null && seatedUserId.isNotEmpty) {
+                        _openGiftPanel(receiverId: seatedUserId, receiverName: name);
+                      }
+                    }
                   : null,
           child: Stack(alignment: Alignment.center, children: [
             _AudioSeatActivityRing(
               active: seatAudioActive,
-              child: active && avatar.startsWith('http')
-                ? ClipOval(child: Image.network(avatar, width: 46, height: 46, fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false)))
-                : _audioLuxuryChair(active: active, locked: locked),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: seatAudioActive ? const Color(0xFF75F4D4) : Colors.transparent,
+                    width: seatAudioActive ? 2.2 : 0,
+                  ),
+                ),
+                child: active && avatar.startsWith('http')
+                  ? ClipOval(child: Image.network(avatar, width: 46, height: 46, fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false)))
+                  : _audioLuxuryChair(active: active, locked: locked),
+              ),
             ),
             if (active && emoji != null && _activeSeatEmojiIds[number] == int.tryParse(emoji['id'].toString()))
               Positioned.fill(
@@ -6977,7 +7017,7 @@ Future<void> _disconnectLiveKit() async {
               )),
           ]),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 1),
         Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
           style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
         if (active && (seat['zoonl_id'] ?? '').toString().isNotEmpty)
@@ -7005,23 +7045,7 @@ Future<void> _disconnectLiveKit() async {
               icon: const Icon(Icons.person_remove_alt_1_rounded, color: Color(0xFFFFB2A8), size: 16),
             ),
           ]),
-        if (_isHost && !hostSeat && !active)
-          Row(mainAxisSize: MainAxisSize.min, children: [
-            IconButton(
-              tooltip: enabled ? 'Turn seat off' : 'Turn seat on',
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 25, height: 23),
-              padding: EdgeInsets.zero,
-              onPressed: () => _setAudioSeat(number, enabled: !enabled),
-              icon: Icon(enabled ? Icons.toggle_on : Icons.toggle_off, color: Colors.white, size: 20)),
-            IconButton(
-              tooltip: locked ? 'Unlock seat' : 'Lock seat',
-              visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 25, height: 23),
-              padding: EdgeInsets.zero,
-              onPressed: () => _setAudioSeat(number, locked: !locked),
-              icon: Icon(locked ? Icons.lock : Icons.lock_open, color: Colors.white, size: 14)),
-          ]),
+
       ]));
     }
 
@@ -7050,17 +7074,20 @@ Future<void> _disconnectLiveKit() async {
         ]),
         const SizedBox(height: 6),
         if (_audioPartnerSeatsEnabled) ...[
-          const SizedBox(height: 5),
+          const SizedBox(height: 2),
           const Text('PARTNER DUO', style: TextStyle(
             color: Color(0xFFFFE0A0), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
-          const SizedBox(height: 4),
-          Wrap(alignment: WrapAlignment.center, spacing: 16, runSpacing: 5,
-            children: seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 0) >= 13)
-                .map(buildSeatTile).toList()),
-          const SizedBox(height: 8),
+          const SizedBox(height: 1),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children:
+            seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 0) >= 13)
+                .map((seat) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: buildSeatTile(seat),
+                )).toList()),
+          const SizedBox(height: 3),
           Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 22),
             color: const Color(0x66FFE0A0)),
-          const SizedBox(height: 7),
+          const SizedBox(height: 3),
         ],
         LayoutBuilder(builder: (context, constraints) {
           final mainSeats = seats.where((seat) =>
@@ -7069,9 +7096,9 @@ Future<void> _disconnectLiveKit() async {
             crossAxisCount: 5,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 5,
-            crossAxisSpacing: 2,
-            childAspectRatio: .43,
+            mainAxisSpacing: 1,
+            crossAxisSpacing: 1,
+            childAspectRatio: .49,
             children: mainSeats.map(buildSeatTile).toList(),
           );
         }),
