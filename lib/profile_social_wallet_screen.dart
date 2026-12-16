@@ -1339,7 +1339,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                               shadows: vvipMembership.isNotEmpty
                                   ? const [Shadow(color: Color(0xFF4D8DFF), blurRadius: 14), Shadow(color: Color(0xFFBCEBFF), blurRadius: 5)]
                                   : svipMembership.isNotEmpty
-                                      ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)] : null)),
+                                      ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)]
+                                      : const [Shadow(color: Color(0xCC10091D), blurRadius: 6, offset: Offset(0, 2)),
+                                          Shadow(color: Color(0x887E4DB8), blurRadius: 10)])),
                             Builder(builder: (context) {
                               final admin = officialRoleBadges['admin'] is Map
                                   ? Map<String, dynamic>.from(officialRoleBadges['admin']) : <String, dynamic>{};
