@@ -594,8 +594,8 @@ class _AudioSeatActivityRingState extends State<_AudioSeatActivityRing>
       builder: (context, child) {
         final progress = widget.active ? _wave.value : 0.0;
         return SizedBox(
-          width: 60,
-          height: 60,
+          width: 53,
+          height: 53,
           child: Stack(
             alignment: Alignment.center,
             children: [
