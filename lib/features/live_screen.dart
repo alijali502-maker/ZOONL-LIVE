@@ -826,6 +826,8 @@ class _LiveScreenState extends State<LiveScreen> {
   final Map<int, Timer> _seatEmojiTimers = <int, Timer>{};
   bool _callRequestDialogShown = false;
   bool _audioSeatConnecting = false;
+  bool _guestRefreshInFlight = false;
+  int _missingOwnSeatSnapshots = 0;
   bool _guestCallOpen = false;
   List<Map<String, dynamic>> _pendingCallRequests = <Map<String, dynamic>>[];
   int? _outgoingPkBattleId;
@@ -915,8 +917,8 @@ class _LiveScreenState extends State<LiveScreen> {
     if (!_isHost) {
       _busy = true;
       _joinAsViewer();
-    } else if (_selectedRoomType == 'video') {
-      unawaited(_initializePreviewCamera());
+    } else {
+      if (_selectedRoomType == 'video') unawaited(_initializePreviewCamera());
       unawaited(_loadLastRoomPoster());
     }
     if (_isHost) unawaited(_loadMyLevel());
@@ -1801,16 +1803,14 @@ class _LiveScreenState extends State<LiveScreen> {
       _showMessage('Please enter a live room title.');
       return;
     }
-    if (_selectedRoomType == 'video') {
-      if (_roomPosterFile == null && (_roomPosterUrl ?? '').isEmpty) {
-        _showMessage('GO LIVE से पहले Room Poster चुनें।');
-        return;
-      }
-      if (_previewVideoTrack == null) {
-        _showMessage('पहले Camera Preview तैयार होने दें।');
-        return;
-      }
-          }
+    if (_roomPosterFile == null && (_roomPosterUrl ?? '').isEmpty) {
+      _showMessage('GO LIVE से पहले Live Room Poster चुनें।');
+      return;
+    }
+    if (_selectedRoomType == 'video' && _previewVideoTrack == null) {
+      _showMessage('पहले Camera Preview तैयार होने दें।');
+      return;
+    }
     if ((_privateRoom || _lockedRoom) && !_canUsePrivateRooms) {
       _showMessage('Private and locked rooms unlock at Level 10.');
       return;
@@ -1838,7 +1838,7 @@ class _LiveScreenState extends State<LiveScreen> {
     if (!mounted) return;
     try {
       String? posterUrl = _roomPosterUrl;
-      if (_selectedRoomType == 'video' && _roomPosterFile != null) {
+      if (_roomPosterFile != null) {
         posterUrl = await _uploadRoomPoster(myId);
       }
       if (_selectedRoomType == 'video') {
@@ -1864,7 +1864,7 @@ class _LiveScreenState extends State<LiveScreen> {
             'is_private': _privateRoom,
             'is_locked': _lockedRoom || _privateRoom,
             'is_live': true,
-            'poster_url': _selectedRoomType == 'video' ? posterUrl : null,
+            'poster_url': posterUrl,
             'video_filter_code': _selectedRoomType == 'video' && _preliveFilterEnabled ? _previewFilter : 'Natural',
             'video_filter_strength': _selectedRoomType == 'video' && _preliveFilterEnabled ? _filterStrength : 0.0,
             'audio_theme_code': _selectedRoomType == 'audio' ? _audioThemeCode : 'aurora',
@@ -2241,22 +2241,8 @@ Future<void> _disconnectLiveKit() async {
   void _onRoomChanged() {
     if (!mounted) return;
 
-    // Viewer: if the host was here and has now left, the live is over.
-    final room = _lk;
-    final ownerId = _roomOwnerId;
-    if (!_isHost && room != null && ownerId != null) {
-      final hostHere =
-          room.remoteParticipants.values.any((p) => p.identity == ownerId);
-      if (hostHere) {
-        _hostSeen = true;
-      } else if (_hostSeen && _isLive) {
-        _hostSeen = false;
-        _showMessage('Live खत्म हो गया।');
-        _leaveViewer(confirm: false);
-        return;
-      }
-    }
-
+    // LiveKit participants can briefly disappear during network handover.
+    // A participant-list change is not proof that the broadcaster ended the room.
     setState(() {});
     unawaited(_refreshViewerPreview());
   }
@@ -2718,7 +2704,8 @@ Future<void> _disconnectLiveKit() async {
   Future<void> _refreshGuestState() async {
     final roomId = _roomId;
     final myId = _myId;
-    if (!mounted || !_isLive || roomId == null || myId == null) return;
+    if (!mounted || !_isLive || roomId == null || myId == null || _guestRefreshInFlight) return;
+    _guestRefreshInFlight = true;
     unawaited(_checkOutgoingPkInvite());
 
     try {
@@ -2757,6 +2744,7 @@ Future<void> _disconnectLiveKit() async {
           final mySeat = rows.where((seat) =>
               seat['user_id']?.toString() == myId &&
               (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted')).toList();
+          if (mySeat.isNotEmpty) _missingOwnSeatSnapshots = 0;
           if (mySeat.isNotEmpty &&
                (mySeat.first['is_host_muted'] == true || mySeat.first['is_audio_enabled'] == false) &&
                _microphoneEnabled) {
@@ -2767,10 +2755,11 @@ Future<void> _disconnectLiveKit() async {
           }
           if (mySeat.isNotEmpty && mounted && !_audioSeatConnecting) {
             final id = mySeat.first['id']?.toString();
-            if (!_isGuest || _guestSeatId != id) {
+            if (!_isGuest || _lk == null) {
               _audioSeatConnecting = true;
               try {
-                await _disconnectLiveKit();
+                // Do not tear down a working room when the seat row changes.
+                if (_lk != null) await _disconnectLiveKit();
                 await _connectLiveKit(roomId);
                 if (mounted) {
                   setState(() {
@@ -2781,15 +2770,23 @@ Future<void> _disconnectLiveKit() async {
               } finally {
                 _audioSeatConnecting = false;
               }
+            } else if (_guestSeatId != id && mounted) {
+              setState(() => _guestSeatId = id);
             }
           } else if (mySeat.isEmpty && _isGuest && !_leavingGuest) {
-            await _disconnectLiveKit();
-            if (mounted) {
-              setState(() {
-                _isGuest = false;
-                _guestSeatId = null;
-              });
-              _showMessage('The host removed you from the Audio Room seat.');
+            _missingOwnSeatSnapshots++;
+            // Ignore one transient/incomplete snapshot; only release after
+            // repeated authoritative snapshots confirm the seat is gone.
+            if (_missingOwnSeatSnapshots >= 3) {
+              await _disconnectLiveKit();
+              if (mounted) {
+                setState(() {
+                  _isGuest = false;
+                  _guestSeatId = null;
+                  _missingOwnSeatSnapshots = 0;
+                });
+                _showMessage('The host removed you from the Audio Room seat.');
+              }
             }
           }
         }
@@ -2879,7 +2876,9 @@ Future<void> _disconnectLiveKit() async {
         }
       }
     } catch (error) {
-      // Polling is best-effort; the LiveKit session remains connected.
+      // Polling is best-effort; a failed snapshot must not evict a seated guest.
+    } finally {
+      _guestRefreshInFlight = false;
     }
   }
 
