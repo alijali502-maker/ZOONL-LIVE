@@ -6874,7 +6874,7 @@ Future<void> _disconnectLiveKit() async {
             padding: const EdgeInsets.all(18),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('AUDIO SEAT LAYOUT', style: TextStyle(color: Color(0xFFFFD98B),
+                const Text('AUDIO SEAT LAYOUT', style: TextStyle(color: Color(0xFFD7C5FF),
                   fontWeight: FontWeight.w900, letterSpacing: 1)),
                 const SizedBox(height: 12),
                 const Text('Seat capacity', style: TextStyle(color: Colors.white70)),
@@ -7108,7 +7108,7 @@ Future<void> _disconnectLiveKit() async {
           Text('ID ${seat['zoonl_id']}', maxLines: 1, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Color(0xFFE5D8FF), fontSize: 8, fontWeight: FontWeight.w800)),
         if (active) Text(hostSeat ? 'HOST' : ((seat['is_audio_enabled'] == false) ? 'MUTED' : 'LIVE'),
-          style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900)),
+          style: const TextStyle(color: Color(0xFFB9A6E5), fontSize: 7, fontWeight: FontWeight.w900)),
         if (_isHost && !hostSeat && active)
           Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
@@ -7146,21 +7146,21 @@ Future<void> _disconnectLiveKit() async {
             style: TextStyle(color: Colors.white, fontSize: 10,
               fontWeight: FontWeight.w900, letterSpacing: .8))),
           Text('${_audioSeatCapacity} SEATS',
-            style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 9, fontWeight: FontWeight.w900)),
+            style: const TextStyle(color: Color(0xFFB9A6E5), fontSize: 9, fontWeight: FontWeight.w900)),
           if (_isHost) IconButton(
             visualDensity: VisualDensity.compact,
             constraints: const BoxConstraints.tightFor(width: 30, height: 28),
             padding: EdgeInsets.zero,
             tooltip: 'Seat layout',
             onPressed: _showAudioSeatLayoutPicker,
-            icon: const Icon(Icons.tune_rounded, color: Color(0xFFFFE0A0), size: 18),
+            icon: const Icon(Icons.tune_rounded, color: Color(0xFFB9A6E5), size: 18),
           ),
         ]),
         const SizedBox(height: 6),
         if (_audioPartnerSeatsEnabled) ...[
           const SizedBox(height: 2),
           const Text('PARTNER DUO', style: TextStyle(
-            color: Color(0xFFFFE0A0), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+            color: Color(0xFFB9A6E5), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
           const SizedBox(height: 1),
           Row(mainAxisAlignment: MainAxisAlignment.center, children:
             seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 0) >= 13)
@@ -7192,8 +7192,8 @@ Future<void> _disconnectLiveKit() async {
               onPressed: () => _openSeatEmojiPicker(ownSeatNumber),
               icon: const Icon(Icons.emoji_emotions_rounded, size: 16),
               label: const Text('EMOJI'),
-              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFFFE7AE),
-                side: const BorderSide(color: Color(0xFFFFE7AE)),
+              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFD9CCFF),
+                side: const BorderSide(color: Color(0xFFD9CCFF)),
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900)),
             )),
