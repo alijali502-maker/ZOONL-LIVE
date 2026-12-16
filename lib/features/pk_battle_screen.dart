@@ -6,6 +6,238 @@ import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, Came
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../core/zoonl_theme.dart';
 
+
+class _PkVersusIntro extends StatefulWidget {
+  const _PkVersusIntro({
+    required this.leftName,
+    required this.rightName,
+    required this.leftAvatar,
+    required this.rightAvatar,
+    required this.onComplete,
+  });
+
+  final String leftName;
+  final String rightName;
+  final String leftAvatar;
+  final String rightAvatar;
+  final VoidCallback onComplete;
+
+  @override
+  State<_PkVersusIntro> createState() => _PkVersusIntroState();
+}
+
+class _PkVersusIntroState extends State<_PkVersusIntro>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2700),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.forward().whenComplete(() {
+      if (mounted) widget.onComplete();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Widget _fighter({
+    required String avatar,
+    required String name,
+    required Alignment begin,
+    required Alignment end,
+    required bool fromLeft,
+    required double t,
+  }) {
+    final eased = Curves.easeOutBack.transform(t.clamp(0.0, 1.0));
+    final x = fromLeft ? (-1.25 + 1.25 * eased) : (1.25 - 1.25 * eased);
+    final angle = fromLeft ? (1.05 * (1 - eased)) : (-1.05 * (1 - eased));
+    final scale = .58 + .42 * eased;
+    return Align(
+      alignment: Alignment(x, -.03),
+      child: Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, .0028)
+          ..rotateY(angle)
+          ..scale(scale),
+        child: Container(
+          width: 142,
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: fromLeft
+                  ? const [Color(0xFFFFE5A8), Color(0xFFFF4E91), Color(0xFF6D2ED3)]
+                  : const [Color(0xFFB9F7FF), Color(0xFF35A9D6), Color(0xFF5141C8)],
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFFFFF4D7), width: 2),
+            boxShadow: [
+              BoxShadow(
+                color: (fromLeft ? const Color(0xFFFF4E91) : const Color(0xFF35D9FF))
+                    .withOpacity(.65),
+                blurRadius: 24,
+                spreadRadius: 3,
+              ),
+            ],
+          ),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 106,
+              height: 106,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFFFFF3D2),
+                boxShadow: const [
+                  BoxShadow(color: Color(0xAA000000), blurRadius: 12, offset: Offset(0, 5)),
+                ],
+              ),
+              child: ClipOval(
+                child: avatar.startsWith('http')
+                    ? Image.network(avatar, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const ColoredBox(
+                          color: Color(0xFF39264E),
+                          child: Icon(Icons.person, color: Colors.white, size: 58),
+                        ))
+                    : const ColoredBox(
+                        color: Color(0xFF39264E),
+                        child: Icon(Icons.person, color: Colors.white, size: 58),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(name.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 11,
+                fontWeight: FontWeight.w900, shadows: [
+                  Shadow(color: Colors.black87, blurRadius: 5),
+                ])),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final t = _controller.value;
+        final clash = Curves.easeOut.transform(((t - .56) / .20).clamp(0.0, 1.0));
+        final fade = t < .84 ? 1.0 : (1 - (t - .84) / .16).clamp(0.0, 1.0);
+        final pulse = math.sin(clash * math.pi);
+        return IgnorePointer(
+          child: Opacity(
+            opacity: fade,
+            child: Container(
+              color: const Color(0xE90B0716),
+              child: Stack(fit: StackFit.expand, children: [
+                Positioned.fill(
+                  child: CustomPaint(painter: _PkIntroBurstPainter(progress: t)),
+                ),
+                _fighter(
+                  avatar: widget.leftAvatar,
+                  name: widget.leftName,
+                  begin: Alignment.centerLeft,
+                  end: Alignment.center,
+                  fromLeft: true,
+                  t: t,
+                ),
+                _fighter(
+                  avatar: widget.rightAvatar,
+                  name: widget.rightName,
+                  begin: Alignment.centerRight,
+                  end: Alignment.center,
+                  fromLeft: false,
+                  t: t,
+                ),
+                Center(
+                  child: Transform.scale(
+                    scale: .45 + (1.0 * clash) + pulse * .18,
+                    child: Opacity(
+                      opacity: clash.clamp(0.0, 1.0),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 9),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFE16B), Color(0xFFFF7B3D), Color(0xFFE52C83)],
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(color: Colors.white, width: 2),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0xFFFF8A36), blurRadius: 30, spreadRadius: 8),
+                          ],
+                        ),
+                        child: const Text('VS', style: TextStyle(
+                          color: Colors.white, fontSize: 46, fontWeight: FontWeight.w0 + FontWeight.w900,
+                          letterSpacing: 3, shadows: [
+                            Shadow(color: Color(0xFF6A174B), blurRadius: 8, offset: Offset(0, 4)),
+                          ],
+                        )),
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 0, right: 0, bottom: MediaQuery.of(context).size.height * .18,
+                  child: const Text('PK MATCH STARTING',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0xFFFFE6A7), fontSize: 12,
+                      fontWeight: FontWeight.w900, letterSpacing: 2)),
+                ),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PkIntroBurstPainter extends CustomPainter {
+  const _PkIntroBurstPainter({required this.progress});
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final burst = Curves.easeOut.transform(((progress - .48) / .28).clamp(0.0, 1.0));
+    final paint = Paint()..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+    for (var i = 0; i < 26; i++) {
+      final angle = (math.pi * 2 * i / 26) + .12;
+      final start = 18 + burst * 10;
+      final end = start + burst * (size.shortestSide * (.25 + (i % 4) * .035));
+      paint
+        ..strokeWidth = i % 3 == 0 ? 3 : 1.5
+        ..color = (i.isEven ? const Color(0xFFFFD56E) : const Color(0xFF73E9FF))
+            .withOpacity((burst * (1 - (progress > .86 ? (progress - .86) / .14 : 0))).clamp(0.0, .9));
+      canvas.drawLine(
+        center + Offset(math.cos(angle) * start, math.sin(angle) * start),
+        center + Offset(math.cos(angle) * end, math.sin(angle) * end),
+        paint,
+      );
+    }
+    final glow = Paint()
+      ..color = const Color(0x66FFB44D).withOpacity(burst * .65)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 28);
+    canvas.drawCircle(center, 38 + burst * 88, glow);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PkIntroBurstPainter oldDelegate) =>
+      oldDelegate.progress != progress;
+}
+
 enum PkMode { friend, sixPlayer, random }
 
 class PkBattleScreen extends StatefulWidget {
@@ -50,6 +282,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   bool _waitingRandom = false;
   DateTime? _randomSearchStartedAt;
   bool _finishing = false;
+  bool _showVersusIntro = false;
   bool _ignoreLatestBattle = false;
   PkMode _mode = PkMode.friend;
   int _duration = 5;
@@ -290,7 +523,17 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       }
 
       if (!mounted) return;
+      final previousBattleStatus = (_battle?['battle_status'] ?? '').toString();
+      final nextBattleStatus = (battle?['battle_status'] ?? '').toString();
+      final nextBattleId = (battle?['id'] as num?)?.toInt();
+      final previousBattleId = (_battle?['id'] as num?)?.toInt();
+      final startedAt = DateTime.tryParse((battle?['started_at'] ?? '').toString());
+      final battleJustStarted = nextBattleStatus == 'active' &&
+          (previousBattleStatus == 'waiting' ||
+           (previousBattleId != nextBattleId && startedAt != null &&
+            DateTime.now().toUtc().difference(startedAt.toUtc()) < const Duration(seconds: 8)));
       setState(() {
+        _showVersusIntro = battleJustStarted;
         _battleId = battle == null ? null : (battle['id'] as num).toInt();
         _battle = battle;
         _participants = participants;
@@ -1427,6 +1670,25 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     )));
   }
 
+  String _teamIntroName(int team) {
+    for (final row in _participants) {
+      if ((row['team_number'] as num?)?.toInt() == team) {
+        return _displayName((row['user_id'] ?? '').toString());
+      }
+    }
+    return team == 1 ? 'PLAYER ONE' : 'PLAYER TWO';
+  }
+
+  String _teamIntroAvatar(int team) {
+    for (final row in _participants) {
+      if ((row['team_number'] as num?)?.toInt() == team) {
+        final userId = (row['user_id'] ?? '').toString();
+        return (_profiles[userId]?['avatar_url'] ?? '').toString();
+      }
+    }
+    return '';
+  }
+
   String _pkTeamName(int team) {
     for (final row in _participants) {
       if ((row['team_number'] as num?)?.toInt() == team) {
@@ -1632,6 +1894,18 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                   ]),
           )),
         ),
+        if (_showVersusIntro)
+          Positioned.fill(
+            child: _PkVersusIntro(
+              leftName: _teamIntroName(1),
+              rightName: _teamIntroName(2),
+              leftAvatar: _teamIntroAvatar(1),
+              rightAvatar: _teamIntroAvatar(2),
+              onComplete: () {
+                if (mounted) setState(() => _showVersusIntro = false);
+              },
+            ),
+          ),
         if (_pkConnecting)
           const Positioned(left: 0, right: 0, top: 88,
             child: Center(child: CircularProgressIndicator(
