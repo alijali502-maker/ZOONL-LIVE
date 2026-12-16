@@ -6922,10 +6922,10 @@ Future<void> _disconnectLiveKit() async {
           ),
           if (active && avatarUrl.startsWith('http'))
             Positioned(
-              top: 10,
+              top: 8,
               child: Container(
-                width: 54,
-                height: 54,
+                width: 60,
+                height: 60,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(color: const Color(0xFFFFD7F2), width: 1.5),
@@ -6991,7 +6991,7 @@ Future<void> _disconnectLiveKit() async {
       return SizedBox(width: 88, child: Column(mainAxisSize: MainAxisSize.min, children: [
         Text('SEAT $number', style: TextStyle(
           color: hostSeat ? const Color(0xFFFFD98B) : Colors.white,
-          fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .55,
+          fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .65,
           shadows: const [Shadow(color: Color(0xCC170B25), blurRadius: 5)])),
         const SizedBox(height: 2),
         InkWell(
@@ -7101,10 +7101,12 @@ Future<void> _disconnectLiveKit() async {
         ),
         const SizedBox(height: 1),
         Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
+          textAlign: TextAlign.center,
+          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900,
+            shadows: [Shadow(color: Color(0xDD12091D), blurRadius: 5)])),
         if (active && (seat['zoonl_id'] ?? '').toString().isNotEmpty)
           Text('ID ${seat['zoonl_id']}', maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFFE5D8FF), fontSize: 7, fontWeight: FontWeight.w700)),
+            style: const TextStyle(color: Color(0xFFE5D8FF), fontSize: 8, fontWeight: FontWeight.w800)),
         if (active) Text(hostSeat ? 'HOST' : ((seat['is_audio_enabled'] == false) ? 'MUTED' : 'LIVE'),
           style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 7, fontWeight: FontWeight.w900)),
         if (_isHost && !hostSeat && active)
