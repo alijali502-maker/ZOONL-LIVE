@@ -6914,7 +6914,6 @@ Future<void> _disconnectLiveKit() async {
     required bool active,
     required bool locked,
     String avatarUrl = '',
-    String frameUrl = '',
   }) {
     return SizedBox(
       width: 88,
@@ -6946,9 +6945,6 @@ Future<void> _disconnectLiveKit() async {
                 ),
               ),
             ),
-          if (active && frameUrl.startsWith('http'))
-            IgnorePointer(child: Image.network(frameUrl, width: 66, height: 66,
-              fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
           if (locked && !active)
             const Positioned(top: 3, right: 2,
               child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
@@ -7042,7 +7038,6 @@ Future<void> _disconnectLiveKit() async {
                   active: active,
                   locked: locked,
                   avatarUrl: avatar,
-                  frameUrl: frame,
                 ),
               ),
             ),
@@ -7065,7 +7060,7 @@ Future<void> _disconnectLiveKit() async {
                 ),
               ),
             if (active && frame.startsWith('http'))
-              IgnorePointer(child: Image.network(frame, width: 56, height: 56,
+              IgnorePointer(child: Image.network(frame, width: 82, height: 82,
                 fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
             if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
               Positioned(left: 0, bottom: 0, child: Container(
