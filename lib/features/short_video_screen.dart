@@ -72,6 +72,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   bool _stoppingRecording = false;
   bool _uploading = false;
   bool _feedLoading = true;
+  String? _feedError;
   bool _frontCamera = true;
   bool _showEditor = false;
   bool _isPhoto = false;
@@ -1128,7 +1129,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   Future<void> _loadFeed() async {
     if (!mounted) return;
-    setState(() => _feedLoading = true);
+    setState(() { _feedLoading = true; _feedError = null; });
     try {
       List<String> followedIds = <String>[];
       if (widget.followingOnly) {
@@ -1187,8 +1188,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       for (final video in videos) {
         final userId = video['user_id'].toString();
         final publicProfile = publicById[userId] ?? <String, dynamic>{};
-        video['author_name'] = publicProfile['display_name'] ??
-            publicProfile['username'] ?? 'ZOONL Creator';
+        final displayName = (publicProfile['display_name'] ?? '').toString().trim();
+        final username = (publicProfile['username'] ?? '').toString().trim();
+        video['author_name'] = displayName.isNotEmpty
+            ? displayName
+            : (username.isNotEmpty ? username : 'ZOONL Creator');
         video['author_username'] = publicProfile['username'];
         video['author_avatar'] = publicProfile['avatar_url'];
         video['author_zoonl_id'] = publicProfile['zoonl_id'] ?? '';
@@ -1206,7 +1210,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       });
       if (_feedPager.hasClients) _feedPager.jumpToPage(0);
     } catch (error) {
-      _message('Short feed could not load: $error');
+      // Never leave an old creator/video visible when a refresh fails.
+      if (mounted) setState(() {
+        _feed = <Map<String, dynamic>>[];
+        _activeFeedIndex = 0;
+        _feedError = 'Short feed could not load: $error';
+      });
+      _message('Short feed could not load. Tap Retry to load it again.');
     } finally {
       if (mounted) setState(() => _feedLoading = false);
     }
@@ -1936,6 +1946,22 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       children: [
         if (_feedLoading)
           const Center(child: CircularProgressIndicator(color: Color(0xFF8DE7E0)))
+        else if (_feedError != null)
+          Center(child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 28),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.cloud_off_rounded, color: Color(0xFFFFD58A), size: 48),
+              const SizedBox(height: 12),
+              const Text('Short Video could not load', textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              Text(_feedError!, textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70, fontSize: 11)),
+              const SizedBox(height: 14),
+              FilledButton.icon(onPressed: () => unawaited(_loadFeed()),
+                icon: const Icon(Icons.refresh_rounded), label: const Text('RETRY')),
+            ]),
+          ))
         else if (_feed.isEmpty)
           Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.video_library_outlined, color: Color(0xFF8DE7E0), size: 54),
