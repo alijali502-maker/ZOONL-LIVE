@@ -27,6 +27,10 @@ import '../widgets/zoonl_user_level_sticker.dart';
 // chat_messages (room_id, sender_id, message).
 
 
+const String _audioSeatChairAssetUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410711566.png';
+const String _liveBroadcasterDefaultFrameUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410918202.png';
+const String _liveStarDisplayAssetUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797446096086.png';
+
 const Map<String, String> _audioThemeImageUrls = <String, String>{
   'aurora': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062569734.jpg',
   'rose_garden': 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Audio%20background/1797062543223.jpg',
@@ -1185,106 +1189,40 @@ class _LiveScreenState extends State<LiveScreen> {
 
   Widget _hostStarStrip() {
     final star = _hostStarCount.clamp(0, 5).toInt();
-    final next = star >= 5 ? _starThresholds.last : _starThresholds[star];
-    final previous = star == 0 ? 0 : _starThresholds[star - 1];
-    final progress = star >= 5
-        ? 1.0
-        : ((_hostStarDailyCoins - previous) / (next - previous))
-            .clamp(0.0, 1.0)
-            .toDouble();
-    final remaining = math.max(0, next - _hostStarDailyCoins);
-    final tierColor = _starColors[star.clamp(0, 4).toInt()];
-    final patti = _starAssetUrl(_starPattiFile(star == 0 ? 1 : star));
-    final hint = star == 5
-        ? '2M reached • Genie Entrance unlocked'
-        : '${remaining.toString()} coins to ${star + 1} Star';
     return InkWell(
       onTap: _showDailyStarHistory,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 190),
-        margin: const EdgeInsets.only(top: 1),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              tierColor.withOpacity(.94),
-              Color.lerp(tierColor, const Color(0xFFFFD98A), .24)!,
-              Color.lerp(tierColor, const Color(0xFF713B9B), .36)!,
-            ],
+      borderRadius: BorderRadius.circular(24),
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Image.network(
+            _liveStarDisplayAssetUrl,
+            width: 48,
+            height: 48,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(
+              Icons.star_rounded,
+              color: Color(0xFFFFD66E),
+              size: 42,
+            ),
           ),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: tierColor.withOpacity(.98), width: 1.4),
-          boxShadow: [BoxShadow(color: tierColor.withOpacity(.28), blurRadius: 12, spreadRadius: 1)],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  star == 0 ? '0 STAR' : '${star.toString()} STAR • ${_starTierTitle(star).toUpperCase()}',
-                  style: const TextStyle(color: Color(0xFF38234F),
-                    fontSize: 10, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(width: 6),
-                Text(_hostStarDailyCoins.toString(),
-                  style: const TextStyle(color: Color(0xFF38234F), fontSize: 9, fontWeight: FontWeight.w900)),
-              ],
-            ),
-            const SizedBox(height: 1),
-            SizedBox(
-              width: 166,
-              height: 30,
-              child: ColorFiltered(
-                colorFilter: star == 0
-                    ? const ColorFilter.matrix(<double>[
-                        .2126,.7152,.0722,0,0,
-                        .2126,.7152,.0722,0,0,
-                        .2126,.7152,.0722,0,0,
-                        0,0,0,1,0,
-                      ])
-                    : const ColorFilter.mode(Colors.transparent, BlendMode.dst),
-                child: Image.network(
-                  patti,
-                  fit: BoxFit.contain,
-                  alignment: Alignment.centerLeft,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
-              ),
-            ),
-            const SizedBox(height: 1),
-            Text(hint, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Color(0xFF38234F), fontSize: 9, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 3),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(5),
+          if (star > 0)
+            Positioned(
+              right: -3,
+              bottom: -1,
               child: Container(
-                height: 4,
-                color: tierColor.withOpacity(.18),
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  widthFactor: progress,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(colors: [
-                        Color.lerp(const Color(0xFF7A4A25), tierColor, .22)!,
-                        Color.lerp(const Color(0xFF7A4A25), tierColor, .62)!,
-                        tierColor,
-                      ]),
-                      borderRadius: BorderRadius.circular(5),
-                      boxShadow: [BoxShadow(color: tierColor.withOpacity(.48), blurRadius: 5)],
-                    ),
-                  ),
+                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xFFFFE7A3), Color(0xFFE5A83B)]),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.white, width: .8),
                 ),
+                child: Text('$star',
+                  style: const TextStyle(color: Color(0xFF49304F), fontSize: 9, fontWeight: FontWeight.w900)),
               ),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }
@@ -1505,7 +1443,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _hostDisplayName = (profile?['display_name'] ?? widget.userName).toString();
         _hostAvatarUrl = profile?['avatar_url']?.toString();
         _hostZoonlId = (publicProfile?['zoonl_id'] ?? widget.userId).toString();
-        _hostFrameUrl = hostFrameUrl;
+        _hostFrameUrl = hostFrameUrl.isNotEmpty ? hostFrameUrl : _liveBroadcasterDefaultFrameUrl;
         if (hostAlreadyFollows) {
           _chatFollowing.add(userId);
         } else {
@@ -1518,6 +1456,7 @@ class _LiveScreenState extends State<LiveScreen> {
       setState(() {
         _hostDisplayName = widget.userName;
         _hostZoonlId = widget.userId;
+        _hostFrameUrl = _liveBroadcasterDefaultFrameUrl;
       });
     }
   }
@@ -6012,6 +5951,7 @@ Future<void> _disconnectLiveKit() async {
     required String label,
     required String assetPath,
     required VoidCallback onTap,
+    double size = 44,
   }) {
     final url = _supabase.storage.from('zoonl-live-cosmetics').getPublicUrl(assetPath);
     return Column(
@@ -6021,9 +5961,9 @@ Future<void> _disconnectLiveKit() async {
           onTap: onTap,
           borderRadius: BorderRadius.circular(20),
           child: Container(
-            width: 44,
-            height: 44,
-            padding: const EdgeInsets.all(4),
+            width: size,
+            height: size,
+            padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
               color: const Color(0x553B2858),
               borderRadius: BorderRadius.circular(16),
@@ -6977,25 +6917,49 @@ Future<void> _disconnectLiveKit() async {
     );
   }
 
-  Widget _audioLuxuryChair({required bool active, required bool locked}) {
+  Widget _audioLuxuryChair({
+    required bool active,
+    required bool locked,
+    String avatarUrl = '',
+    String frameUrl = '',
+  }) {
     return SizedBox(
-      width: 70,
-      height: 66,
-      child: Center(
-        child: SizedBox(
-          width: 76,
-          height: 72,
-          child: Stack(children: [
-            const SizedBox.expand(),
-            CustomPaint(
-              size: const Size(76, 72),
-              painter: _AudioSeatChairPainter(occupied: active),
+      width: 72,
+      height: 68,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Image.network(
+            _audioSeatChairAssetUrl,
+            width: 72,
+            height: 68,
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+          ),
+          if (active && avatarUrl.startsWith('http'))
+            Positioned(
+              top: 9,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: const Color(0xFFFFD7F2), width: 1.5),
+                  boxShadow: const [BoxShadow(color: Color(0x887D3D91), blurRadius: 7)],
+                ),
+                child: ClipOval(
+                  child: Image.network(avatarUrl, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFB78BCF))),
+                ),
+              ),
             ),
-            if (locked && !active)
-              const Positioned(top: 0, right: 1,
-                child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
-          ]),
-        ),
+          if (active && frameUrl.startsWith('http'))
+            IgnorePointer(child: Image.network(frameUrl, width: 42, height: 42,
+              fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+          if (locked && !active)
+            const Positioned(top: 3, right: 2,
+              child: Icon(Icons.lock_rounded, color: Colors.white, size: 12)),
+        ],
       ),
     );
   }
@@ -7044,7 +7008,7 @@ Future<void> _disconnectLiveKit() async {
       for (final item in _seatEmojis) {
         if (item['id'].toString() == emojiId?.toString()) { emoji = item; break; }
       }
-      return SizedBox(width: 53, child: Column(mainAxisSize: MainAxisSize.min, children: [
+      return SizedBox(width: 72, child: Column(mainAxisSize: MainAxisSize.min, children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
           decoration: BoxDecoration(
@@ -7085,10 +7049,12 @@ Future<void> _disconnectLiveKit() async {
                     width: seatAudioActive ? 2.2 : 0,
                   ),
                 ),
-                child: active && avatar.startsWith('http')
-                  ? ClipOval(child: Image.network(avatar, width: 46, height: 46, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _audioLuxuryChair(active: true, locked: false)))
-                  : _audioLuxuryChair(active: active, locked: locked),
+                child: _audioLuxuryChair(
+                  active: active,
+                  locked: locked,
+                  avatarUrl: avatar,
+                  frameUrl: frame,
+                ),
               ),
             ),
             if (active && emoji != null && _activeSeatEmojiIds[number] == int.tryParse(emoji['id'].toString()))
@@ -7237,12 +7203,12 @@ Future<void> _disconnectLiveKit() async {
           final mainSeats = seats.where((seat) =>
               ((seat['seat_number'] as num?)?.toInt() ?? 99) <= _audioSeatCapacity).toList();
           return GridView.count(
-            crossAxisCount: 5,
+            crossAxisCount: 4,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 1,
-            crossAxisSpacing: 1,
-            childAspectRatio: .56,
+            mainAxisSpacing: 3,
+            crossAxisSpacing: 3,
+            childAspectRatio: .70,
             children: mainSeats.map(buildSeatTile).toList(),
           );
         }),
@@ -7399,6 +7365,36 @@ Future<void> _disconnectLiveKit() async {
     }
   }
 
+  Future<void> _showLiveShareSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF241832),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Text('SHARE LIVE ROOM',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+          ),
+          ListTile(
+            leading: const Icon(Icons.people_alt_rounded, color: Color(0xFFE5C5FF)),
+            title: const Text('Share to ZOONL Friends', style: TextStyle(color: Colors.white)),
+            onTap: () { Navigator.pop(sheetContext); _shareLiveToFriends(); },
+          ),
+          ListTile(
+            leading: const Icon(Icons.chat_rounded, color: Color(0xFF7FE0B7)),
+            title: const Text('WhatsApp Share', style: TextStyle(color: Colors.white)),
+            onTap: () { Navigator.pop(sheetContext); _shareLiveToWhatsApp(); },
+          ),
+          const SizedBox(height: 8),
+        ]),
+      ),
+    );
+  }
+
   Future<void> _showMoreToolsSheet() async {
     final actions = <({IconData icon, String title, VoidCallback run})>[
       if (_selectedRoomType == 'audio')
@@ -7461,14 +7457,16 @@ Future<void> _disconnectLiveKit() async {
   List<Widget> _hostControls() {
     return [
       if (_selectedRoomType == 'audio')
-        _control(
-          icon: _microphoneEnabled ? Icons.mic_off_rounded : Icons.mic_rounded,
-          label: _microphoneEnabled ? 'Mute' : 'Unmute',
+        _imageControl(
+          label: _microphoneEnabled ? 'Unmute' : 'Mute',
+          assetPath: 'Profile frame live broad/1797410719602.png',
+          size: 40,
           onTap: _toggleMicrophone,
         ),
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
       if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
       _chatFolderControl(),
+      _imageControl(label: 'Share', assetPath: 'Profile frame live broad/1797410715492.png', size: 40, onTap: _showLiveShareSheet),
       _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
       if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma_rounded, label: 'PK', onTap: _openPkBattle),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
@@ -7482,9 +7480,10 @@ Future<void> _disconnectLiveKit() async {
         _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
         if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
         _chatFolderControl(),
+        _imageControl(label: 'Share', assetPath: 'Profile frame live broad/1797410715492.png', size: 40, onTap: _showLiveShareSheet),
         if (_selectedRoomType == 'audio')
-          _control(icon: _microphoneEnabled ? Icons.mic_off_rounded : Icons.mic_rounded,
-            label: _microphoneEnabled ? 'Mute' : 'Unmute', onTap: _toggleMicrophone),
+          _imageControl(label: _microphoneEnabled ? 'Unmute' : 'Mute',
+            assetPath: 'Profile frame live broad/1797410719602.png', size: 40, onTap: _toggleMicrophone),
         if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
             row['user_id']?.toString() == _myId && (row['seat_status'] == 'occupied' || row['seat_status'] == 'muted')))
           _control(icon: Icons.emoji_emotions_rounded, label: 'Emoji', onTap: () {
@@ -7500,6 +7499,7 @@ Future<void> _disconnectLiveKit() async {
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
       if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
       _chatFolderControl(),
+      _imageControl(label: 'Share', assetPath: 'Profile frame live broad/1797410715492.png', size: 40, onTap: _showLiveShareSheet),
       if (_selectedRoomType == 'audio' && _guestCallOpen) _control(icon: Icons.call_rounded, label: 'Call / Join', onTap: _requestLiveCall),
       if (_selectedRoomType != 'audio' && _guestCallOpen && !_isGuest)
         _control(icon: Icons.call_rounded, label: 'Call', onTap: _openCallControlPanel),
