@@ -6996,7 +6996,10 @@ Future<void> _disconnectLiveKit() async {
           ? (seat['display_name'] ?? (hostSeat ? _hostDisplayName : 'Guest')).toString()
           : 'Open Seat';
       final avatar = (seat['avatar_url'] ?? (hostSeat ? _hostAvatarUrl : null))?.toString() ?? '';
-      final frame = seat['frame_url']?.toString() ?? '';
+      final savedFrame = seat['frame_url']?.toString() ?? '';
+      final frame = savedFrame.isNotEmpty
+          ? savedFrame
+          : (hostSeat ? _liveBroadcasterDefaultFrameUrl : '');
       final seatUserId = seat['user_id']?.toString();
       final speaking = active && (seatUserId == _myId
           ? (_lk?.localParticipant?.isSpeaking == true)
