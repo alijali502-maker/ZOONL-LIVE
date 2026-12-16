@@ -1193,23 +1193,23 @@ class _LiveScreenState extends State<LiveScreen> {
       onTap: _showDailyStarHistory,
       borderRadius: BorderRadius.circular(30),
       child: SizedBox(
-        width: 66,
-        height: 66,
+        width: 112,
+        height: 58,
         child: Stack(
           alignment: Alignment.center,
           children: [
             Image.network(
               _liveStarDisplayAssetUrl,
-              width: 66,
-              height: 66,
+              width: 112,
+              height: 58,
               fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => const Icon(
                 Icons.stars_rounded, color: Color(0xFFFFD66E), size: 58),
             ),
             Image.network(
-              _starAssetUrl(_starBadgeFile(star)),
-              width: 48,
-              height: 48,
+              _starAssetUrl(_starPattiFile(star)),
+              width: 96,
+              height: 36,
               fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => const Icon(
                 Icons.workspace_premium_rounded, color: Color(0xFFFFE5A1), size: 38),
@@ -1463,8 +1463,8 @@ class _LiveScreenState extends State<LiveScreen> {
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 244),
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+          constraints: const BoxConstraints(maxWidth: 226),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
               colors: [Color(0xC9B99DE8), Color(0xC98D75C6), Color(0xC96A9EAA)]),
@@ -1473,7 +1473,7 @@ class _LiveScreenState extends State<LiveScreen> {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
-              width: 50, height: 50,
+              width: 46, height: 46,
               child: Stack(alignment: Alignment.center, children: [
                 Container(
                   decoration: BoxDecoration(
@@ -1494,7 +1494,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                 ),
                 if (_hostFrameUrl.startsWith('http'))
-                  IgnorePointer(child: Image.network(_hostFrameUrl, width: 56, height: 56,
+                  IgnorePointer(child: Image.network(_hostFrameUrl, width: 50, height: 50,
                     fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
               ]),
             ),
@@ -6725,7 +6725,7 @@ Future<void> _disconnectLiveKit() async {
         ),
       ),
       if (_selectedRoomType == 'audio')
-        Positioned(left: 10, right: 10, top: MediaQuery.of(context).padding.top + 105, child: _audioSeatStage()),
+        Positioned(left: 10, right: 10, top: MediaQuery.of(context).padding.top + 88, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null && _selectedRoomType == 'audio')
@@ -7059,10 +7059,7 @@ Future<void> _disconnectLiveKit() async {
                   ),
                 ),
               ),
-            if (active && frame.startsWith('http'))
-              IgnorePointer(child: Image.network(frame, width: 82, height: 82,
-                fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-            if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
+                        if (active && (seat['prime_badge'] ?? '').toString().isNotEmpty)
               Positioned(left: 0, bottom: 0, child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 decoration: BoxDecoration(
@@ -7195,7 +7192,7 @@ Future<void> _disconnectLiveKit() async {
             physics: const NeverScrollableScrollPhysics(),
             mainAxisSpacing: 3,
             crossAxisSpacing: 3,
-            childAspectRatio: .82,
+            childAspectRatio: .64,
             children: mainSeats.map(buildSeatTile).toList(),
           );
         }),
