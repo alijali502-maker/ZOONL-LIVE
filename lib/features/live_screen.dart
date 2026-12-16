@@ -4286,13 +4286,6 @@ Future<void> _disconnectLiveKit() async {
                           )
                         : const Text('VIP', style: TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900)),
                     )),
-                    ZoonlUserLevelSticker(
-                      level: level,
-                      row: item['userLevelSpec'] is Map
-                          ? Map<String, dynamic>.from(item['userLevelSpec'] as Map)
-                          : const <String, dynamic>{},
-                      compact: true,
-                    ),
                     _chatLevelSticker(
                       prefix: 'T',
                       level: talentLevel,
@@ -6738,11 +6731,11 @@ Future<void> _disconnectLiveKit() async {
           right: 12,
           bottom: 58 + safeBottom,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? 96 : 320),
+            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? 58 : 320),
             child: ListView.builder(
               reverse: true,
               shrinkWrap: true,
-              itemCount: _messages.length.clamp(0, 4),
+              itemCount: _messages.length.clamp(0, _selectedRoomType == 'audio' ? 1 : 4),
               itemBuilder: (context, index) {
                 final item = _messages[_messages.length - 1 - index];
                 final senderId = item['sender_id'] ?? '';
