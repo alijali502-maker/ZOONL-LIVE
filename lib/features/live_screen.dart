@@ -1522,8 +1522,6 @@ class _LiveScreenState extends State<LiveScreen> {
                           ? Colors.white54 : const Color(0xFFFF405D), size: 17),
                   ),
                 ]),
-                Text('ID $zoonlId', maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFF74658C), fontSize: 9, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 3),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
