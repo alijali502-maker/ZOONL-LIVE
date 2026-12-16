@@ -42,6 +42,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   final AudioPlayer _musicPlayer = AudioPlayer();
 
   bool _nosmaiInitialized = false;
+  bool _beautyPrepared = false;
+  bool _beautyEnabled = false;
   bool _cameraMounted = false;
   bool _cameraPreviewReady = false;
   bool _previewInitializationInProgress = false;
@@ -87,7 +89,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   double _smoothing = .42;
   double _whitening = .20;
   double _glow = .16;
+  double _teethWhitening = 0;
   double _faceSlim = 0;
+  int _makeupPreset = 0;
   List<Map<String, dynamic>> _feed = <Map<String, dynamic>>[];
   final Set<String> _followingIds = <String>{};
 
@@ -170,24 +174,37 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     _previewInitializationInProgress = true;
     try {
       final nosmai = NosmaiFlutter.instance;
-      await nosmai.prepareBeautyFilters();
-      await nosmai.applySkinSmoothing(_smoothing);
-      await nosmai.applySkinWhitening(_whitening);
-      await nosmai.applySharpening(_glow);
+      final beautyEnabled = await nosmai.isBeautyFilterEnabled();
+      final prepared = await nosmai.prepareBeautyFilters();
+      if (prepared && beautyEnabled) {
+        await nosmai.applySkinSmoothing(_smoothing);
+        await nosmai.applySkinWhitening(_whitening);
+        await nosmai.applySharpening(_glow);
+      }
       if (!mounted) return;
       setState(() {
+        _beautyEnabled = beautyEnabled;
+        _beautyPrepared = prepared && beautyEnabled;
         _cameraPreviewReady = true;
         _cameraLoading = false;
-        _beautyError = null;
+        _beautyError = !beautyEnabled
+            ? 'Nosmai Beauty & Makeup is not enabled for this project license.'
+            : (!prepared ? 'Nosmai Beauty resources could not be prepared.' : null);
       });
+      if (!_beautyPrepared) {
+        _message(_beautyError!);
+      }
       unawaited(_loadNosmaiFilters());
     } catch (error) {
       if (!mounted) return;
       setState(() {
+        _beautyEnabled = false;
+        _beautyPrepared = false;
         _cameraPreviewReady = true;
         _cameraLoading = false;
-        _beautyError = 'Nosmai preview is active, but some beauty controls did not initialize: $error';
+        _beautyError = 'Camera is ready, but Nosmai Beauty could not initialize: $error';
       });
+      _message(_beautyError!);
       unawaited(_loadNosmaiFilters());
     } finally {
       _previewInitializationInProgress = false;
@@ -321,25 +338,80 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     double? smoothing,
     double? whitening,
     double? glow,
+    double? teethWhitening,
     double? faceSlim,
   }) async {
+    if (!mounted) return;
+    if (!_beautyPrepared || !_nosmaiInitialized || !_cameraPreviewReady) {
+      _message(_beautyError ?? 'Nosmai Beauty is not ready for this project.');
+      return;
+    }
     setState(() {
-      if (smoothing != null) _smoothing = smoothing;
-      if (whitening != null) _whitening = whitening;
-      if (glow != null) _glow = glow;
-      if (faceSlim != null) _faceSlim = faceSlim;
+      if (smoothing != null) _smoothing = smoothing.clamp(0.0, 1.0).toDouble();
+      if (whitening != null) _whitening = whitening.clamp(0.0, 1.0).toDouble();
+      if (glow != null) _glow = glow.clamp(0.0, 1.0).toDouble();
+      if (teethWhitening != null) _teethWhitening = teethWhitening.clamp(0.0, 1.0).toDouble();
+      if (faceSlim != null) _faceSlim = faceSlim.clamp(-1.0, 1.0).toDouble();
     });
-    if (!_nosmaiInitialized || !_cameraPreviewReady) return;
     final nosmai = NosmaiFlutter.instance;
     try {
       if (smoothing != null) await nosmai.applySkinSmoothing(_smoothing);
       if (whitening != null) await nosmai.applySkinWhitening(_whitening);
       if (glow != null) await nosmai.applySharpening(_glow);
+      if (teethWhitening != null) await nosmai.applyTeethWhitening(_teethWhitening);
       if (faceSlim != null) {
         await nosmai.setReshape(type: NosmaiReshapeType.faceSlim, value: _faceSlim);
       }
+      _recordingUsedBeauty = true;
     } catch (error) {
       _message('Nosmai beauty control could not be applied: $error');
+    }
+  }
+
+  Future<void> _applyMakeupLook(int look) async {
+    if (!_beautyPrepared || !_cameraPreviewReady || !_nosmaiInitialized) {
+      _message(_beautyError ?? 'Nosmai Beauty & Makeup is not enabled or ready.');
+      return;
+    }
+    if (look < 1 || look > 3) return;
+    try {
+      final nosmai = NosmaiFlutter.instance;
+      await nosmai.removeAllMakeup();
+      late final bool lipstick;
+      late final bool eyeshadow;
+      late final bool blush;
+      late final bool lashes;
+      late final bool brows;
+      if (look == 1) {
+        lipstick = await nosmai.applyLipstick(style: NosmaiLipstickStyle.natural, intensity: .45);
+        eyeshadow = await nosmai.applyEyeshadow(style: NosmaiEyeshadowStyle.natural, intensity: .25);
+        blush = await nosmai.applyBlusher(style: NosmaiBlusherStyle.natural, intensity: .35);
+        lashes = await nosmai.applyEyelash(style: NosmaiEyelashStyle.natural, intensity: .35);
+        brows = await nosmai.applyEyebrow(style: NosmaiEyebrowStyle.natural, intensity: .35);
+      } else if (look == 2) {
+        lipstick = await nosmai.applyLipstick(style: NosmaiLipstickStyle.classic, intensity: .55);
+        eyeshadow = await nosmai.applyEyeshadow(style: NosmaiEyeshadowStyle.shimmer, intensity: .40);
+        blush = await nosmai.applyBlusher(style: NosmaiBlusherStyle.round, intensity: .40);
+        lashes = await nosmai.applyEyelash(style: NosmaiEyelashStyle.wispy, intensity: .55);
+        brows = await nosmai.applyEyebrow(style: NosmaiEyebrowStyle.arched, intensity: .45);
+      } else {
+        lipstick = await nosmai.applyLipstick(style: NosmaiLipstickStyle.matte, intensity: .75);
+        eyeshadow = await nosmai.applyEyeshadow(style: NosmaiEyeshadowStyle.smokey, intensity: .60);
+        blush = await nosmai.applyBlusher(style: NosmaiBlusherStyle.contour, intensity: .45);
+        lashes = await nosmai.applyEyelash(style: NosmaiEyelashStyle.dramatic, intensity: .65);
+        brows = await nosmai.applyEyebrow(style: NosmaiEyebrowStyle.bold, intensity: .55);
+      }
+      if (!lipstick || !eyeshadow || !blush || !lashes || !brows) {
+        throw StateError('Nosmai rejected one or more makeup layers. Check Beauty & Makeup access in Nosmai Console.');
+      }
+      if (!mounted) return;
+      setState(() => _makeupPreset = look);
+      _recordingUsedBeauty = true;
+      _message(look == 1 ? 'Natural makeup applied.' : look == 2 ? 'Soft Glam makeup applied.' : 'Glam makeup applied.');
+    } catch (error) {
+      try { await NosmaiFlutter.instance.removeAllMakeup(); } catch (_) {}
+      if (mounted) setState(() => _makeupPreset = 0);
+      _message('Makeup look could not be applied: $error');
     }
   }
 
@@ -383,17 +455,23 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     if (!_nosmaiInitialized || !_cameraPreviewReady) return;
     try {
       await NosmaiFlutter.instance.clearAll();
-      await NosmaiFlutter.instance.applySkinSmoothing(0);
-      await NosmaiFlutter.instance.applySkinWhitening(0);
-      await NosmaiFlutter.instance.applySharpening(0);
-      await NosmaiFlutter.instance.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
+      if (_beautyPrepared) {
+        await NosmaiFlutter.instance.removeAllBeautyEffects();
+        await NosmaiFlutter.instance.applySkinSmoothing(0);
+        await NosmaiFlutter.instance.applySkinWhitening(0);
+        await NosmaiFlutter.instance.applySharpening(0);
+        await NosmaiFlutter.instance.applyTeethWhitening(0);
+        await NosmaiFlutter.instance.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
+      }
       if (mounted) setState(() {
         _activeNosmaiFilter = null;
         _selectedFilter = 'Original';
         _smoothing = 0;
         _whitening = 0;
         _glow = 0;
+        _teethWhitening = 0;
         _faceSlim = 0;
+        _makeupPreset = 0;
       });
     } catch (error) {
       _message('Could not reset Nosmai effects: $error');
@@ -579,27 +657,51 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       isScrollControlled: true,
       backgroundColor: const Color(0xFF21172E),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
-        return SafeArea(child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 18, 18, 26),
+        return SafeArea(child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(context).padding.bottom + 22),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('NOSMAI BEAUTY CONTROLS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            const Text('NOSMAI BEAUTY & MAKEUP', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7)),
+            if (!_beautyPrepared)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(_beautyError ?? 'Beauty & Makeup is not enabled for this Nosmai project.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFFFFC078), fontSize: 11)),
+              ),
             const SizedBox(height: 12),
             _beautySlider('Skin smoothing', _smoothing, (v) { setSheetState(() {}); unawaited(_applyBeauty(smoothing: v)); }),
             _beautySlider('Skin whitening', _whitening, (v) { setSheetState(() {}); unawaited(_applyBeauty(whitening: v)); }),
             _beautySlider('Sharpening', _glow, (v) { setSheetState(() {}); unawaited(_applyBeauty(glow: v)); }),
+            _beautySlider('Teeth whitening', _teethWhitening, (v) { setSheetState(() {}); unawaited(_applyBeauty(teethWhitening: v)); }),
             _beautySlider('Face reshape', (_faceSlim + 1) / 2, (v) { setSheetState(() {}); unawaited(_applyBeauty(faceSlim: v * 2 - 1)); }),
+            const SizedBox(height: 10),
+            const Align(alignment: Alignment.centerLeft,
+              child: Text('MAKEUP LOOKS', style: TextStyle(color: Color(0xFFFFD58A), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8))),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ChoiceChip(label: const Text('NATURAL'), selected: _makeupPreset == 1,
+                onSelected: _beautyPrepared && !_recording ? (_) { setSheetState(() {}); unawaited(_applyMakeupLook(1)); } : null),
+              ChoiceChip(label: const Text('SOFT GLAM'), selected: _makeupPreset == 2,
+                onSelected: _beautyPrepared && !_recording ? (_) { setSheetState(() {}); unawaited(_applyMakeupLook(2)); } : null),
+              ChoiceChip(label: const Text('GLAM'), selected: _makeupPreset == 3,
+                onSelected: _beautyPrepared && !_recording ? (_) { setSheetState(() {}); unawaited(_applyMakeupLook(3)); } : null),
+            ]),
             const SizedBox(height: 8),
             SizedBox(width: double.infinity, child: OutlinedButton(
-              onPressed: () async {
+              onPressed: !_beautyPrepared || _recording ? null : () async {
                 await NosmaiFlutter.instance.removeAllBeautyEffects();
                 await NosmaiFlutter.instance.applySkinSmoothing(0);
                 await NosmaiFlutter.instance.applySkinWhitening(0);
                 await NosmaiFlutter.instance.applySharpening(0);
+                await NosmaiFlutter.instance.applyTeethWhitening(0);
                 await NosmaiFlutter.instance.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
-                if (mounted) setState(() { _smoothing = 0; _whitening = 0; _glow = 0; _faceSlim = 0; });
+                if (mounted) setState(() {
+                  _smoothing = 0; _whitening = 0; _glow = 0;
+                  _teethWhitening = 0; _faceSlim = 0; _makeupPreset = 0;
+                });
                 setSheetState(() {});
               },
-              child: const Text('RESET BEAUTY'),
+              child: const Text('RESET BEAUTY & MAKEUP'),
             )),
           ]),
         ));
@@ -665,7 +767,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     try {
       final started = await NosmaiFlutter.instance.startRecording();
       if (!started) throw StateError('Nosmai did not start recording. Wait for the camera preview to become ready.');
-      _recordingUsedBeauty = _activeNosmaiFilter != null || _smoothing > 0 || _whitening > 0 || _glow > 0 || _faceSlim != 0;
+      _recordingUsedBeauty = _activeNosmaiFilter != null || _smoothing > 0 || _whitening > 0 ||
+          _glow > 0 || _teethWhitening > 0 || _faceSlim != 0 || _makeupPreset != 0;
       _recordWatch = Stopwatch()..start();
       if (mounted) setState(() { _recording = true; _recordSeconds = 0; });
       _recordTimer?.cancel();
@@ -828,7 +931,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     final isFullLength = _trimStart <= 0.01 &&
         sourceDuration > 0 &&
         _trimEnd >= sourceDuration / 1000.0 - 0.08;
-    if (isFullLength && _speed == 1 && _musicPath == null) {
+    final inputExtension = inputPath.split('.').last.toLowerCase();
+    const storageVideoExtensions = <String>{'mp4', 'm4v', 'mov', 'webm'};
+    if (isFullLength && _speed == 1 && _musicPath == null &&
+        storageVideoExtensions.contains(inputExtension)) {
       return inputPath;
     }
 
@@ -903,6 +1009,27 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     return result;
   }
 
+  String _mediaFileExtension(String filePath) {
+    final name = filePath.split(Platform.pathSeparator).last;
+    final dot = name.lastIndexOf('.');
+    return dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
+  }
+
+  String? _videoContentType(String extension) {
+    switch (extension.toLowerCase()) {
+      case 'mp4':
+      case 'm4v':
+        return 'video/mp4';
+      case 'mov':
+      case 'qt':
+        return 'video/quicktime';
+      case 'webm':
+        return 'video/webm';
+      default:
+        return null;
+    }
+  }
+
   Future<void> _publishMedia() async {
     final userId = _userId;
     final path = _mediaPath;
@@ -923,7 +1050,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           ? (_musicPath == null ? path : await _exportPhotoWithMusic(normalizedPhoto!))
           : await _exportVideoForPublish(path);
       final objectId = DateTime.now().microsecondsSinceEpoch.toString();
-      final ext = uploadIsPhoto ? 'png' : 'mp4';
+      final ext = uploadIsPhoto ? 'png' : _mediaFileExtension(uploadPath);
+      final contentType = uploadIsPhoto ? 'image/png' : _videoContentType(ext);
+      if (contentType == null) {
+        throw StateError('Unsupported video format .$ext. Choose MP4, MOV, or WebM; other formats are exported to MP4 before upload.');
+      }
       storagePath = '$userId/$objectId.$ext';
       final storage = _db.storage.from('zoonl-shorts');
       uploadStage = 'uploading media to storage';
@@ -933,19 +1064,22 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           throw StateError('Photo is larger than the 100 MB upload limit.');
         }
         await storage.uploadBinary(storagePath, normalized,
-          fileOptions: const FileOptions(contentType: 'image/png', cacheControl: '3600', upsert: false));
+          fileOptions: FileOptions(contentType: contentType, cacheControl: '3600', upsert: false));
       } else {
         final file = File(uploadPath);
+        if (!await file.exists() || await file.length() < 1024) {
+          throw StateError('The exported video file is missing or incomplete.');
+        }
         if (await file.length() > 100 * 1024 * 1024) {
-          throw StateError('Edited video is larger than the 100 MB upload limit.');
+          throw StateError('Video is larger than the 100 MB upload limit.');
         }
         await storage.upload(storagePath, file,
-          fileOptions: const FileOptions(contentType: 'video/mp4', cacheControl: '3600', upsert: false));
+          fileOptions: FileOptions(contentType: contentType, cacheControl: '3600', upsert: false));
       }
       final url = storage.getPublicUrl(storagePath);
       uploadStage = 'saving Short details';
       final duration = uploadIsPhoto ? 1 : _preparedDurationSeconds.clamp(1, 60).toInt();
-      await _db.from('short_videos').insert(<String, dynamic>{
+      final savedShort = await _db.from('short_videos').insert(<String, dynamic>{
         'user_id': userId,
         'storage_path': storagePath,
         'video_url': url,
@@ -958,7 +1092,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         'is_public': true,
         'likes_count': 0,
         'is_filter_baked': _isPhoto || _recordedWithBeauty,
-      });
+      }).select('id').single();
+      if (savedShort['id'] == null) {
+        throw StateError('Storage upload finished, but the Short record was not confirmed.');
+      }
       _caption.clear();
       await _musicPlayer.stop();
       await _editorPlayer?.pause();
