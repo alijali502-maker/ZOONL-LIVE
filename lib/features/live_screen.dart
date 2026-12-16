@@ -529,9 +529,29 @@ class _SeatEmojiEffectPainter extends CustomPainter {
   bool shouldRepaint(covariant _SeatEmojiEffectPainter oldDelegate) =>
       oldDelegate.phase != phase || oldDelegate.kind != kind;
 }
+const List<Color> _audioSeatIndicatorColors = <Color>[
+  Color(0xFF43E8D1),
+  Color(0xFFFF70B7),
+  Color(0xFF79A7FF),
+  Color(0xFFFFC45E),
+  Color(0xFFB58AFF),
+  Color(0xFF7DE477),
+  Color(0xFFFF8068),
+  Color(0xFF55D8FF),
+  Color(0xFFE88BFF),
+  Color(0xFFC8EF68),
+  Color(0xFFFF9C55),
+  Color(0xFF78F0B5),
+];
+
 class _AudioSeatActivityRing extends StatefulWidget {
-  const _AudioSeatActivityRing({required this.active, required this.child});
+  const _AudioSeatActivityRing({
+    required this.active,
+    required this.accent,
+    required this.child,
+  });
   final bool active;
+  final Color accent;
   final Widget child;
 
   @override
@@ -540,53 +560,156 @@ class _AudioSeatActivityRing extends StatefulWidget {
 
 class _AudioSeatActivityRingState extends State<_AudioSeatActivityRing>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this, duration: const Duration(milliseconds: 720),
+  late final AnimationController _wave = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1150),
   );
 
   @override
   void initState() {
     super.initState();
-    if (widget.active) _pulse.repeat(reverse: true);
+    if (widget.active) _wave.repeat();
   }
 
   @override
   void didUpdateWidget(covariant _AudioSeatActivityRing oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.active && !_pulse.isAnimating) _pulse.repeat(reverse: true);
-    if (!widget.active && _pulse.isAnimating) {
-      _pulse.stop();
-      _pulse.value = 0;
+    if (widget.active && !_wave.isAnimating) _wave.repeat();
+    if (!widget.active && _wave.isAnimating) {
+      _wave.stop();
+      _wave.value = 0;
     }
   }
 
   @override
-  void dispose() { _pulse.dispose(); super.dispose(); }
+  void dispose() {
+    _wave.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
-      animation: _pulse,
+      animation: _wave,
       child: widget.child,
       builder: (context, child) {
-        final t = widget.active ? Curves.easeInOut.transform(_pulse.value) : 0.0;
-        return Container(
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            boxShadow: widget.active ? [
-              BoxShadow(color: Color.lerp(const Color(0x6655E8D0),
-                const Color(0xCC55E8D0), t)!, blurRadius: 5 + 13 * t,
-                spreadRadius: 1 + 4 * t),
-              BoxShadow(color: Color.lerp(const Color(0x443E9BFF),
-                const Color(0xAA9C72FF), t)!, blurRadius: 8 + 9 * (1 - t),
-                spreadRadius: 1 + 2 * (1 - t)),
-            ] : const [],
+        final progress = widget.active ? _wave.value : 0.0;
+        return SizedBox(
+          width: 60,
+          height: 60,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (widget.active)
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: _AudioSeatRisingLightPainter(
+                      color: widget.accent,
+                      progress: progress,
+                    ),
+                  ),
+                ),
+              Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: widget.active
+                      ? [
+                          BoxShadow(
+                            color: widget.accent.withOpacity(.58),
+                            blurRadius: 8 + 8 * math.sin(progress * math.pi),
+                            spreadRadius: 1.5 + 2 * math.sin(progress * math.pi),
+                          ),
+                          BoxShadow(
+                            color: widget.accent.withOpacity(.24),
+                            blurRadius: 18,
+                            spreadRadius: 3,
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: child,
+                ),
+              ),
+            ],
           ),
-          child: Padding(padding: const EdgeInsets.all(2), child: child),
         );
       },
     );
   }
+}
+
+class _AudioSeatRisingLightPainter extends CustomPainter {
+  const _AudioSeatRisingLightPainter({
+    required this.color,
+    required this.progress,
+  });
+
+  final Color color;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = Offset.zero & size;
+    final center = Offset(size.width / 2, size.height / 2);
+    canvas.save();
+    canvas.clipPath(Path()..addOval(bounds));
+
+    final baseGlow = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(0, 1),
+        radius: 1.05,
+        colors: [
+          color.withOpacity(.34),
+          color.withOpacity(.12),
+          color.withOpacity(0),
+        ],
+        stops: const [0, .48, 1],
+      ).createShader(bounds);
+    canvas.drawOval(bounds, baseGlow);
+
+    for (var i = 0; i < 3; i++) {
+      final phase = (progress + i * .31) % 1.0;
+      final y = size.height * (.94 - phase * .68);
+      final envelope = math.sin(phase * math.pi);
+      if (envelope <= 0) continue;
+
+      final wavePath = Path()
+        ..moveTo(-3, y + 2)
+        ..cubicTo(
+          size.width * .22, y - 8 - 3 * envelope,
+          size.width * .68, y + 8 + 3 * envelope,
+          size.width + 3, y - 2,
+        );
+      final glowPaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 7
+        ..strokeCap = StrokeCap.round
+        ..color = color.withOpacity(.18 * envelope)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5);
+      canvas.drawPath(wavePath, glowPaint);
+
+      final linePaint = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.2
+        ..strokeCap = StrokeCap.round
+        ..shader = LinearGradient(
+          colors: [
+            color.withOpacity(0),
+            color.withOpacity(.95 * envelope),
+            Colors.white.withOpacity(.72 * envelope),
+            color.withOpacity(0),
+          ],
+          stops: const [0, .35, .62, 1],
+        ).createShader(bounds);
+      canvas.drawPath(wavePath, linePaint);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _AudioSeatRisingLightPainter oldDelegate) =>
+      oldDelegate.color != color || oldDelegate.progress != progress;
 }
 
 class LiveScreen extends StatefulWidget {
@@ -6931,6 +7054,7 @@ Future<void> _disconnectLiveKit() async {
           child: Stack(alignment: Alignment.center, children: [
             _AudioSeatActivityRing(
               active: seatAudioActive,
+              accent: _audioSeatIndicatorColors[(number - 1) % _audioSeatIndicatorColors.length],
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 220),
                 padding: const EdgeInsets.all(2),
