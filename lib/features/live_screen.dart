@@ -3247,6 +3247,7 @@ Future<void> _disconnectLiveKit() async {
       final pending = await _supabase.from('pk_invitations')
           .select('id,battle_id,inviter_id,created_at')
           .eq('invited_user_id', uid).eq('invitation_status', 'pending')
+          .gte('created_at', DateTime.now().toUtc().subtract(const Duration(seconds: 90)).toIso8601String())
           .order('created_at', ascending: false).limit(1);
       if (pending.isNotEmpty && mounted) {
         unawaited(_showIncomingPkInvitation(Map<String, dynamic>.from(pending.first)));
@@ -5938,7 +5939,8 @@ Future<void> _disconnectLiveKit() async {
     required VoidCallback onTap,
     double size = 44,
   }) {
-    final url = _supabase.storage.from('zoonl-live-cosmetics').getPublicUrl(assetPath);
+    final baseUrl = _supabase.storage.from('zoonl-live-cosmetics').getPublicUrl(assetPath);
+    final url = '$baseUrl?v=20261217';
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -7451,7 +7453,7 @@ Future<void> _disconnectLiveKit() async {
   List<Widget> _viewerControls() {
     if (_isGuest) {
       return [
-        _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
+        _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
         if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
         _chatFolderControl(),
         _imageControl(label: 'Share', assetPath: 'Profile frame live broad/1797410715492.png', size: 40, onTap: _showLiveShareSheet),
@@ -7470,7 +7472,7 @@ Future<void> _disconnectLiveKit() async {
       ];
     }
     return [
-      _imageControl(label: 'Gifts', assetPath: '3D home design all folder/3d_icon_my_bag.jpeg.png', onTap: _openGiftPanel),
+      _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
       if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
       _chatFolderControl(),
       _imageControl(label: 'Share', assetPath: 'Profile frame live broad/1797410715492.png', size: 40, onTap: _showLiveShareSheet),
