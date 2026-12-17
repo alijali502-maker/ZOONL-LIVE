@@ -1938,7 +1938,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   : selected == 12
                                       ? 'Status: ${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Payout: ${row['payout_method'] ?? '—'} • 24h due: ${row['processing_due_at'] ?? 'Not recorded'}'
                                       : selected == 10
-                                          ? 'Status: ${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Base: ${row['base_coins'] ?? row['coins'] ?? 0} • Bonus: ${row['bonus_percent'] ?? 0}% (+${row['bonus_coins'] ?? 0}) • Total: ${row['coins'] ?? 0} Coins • Ref: ${row['payment_reference'] ?? '—'}'
+                                          ? 'User: \${row['username'] ?? 'ZOONL User'} • ZOONL ID: \${row['zoonl_id'] ?? '—'} • Status: \${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Base: \${row['base_coins'] ?? row['coins'] ?? 0} • Bonus: \${row['bonus_percent'] ?? 0}% (+\${row['bonus_coins'] ?? 0}) • Total: \${row['coins'] ?? 0} Coins • Ref: \${row['payment_reference'] ?? '—}'
                                           : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
                   return Card(
                     color: _panel,
