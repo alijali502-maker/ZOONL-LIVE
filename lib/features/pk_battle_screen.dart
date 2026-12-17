@@ -1076,7 +1076,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   VideoTrack? _pkVideoTrackFor(String userId) {
-    if (userId == _uid) return _localPkVideoTrack();
+    if (userId == _uid) return _localPkVideoTrack() ?? widget.sourceVideoTrack;
     final participant = _pkRoom?.remoteParticipants[userId];
     if (participant == null) return null;
     for (final publication in participant.videoTrackPublications) {
@@ -1706,9 +1706,15 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final right = tiles.length > 1 ? tiles[1] : const Center(
       child: Text('WAITING FOR OPPONENT', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
     );
+    final waiting = (_battle?['battle_status'] ?? '') == 'waiting';
+    final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
+    final canStart = waiting && isParticipant && _participants.length >= 2 &&
+        (_battle?['battle_type'] != 'friend' || _participants.length == 2);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: Stack(children: [
+        const Positioned(left: 0, right: 0, top: 0, bottom: 82,
+          child: ColoredBox(color: Color(0xFF100D18))),
         Positioned(
           top: 74, left: 8, right: 8,
           child: SizedBox(
@@ -1764,9 +1770,33 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                     ]),
                     _pkChatStrip(),
                   ])
-                : const Text('PK LOBBY • MATCH PREPARING',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 10, fontWeight: FontWeight.w900)),
+                : Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      Expanded(child: Text(_pkTeamName(1), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
+                      const Text('VS', style: TextStyle(color: Color(0xFFFFD978), fontSize: 11, fontWeight: FontWeight.w900)),
+                      Expanded(child: Text(_pkTeamName(2), textAlign: TextAlign.end, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
+                    ]),
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Expanded(child: OutlinedButton.icon(
+                        onPressed: _cancelBattle,
+                        icon: const Icon(Icons.close_rounded, size: 16),
+                        label: const Text('CANCEL'),
+                        style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                      )),
+                      const SizedBox(width: 7),
+                      Expanded(child: FilledButton.icon(
+                        onPressed: canStart ? _startBattle : null,
+                        icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                        label: Text(canStart ? 'START PK' : 'WAITING ' + _participants.length.toString() + '/2'),
+                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8C5BE8), foregroundColor: Colors.white),
+                      )),
+                    ]),
+                    if (!canStart)
+                      const Padding(padding: EdgeInsets.only(top: 3),
+                        child: Text('Both players must join before starting.',
+                          style: TextStyle(color: Colors.white70, fontSize: 8))),
+                  ]),
           ),
         ),
         if (_showVersusIntro)
