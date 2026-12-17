@@ -320,6 +320,20 @@ class _ZoonlSupportAiScreenState extends State<ZoonlSupportAiScreen> {
                 Text(labels['subtitle']!, style: const TextStyle(color: Colors.white70)),
                 const SizedBox(height: 6),
                 Text(labels['voiceNote']!, style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                if (_speaking)
+                  TextButton.icon(
+                    onPressed: () async {
+                      await _tts.stop();
+                      if (mounted) setState(() => _speaking = false);
+                    },
+                    icon: const Icon(Icons.stop_circle_outlined, color: Colors.white),
+                    label: Text(labels['stop']!, style: const TextStyle(color: Colors.white)),
+                  ),
+                if (!_voiceReady)
+                  Text(
+                    _urdu ? 'آواز کے لیے فون میں TTS Voice فعال کریں۔' : 'Enable a Text-to-Speech voice in phone settings.',
+                    style: const TextStyle(color: Colors.white60, fontSize: 11),
+                  ),
               ],
             ),
           ),
@@ -347,8 +361,11 @@ class _ZoonlSupportAiScreenState extends State<ZoonlSupportAiScreen> {
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: const Color(0xFF594478)),
             ),
-            child: Column(
-              children: _messages.map((m) => _messageBubble(m, labels)).toList(),
+            child: SingleChildScrollView(
+              controller: _scroll,
+              child: Column(
+                children: _messages.map((m) => _messageBubble(m, labels)).toList(),
+              ),
             ),
           ),
           const SizedBox(height: 10),
