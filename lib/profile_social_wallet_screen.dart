@@ -1003,6 +1003,84 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     );
   }
 
+  String _formatCompactBalance(String rawValue) {
+    final amount = num.tryParse(rawValue.replaceAll(',', '').trim()) ?? 0;
+    if (amount < 1000000) return amount.toStringAsFixed(0);
+    final millions = amount / 1000000;
+    return (millions == millions.roundToDouble()
+        ? millions.toStringAsFixed(0)
+        : millions.toStringAsFixed(1)) + 'M';
+  }
+
+  Widget _profileBalanceTile({
+    required String title,
+    required String subtitle,
+    required String value,
+    required String imageUrl,
+    required VoidCallback onTap,
+    required List<Color> gradient,
+    required Color textColor,
+    required Color subtitleColor,
+    required Color borderColor,
+    required ZoonlCurrencyKind fallbackKind,
+  }) {
+    return Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Container(
+            height: 108,
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 9),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: gradient,
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: borderColor, width: 1.3),
+              boxShadow: const [
+                BoxShadow(color: Color(0x2A1C1830), blurRadius: 10, offset: Offset(0, 4)),
+              ],
+            ),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 39,
+                  height: 39,
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => ZoonlCurrencyIcon(kind: fallbackKind, size: 34),
+                  ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: textColor, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .25)),
+                      const SizedBox(height: 2),
+                      Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: subtitleColor, fontSize: 9, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(_formatCompactBalance(value), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: TextStyle(color: textColor, fontSize: 18, fontWeight: FontWeight.w900)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _profileMoneyCard({
     required String title,
     required String subtitle,
@@ -1643,43 +1721,85 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           ),
         ),
       ],
-      _profileMoneyCard(
-        title: 'TOP UP',
-        subtitle: 'Add ZOONL Coins',
-        value: (wallet['coins'] ?? profile['coins'] ?? 0).toString(),
-        imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822784488.png',
-        onTap: _openTopUpOptions,
-      ),
-      const SizedBox(height: 5),
-      Align(
-        alignment: Alignment.centerRight,
-        child: TextButton.icon(
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const UserTopupHistoryScreen(),
-          )),
-          icon: const Icon(Icons.receipt_long_rounded, size: 17),
-          label: const Text('TOP-UP HISTORY & RECEIPTS'),
-          style: TextButton.styleFrom(foregroundColor: const Color(0xFFBFA8F2)),
-        ),
-      ),
-      const SizedBox(height: 5),
-      _profileFolder(
-        Icons.verified_rounded,
-        'Official Top-up Agencies',
-        const Color(0xFF37B9B0),
-        () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => const OfficialAgencyDirectoryScreen(agencyType: 'topup'),
-        )),
+      Row(
+        children: [
+          _profileBalanceTile(
+            title: 'TOP UP',
+            subtitle: 'Beans Balance',
+            value: (wallet['coins'] ?? profile['coins'] ?? 0).toString(),
+            imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822784488.png',
+            onTap: _openTopUpOptions,
+            gradient: const [Color(0xFFFFE7A2), Color(0xFFFFC05C), Color(0xFFFF9855)],
+            textColor: const Color(0xFF5D3513),
+            subtitleColor: const Color(0xFF80501E),
+            borderColor: const Color(0xFFFFD98B),
+            fallbackKind: ZoonlCurrencyKind.coins,
+          ),
+          const SizedBox(width: 9),
+          _profileBalanceTile(
+            title: 'DIAMOND BALANCE',
+            subtitle: 'Your earned Diamonds',
+            value: (wallet['diamonds'] ?? 0).toString(),
+            imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822950882.png',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const EarningsScreen(),
+            )),
+            gradient: const [Color(0xFFFFC2CA), Color(0xFFE96D82), Color(0xFFB83B5A)],
+            textColor: Colors.white,
+            subtitleColor: const Color(0xFFFFE9ED),
+            borderColor: const Color(0xFFFFD5DD),
+            fallbackKind: ZoonlCurrencyKind.diamonds,
+          ),
+        ],
       ),
       const SizedBox(height: 10),
-      _profileMoneyCard(
-        title: 'BALANCE',
-        subtitle: 'Your earned Diamonds',
-        value: (wallet['diamonds'] ?? 0).toString(),
-        imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822950882.png',
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => const EarningsScreen(),
-        )),
+      _section('SVIP / VVIP MEMBERSHIPS'),
+      Container(
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF7650A8), Color(0xFFB45B91), Color(0xFF367F9E)],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFFFD8EF), width: 1.5),
+          boxShadow: const [
+            BoxShadow(color: Color(0x33704C9B), blurRadius: 12, offset: Offset(0, 5)),
+          ],
+        ),
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          leading: Container(
+            width: 56,
+            height: 52,
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFFFE2EF), Color(0xFFE0D1FF), Color(0xFFCFF2FF)],
+              ),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: const Color(0xFFFFD8EF), width: 1.4),
+              boxShadow: const [
+                BoxShadow(color: Color(0x557B55A8), blurRadius: 9, offset: Offset(0, 3)),
+              ],
+            ),
+            child: Image.network(
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFF9B5AC5), size: 32),
+            ),
+          ),
+          title: const Text('SVIP & VVIP Store',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+          subtitle: Text('SVIP: ${svipMembership.isEmpty ? 'Not active' : 'Active'} • VVIP: ${vvipMembership.isEmpty ? 'Not active' : 'Active'}',
+            style: const TextStyle(color: Colors.white.withOpacity(.88), fontSize: 10)),
+          trailing: const Icon(Icons.chevron_right, color: Color(0xFFFFE1A2)),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const SvipStoreScreen(),
+          )).then((_) => _load()),
+        ),
       ),
       const SizedBox(height: 12),
       GridView.count(
@@ -1741,85 +1861,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796823181835.png'),
         ],
       ),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Image.network(
-            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822784488.png',
-            width: 30,
-            height: 30,
-            fit: BoxFit.contain,
-            errorBuilder: (_, __, ___) => const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 26),
-          ),
-          SizedBox(width: 7),
-          Text('COIN TOP UP',
-              style: TextStyle(
-                color: Color(0xFFBFA8F2),
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-              )),
-        ],
-      ),
-      Card(
-        color: Colors.white.withOpacity(.96),
-        child: ListTile(
-          leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF7C69D8), size: 30),
-          title: const Text('OFFICIAL TOP-UP AGENCIES',
-            style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
-          subtitle: const Text('Verified agencies • Direct WhatsApp contact',
-            style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
-          trailing: const Icon(Icons.chevron_right, color: Color(0xFF7C69D8)),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-            builder: (_) => const OfficialAgencyDirectoryScreen(agencyType: 'topup'),
-          )),
-        ),
-      ),
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: FilledButton.icon(
-          onPressed: _openTopUpOptions,
-          icon: const Icon(Icons.account_balance_wallet_rounded),
-          label: const Text('OPEN OFFICIAL TOP-UP'),
-        ),
-      ),
-      const SizedBox(height: 12),
-      _section('SVIP / VVIP MEMBERSHIPS'),
-      Card(
-        color: const Color(0xFF321C46),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFFE7A9E8), width: 1.6)),
-        child: ListTile(
-          leading: Container(
-            width: 62,
-            height: 54,
-            padding: const EdgeInsets.all(3),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFFFFE2EF), Color(0xFFE0D1FF), Color(0xFFCFF2FF)],
-              ),
-              borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: const Color(0xFFE7A9E8), width: 1.5),
-              boxShadow: const [
-                BoxShadow(color: Color(0x557B55A8), blurRadius: 10, offset: Offset(0, 3)),
-              ],
-            ),
-            child: Image.network(
-              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png',
-              fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFF9B5AC5), size: 34),
-            ),
-          ),
-          title: const Text('SVIP & VVIP Store',
-            style: TextStyle(color: Color(0xFFFFD7E2), fontWeight: FontWeight.w900)),
-          subtitle: Text('SVIP: ${svipMembership.isEmpty ? 'Not active' : 'Active'} • VVIP: ${vvipMembership.isEmpty ? 'Not active' : 'Active'}',
-            style: const TextStyle(color: Colors.white70, fontSize: 11)),
-          trailing: const Icon(Icons.chevron_right, color: Color(0xFFFFD17B)),
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SvipStoreScreen()))
-            .then((_) => _load()),
-        ),
-      ),
+
 
     ])));
   }
