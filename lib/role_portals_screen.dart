@@ -478,27 +478,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: _panel,
         title: Text('${decision == 'approved' ? 'Approve' : 'Reject'} host registration'),
-        content: SizedBox(
-          width: 420,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('User: ${request['username'] ?? 'ZOONL User'}',
-                style: const TextStyle(fontWeight: FontWeight.w900)),
-              Text('ZOONL ID: ${request['zoonl_id'] ?? '—'}'),
-              Text('Payment amount: USD ${request['amount_usd'] ?? 0}'),
-              Text('Coins after approval: ${request['coins'] ?? 0}',
-                style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF16845D))),
-              const SizedBox(height: 10),
-              TextField(
-                controller: note,
-                minLines: 2,
-                maxLines: 4,
-                decoration: const InputDecoration(labelText: 'Review note (optional)'),
-              ),
-            ],
-          ),
+        content: TextField(
+          controller: note,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(labelText: 'Review note (optional)'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
