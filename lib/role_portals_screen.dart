@@ -9,7 +9,7 @@ import 'owner_agency_review_screen.dart';
 import 'agency_host_portals_screen.dart';
 import 'host_verification_screen.dart';
 import 'admin_actions_panel.dart';
-import 'profile_social_wallet_screen.dart';
+import 'profile_social_wallet_screen.dart' show ZoonlCosmeticCatalogScreen;
 import 'svip_store_screen.dart';
 import 'owner_earning_settings_screen.dart' show OwnerEarningSettingsScreen;
 import 'owner_topup_offer_manager_screen.dart';
