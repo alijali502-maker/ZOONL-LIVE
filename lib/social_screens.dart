@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/zoonl_theme.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
+import 'widgets/zoonl_official_role_badge.dart';
 
 class UserSearchScreen extends StatefulWidget {
   const UserSearchScreen({super.key});
@@ -104,6 +105,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   Map<String, dynamic> user = {};
   Map<String, dynamic> levelRow = {};
   bool isSvip = false;
+  bool isPlatformOwner = false;
   Timer? _svipRefreshTimer;
   bool loading = true, busy = false;
   String get uid => db.auth.currentUser?.id ?? '';
@@ -133,12 +135,14 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       final results = await Future.wait<dynamic>([
         db.from('user_levels').select().eq('level', lv).maybeSingle(),
         db.rpc('get_public_chat_badges', params: {'p_user_ids': <String>[target]}),
+        db.rpc('is_zoonl_owner_user', params: {'p_user_id': target}),
       ]);
       final badgeRows = results[1] is List ? results[1] as List : const [];
       final svip = badgeRows.any((row) => row is Map && row['badge_code'] == 'SVIP');
       if (mounted) setState(() {
         levelRow = Map<String, dynamic>.from(results[0] ?? {});
         isSvip = svip;
+        isPlatformOwner = results[2] == true;
         loading = false;
       });
     } catch (_) { if (mounted) setState(() => loading = false); }
@@ -415,6 +419,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               ]),
               const SizedBox(height: 12),
               Text(name, textAlign: TextAlign.center, style: TextStyle(color: isSvip ? const Color(0xFFFF1744) : Colors.white, fontSize: 25, fontWeight: FontWeight.w900, shadows: isSvip ? const [Shadow(color: Color(0xFFFF1744), blurRadius: 12)] : null)),
+              if (isPlatformOwner)
+                ZoonlOfficialRoleBadge(label: 'ZOONL LIVE • PLATFORM OWNER', publicId: (user['zoonl_id'] ?? '10001').toString()),
               const SizedBox(height: 4),
               Text('ID: ' + (user['zoonl_id'] ?? '—').toString() + '  |  ' + (user['country'] ?? 'Country not set').toString(), style: const TextStyle(color: Colors.white70)),
               if ((user['bio'] ?? '').toString().trim().isNotEmpty)
