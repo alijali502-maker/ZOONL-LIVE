@@ -724,6 +724,40 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   const Center(child: Text('Select package, country and payment method.',
                     style: TextStyle(color: Colors.white70, fontSize: 11))),
                   const SizedBox(height: 12),
+                  Card(
+                    color: Colors.white.withOpacity(.97),
+                    child: ListTile(
+                      leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF7C69D8), size: 29),
+                      title: const Text('OFFICIAL TOP-UP AGENCIES',
+                        style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
+                      subtitle: const Text('Browse verified ZOONL LIVE agencies.',
+                        style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 10)),
+                      trailing: const Icon(Icons.chevron_right, color: Color(0xFF7C69D8)),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => const OfficialAgencyDirectoryScreen(agencyType: 'topup'),
+                        ));
+                      },
+                    ),
+                  ),
+                  Card(
+                    color: Colors.white.withOpacity(.97),
+                    child: ListTile(
+                      leading: const Icon(Icons.receipt_long_rounded, color: Color(0xFF3D8D9A), size: 27),
+                      title: const Text('TOP-UP HISTORY & RECEIPTS',
+                        style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
+                      subtitle: const Text('View submitted payments and verification status.',
+                        style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 10)),
+                      trailing: const Icon(Icons.chevron_right, color: Color(0xFF3D8D9A)),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => const UserTopupHistoryScreen(),
+                        ));
+                      },
+                    ),
+                  ),
                   ZoonlTopupOfferBanner(onTap: () => Navigator.of(sheetContext).pop()),
                   if (countries.isEmpty)
                     const Card(
@@ -1794,7 +1828,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           title: const Text('SVIP & VVIP Store',
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
           subtitle: Text('SVIP: ${svipMembership.isEmpty ? 'Not active' : 'Active'} • VVIP: ${vvipMembership.isEmpty ? 'Not active' : 'Active'}',
-            style: const TextStyle(color: Colors.white.withOpacity(.88), fontSize: 10)),
+            style: const TextStyle(color: Color(0xE0FFFFFF), fontSize: 10)),
           trailing: const Icon(Icons.chevron_right, color: Color(0xFFFFE1A2)),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => const SvipStoreScreen(),
