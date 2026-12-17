@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/backend.dart';
 import 'features/live_screen.dart';
+import 'widgets/zoonl_official_role_badge.dart';
 import 'role_portals_screen.dart';
 import 'profile_social_wallet_screen.dart' show ProfileSocialWalletScreen;
 import 'widgets/zoonl_topup_offer_banner.dart';
@@ -233,8 +234,25 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
       final hostProfiles = <String, Map<String, dynamic>>{};
       final publicIds = <String, String>{};
+      final ownerFlags = <String, bool>{};
       final dailyStarsByHost = <String, Map<String, dynamic>>{};
       if (ownerIds.isNotEmpty) {
+        final ownerChecks = await Future.wait<MapEntry<String, bool>>(
+          ownerIds.map((id) async {
+            try {
+              final trusted = await Backend.client.rpc(
+                'is_zoonl_owner_user',
+                params: <String, dynamic>{'p_user_id': id},
+              ) == true;
+              return MapEntry<String, bool>(id, trusted);
+            } catch (_) {
+              return MapEntry<String, bool>(id, false);
+            }
+          }),
+        );
+        for (final entry in ownerChecks) {
+          ownerFlags[entry.key] = entry.value;
+        }
         try {
           final todayUtc = DateTime.now().toUtc().toIso8601String().substring(0, 10);
           final starRows = await Backend.client
@@ -275,6 +293,7 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         room['host_name'] = (host['display_name'] ?? host['username'] ?? room['room_name'] ?? 'ZOONL Host').toString();
         room['host_avatar'] = (host['avatar_url'] ?? '').toString();
         room['host_zoonl_id'] = publicIds[ownerKey] ?? (host['username'] ?? '').toString();
+        room['host_is_owner'] = ownerFlags[ownerKey] == true;
         final star = dailyStarsByHost[ownerKey] ?? <String, dynamic>{};
         room['daily_star'] = (star['current_star'] as num?)?.toInt() ?? 0;
         room['daily_star_coins'] = (star['total_coins'] as num?)?.toInt() ?? 0;
@@ -538,6 +557,8 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                                   children: [
                                     Text(hostName, maxLines: 1, overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(color: Color(0xFF38264A), fontSize: 15, fontWeight: FontWeight.w800)),
+                                    if (room['host_is_owner'] == true)
+                                      ZoonlOfficialRoleBadge(label: 'PLATFORM OWNER', publicId: zoonlId),
                                     const SizedBox(height: 4),
                                     Text(
                                       zoonlId.isEmpty ? 'ZOONL ID unavailable' : 'ZOONL ID: $zoonlId',
