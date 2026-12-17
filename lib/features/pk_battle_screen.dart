@@ -2006,10 +2006,12 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Scaffold(
-      backgroundColor: Color(0xFF100D18),
-      body: Center(child: Text('ZOONL PK', style: TextStyle(
-        color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, letterSpacing: 2))),
+    if (_loading) return Scaffold(
+      backgroundColor: widget.embeddedInLiveRoom ? Colors.transparent : const Color(0xFF100D18),
+      body: widget.embeddedInLiveRoom
+          ? const SizedBox.shrink()
+          : const Center(child: Text('ZOONL PK', style: TextStyle(
+              color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, letterSpacing: 2))),
     );
     if (_battle != null && (_battle!['battle_status'] == 'waiting' || _battle!['battle_status'] == 'active' || _resultWindowOpen(_battle!))) {
       return _buildBattleArena();
