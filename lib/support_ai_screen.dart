@@ -150,8 +150,8 @@ class _ZoonlSupportAiScreenState extends State<ZoonlSupportAiScreen> {
   Future<void> _initVoice() async {
     try {
       await _tts.awaitSpeakCompletion(true);
-      await _tts.setSpeechRate(0.46);
-      await _tts.setPitch(1.08);
+      await _tts.setSpeechRate(0.50);
+      await _tts.setPitch(1.16);
       await _tts.setVolume(1.0);
       await _setVoiceLanguage();
     } catch (_) {
@@ -437,7 +437,7 @@ class _ZoonlSupportAiScreenState extends State<ZoonlSupportAiScreen> {
           const SizedBox(height: 7),
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFF49336B), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: const Color(0xFF7450A9), borderRadius: BorderRadius.circular(14)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
