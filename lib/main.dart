@@ -8,7 +8,7 @@ import 'core/app_config.dart';
 import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'profile_edit_screen.dart';
-import 'profile_social_wallet_screen.dart';
+import 'profile_social_wallet_screen.dart' show ProfileSocialWalletScreen;
 import 'cashout_screen.dart';
 import 'feature_hub_screen.dart';
 import 'settings_center_screen.dart';
