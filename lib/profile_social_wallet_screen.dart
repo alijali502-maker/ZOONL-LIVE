@@ -710,7 +710,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           }).toList();
           final chosenCards = matchingCards.where((card) => card['id'].toString() == selectedCardId).toList();
           final selectedCard = chosenCards.isEmpty ? null : chosenCards.first;
-          final localRateRow = selectedCountry == null ? null : exchangeRates[countryKey(selectedCountry)];
+          final localRateRow = selectedCountry == null ? null : exchangeRates[countryKey(selectedCountry!)];
           final localRate = (localRateRow?['usd_rate'] as num?)?.toDouble();
           final localCurrency = (localRateRow?['currency_code'] ?? '').toString();
           final localSymbol = (localRateRow?['currency_symbol'] ?? '').toString();
