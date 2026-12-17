@@ -9,11 +9,6 @@ class CurrencyExchangeSettingsScreen extends StatefulWidget {
 }
 
 class _CurrencyExchangeSettingsScreenState extends State<CurrencyExchangeSettingsScreen> {
-  static const _defaults = <Map<String, String>>[
-    {'country_code': 'PK', 'country_name': 'Pakistan', 'currency_code': 'PKR', 'currency_symbol': 'Rs'},
-    {'country_code': 'IN', 'country_name': 'India', 'currency_code': 'INR', 'currency_symbol': '₹'},
-  ];
-
   final Map<String, TextEditingController> _controllers = {};
   bool _loading = true;
   bool _saving = false;
