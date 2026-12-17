@@ -1702,110 +1702,128 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   Widget _buildEmbeddedBattleArena(List<Widget> tiles, bool active, int teamOneScore, int teamTwoScore) {
-    final left = tiles.isNotEmpty ? tiles[0] : const SizedBox.shrink();
-    final right = tiles.length > 1 ? tiles[1] : const Center(
-      child: Text('WAITING FOR OPPONENT', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
-    );
     final waiting = (_battle?['battle_status'] ?? '') == 'waiting';
     final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
+    final maxParticipants = (_battle?['max_participants'] as num?)?.toInt() ?? 2;
     final canStart = waiting && isParticipant && _participants.length >= 2 &&
         (_battle?['battle_type'] != 'friend' || _participants.length == 2);
+    final isLargeBattle = maxParticipants > 2 || tiles.length > 2;
     return Scaffold(
       backgroundColor: Colors.transparent,
-      body: Stack(children: [
-        const Positioned(left: 0, right: 0, top: 0, bottom: 82,
-          child: ColoredBox(color: Color(0xFF100D18))),
-        Positioned(
-          top: 74, left: 8, right: 8,
-          child: SizedBox(
-            height: 206,
-            child: Row(children: [
-              Expanded(child: left),
-              const SizedBox(width: 6),
-              Expanded(child: right),
-            ]),
-          ),
-        ),
-        Positioned(
-          top: 38, right: 10,
-          child: Material(
-            color: const Color(0xDD21152F),
-            borderRadius: BorderRadius.circular(18),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Padding(
-                padding: EdgeInsets.only(left: 10),
-                child: Text('PK LIVE', style: TextStyle(color: Color(0xFFFFD978), fontSize: 10, fontWeight: FontWeight.w900)),
-              ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                onPressed: () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
-              ),
-            ]),
-          ),
-        ),
-        Positioned(
-          left: 7, right: 7, bottom: 94,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(colors: [Color(0xEE2A1B3A), Color(0xEE18263F)]),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0x99E7C77D)),
-              boxShadow: const [BoxShadow(color: Color(0x77000000), blurRadius: 12)],
-            ),
-            child: active
-                ? Column(mainAxisSize: MainAxisSize.min, children: [
-                    Row(children: [
-                      Expanded(child: _pkScoreSide(_pkTeamName(1), teamOneScore, const Color(0xFFFF82A8))),
-                      Expanded(child: _pkScoreSide(_pkTeamName(2), teamTwoScore, const Color(0xFF83E5DF), alignRight: true)),
-                    ]),
-                    const SizedBox(height: 5),
-                    _pkMovingScoreBar(teamOneScore, teamTwoScore),
-                    const SizedBox(height: 5),
-                    Row(children: [
-                      _pkSupporterTeamPanel(1),
-                      const SizedBox(width: 5),
-                      _pkSupporterTeamPanel(2),
-                    ]),
-                    _pkChatStrip(),
+      body: LayoutBuilder(builder: (context, constraints) {
+        final availableHeight = constraints.maxHeight;
+        final videoTop = 72.0;
+        final videoHeight = (availableHeight * (isLargeBattle ? .48 : .43))
+            .clamp(isLargeBattle ? 250.0 : 230.0, isLargeBattle ? 390.0 : 350.0);
+        final panelTop = videoTop + videoHeight + 8;
+        return Stack(children: [
+          const Positioned(left: 0, right: 0, top: 0, bottom: 82,
+            child: ColoredBox(color: Color(0xFF100D18))),
+          Positioned(
+            top: videoTop, left: 8, right: 8,
+            height: videoHeight,
+            child: tiles.length <= 2
+                ? Row(children: [
+                    Expanded(child: tiles.isNotEmpty ? tiles[0] : const SizedBox.shrink()),
+                    const SizedBox(width: 6),
+                    Expanded(child: tiles.length > 1 ? tiles[1] : const Center(
+                      child: Text('WAITING FOR OPPONENT', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                    )),
                   ])
-                : Column(mainAxisSize: MainAxisSize.min, children: [
-                    Row(children: [
-                      Expanded(child: Text(_pkTeamName(1), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
-                      const Text('VS', style: TextStyle(color: Color(0xFFFFD978), fontSize: 11, fontWeight: FontWeight.w900)),
-                      Expanded(child: Text(_pkTeamName(2), textAlign: TextAlign.end, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
-                    ]),
-                    const SizedBox(height: 6),
-                    Row(children: [
-                      Expanded(child: OutlinedButton.icon(
-                        onPressed: _cancelBattle,
-                        icon: const Icon(Icons.close_rounded, size: 16),
-                        label: const Text('CANCEL'),
-                        style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
-                      )),
-                      const SizedBox(width: 7),
-                      Expanded(child: FilledButton.icon(
-                        onPressed: canStart ? _startBattle : null,
-                        icon: const Icon(Icons.play_arrow_rounded, size: 17),
-                        label: Text(canStart ? 'START PK' : 'WAITING ' + _participants.length.toString() + '/2'),
-                        style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8C5BE8), foregroundColor: Colors.white),
-                      )),
-                    ]),
-                    if (!canStart)
-                      const Padding(padding: EdgeInsets.only(top: 3),
-                        child: Text('Both players must join before starting.',
-                          style: TextStyle(color: Colors.white70, fontSize: 8))),
-                  ]),
+                : GridView.count(
+                    padding: EdgeInsets.zero,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 6,
+                    mainAxisSpacing: 6,
+                    childAspectRatio: 1.05,
+                    children: tiles,
+                  ),
           ),
-        ),
-        if (_showVersusIntro)
-          Positioned.fill(child: _PkVersusIntro(
-            leftName: _teamIntroName(1), rightName: _teamIntroName(2),
-            leftAvatar: _teamIntroAvatar(1), rightAvatar: _teamIntroAvatar(2),
-            onComplete: () { if (mounted) setState(() => _showVersusIntro = false); },
-          )),
-      ]),
+          Positioned(
+            top: 38, right: 10,
+            child: Material(
+              color: const Color(0xDD21152F),
+              borderRadius: BorderRadius.circular(18),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Padding(
+                  padding: EdgeInsets.only(left: 10),
+                  child: Text('PK LIVE', style: TextStyle(color: Color(0xFFFFD978), fontSize: 10, fontWeight: FontWeight.w900)),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
+                ),
+              ]),
+            ),
+          ),
+          Positioned(
+            top: panelTop, left: 7, right: 7, bottom: 90,
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(colors: [Color(0xEE2A1B3A), Color(0xEE18263F)]),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: const Color(0x99E7C77D)),
+                  boxShadow: const [BoxShadow(color: Color(0x77000000), blurRadius: 12)],
+                ),
+                child: active
+                    ? Column(mainAxisSize: MainAxisSize.min, children: [
+                        Row(children: [
+                          Expanded(child: _pkScoreSide(_pkTeamName(1), teamOneScore, const Color(0xFFFF82A8))),
+                          Expanded(child: _pkScoreSide(_pkTeamName(2), teamTwoScore, const Color(0xFF83E5DF), alignRight: true)),
+                        ]),
+                        const SizedBox(height: 5),
+                        _pkMovingScoreBar(teamOneScore, teamTwoScore),
+                        const SizedBox(height: 6),
+                        Row(children: [
+                          _pkSupporterTeamPanel(1),
+                          const SizedBox(width: 5),
+                          _pkSupporterTeamPanel(2),
+                        ]),
+                        _pkChatStrip(),
+                      ])
+                    : Column(mainAxisSize: MainAxisSize.min, children: [
+                        Row(children: [
+                          Expanded(child: Text(_pkTeamName(1), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
+                          const Text('VS', style: TextStyle(color: Color(0xFFFFD978), fontSize: 11, fontWeight: FontWeight.w900)),
+                          Expanded(child: Text(_pkTeamName(2), textAlign: TextAlign.end, style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
+                        ]),
+                        const SizedBox(height: 6),
+                        Row(children: [
+                          Expanded(child: OutlinedButton.icon(
+                            onPressed: _cancelBattle,
+                            icon: const Icon(Icons.close_rounded, size: 16),
+                            label: const Text('CANCEL'),
+                            style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                          )),
+                          const SizedBox(width: 7),
+                          Expanded(child: FilledButton.icon(
+                            onPressed: canStart ? _startBattle : null,
+                            icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                            label: Text(canStart ? 'START PK' : 'WAITING ' + _participants.length.toString() + '/' + maxParticipants.toString()),
+                            style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8C5BE8), foregroundColor: Colors.white),
+                          )),
+                        ]),
+                        if (!canStart)
+                          const Padding(padding: EdgeInsets.only(top: 3),
+                            child: Text('Both players must join before starting.',
+                              style: TextStyle(color: Colors.white70, fontSize: 8))),
+                      ]),
+              ),
+            ),
+          ),
+          if (_showVersusIntro)
+            Positioned.fill(child: _PkVersusIntro(
+              leftName: _teamIntroName(1), rightName: _teamIntroName(2),
+              leftAvatar: _teamIntroAvatar(1), rightAvatar: _teamIntroAvatar(2),
+              onComplete: () { if (mounted) setState(() => _showVersusIntro = false); },
+            )),
+        ]);
+      }),
     );
   }
 
