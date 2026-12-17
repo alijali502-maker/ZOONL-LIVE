@@ -996,17 +996,17 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 
   Widget _buildTopSectionTabs() {
     const List<Map<String, String>> sections = <Map<String, String>>[
-      <String, String>{'label': 'For You', 'image': '1796823230748.png'},
-      <String, String>{'label': 'Following', 'image': '1796822898850.png'},
+      <String, String>{'label': 'For You', 'image': '1797492670489.png'},
+      <String, String>{'label': 'Following', 'image': '1797492650608.png'},
       <String, String>{'label': 'Live', 'image': '1796890838897.png'},
       <String, String>{'label': 'PK', 'image': '1796822922687.png'},
       <String, String>{'label': 'Audio', 'image': '1796822822924.png'},
     ];
 
     return SizedBox(
-      height: 92,
+      height: 80,
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
         scrollDirection: Axis.horizontal,
         itemCount: 6,
         separatorBuilder: (_, __) => const SizedBox(width: 5),
@@ -1017,16 +1017,16 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               onTap: () => setState(() => topTabIndex = 5),
               borderRadius: BorderRadius.circular(14),
               child: SizedBox(
-                width: 68,
+                width: 64,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
                     const SizedBox(
-                      width: 54,
-                      height: 54,
+                      width: 48,
+                      height: 48,
                       child: Icon(
                         Icons.workspace_premium_rounded,
-                        size: 43,
+                        size: 38,
                         color: Color(0xFFFFD36E),
                       ),
                     ),
@@ -1062,13 +1062,13 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             onTap: () => setState(() => topTabIndex = index),
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(
-              width: 68,
+              width: 64,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   SizedBox(
-                    width: 58,
-                    height: 58,
+                    width: 49,
+                    height: 49,
                     child: Image.network(
                       '$_cosmetics3dBase${section['image']}',
                       fit: BoxFit.contain,
