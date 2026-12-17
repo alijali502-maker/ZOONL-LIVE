@@ -1748,17 +1748,44 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: Column(children: [
-                        for (var i = 0; i < _participants.length; i++)
-                          if ((_participants[i]['team_number'] as num?)?.toInt() == 1 && i < tiles.length)
-                            Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 4), child: tiles[i])),
-                      ])),
-                      const SizedBox(width: 6),
-                      Expanded(child: Column(children: [
-                        for (var i = 0; i < _participants.length; i++)
-                          if ((_participants[i]['team_number'] as num?)?.toInt() == 2 && i < tiles.length)
-                            Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 4), child: tiles[i])),
-                      ])),
+                      for (final team in [1, 2])
+                        Expanded(
+                          child: Padding(
+                            padding: EdgeInsets.only(right: team == 1 ? 3 : 0, left: team == 2 ? 3 : 0),
+                            child: Builder(builder: (context) {
+                              final teamIndexes = <int>[
+                                for (var i = 0; i < _participants.length && i < tiles.length; i++)
+                                  if ((_participants[i]['team_number'] as num?)?.toInt() == team) i,
+                              ];
+                              Widget emptySlot(String label) => Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF241B32),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: Colors.white24),
+                                ),
+                                alignment: Alignment.center,
+                                child: Text(label, style: const TextStyle(color: Colors.white60, fontSize: 9, fontWeight: FontWeight.w700)),
+                              );
+                              return Column(children: [
+                                Expanded(
+                                  flex: 3,
+                                  child: teamIndexes.isNotEmpty
+                                      ? tiles[teamIndexes[0]]
+                                      : emptySlot('TEAM $team'),
+                                ),
+                                const SizedBox(height: 5),
+                                Expanded(
+                                  flex: 2,
+                                  child: Row(children: [
+                                    Expanded(child: teamIndexes.length > 1 ? tiles[teamIndexes[1]] : emptySlot('2')),
+                                    const SizedBox(width: 5),
+                                    Expanded(child: teamIndexes.length > 2 ? tiles[teamIndexes[2]] : emptySlot('3')),
+                                  ]),
+                                ),
+                              ]);
+                            }),
+                          ),
+                        ),
                     ],
                   ),
           ),
