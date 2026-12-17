@@ -650,66 +650,105 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   }
 
   Future<void> _editTopupChannel([Map<String, dynamic>? existing]) async {
-    final label = TextEditingController(text: (existing?['label'] ?? '').toString());
-    final country = TextEditingController(text: (existing?['country'] ?? 'United Arab Emirates').toString());
-    final paymentMethod = TextEditingController(text: (existing?['payment_method'] ?? '').toString());
-    final accountName = TextEditingController(text: (existing?['account_name'] ?? '').toString());
-    final accountNumber = TextEditingController(text: (existing?['account_number'] ?? '').toString());
-    final whatsapp = TextEditingController(text: (existing?['whatsapp_number'] ?? '').toString());
-    final instructions = TextEditingController(text: (existing?['instructions'] ?? '').toString());
-    List<Map<String, dynamic>> agencies = [];
-    try {
-      final rows = await Backend.client.from('agencies')
-          .select('id,agency_name,agency_code,agency_type')
-          .eq('agency_status', 'approved')
-          .order('agency_name');
-      agencies = List<Map<String, dynamic>>.from(rows);
-    } catch (_) {}
-    var agencyId = (existing?['agency_id'] ?? '').toString();
-    if (agencyId.isNotEmpty && !agencies.any((a) => a['id'].toString() == agencyId)) {
-      agencyId = '';
+    if (existing != null && existing['agency_id'] != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Agency payment accounts are managed in the agency portal.')),
+      );
+      return;
     }
+    final label = TextEditingController(text: (existing?['label'] ?? '').toString());
+    final initialCountry = (existing?['country'] ?? 'United Arab Emirates').toString();
+    const countryOptions = <String>[
+      'United Arab Emirates', 'Pakistan', 'India', 'Saudi Arabia',
+      'United Kingdom', 'United States', 'Other',
+    ];
+    var countryChoice = countryOptions.contains(initialCountry) ? initialCountry : 'Other';
+    final customCountry = TextEditingController(text: countryChoice == 'Other' ? initialCountry : '');
+    var paymentMethod = (existing?['payment_method'] ?? 'BANK_TRANSFER').toString().toUpperCase().replaceAll(' ', '_');
+    if (paymentMethod != 'WALLET') paymentMethod = 'BANK_TRANSFER';
+    final accountName = TextEditingController(text: (existing?['account_name'] ?? '').toString());
+    final bankName = TextEditingController(text: (existing?['bank_name'] ?? '').toString());
+    final iban = TextEditingController(text: (existing?['iban'] ?? '').toString());
+    final accountNumber = TextEditingController(text: (existing?['account_number'] ?? '').toString());
+    final walletName = TextEditingController(text: (existing?['wallet_name'] ?? '').toString());
+    final walletNumber = TextEditingController(text: (existing?['wallet_number'] ?? '').toString());
+    final instructions = TextEditingController(text: (existing?['instructions'] ?? '').toString());
     var active = existing?['is_active'] != false;
+
+    String walletLogo() {
+      final name = walletName.text.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+      if (name.contains('easypaisa')) {
+        return 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Easypaisa_Digital_Bank_logo.png';
+      }
+      if (name.contains('jazzcash')) {
+        return 'https://commons.wikimedia.org/wiki/Special:Redirect/file/JazzCash_logo_(2025).png';
+      }
+      return '';
+    }
+
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: _panel,
-          title: Text(existing == null ? 'Add Payment Channel' : 'Edit Payment Channel',
-              style: const TextStyle(color: _portalText, fontWeight: FontWeight.w900)),
+          title: Text(existing == null ? 'Add Official Payment Card' : 'Edit Official Payment Card',
+            style: const TextStyle(color: _portalText, fontWeight: FontWeight.w900)),
           content: SizedBox(
             width: 460,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                TextField(controller: label, decoration: const InputDecoration(labelText: 'Channel label')),
-                TextField(controller: country, decoration: const InputDecoration(labelText: 'Country')),
-                TextField(controller: paymentMethod, decoration: const InputDecoration(labelText: 'Payment method')),
-                TextField(controller: accountName, decoration: const InputDecoration(labelText: 'Account holder name')),
-                TextField(controller: accountNumber, decoration: const InputDecoration(labelText: 'Account number / IBAN')),
-                TextField(controller: whatsapp, keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(labelText: 'WhatsApp number (optional)')),
-                TextField(controller: instructions, minLines: 2, maxLines: 4,
-                    decoration: const InputDecoration(labelText: 'Payment instructions (optional)')),
+                const Align(alignment: Alignment.centerLeft,
+                  child: Text('ZOONL LIVE • OFFICIAL PAYMENT DESTINATION',
+                    style: TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w800))),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: countryChoice,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Country'),
+                  items: countryOptions.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                  onChanged: (value) => setDialogState(() => countryChoice = value ?? 'Other'),
+                ),
+                if (countryChoice == 'Other')
+                  TextField(controller: customCountry, decoration: const InputDecoration(labelText: 'Enter country name')),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
-                  value: agencyId,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Assign to agency (optional)'),
-                  items: [
-                    const DropdownMenuItem(value: '', child: Text('Platform / Owner channel')),
-                    for (final agency in agencies)
-                      DropdownMenuItem(
-                        value: agency['id'].toString(),
-                        child: Text(agency['agency_name'].toString() + ' • ' + agency['agency_code'].toString()),
-                      ),
+                  value: paymentMethod,
+                  decoration: const InputDecoration(labelText: 'Payment method'),
+                  items: const [
+                    DropdownMenuItem(value: 'BANK_TRANSFER', child: Text('Bank Transfer')),
+                    DropdownMenuItem(value: 'WALLET', child: Text('Wallet')),
                   ],
-                  onChanged: (value) => setDialogState(() => agencyId = value ?? ''),
+                  onChanged: (value) => setDialogState(() => paymentMethod = value ?? 'BANK_TRANSFER'),
                 ),
+                const SizedBox(height: 8),
+                TextField(controller: accountName,
+                  decoration: const InputDecoration(labelText: 'Account Holder Name')),
+                if (paymentMethod == 'BANK_TRANSFER') ...[
+                  TextField(controller: bankName, decoration: const InputDecoration(labelText: 'Bank Name')),
+                  TextField(controller: iban, decoration: const InputDecoration(labelText: 'IBAN')),
+                  TextField(controller: accountNumber, decoration: const InputDecoration(labelText: 'Account Number')),
+                ] else ...[
+                  TextField(
+                    controller: walletName,
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: const InputDecoration(labelText: 'Wallet Name (e.g. EasyPaisa, JazzCash, e& money)'),
+                  ),
+                  if (walletLogo().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Image.network(walletLogo(), height: 38, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.account_balance_wallet, color: _gold, size: 30)),
+                    ),
+                  TextField(controller: walletNumber, keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Mobile / Wallet Number')),
+                ],
+                TextField(controller: instructions, minLines: 2, maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Payment note (optional)')),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   value: active,
                   onChanged: (value) => setDialogState(() => active = value),
-                  title: const Text('Channel active'),
+                  title: const Text('Show this card to users'),
                 ),
               ]),
             ),
@@ -717,78 +756,94 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
             FilledButton(onPressed: () {
-              if (label.text.trim().length < 2 || country.text.trim().isEmpty ||
-                  paymentMethod.text.trim().length < 2 || accountName.text.trim().length < 2 ||
-                  accountNumber.text.trim().length < 3) {
+              final country = countryChoice == 'Other' ? customCountry.text.trim() : countryChoice;
+              final valid = country.length >= 2 && accountName.text.trim().length >= 2 &&
+                  (paymentMethod == 'BANK_TRANSFER'
+                    ? bankName.text.trim().length >= 2 && iban.text.trim().length >= 8 && accountNumber.text.trim().length >= 3
+                    : walletName.text.trim().length >= 2 && walletNumber.text.trim().length >= 5);
+              if (!valid) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Complete the channel label, country, payment method and account details.')),
+                  const SnackBar(content: Text('Complete the required bank or wallet details before saving.')),
                 );
                 return;
               }
               Navigator.pop(dialogContext, true);
-            }, child: const Text('SAVE CHANNEL')),
+            }, child: const Text('SAVE PAYMENT CARD')),
           ],
         ),
       ),
     );
+
     try {
       if (confirmed != true) return;
-      await Backend.client.rpc('owner_upsert_manual_topup_channel', params: {
+      final country = countryChoice == 'Other' ? customCountry.text.trim() : countryChoice;
+      final providerLogo = paymentMethod == 'WALLET' ? walletLogo() : '';
+      final cardName = paymentMethod == 'WALLET' ? walletName.text.trim() : bankName.text.trim();
+      final cardLabel = label.text.trim().isEmpty ? country + ' • ' + cardName : label.text.trim();
+      await Backend.client.rpc('owner_upsert_manual_topup_card', params: {
         'p_id': existing?['id'],
-        'p_label': label.text.trim(),
-        'p_country': country.text.trim(),
-        'p_payment_method': paymentMethod.text.trim(),
+        'p_label': cardLabel,
+        'p_country': country,
+        'p_payment_method': paymentMethod,
         'p_account_name': accountName.text.trim(),
-        'p_account_number': accountNumber.text.trim(),
-        'p_whatsapp_number': whatsapp.text.trim().isEmpty ? null : whatsapp.text.trim(),
+        'p_account_number': paymentMethod == 'BANK_TRANSFER' ? accountNumber.text.trim() : walletNumber.text.trim(),
+        'p_bank_name': paymentMethod == 'BANK_TRANSFER' ? bankName.text.trim() : null,
+        'p_iban': paymentMethod == 'BANK_TRANSFER' ? iban.text.trim() : null,
+        'p_wallet_name': paymentMethod == 'WALLET' ? walletName.text.trim() : null,
+        'p_wallet_number': paymentMethod == 'WALLET' ? walletNumber.text.trim() : null,
+        'p_provider_logo_url': providerLogo.isEmpty ? null : providerLogo,
         'p_instructions': instructions.text.trim().isEmpty ? null : instructions.text.trim(),
-        'p_agency_id': agencyId.isEmpty ? null : agencyId,
         'p_is_active': active,
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(existing == null ? 'Payment channel added.' : 'Payment channel updated.')),
+          SnackBar(content: Text(existing == null ? 'Official payment card added.' : 'Official payment card updated.')),
         );
         await _loadRecords();
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Payment channel could not be saved: $error')),
+        SnackBar(content: Text('Payment card could not be saved: $error')),
       );
     } finally {
       label.dispose();
-      country.dispose();
-      paymentMethod.dispose();
+      customCountry.dispose();
       accountName.dispose();
+      bankName.dispose();
+      iban.dispose();
       accountNumber.dispose();
-      whatsapp.dispose();
+      walletName.dispose();
+      walletNumber.dispose();
       instructions.dispose();
     }
   }
 
   Future<void> _toggleTopupChannel(Map<String, dynamic> row) async {
     try {
-      await Backend.client.rpc('owner_upsert_manual_topup_channel', params: {
+      await Backend.client.rpc('owner_upsert_manual_topup_card', params: {
         'p_id': row['id'],
         'p_label': row['label'],
         'p_country': row['country'],
         'p_payment_method': row['payment_method'],
         'p_account_name': row['account_name'],
         'p_account_number': row['account_number'],
-        'p_whatsapp_number': row['whatsapp_number'],
+        'p_bank_name': row['bank_name'],
+        'p_iban': row['iban'],
+        'p_wallet_name': row['wallet_name'],
+        'p_wallet_number': row['wallet_number'],
+        'p_provider_logo_url': row['provider_logo_url'],
         'p_instructions': row['instructions'],
-        'p_agency_id': row['agency_id'],
         'p_is_active': row['is_active'] != true,
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(row['is_active'] == true ? 'Payment channel disabled.' : 'Payment channel enabled.')),
+          SnackBar(content: Text(row['is_active'] == true ? 'Payment card hidden from users.' : 'Payment card is now visible.')),
         );
         await _loadRecords();
       }
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Payment channel status could not be changed: $error')),
+        SnackBar(content: Text('Payment card status could not be changed: $error')),
       );
     }
   }
