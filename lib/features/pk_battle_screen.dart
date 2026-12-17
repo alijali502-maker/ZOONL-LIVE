@@ -1426,9 +1426,9 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: SizedBox(
-        height: 16,
+        height: 25,
         child: Stack(children: [
-          const Positioned.fill(child: ColoredBox(color: Color(0xFF3FAFB2))),
+          const Positioned.fill(child: ColoredBox(color: Color(0xFF247E86))),
           Align(
             alignment: Alignment.centerLeft,
             child: FractionallySizedBox(
@@ -1436,7 +1436,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
               heightFactor: 1,
               child: const DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: LinearGradient(colors: [Color(0xFFFF4E88), Color(0xFFFF9A69)]),
+                  gradient: LinearGradient(colors: [Color(0xFFFF397F), Color(0xFFFFA15F)]),
                 ),
               ),
             ),
@@ -1445,7 +1445,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
             alignment: Alignment(leftFraction * 2 - 1, 0),
             child: Container(
               width: 3,
-              height: 20,
+              height: 29,
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(4),
@@ -1453,6 +1453,21 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
               ),
             ),
           ),
+          Positioned.fill(child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 9),
+            child: Row(children: [
+              Expanded(child: Row(children: [
+                const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 13),
+                const SizedBox(width: 3),
+                Text(leftScore.toString(), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+              ])),
+              Expanded(child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                Text(rightScore.toString(), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+                const SizedBox(width: 3),
+                const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 13),
+              ])),
+            ]),
+          )),
         ]),
       ),
     );
@@ -1730,14 +1745,21 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                       child: Text('WAITING FOR OPPONENT', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
                     )),
                   ])
-                : GridView.count(
-                    padding: EdgeInsets.zero,
-                    physics: const NeverScrollableScrollPhysics(),
-                    crossAxisCount: 2,
-                    crossAxisSpacing: 6,
-                    mainAxisSpacing: 6,
-                    childAspectRatio: 1.05,
-                    children: tiles,
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(child: Column(children: [
+                        for (var i = 0; i < _participants.length; i++)
+                          if ((_participants[i]['team_number'] as num?)?.toInt() == 1 && i < tiles.length)
+                            Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 4), child: tiles[i])),
+                      ])),
+                      const SizedBox(width: 6),
+                      Expanded(child: Column(children: [
+                        for (var i = 0; i < _participants.length; i++)
+                          if ((_participants[i]['team_number'] as num?)?.toInt() == 2 && i < tiles.length)
+                            Expanded(child: Padding(padding: const EdgeInsets.only(bottom: 4), child: tiles[i])),
+                      ])),
+                    ],
                   ),
           ),
           Positioned(
