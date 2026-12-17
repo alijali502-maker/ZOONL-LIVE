@@ -13,6 +13,7 @@ import 'profile_social_wallet_screen.dart';
 import 'svip_store_screen.dart';
 import 'owner_earning_settings_screen.dart' show OwnerEarningSettingsScreen;
 import 'owner_topup_offer_manager_screen.dart';
+import 'currency_exchange_settings_screen.dart';
 
 
 
@@ -156,6 +157,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('User Reports', Icons.flag_outlined),
     _PortalSection('Agency Statements', Icons.archive_outlined),
     _PortalSection('Global Top-up Offer', Icons.campaign_outlined),
+    _PortalSection('Currency Exchange Rates', Icons.currency_exchange_rounded),
   ];
 
   static const List<String> _portalTables = [
@@ -180,6 +182,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     '',
     'user_reports',
     'agency_monthly_statements',
+    '',
     '',
   ];
 
@@ -1592,7 +1595,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
   }
 
   Future<void> _loadRecords() async {
-    if (selected == 0 || selected == 14 || selected == 15 || selected == 17 || selected == 21) {
+    if (selected == 0 || selected == 14 || selected == 15 || selected == 17 || selected == 21 || selected == 22) {
       setState(() { loading = false; error = null; records = []; });
       return;
     }
@@ -1739,6 +1742,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     if (selected == 15) return const SvipOwnerControlScreen();
     if (selected == 17) return const OwnerEarningSettingsScreen();
     if (selected == 21) return const OwnerTopupOfferManagerScreen();
+    if (selected == 22) return const CurrencyExchangeSettingsScreen();
     return _records();
   }
 
