@@ -4744,11 +4744,13 @@ Future<void> _disconnectLiveKit() async {
       final track = publication.track;
       if (track is LocalAudioTrack) { sourceAudioTrack = track; break; }
     }
-    await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => PkBattleScreen(
+    await Navigator.of(context).push<void>(PageRouteBuilder<void>(
+      opaque: false,
+      barrierColor: Colors.transparent,
+      pageBuilder: (_, __, ___) => PkBattleScreen(
         currentUserName: widget.userName, currentUserId: widget.userId,
         roomId: _roomId!, initialBattleId: initialBattleId, initialMode: mode,
-        canCreateBattle: _isHost, sourceVideoTrack: sourceVideoTrack,
+        canCreateBattle: _isHost, embeddedInLiveRoom: true, sourceVideoTrack: sourceVideoTrack,
         sourceAudioTrack: sourceAudioTrack, sourceCameraEnabled: _cameraEnabled,
         sourceMicEnabled: _microphoneEnabled,
       ),
