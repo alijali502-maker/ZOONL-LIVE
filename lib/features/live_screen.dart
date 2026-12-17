@@ -4746,7 +4746,6 @@ Future<void> _disconnectLiveKit() async {
     }
     await Navigator.of(context).push<void>(PageRouteBuilder<void>(
       opaque: false,
-      barrierColor: Colors.transparent,
       pageBuilder: (_, __, ___) => PkBattleScreen(
         currentUserName: widget.userName, currentUserId: widget.userId,
         roomId: _roomId!, initialBattleId: initialBattleId, initialMode: mode,
