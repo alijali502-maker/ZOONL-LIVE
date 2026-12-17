@@ -1021,13 +1021,30 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    const SizedBox(
+                    Container(
                       width: 48,
                       height: 48,
-                      child: Icon(
-                        Icons.workspace_premium_rounded,
-                        size: 38,
-                        color: Color(0xFFFFD36E),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFFF0B8), Color(0xFFD79A35), Color(0xFF6F4315)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: const Color(0xFFFFE7A0), width: 1.2),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x66D79A35), blurRadius: 9, offset: Offset(0, 3)),
+                        ],
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.diamond_rounded, size: 21, color: Color(0xFF57340F)),
+                          Text('VVIP', style: TextStyle(
+                            color: Color(0xFF57340F), fontSize: 9, height: 1,
+                            fontWeight: FontWeight.w900, letterSpacing: .8,
+                          )),
+                        ],
                       ),
                     ),
                     Text(
