@@ -7489,7 +7489,7 @@ Future<void> _disconnectLiveKit() async {
       if (_selectedRoomType == 'audio' && _guestCallOpen) _imageControl(label: 'Call / Join', assetPath: '3D home design all folder/1797492660008.png', size: 40, onTap: _requestLiveCall),
       if (_selectedRoomType != 'audio' && _guestCallOpen && !_isGuest)
         _imageControl(label: 'Call', assetPath: '3D home design all folder/1797492660008.png', size: 40, onTap: _openCallControlPanel),
-      _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
+      _imageControl(label: 'More', assetPath: '3D home design all folder/1797492663947.png', size: 40, onTap: _showMoreToolsSheet),
       _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
     ];
   }
