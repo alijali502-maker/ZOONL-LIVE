@@ -37,7 +37,7 @@ class _ZoonlSupportAiScreenState extends State<ZoonlSupportAiScreen> {
     super.initState();
     _messages.add(_SupportMessage(
       question: '',
-      answer: _answerFor('app overview'),
+      answer: 'Zoonl, welcome to Zoonl Live. السلام علیکم! خوش آمدید۔ میں ZOONL AI Support ہوں۔ آپ مجھ سے ایپ کے کسی بھی فیچر، رجسٹریشن، Top Up، Live، Calls یا کسی مسئلے کے بارے میں پوچھ سکتے ہیں۔\n\nالسلام علیکم! ZOONL LIVE میں آپ کو خوش آمدید۔ اللہ کرے آپ کا دن اچھا گزرے۔ بتائیے، میں آپ کی کیا مدد کر سکتی ہوں؟',
       language: _language,
     ));
     _initVoice();
@@ -55,39 +55,45 @@ class _ZoonlSupportAiScreenState extends State<ZoonlSupportAiScreen> {
     final q = raw.toLowerCase().trim();
     final topics = <_SupportTopic>[
       _SupportTopic(
+        keys: ['host registration', 'host register', 'become a host', 'hosting', 'host portal', 'ہوسٹ رجسٹریشن', 'ہوسٹنگ', 'میزبان'],
+        en: 'You can apply for Host registration in either of two supported ways: Self Registration, or through an Official Host Agency. Both are valid application routes. Choose the one that suits you and follow the instructions shown in the app. To start, open your Main Profile and tap Host Portal. You will find the registration process and its current requirements there. If you choose an agency, contact only an agency listed in the app’s Official Agency section. Never pay an outside person who is not shown by the app.',
+        ur: 'آپ Host Registration کے لیے دو طریقوں میں سے کسی ایک کو منتخب کر سکتے ہیں: Self Registration یا Official Host Agency کے ذریعے رجسٹریشن۔ دونوں درست طریقے ہیں۔ جو طریقہ آپ کے لیے مناسب ہو اسے منتخب کریں اور ایپ میں دی گئی ہدایات پر عمل کریں۔ شروع کرنے کے لیے Main Profile کھولیں اور Host Portal پر جائیں۔ وہاں رجسٹریشن کا طریقہ اور موجودہ شرائط موجود ہیں۔ اگر Agency منتخب کریں تو صرف ایپ کے Official Agency حصے میں دکھائی گئی Agency سے رابطہ کریں۔ ایپ سے باہر کسی غیر متعلقہ شخص کو رقم نہ دیں۔',
+      ),
+
+      _SupportTopic(
         keys: ['withdraw', 'withdrawal', 'cash out', 'cashout', 'payout', 'رقم نکال', 'پیسے نکال', 'ودڈرال', 'کیش آؤٹ'],
         en: 'ZOONL LIVE Cash Out has two separate steps. First, eligible Diamonds can be converted into the selected currency wallet. That conversion does not itself send money to a bank or payment provider. A final withdrawal request is then submitted from the wallet. The current Cash Out screen states that eligibility requires approved 18+ ID verification and either Owner-approved Host registration or approved Host Agency ownership. The minimum is USD 50 equivalent, a 1% withdrawal fee applies, and the displayed processing target is within 24 hours. Requests remain pending Owner review and are not marked paid until the payout is actually completed. Your live eligibility and amounts are checked by the server.',
         ur: 'ZOONL LIVE میں Cash Out کے دو الگ مرحلے ہیں۔ پہلے اہل Diamonds کو منتخب کرنسی والے Wallet میں تبدیل کیا جاتا ہے۔ یہ تبدیلی خود بخود بینک میں رقم نہیں بھیجتی۔ اس کے بعد Wallet سے اصل Withdrawal Request جمع ہوتی ہے۔ موجودہ Cash Out اسکرین کے مطابق اس کے لیے منظور شدہ 18+ شناختی تصدیق اور Owner سے منظور شدہ Host رجسٹریشن یا منظور شدہ Host Agency کی ملکیت ضروری ہے۔ کم از کم حد 50 امریکی ڈالر کے برابر ہے، Withdrawal پر 1% فیس ہے، اور دکھایا گیا پروسیسنگ ہدف 24 گھنٹے کے اندر ہے۔ درخواست Owner کے جائزے تک Pending رہتی ہے اور اصل ادائیگی مکمل ہونے سے پہلے Paid نہیں دکھائی جاتی۔ آپ کی اہلیت اور رقم سرور سے چیک ہوتی ہے۔',
       ),
       _SupportTopic(
         keys: ['coin', 'top up', 'topup', 'recharge', 'gift', 'diamond', 'کوائن', 'سکے', 'ٹاپ اپ', 'گفٹ', 'ڈائمنڈ'],
-        en: 'Coins are used for in-app gifting and supported purchases. Top Up packages and local-currency estimates are shown in the Top Up area; the final available methods and rate depend on the country and the currently approved payment channels. Gifts sent in Live rooms are recorded through the app transaction flow. Diamonds and wallet value are separate from Coins. Never send money to an unofficial account or share an OTP or password with anyone claiming to be Support.',
-        ur: 'Coins ایپ میں Gifts بھیجنے اور معاون خریداریوں کے لیے استعمال ہوتے ہیں۔ Top Up کے پیکجز اور مقامی کرنسی کا اندازہ Top Up حصے میں دکھایا جاتا ہے؛ دستیاب ادائیگی کے طریقے اور شرح ملک اور منظور شدہ Payment Channels کے مطابق ہوتے ہیں۔ Live Room میں بھیجے گئے Gifts ایپ کے ٹرانزیکشن نظام میں ریکارڈ ہوتے ہیں۔ Diamonds اور Wallet Balance، Coins سے الگ ہیں۔ کسی غیر سرکاری اکاؤنٹ میں رقم نہ بھیجیں اور Support کے نام پر کسی کو OTP یا پاس ورڈ نہ دیں۔',
+        en: 'To Top Up, open your Main Profile and scroll to the Top Up folder. The available packages and payment instructions are shown there. You may use the payment options displayed directly in the app, or contact an Official Top Up Agency listed inside the app. For an agency payment, first open the Official Agency section in the app and obtain the agency contact/number from that listing. Follow the in-app instructions and keep your transaction receipt. Never send money to a number or account received from an outside message, social media or an unknown person. Coins are for in-app gifting and supported purchases; Diamonds and wallet value are separate. The app can verify only transactions made through its approved channels, so do not treat unofficial transfers as protected or guaranteed.',
+        ur: 'Top Up کرنے کے لیے Main Profile کھولیں اور نیچے موجود Top Up Folder میں جائیں۔ دستیاب Packages اور Payment Instructions وہاں موجود ہیں۔ آپ ایپ میں دکھائے گئے Payment Options استعمال کر سکتے ہیں یا ایپ کے اندر درج Official Top Up Agency سے رابطہ کر سکتے ہیں۔ Agency کو ادائیگی کرنے سے پہلے ایپ کے Official Agency حصے سے اسی Agency کا رابطہ نمبر حاصل کریں۔ ایپ کی ہدایات پر عمل کریں اور رسید محفوظ رکھیں۔ کسی بیرونی میسج، سوشل میڈیا یا نامعلوم شخص سے ملنے والے نمبر یا اکاؤنٹ پر رقم ہرگز نہ بھیجیں۔ Coins ایپ میں Gifts اور معاون خریداریوں کے لیے ہیں؛ Diamonds اور Wallet Balance الگ ہیں۔ ایپ صرف منظور شدہ چینلز کی ٹرانزیکشن کی تصدیق کر سکتی ہے، اس لیے غیر سرکاری ادائیگی کو محفوظ یا گارنٹی شدہ نہ سمجھیں۔',
       ),
       _SupportTopic(
         keys: ['agency', 'agent', 'host agency', 'top up agency', 'ایجنسی', 'ایجنٹ'],
-        en: 'ZOONL LIVE supports Host and Top Up Agency workflows. Applications are reviewed and must be approved before an account receives agency privileges. Official Agency pages show approved active agencies returned by the server. Agency commission, deposit, rewards and permissions follow the current Owner-controlled settings and the approved agency record; Support should not promise a fixed amount unless it is displayed in your account.',
-        ur: 'ZOONL LIVE میں Host اور Top Up Agency کے نظام موجود ہیں۔ درخواست کا جائزہ لیا جاتا ہے اور منظوری کے بعد ہی اکاؤنٹ کو ایجنسی کے اختیارات ملتے ہیں۔ Official Agency صفحہ سرور سے موصول ہونے والی منظور شدہ فعال ایجنسیوں کو دکھاتا ہے۔ ایجنسی کمیشن، ڈپازٹ، انعامات اور اختیارات موجودہ Owner Settings اور منظور شدہ ایجنسی ریکارڈ کے مطابق ہوتے ہیں؛ آپ کے اکاؤنٹ میں دکھائی نہ دینے والی مقررہ رقم کا وعدہ Support نہیں کرے گا۔',
+        en: 'ZOONL LIVE offers Host Agency and Top Up Agency services. For Host registration, you can choose Self Registration or apply through an Official Host Agency; both routes are supported. Open Main Profile → Host Portal to see the process. For a Top Up Agency, use the Official Agency section in the app and contact only the agency details shown there. Agency applications are reviewed and privileges begin only after approval. Do not send registration fees or Top Up money to anyone outside the official in-app process.',
+        ur: 'ZOONL LIVE میں Host Agency اور Top Up Agency کی سہولت موجود ہے۔ Host بننے کے لیے Self Registration یا Official Host Agency میں سے کوئی ایک طریقہ منتخب کر سکتے ہیں؛ دونوں طریقے درست ہیں۔ طریقہ دیکھنے کے لیے Main Profile کھولیں اور Host Portal میں جائیں۔ Top Up Agency کے لیے ایپ کے Official Agency حصے میں دی گئی تفصیلات سے ہی رابطہ کریں۔ Agency درخواست کی جانچ ہوتی ہے اور منظوری کے بعد ہی اختیارات ملتے ہیں۔ رجسٹریشن یا Top Up کی رقم ایپ کے سرکاری طریقہ کار سے باہر کسی کو نہ بھیجیں۔',
       ),
       _SupportTopic(
         keys: ['live stream', 'streaming', 'broadcast', 'video live', 'لائیو', 'براڈکاسٹ', 'اسٹریمنگ'],
-        en: 'Live Streaming lets approved and eligible users host video broadcasts, interact with viewers, receive supported gifts and use room features. Room access, host eligibility, moderation and monetized actions are subject to server permissions and the current account status.',
+        en: 'To become a Host, open Main Profile → Host Portal and choose Self Registration or an Official Host Agency route. If you are not registering as a Host and want to join a room, ordinary users may use the features currently enabled for their account. The Level 5 access rule for Audio Broadcast and joining a Host’s video room is planned in the app logic but is not activated yet; when the server enables it, users who have reached Level 5 can use those options subject to account permissions. Calling features also depend on being connected as friends and on call availability. Hosts can start eligible Live video broadcasts and interact with viewers, subject to account and server permissions.',
         ur: 'Live Streaming میں اہل صارفین ویڈیو براڈکاسٹ کر سکتے ہیں، ناظرین سے بات چیت کر سکتے ہیں، معاون Gifts وصول کر سکتے ہیں اور Room کی سہولتیں استعمال کر سکتے ہیں۔ Room تک رسائی، Host کی اہلیت، Moderation اور کمائی والے اعمال سرور کی اجازت اور اکاؤنٹ کی موجودہ حالت کے تابع ہیں۔',
       ),
       _SupportTopic(
         keys: ['audio party', 'audio room', 'voice room', 'seat', 'آڈیو پارٹی', 'آڈیو روم', 'وائس روم', 'سیٹ'],
-        en: 'Audio Party rooms are designed for voice conversations with a host and guest seats. Seat availability, guest controls, room moderation and special seat effects depend on the room settings and supported features in the installed release.',
+        en: 'Audio Party rooms are for group voice conversations with a Host and guest seats. The Level 5 Audio Broadcast access rule is not activated yet. Once enabled by the app, users who have reached Level 5 can start an Audio Broadcast, subject to server permissions. Seat availability and room controls depend on the current room settings.',
         ur: 'Audio Party Rooms آواز کے ذریعے گفتگو کے لیے ہیں، جہاں Host اور مہمانوں کے لیے Seats ہوتی ہیں۔ Seats کی تعداد، مہمانوں کے کنٹرول، Room Moderation اور خصوصی Seat Effects انسٹال شدہ ورژن اور Room Settings کے مطابق ہوتے ہیں۔',
       ),
       _SupportTopic(
         keys: ['short video', 'shorts', 'video feed', 'مختصر ویڈیو', 'شارٹ ویڈیو'],
-        en: 'Short Videos provide a video feed for discovering and sharing creator content. Available actions and upload limits can depend on the account, app version and content-safety rules.',
-        ur: 'Short Videos میں صارفین ویڈیوز دیکھ سکتے ہیں اور Creators کا مواد دریافت کر سکتے ہیں۔ دستیاب Actions اور Upload Limits اکاؤنٹ، ایپ ورژن اور Content Safety Rules کے مطابق ہو سکتی ہیں۔',
+        en: 'The Short Videos area is for watching and sharing short creator videos. The editing experience is designed to provide supported filters, visual effects and video-editing tools so you can prepare your clips before sharing. The exact tools available are the ones shown in your installed app version. Please follow the content rules and respect other creators when posting.',
+        ur: 'Short Videos میں آپ مختصر ویڈیوز دیکھ سکتے ہیں اور Creators کا مواد دریافت کر سکتے ہیں۔ ویڈیو تیار کرنے کے لیے معاون Filters، Effects اور Editing Tools فراہم کرنے کا نظام ہے، تاکہ آپ اپنی Clip کو بہتر بنا کر Share کر سکیں۔ آپ کے Installed App Version میں جو Tools دکھائی دیں وہی دستیاب ہیں۔ ویڈیو پوسٹ کرتے وقت Content Rules کی پابندی کریں اور دوسرے Creators کا احترام کریں۔',
       ),
       _SupportTopic(
         keys: ['video call', 'audio call', 'private call', 'کال', 'ویڈیو کال', 'آڈیو کال'],
-        en: 'Audio and Video Calling are communication features within the app where the call service is enabled for the account and region. Camera and microphone permissions, network quality and the other user’s availability are required. If a call does not connect, check permissions and connection, then report the time and app version to Support.',
-        ur: 'Audio اور Video Calling ایپ میں رابطے کی سہولتیں ہیں، جہاں اکاؤنٹ اور علاقے کے لیے Call Service فعال ہو۔ اس کے لیے Camera اور Microphone کی اجازت، اچھا Internet اور دوسرے صارف کی دستیابی ضروری ہے۔ کال نہ ملے تو Permissions اور Internet چیک کریں، پھر Support کو وقت اور App Version بتائیں۔',
+        en: 'Use Audio or Video Call to have a friendly conversation with people you know on ZOONL LIVE. You can get to know each other, chat respectfully and build genuine friendships. Calling is available when the feature is enabled for both accounts; friendship status, the other person’s availability, camera/microphone permission and network quality may affect connection. If a call fails, check permissions and internet, then contact Support with the time and app version.',
+        ur: 'Audio یا Video Call کے ذریعے ZOONL LIVE پر لوگوں سے خوش اخلاقی کے ساتھ بات کریں، ایک دوسرے کو جانیں اور اچھی دوستی قائم کریں۔ Calling اسی وقت دستیاب ہوتی ہے جب دونوں اکاؤنٹس کے لیے یہ سہولت فعال ہو۔ Friendship Status، دوسرے صارف کی دستیابی، Camera/Microphone Permissions اور Internet Connection بھی ضروری ہو سکتے ہیں۔ کال نہ ملے تو Permissions اور Internet چیک کریں، پھر وقت اور App Version کے ساتھ Support سے رابطہ کریں۔',
       ),
       _SupportTopic(
         keys: ['pk', 'battle', 'versus', 'مقابلہ', 'پی کے'],
@@ -424,14 +430,14 @@ class _ZoonlSupportAiScreenState extends State<ZoonlSupportAiScreen> {
               alignment: isUrdu ? Alignment.centerLeft : Alignment.centerRight,
               child: Container(
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFF554276), borderRadius: BorderRadius.circular(14)),
+                decoration: BoxDecoration(color: const Color(0xFF7450A9), borderRadius: BorderRadius.circular(14)),
                 child: Text(message.question, style: const TextStyle(color: Colors.white)),
               ),
             ),
           const SizedBox(height: 7),
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: const Color(0xFF342747), borderRadius: BorderRadius.circular(14)),
+            decoration: BoxDecoration(color: const Color(0xFF49336B), borderRadius: BorderRadius.circular(14)),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
