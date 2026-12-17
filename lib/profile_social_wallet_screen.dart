@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'profile_edit_screen.dart';
@@ -51,6 +52,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   Timer? _vvipExpiryTimer;
   Timer? _dailyStarResetTimer;
   RealtimeChannel? _dailyStarChannel;
+  RealtimeChannel? _walletChannel;
   String profileFrameUrl = '';
   bool _profileThemeEnabled = false;
   String _profileThemeEffectId = '';
@@ -150,6 +152,36 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             callback: (_) => unawaited(_refreshDailyStarData()),
           )
           .subscribe();
+    }
+    if (uid.isNotEmpty) {
+      _walletChannel = db
+          .channel('profile-wallet-$uid')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'wallets',
+            filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: uid),
+            callback: (_) => unawaited(_refreshWallet()),
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'wallets',
+            filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'user_id', value: uid),
+            callback: (_) => unawaited(_refreshWallet()),
+          )
+          .subscribe();
+    }
+  }
+
+  Future<void> _refreshWallet() async {
+    if (uid.isEmpty) return;
+    try {
+      final row = await db.from('wallets').select().eq('user_id', uid).maybeSingle();
+      if (!mounted) return;
+      setState(() => wallet = Map<String, dynamic>.from(row ?? {}));
+    } catch (_) {
+      // Keep the last verified balance visible if realtime refresh is unavailable.
     }
   }
 
@@ -434,6 +466,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     _dailyStarResetTimer?.cancel();
     final channel = _dailyStarChannel;
     if (channel != null) unawaited(db.removeChannel(channel).then<void>((_) {}));
+    final walletChannel = _walletChannel;
+    if (walletChannel != null) unawaited(db.removeChannel(walletChannel).then<void>((_) {}));
     super.dispose();
   }
 
