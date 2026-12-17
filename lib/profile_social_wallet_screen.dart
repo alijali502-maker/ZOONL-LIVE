@@ -1624,6 +1624,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                                       ? const [Shadow(color: Color(0xFFFF3154), blurRadius: 14), Shadow(color: Color(0xFFFFB1BE), blurRadius: 5)]
                                       : const [Shadow(color: Color(0xCC10091D), blurRadius: 6, offset: Offset(0, 2)),
                                           Shadow(color: Color(0x887E4DB8), blurRadius: 10)])),
+                            if (isOwner)
+                              ZoonlOfficialRoleBadge(label: 'ZOONL LIVE • PLATFORM OWNER', publicId: zoonlId),
                             Builder(builder: (context) {
                               final admin = officialRoleBadges['admin'] is Map
                                   ? Map<String, dynamic>.from(officialRoleBadges['admin']) : <String, dynamic>{};
