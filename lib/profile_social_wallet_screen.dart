@@ -634,6 +634,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     if (name.contains('jazzcash')) {
       return 'https://commons.wikimedia.org/wiki/Special:Redirect/file/JazzCash_logo_(2025).png';
     }
+    if (name.contains('emoney') || name.contains('etisalatmoney')) {
+      return 'https://fastly.mwm-storage.mwmcdn.com/raw_files/0d4f00cb-daa0-4e5d-b591-e0878abfe64f';
+    }
     return '';
   }
 
