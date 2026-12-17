@@ -642,16 +642,30 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
 
   Future<void> _openTopUpOptions() async {
     const packages = <int>[3, 5, 10, 20, 50, 100, 150, 180, 200, 250, 300];
+    String countryKey(String value) {
+      final normalized = value.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+      if (normalized == 'uae' || normalized == 'ae' || normalized == 'unitedarabemirates') return 'unitedarabemirates';
+      if (normalized == 'pk') return 'pakistan';
+      if (normalized == 'in') return 'india';
+      return normalized;
+    }
     final exchangeRates = <String, Map<String, dynamic>>{};
+    final rateCountries = <String>[];
     try {
       final rows = await db.from('zoonl_currency_exchange_rates')
-          .select('country_name,currency_code,currency_symbol,usd_rate');
+          .select('country_code,country_name,currency_code,currency_symbol,usd_rate');
       for (final row in rows) {
         final rate = Map<String, dynamic>.from(row);
-        exchangeRates[(rate['country_name'] ?? '').toString()] = rate;
+        final name = (rate['country_name'] ?? '').toString();
+        if (name.isNotEmpty) {
+          exchangeRates[countryKey(name)] = rate;
+          rateCountries.add(name);
+        }
+        final code = (rate['country_code'] ?? '').toString();
+        if (code.isNotEmpty) exchangeRates[countryKey(code)] = rate;
       }
     } catch (_) {
-      // If the rates table is temporarily unavailable, do not show a guessed conversion.
+      // Do not guess a local conversion when the rates table cannot be read.
     }
     final ownerCards = channels.where((card) {
       if (card['agency_id'] != null) return false;
@@ -666,12 +680,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       }
       return false;
     }).toList();
-    final countries = ownerCards
-        .map((card) => (card['country'] ?? '').toString().trim())
-        .where((country) => country.isNotEmpty)
-        .toSet()
-        .toList()
-      ..sort();
+    final countries = <String>{
+      ...ownerCards.map((card) => (card['country'] ?? '').toString().trim()).where((country) => country.isNotEmpty),
+      ...rateCountries,
+    }.toList()..sort();
 
     int? selectedAmount;
     String? selectedCountry;
@@ -698,10 +710,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           }).toList();
           final chosenCards = matchingCards.where((card) => card['id'].toString() == selectedCardId).toList();
           final selectedCard = chosenCards.isEmpty ? null : chosenCards.first;
-          final localRateRow = selectedCountry == null
-              ? null
-              : exchangeRates[selectedCountry] ??
-                  (selectedCountry?.toUpperCase() == 'UAE' ? exchangeRates['United Arab Emirates'] : null);
+          final localRateRow = selectedCountry == null ? null : exchangeRates[countryKey(selectedCountry)];
           final localRate = (localRateRow?['usd_rate'] as num?)?.toDouble();
           final localCurrency = (localRateRow?['currency_code'] ?? '').toString();
           final localSymbol = (localRateRow?['currency_symbol'] ?? '').toString();
@@ -828,9 +837,22 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                                     Text('USD $amount', maxLines: 1, overflow: TextOverflow.ellipsis,
                                       style: TextStyle(color: active ? const Color(0xFF684516) : const Color(0xFF4D5275), fontWeight: FontWeight.w900, fontSize: 11)),
                                     const SizedBox(height: 3),
-                                    Text(coins.toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(color: active ? const Color(0xFF684516) : const Color(0xFF4D5275),
-                                        fontWeight: FontWeight.w800, fontSize: 10)),
+                                    Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                                      Image.network(
+                                        'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822784488.png',
+                                        width: 19, height: 19, fit: BoxFit.contain,
+                                        errorBuilder: (_, __, ___) => const Icon(Icons.monetization_on_rounded, size: 17, color: Color(0xFFFFB84D)),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Flexible(child: Text(coins.toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(color: active ? const Color(0xFF684516) : const Color(0xFF4D5275),
+                                          fontWeight: FontWeight.w900, fontSize: 10))),
+                                    ]),
+                                    if (localRate != null) ...[
+                                      const SizedBox(height: 2),
+                                      Text(localAmountFor(amount), maxLines: 1, overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(color: active ? const Color(0xFF684516) : const Color(0xFF4D5275), fontWeight: FontWeight.w800, fontSize: 9)),
+                                    ],
                                   ],
                                 ),
                               ),
@@ -847,8 +869,11 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                           if (localRate != null)
                             Text('Estimated local payment: ' + localAmountFor(selectedAmount!),
                               style: const TextStyle(color: Color(0xFFFFE8A9), fontSize: 12, fontWeight: FontWeight.w900)),
-                          Text('Official rate: 1 USD = ' + coinsPerUsd.toStringAsFixed(0) + ' Coins',
+                          Text('Coin rate: 1 USD = ' + coinsPerUsd.toStringAsFixed(0) + ' Coins',
                             style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                          if (localRate != null)
+                            Text('Local rate: 1 USD = ' + localSymbol + ' ' + localRate.toStringAsFixed(localCurrency == 'AED' ? 4 : 2) + ' ' + localCurrency,
+                              style: const TextStyle(color: Color(0xFFFFE8A9), fontSize: 10, fontWeight: FontWeight.w800)),
                         ],
                       ],
                     ),
@@ -1870,6 +1895,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         crossAxisSpacing: 9,
         childAspectRatio: 1.18,
         children: [
+          _profileFolder(Icons.account_balance_wallet_rounded, 'Top Up', const Color(0xFFFFB84D),
+            _openTopUpOptions,
+            imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822709231.png'),
           _profileFolder(Icons.storefront_rounded, 'Store', const Color(0xFF8B5CF6),
             () => _openCosmeticCatalog(bagOnly: false),
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_store.jpeg.png'),
