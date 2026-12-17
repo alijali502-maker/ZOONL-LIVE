@@ -704,6 +704,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                   child: Text('ZOONL LIVE • OFFICIAL PAYMENT DESTINATION',
                     style: TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w800))),
                 const SizedBox(height: 10),
+                TextField(controller: label, decoration: const InputDecoration(labelText: 'Card label (optional)')),
+                const SizedBox(height: 8),
                 DropdownButtonFormField<String>(
                   value: countryChoice,
                   isExpanded: true,
@@ -783,7 +785,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       final providerLogo = paymentMethod == 'WALLET' ? walletLogo() : '';
       final cardName = paymentMethod == 'WALLET' ? walletName.text.trim() : bankName.text.trim();
       final cardLabel = label.text.trim().isEmpty ? country + ' • ' + cardName : label.text.trim();
-      await Backend.client.rpc('owner_upsert_manual_topup_card', params: {
+      final saved = await Backend.client.rpc('owner_upsert_manual_topup_card', params: {
         'p_id': existing?['id'],
         'p_label': cardLabel,
         'p_country': country,
@@ -798,6 +800,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         'p_instructions': instructions.text.trim().isEmpty ? null : instructions.text.trim(),
         'p_is_active': active,
       });
+      if (saved is! Map || saved['success'] != true || saved['card_id'] == null) {
+        throw StateError('The database did not confirm that the payment card was saved.');
+      }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(existing == null ? 'Official payment card added.' : 'Official payment card updated.')),
@@ -805,8 +810,14 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         await _loadRecords();
       }
     } catch (error) {
+      final detail = error.toString();
+      final message = detail.contains('ADULT_OWNER_VERIFICATION_REQUIRED')
+          ? 'Payment card saving is blocked: the verified Owner profile has no date of birth. Add the Owner’s real date of birth and complete adult verification, then try again.'
+          : detail.contains('OWNER_ONLY')
+              ? 'Only the verified ZOONL LIVE Owner account can save platform payment cards.'
+              : 'Payment card could not be saved: $detail';
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Payment card could not be saved: $error')),
+        SnackBar(content: Text(message), duration: const Duration(seconds: 7)),
       );
     } finally {
       label.dispose();
