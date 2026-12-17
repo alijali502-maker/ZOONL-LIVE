@@ -248,6 +248,7 @@ class PkBattleScreen extends StatefulWidget {
   final int? initialBattleId;
   final PkMode initialMode;
   final bool canCreateBattle;
+  final bool embeddedInLiveRoom;
   final LocalVideoTrack? sourceVideoTrack;
   final LocalAudioTrack? sourceAudioTrack;
   final bool sourceCameraEnabled;
@@ -260,6 +261,7 @@ class PkBattleScreen extends StatefulWidget {
     this.initialBattleId,
     this.initialMode = PkMode.friend,
     this.canCreateBattle = true,
+    this.embeddedInLiveRoom = false,
     this.sourceVideoTrack,
     this.sourceAudioTrack,
     this.sourceCameraEnabled = true,
@@ -1699,6 +1701,84 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     return 'TEAM ' + team.toString();
   }
 
+  Widget _buildEmbeddedBattleArena(List<Widget> tiles, bool active, int teamOneScore, int teamTwoScore) {
+    final left = tiles.isNotEmpty ? tiles[0] : const SizedBox.shrink();
+    final right = tiles.length > 1 ? tiles[1] : const Center(
+      child: Text('WAITING FOR OPPONENT', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+    );
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(children: [
+        Positioned(
+          top: 74, left: 8, right: 8,
+          child: SizedBox(
+            height: 206,
+            child: Row(children: [
+              Expanded(child: left),
+              const SizedBox(width: 6),
+              Expanded(child: right),
+            ]),
+          ),
+        ),
+        Positioned(
+          top: 38, right: 10,
+          child: Material(
+            color: const Color(0xDD21152F),
+            borderRadius: BorderRadius.circular(18),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Padding(
+                padding: EdgeInsets.only(left: 10),
+                child: Text('PK LIVE', style: TextStyle(color: Color(0xFFFFD978), fontSize: 10, fontWeight: FontWeight.w900)),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
+              ),
+            ]),
+          ),
+        ),
+        Positioned(
+          left: 7, right: 7, bottom: 94,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(8, 7, 8, 7),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [Color(0xEE2A1B3A), Color(0xEE18263F)]),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0x99E7C77D)),
+              boxShadow: const [BoxShadow(color: Color(0x77000000), blurRadius: 12)],
+            ),
+            child: active
+                ? Column(mainAxisSize: MainAxisSize.min, children: [
+                    Row(children: [
+                      Expanded(child: _pkScoreSide(_pkTeamName(1), teamOneScore, const Color(0xFFFF82A8))),
+                      Expanded(child: _pkScoreSide(_pkTeamName(2), teamTwoScore, const Color(0xFF83E5DF), alignRight: true)),
+                    ]),
+                    const SizedBox(height: 5),
+                    _pkMovingScoreBar(teamOneScore, teamTwoScore),
+                    const SizedBox(height: 5),
+                    Row(children: [
+                      _pkSupporterTeamPanel(1),
+                      const SizedBox(width: 5),
+                      _pkSupporterTeamPanel(2),
+                    ]),
+                    _pkChatStrip(),
+                  ])
+                : const Text('PK LOBBY • MATCH PREPARING',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Color(0xFFFFE0A0), fontSize: 10, fontWeight: FontWeight.w900)),
+          ),
+        ),
+        if (_showVersusIntro)
+          Positioned.fill(child: _PkVersusIntro(
+            leftName: _teamIntroName(1), rightName: _teamIntroName(2),
+            leftAvatar: _teamIntroAvatar(1), rightAvatar: _teamIntroAvatar(2),
+            onComplete: () { if (mounted) setState(() => _showVersusIntro = false); },
+          )),
+      ]),
+    );
+  }
+
   Widget _buildBattleArena() {
     final battle = _battle!;
     final status = (battle['battle_status'] ?? '').toString();
@@ -1717,6 +1797,10 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         .fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
     final tiles = _buildPkVideoTiles();
     final active = status == 'active';
+
+    if (widget.embeddedInLiveRoom) {
+      return _buildEmbeddedBattleArena(tiles, active, teamOneScore, teamTwoScore);
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFF100D18),
