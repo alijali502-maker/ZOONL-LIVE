@@ -686,6 +686,32 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   const SizedBox(height: 5),
                   const Center(child: Text('Select package, country and payment method.',
                     style: TextStyle(color: Colors.white70, fontSize: 11))),
+                  const SizedBox(height: 12),
+                  Card(
+                    color: Colors.white.withOpacity(.96),
+                    child: ListTile(
+                      leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF7C69D8), size: 30),
+                      title: const Text('OFFICIAL TOP-UP AGENCIES',
+                        style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
+                      subtitle: const Text('Browse verified ZOONL LIVE agencies.',
+                        style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
+                      trailing: const Icon(Icons.chevron_right, color: Color(0xFF7C69D8)),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop();
+                        Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => const OfficialAgencyDirectoryScreen(agencyType: 'topup'),
+                        ));
+                      },
+                    ),
+                  ),
+                  ZoonlTopupOfferBanner(onTap: () => Navigator.of(sheetContext).pop()),
+                  if (countries.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(12),
+                        child: Text('Official payment cards are not configured yet. Please check again later.'),
+                      ),
+                    ),
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(12),
