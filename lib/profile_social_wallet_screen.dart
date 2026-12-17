@@ -592,294 +592,367 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     return 0;
   }
 
-  Future<void> _openManualTopupWhatsApp(Map<String, dynamic> channel) async {
-    final raw = (channel['whatsapp_number'] ?? '').toString();
-    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) {
-      _message('The official payment contact has not added a WhatsApp number yet.');
-      return;
+  String _walletLogoFor(String walletName) {
+    final name = walletName.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+    if (name.contains('easypaisa')) {
+      return 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Easypaisa_Digital_Bank_logo.png';
     }
-    final opened = await launchUrl(
-      Uri.parse('https://wa.me/$digits'),
-      mode: LaunchMode.externalApplication,
-    );
-    if (!opened) _message('WhatsApp could not be opened.');
-  }
-
-  Future<void> _topUp(Map<String, dynamic> channel) async {
-    final amount = TextEditingController();
-    final reference = TextEditingController();
-    double? selectedAmount;
-    final packages = List<double>.generate(300, (index) => (index + 1).toDouble());
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDialogState) => AlertDialog(
-          title: Row(
-            children: [
-              const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 30),
-              const SizedBox(width: 8),
-              Expanded(child: Text('COIN TOP UP • ${channel['label'] ?? 'Payment'}')),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(12),
-                  margin: const EdgeInsets.only(bottom: 10),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3C4),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: const Color(0xFFE3B54D)),
-                  ),
-                  child: const Row(
-                    children: [
-                      ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 34),
-                      SizedBox(width: 9),
-                      Expanded(
-                        child: Text('ZOONL COINS',
-                          style: TextStyle(color: Color(0xFF80520D), fontWeight: FontWeight.w900, letterSpacing: .8)),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  '${channel['payment_method'] ?? ''}\n'
-                  'Account name: ${channel['account_name'] ?? ''}\n'
-                  'Account number: ${channel['account_number'] ?? ''}\n'
-                  'Admin WhatsApp: ${channel['whatsapp_number'] ?? 'Not provided'}\n'
-                  '${channel['instructions'] ?? ''}',
-                ),
-                if ((channel['whatsapp_number'] ?? '').toString().trim().isNotEmpty)
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => _openManualTopupWhatsApp(channel),
-                      icon: const Icon(Icons.chat_rounded, color: Color(0xFF239B70)),
-                      label: const Text('CONTACT PAYMENT ADMIN ON WHATSAPP'),
-                    ),
-                  ),
-                const SizedBox(height: 12),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('OFFICIAL RATE  •  1 USD = ${coinsPerUsd.toStringAsFixed(0)} COINS',
-                    style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF72558D), fontSize: 12)),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<double>(
-                  value: selectedAmount,
-                  isExpanded: true,
-                  decoration: const InputDecoration(
-                    labelText: 'Choose Top-up Package',
-                    helperText: 'Each package shows base coins, bonus percentage, extra coins and total coins.',
-                  ),
-                  items: packages.map((value) {
-                    final base = (value * coinsPerUsd).round();
-                    final percent = _manualTopupBonusPercent(value);
-                    final bonus = (base * percent / 100).round();
-                    final total = base + bonus;
-                    return DropdownMenuItem<double>(
-                      value: value,
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('USD ${value.toStringAsFixed(0)}  •  $base Coins',
-                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
-                            Text('Bonus ${percent.toStringAsFixed(0)}% (+$bonus)  •  TOTAL $total Coins',
-                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
-                                color: percent > 0 ? const Color(0xFF16845D) : const Color(0xFF756783))),
-                          ],
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                  onChanged: (value) => setDialogState(() {
-                    selectedAmount = value;
-                    amount.text = value?.toStringAsFixed(0) ?? '';
-                  }),
-                ),
-                if (selectedAmount != null)
-                  Container(
-                    width: double.infinity,
-                    margin: const EdgeInsets.only(top: 10),
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(colors: [Color(0xFFE9F8F5), Color(0xFFEDE8FF)]),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      'Base: ${(selectedAmount! * coinsPerUsd).round()} Coins\n'
-                      'Bonus: ${_manualTopupBonusPercent(selectedAmount!).toStringAsFixed(0)}% '
-                      '(+${((selectedAmount! * coinsPerUsd).round() * _manualTopupBonusPercent(selectedAmount!) / 100).round()} Coins)\n'
-                      'TOTAL TO RECEIVE: ${(selectedAmount! * coinsPerUsd).round() + (((selectedAmount! * coinsPerUsd).round() * _manualTopupBonusPercent(selectedAmount!) / 100).round())} Coins',
-                      style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF3D6F73)),
-                    ),
-                  ),
-                TextField(controller: reference, onChanged: (_) => setDialogState(() {}), decoration: const InputDecoration(labelText: 'Payment reference')),
-                const SizedBox(height: 6),
-                const Text('After you confirm this request, choose the payment receipt image to upload securely.',
-                  style: TextStyle(fontSize: 11)),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: selectedAmount == null || reference.text.trim().length < 3
-                  ? null
-                  : () => Navigator.pop(ctx, true),
-              child: const Text('Submit'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (ok != true) {
-      amount.dispose();
-      reference.dispose();
-      return;
+    if (name.contains('jazzcash')) {
+      return 'https://commons.wikimedia.org/wiki/Special:Redirect/file/JazzCash_logo_(2025).png';
     }
-    if (selectedAmount == null || !packages.contains(selectedAmount)) {
-      _message('Choose one of the available USD packages.');
-      amount.dispose();
-      reference.dispose();
-      return;
-    }
-    if (reference.text.trim().length < 3 || reference.text.trim().length > 120) {
-      _message('Payment reference must be 3 to 120 characters.');
-      amount.dispose();
-      reference.dispose();
-      return;
-    }
-    final pickedReceipt = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
-      imageQuality: 85,
-    );
-    if (pickedReceipt == null) {
-      _message('Select your payment receipt to continue.');
-      amount.dispose();
-      reference.dispose();
-      return;
-    }
-    try {
-      final ext = pickedReceipt.name.contains('.') ? pickedReceipt.name.split('.').last.toLowerCase() : 'jpg';
-      final receiptPath = '${uid}/${DateTime.now().millisecondsSinceEpoch}.$ext';
-      await db.storage.from('topup-receipts-private').upload(
-        receiptPath,
-        File(pickedReceipt.path),
-        fileOptions: FileOptions(contentType: pickedReceipt.mimeType ?? 'image/jpeg', upsert: false),
-      );
-      final result = await db.rpc('submit_manual_topup_request', params: {
-        'p_payment_channel_id': channel['id'],
-        'p_amount_usd': selectedAmount,
-        'p_payment_reference': reference.text.trim(),
-        'p_receipt_path': receiptPath,
-      });
-      final data = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
-      _message('Top-up request submitted: ${data['coins'] ?? (selectedAmount! * coinsPerUsd).round()} Coins for USD ${selectedAmount!.toStringAsFixed(2)}. Pending review.');
-    } catch (e) {
-      _message('Top-up request failed: $e');
-    } finally {
-      amount.dispose();
-      reference.dispose();
-    }
+    return '';
   }
 
   Future<void> _openTopUpOptions() async {
+    const packages = <int>[3, 5, 10, 20, 50, 100, 150, 180, 200, 250, 300];
+    final ownerCards = channels.where((card) {
+      if (card['agency_id'] != null) return false;
+      final method = (card['payment_method'] ?? '').toString().toUpperCase().replaceAll(' ', '_');
+      if (method == 'BANK_TRANSFER') {
+        return (card['bank_name'] ?? '').toString().trim().isNotEmpty &&
+            (card['iban'] ?? '').toString().trim().isNotEmpty;
+      }
+      if (method == 'WALLET') {
+        return (card['wallet_name'] ?? '').toString().trim().isNotEmpty &&
+            (card['wallet_number'] ?? '').toString().trim().isNotEmpty;
+      }
+      return false;
+    }).toList();
+    final countries = ownerCards
+        .map((card) => (card['country'] ?? '').toString().trim())
+        .where((country) => country.isNotEmpty)
+        .toSet()
+        .toList()
+      ..sort();
+
+    int? selectedAmount;
+    String? selectedCountry;
+    String? selectedMethod;
+    String? selectedCardId;
+    XFile? receipt;
+    bool submitting = false;
+    bool submitted = false;
+    String? statusMessage;
+
     await showModalBottomSheet<void>(
       context: context,
       backgroundColor: ZoonlTheme.background,
       isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(16),
-          children: [
-            const Text('TOP UP • OFFICIAL & MANUAL', 
-              style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 10),
-            Card(
-              color: Colors.white.withOpacity(.96),
-              child: ListTile(
-                leading: const Icon(Icons.verified_user_rounded, color: Color(0xFF7C69D8), size: 30),
-                title: const Text('OFFICIAL TOP-UP AGENCIES',
-                  style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
-                subtitle: const Text('Browse verified ZOONL LIVE agencies and contact them directly.',
-                  style: TextStyle(color: ZoonlTheme.textSecondary, fontSize: 11)),
-                trailing: const Icon(Icons.chevron_right, color: Color(0xFF7C69D8)),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => const OfficialAgencyDirectoryScreen(agencyType: 'topup'),
-                  ));
-                },
+      useSafeArea: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          final matchingCards = ownerCards.where((card) {
+            final method = (card['payment_method'] ?? '').toString().toUpperCase().replaceAll(' ', '_');
+            return selectedCountry != null &&
+                selectedMethod != null &&
+                (card['country'] ?? '').toString() == selectedCountry &&
+                method == selectedMethod;
+          }).toList();
+          final chosenCards = matchingCards.where((card) => card['id'].toString() == selectedCardId).toList();
+          final selectedCard = chosenCards.isEmpty ? null : chosenCards.first;
+          final baseCoins = selectedAmount == null ? 0 : (selectedAmount! * coinsPerUsd).round();
+          final bonusPercent = selectedAmount == null ? 0.0 : _manualTopupBonusPercent(selectedAmount!.toDouble());
+          final bonusCoins = (baseCoins * bonusPercent / 100).round();
+          final totalCoins = baseCoins + bonusCoins;
+
+          Widget copyLine(String label, String value) => ListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: Text(label, style: const TextStyle(color: Color(0xFF766A83), fontSize: 10)),
+            subtitle: SelectableText(value, style: const TextStyle(color: Color(0xFF3D3451), fontWeight: FontWeight.w800)),
+            trailing: IconButton(
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.copy_rounded, color: Color(0xFF7652A6), size: 18),
+              onPressed: value.trim().isEmpty ? null : () {
+                Clipboard.setData(ClipboardData(text: value));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(label + ' copied.')));
+              },
+            ),
+          );
+
+          return Padding(
+            padding: EdgeInsets.only(
+              left: 14,
+              right: 14,
+              top: 16,
+              bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 16,
+            ),
+            child: SizedBox(
+              height: MediaQuery.of(sheetContext).size.height * .88,
+              child: ListView(
+                children: [
+                  const Center(child: Text('ZOONL LIVE • OFFICIAL TOP-UP',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16))),
+                  const SizedBox(height: 5),
+                  const Center(child: Text('Select package, country and payment method.',
+                    style: TextStyle(color: Colors.white70, fontSize: 11))),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(colors: [Color(0xFF30264F), Color(0xFF3B587B), Color(0xFF286F77)]),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFB9D9EF)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('CHOOSE COIN PACKAGE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+                        const SizedBox(height: 10),
+                        GridView.count(
+                          crossAxisCount: 3,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          childAspectRatio: 1.25,
+                          children: packages.map((amount) {
+                            final active = selectedAmount == amount;
+                            final coins = (amount * coinsPerUsd).round();
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(13),
+                              onTap: submitted ? null : () => setSheetState(() => selectedAmount = amount),
+                              child: Container(
+                                padding: const EdgeInsets.all(7),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(colors: active
+                                    ? const [Color(0xFFFFE8AA), Color(0xFFFFB95F)]
+                                    : const [Color(0xFFF8F5FF), Color(0xFFDCEBFF)]),
+                                  borderRadius: BorderRadius.circular(13),
+                                  border: Border.all(color: active ? const Color(0xFFFFF2C9) : const Color(0xFFB9C6E2), width: active ? 2 : 1),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text('\$' + amount.toString(), style: TextStyle(
+                                      color: active ? const Color(0xFF593A12) : const Color(0xFF42365D),
+                                      fontWeight: FontWeight.w900, fontSize: 17)),
+                                    const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 20),
+                                    Text(coins.toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(color: active ? const Color(0xFF684516) : const Color(0xFF4D5275),
+                                        fontWeight: FontWeight.w800, fontSize: 10)),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                        if (selectedAmount != null) ...[
+                          const Divider(color: Color(0x66FFFFFF)),
+                          Text('TOTAL: ' + totalCoins.toString() + ' COINS',
+                            style: const TextStyle(color: Color(0xFFFFE8A9), fontWeight: FontWeight.w900, fontSize: 13)),
+                          Text('USD ' + selectedAmount.toString() + ' • Base ' + baseCoins.toString() +
+                            ' + Bonus ' + bonusCoins.toString() + ' (' + bonusPercent.toStringAsFixed(0) + '%)',
+                            style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                          Text('Official rate: 1 USD = ' + coinsPerUsd.toStringAsFixed(0) + ' Coins',
+                            style: const TextStyle(color: Colors.white70, fontSize: 10)),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('PAYMENT COUNTRY', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+                  const SizedBox(height: 6),
+                  DropdownButtonFormField<String>(
+                    value: selectedCountry,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      filled: true, fillColor: Color(0xFFF7F3FF),
+                      hintText: 'Select country',
+                      border: OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(13))),
+                    ),
+                    items: countries.map((country) => DropdownMenuItem(value: country, child: Text(country))).toList(),
+                    onChanged: submitted ? null : (value) => setSheetState(() {
+                      selectedCountry = value;
+                      selectedCardId = null;
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('PAYMENT METHOD', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+                  const SizedBox(height: 6),
+                  Wrap(spacing: 8, children: [
+                    ChoiceChip(
+                      label: const Text('Bank Transfer'),
+                      selected: selectedMethod == 'BANK_TRANSFER',
+                      onSelected: submitted ? null : (value) => setSheetState(() {
+                        selectedMethod = value ? 'BANK_TRANSFER' : null;
+                        selectedCardId = null;
+                      }),
+                    ),
+                    ChoiceChip(
+                      label: const Text('Wallet'),
+                      selected: selectedMethod == 'WALLET',
+                      onSelected: submitted ? null : (value) => setSheetState(() {
+                        selectedMethod = value ? 'WALLET' : null;
+                        selectedCardId = null;
+                      }),
+                    ),
+                  ]),
+                  if (selectedCountry != null && selectedMethod != null) ...[
+                    const SizedBox(height: 12),
+                    const Text('AVAILABLE PAYMENT CARDS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11)),
+                    if (matchingCards.isEmpty)
+                      const Card(child: Padding(
+                        padding: EdgeInsets.all(14),
+                        child: Text('No active payment card is available for this country and method yet.'),
+                      )),
+                    for (final card in matchingCards)
+                      Card(
+                        color: selectedCardId == card['id'].toString() ? const Color(0xFFE8F4FF) : const Color(0xFFF8F5FF),
+                        child: ListTile(
+                          leading: selectedMethod == 'WALLET' && _walletLogoFor((card['wallet_name'] ?? '').toString()).isNotEmpty
+                            ? Image.network(_walletLogoFor((card['wallet_name'] ?? '').toString()), width: 42, height: 42, fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.account_balance_wallet, color: Color(0xFF72519D)))
+                            : Icon(selectedMethod == 'WALLET' ? Icons.account_balance_wallet : Icons.account_balance,
+                                color: const Color(0xFF72519D), size: 30),
+                          title: Text((selectedMethod == 'WALLET' ? card['wallet_name'] : card['bank_name']).toString(),
+                            style: const TextStyle(color: Color(0xFF46365D), fontWeight: FontWeight.w900)),
+                          subtitle: Text((card['label'] ?? '').toString(), style: const TextStyle(color: Color(0xFF756A83), fontSize: 10)),
+                          trailing: selectedCardId == card['id'].toString()
+                            ? const Icon(Icons.check_circle, color: Color(0xFF208C75))
+                            : const Icon(Icons.chevron_right, color: Color(0xFF8063A6)),
+                          onTap: submitted ? null : () => setSheetState(() => selectedCardId = card['id'].toString()),
+                        ),
+                      ),
+                  ],
+                  if (selectedCard != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        gradient: selectedMethod == 'WALLET'
+                          ? const LinearGradient(colors: [Color(0xFFF4FFF1), Color(0xFFE2F4E7)])
+                          : const LinearGradient(colors: [Color(0xFFF1F5FF), Color(0xFFE1E9FA)]),
+                        borderRadius: BorderRadius.circular(17),
+                        border: Border.all(color: const Color(0xFFD4D9E9)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(children: [
+                            if (selectedMethod == 'WALLET' && _walletLogoFor((selectedCard['wallet_name'] ?? '').toString()).isNotEmpty)
+                              Image.network(_walletLogoFor((selectedCard['wallet_name'] ?? '').toString()), width: 58, height: 38, fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.account_balance_wallet, color: Color(0xFF5B9A68), size: 30))
+                            else
+                              Icon(selectedMethod == 'WALLET' ? Icons.account_balance_wallet : Icons.account_balance,
+                                color: const Color(0xFF68518E), size: 32),
+                            const SizedBox(width: 8),
+                            const Expanded(child: Text('ZOONL LIVE PAYMENT DETAILS',
+                              style: TextStyle(color: Color(0xFF3F3557), fontWeight: FontWeight.w900, fontSize: 12))),
+                          ]),
+                          const Divider(color: Color(0x33806C9B)),
+                          copyLine('Account Holder', (selectedCard['account_name'] ?? '').toString()),
+                          if (selectedMethod == 'BANK_TRANSFER') ...[
+                            copyLine('Bank Name', (selectedCard['bank_name'] ?? '').toString()),
+                            copyLine('IBAN', (selectedCard['iban'] ?? '').toString()),
+                            copyLine('Account Number', (selectedCard['account_number'] ?? '').toString()),
+                          ] else ...[
+                            copyLine('Wallet Name', (selectedCard['wallet_name'] ?? '').toString()),
+                            copyLine('Mobile / Wallet Number', (selectedCard['wallet_number'] ?? '').toString()),
+                          ],
+                          if ((selectedCard['instructions'] ?? '').toString().trim().isNotEmpty)
+                            Text((selectedCard['instructions'] ?? '').toString(),
+                              style: const TextStyle(color: Color(0xFF645B73), fontSize: 10)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    OutlinedButton.icon(
+                      onPressed: submitted || submitting ? null : () async {
+                        final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+                        if (picked != null) setSheetState(() => receipt = picked);
+                      },
+                      icon: const Icon(Icons.upload_file_rounded),
+                      label: Text(receipt == null ? 'SELECT PAYMENT SCREENSHOT' : 'CHANGE PAYMENT SCREENSHOT'),
+                    ),
+                    if (receipt != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(color: const Color(0xFFF7F3FF), borderRadius: BorderRadius.circular(14)),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.file(File(receipt!.path), height: 150, width: double.infinity, fit: BoxFit.contain),
+                          ),
+                          Text(receipt!.name, style: const TextStyle(color: Color(0xFF5B4B70), fontSize: 10)),
+                        ]),
+                      ),
+                    ],
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: submitting || submitted || selectedAmount == null || receipt == null ? null : () async {
+                        setSheetState(() { submitting = true; statusMessage = null; });
+                        try {
+                          final ext = receipt!.name.contains('.') ? receipt!.name.split('.').last.toLowerCase() : 'jpg';
+                          final receiptPath = uid + '/' + DateTime.now().millisecondsSinceEpoch.toString() + '.' + ext;
+                          await db.storage.from('topup-receipts-private').upload(
+                            receiptPath,
+                            File(receipt!.path),
+                            fileOptions: FileOptions(contentType: receipt!.mimeType ?? 'image/jpeg', upsert: false),
+                          );
+                          final reference = 'UPLOAD-' + DateTime.now().millisecondsSinceEpoch.toString();
+                          final result = await db.rpc('submit_manual_topup_request', params: {
+                            'p_payment_channel_id': selectedCard['id'],
+                            'p_amount_usd': selectedAmount,
+                            'p_payment_reference': reference,
+                            'p_receipt_path': receiptPath,
+                          });
+                          final data = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+                          setSheetState(() {
+                            submitted = true;
+                            submitting = false;
+                            statusMessage = 'WAITING FOR VERIFICATION • ' +
+                              (data['coins'] ?? totalCoins).toString() + ' Coins will be credited after approval.';
+                          });
+                          await _load();
+                        } catch (error) {
+                          setSheetState(() { submitting = false; statusMessage = 'Upload failed: ' + error.toString(); });
+                        }
+                      },
+                      icon: submitting
+                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                        : const Icon(Icons.verified_user_rounded),
+                      label: Text(submitting ? 'SUBMITTING...' : 'CONFIRM PAYMENT UPLOAD'),
+                    ),
+                  ],
+                  if (statusMessage != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(13),
+                      decoration: BoxDecoration(
+                        color: submitted ? const Color(0xFFE0F5EA) : const Color(0xFFFFF1E3),
+                        borderRadius: BorderRadius.circular(13),
+                        border: Border.all(color: submitted ? const Color(0xFF6BBE93) : const Color(0xFFE6B27D)),
+                      ),
+                      child: Text(statusMessage!, style: TextStyle(
+                        color: submitted ? const Color(0xFF276B4C) : const Color(0xFF85512A),
+                        fontWeight: FontWeight.w800, fontSize: 12)),
+                    ),
+                  ],
+                  if (topupBadge.isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    Card(
+                      color: const Color(0xFF6D4BA1),
+                      child: ListTile(
+                        leading: const Icon(Icons.verified_user_rounded, color: Colors.white),
+                        title: const Text('OFFICIAL TOP-UP AGENT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                        subtitle: Text('Agent ID #' + (topupBadge['official_topup_id'] ?? '').toString(), style: const TextStyle(color: Colors.white70)),
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => const OfficialTopupAgentPortalScreen(),
+                          ));
+                        },
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
-            const SizedBox(height: 12),
-            ZoonlTopupOfferBanner(onTap: () => Navigator.of(sheetContext).pop()),
-            const Text('MANUAL PAYMENT', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w900, fontSize: 11)),
-            if (channels.isEmpty)
-              const Card(child: ListTile(
-                title: Text('No manual payment accounts are active yet.'),
-                subtitle: Text('Please use the Official Top-up Agencies directory above.'),
-              )),
-            ...channels.map((channel) => Card(
-              color: Colors.white.withOpacity(.94),
-              child: ListTile(
-                title: Text((channel['label'] ?? 'Payment').toString(),
-                  style: const TextStyle(color: ZoonlTheme.textPrimary)),
-                subtitle: Text(
-                  '${channel['payment_method'] ?? ''} • ${channel['country'] ?? ''}'
-                  '${(channel['whatsapp_number'] ?? '').toString().trim().isEmpty ? '' : ' • WhatsApp: ${channel['whatsapp_number']}'}',
-                  style: const TextStyle(color: ZoonlTheme.textSecondary)),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if ((channel['whatsapp_number'] ?? '').toString().trim().isNotEmpty)
-                    IconButton(
-                      tooltip: 'Contact payment admin on WhatsApp',
-                      onPressed: () => _openManualTopupWhatsApp(channel),
-                      icon: const Icon(Icons.chat_rounded, color: Color(0xFF239B70)),
-                    ),
-                  const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
-                ]),
-                onTap: () {
-                  Navigator.of(sheetContext).pop();
-                  _topUp(channel);
-                },
-              ),
-            )),
-
-            if (topupBadge.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Container(
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFF6D4BA1), Color(0xFF9B70C8), Color(0xFF54BFC2)]),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: const Color(0xFFFFE8C5), width: 1.2),
-                ),
-                child: ListTile(
-                  leading: const Icon(Icons.verified_user_rounded, color: Color(0xFFFFE8B0), size: 30),
-                  title: const Text('OFFICIAL TOP-UP AGENT PORTAL',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
-                  subtitle: Text('Official Agent ID #' + (topupBadge['official_topup_id'] ?? '').toString() + ' • View stock, WhatsApp and full history',
-                    style: const TextStyle(color: Colors.white70, fontSize: 10)),
-                  trailing: const Icon(Icons.chevron_right, color: Colors.white),
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => const OfficialTopupAgentPortalScreen(),
-                    ));
-                  },
-                ),
-              ),
-            ],
-          ],
-        ),
+          );
+        },
       ),
     );
   }
