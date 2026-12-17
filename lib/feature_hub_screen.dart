@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/backend.dart';
 import 'features/live_screen.dart';
 import 'role_portals_screen.dart';
-import 'profile_social_wallet_screen.dart';
+import 'profile_social_wallet_screen.dart' show ProfileSocialWalletScreen;
 import 'widgets/zoonl_topup_offer_banner.dart';
 
 class FeatureHubScreen extends StatefulWidget {
