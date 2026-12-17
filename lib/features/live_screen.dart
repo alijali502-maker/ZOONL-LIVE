@@ -1470,11 +1470,9 @@ class _LiveScreenState extends State<LiveScreen> {
     final name = _hostDisplayName.isEmpty ? widget.userName : _hostDisplayName;
     final zoonlId = _hostZoonlId.isEmpty ? widget.userId : _hostZoonlId;
     final ownerId = _roomOwnerId ?? '';
-    // Audio broadcaster uses the supplied permanent live frame, independent
-    // of a user's optional equipped profile frame.
-    final identityFrameUrl = _selectedRoomType == 'audio'
-        ? _liveBroadcasterDefaultFrameUrl
-        : _hostFrameUrl;
+    // Use the owner's supplied permanent broadcaster frame in both Video
+    // Live Broad and Audio Broad. Optional profile themes remain separate.
+    final identityFrameUrl = _liveBroadcasterDefaultFrameUrl;
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: BackdropFilter(
@@ -1490,7 +1488,7 @@ class _LiveScreenState extends State<LiveScreen> {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
-              width: 66, height: 66,
+              width: 78, height: 78,
               child: Stack(
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,
@@ -1517,8 +1515,9 @@ class _LiveScreenState extends State<LiveScreen> {
                     ),
                   ),
                   if (identityFrameUrl.startsWith('http'))
-                    IgnorePointer(child: Image.network(identityFrameUrl, width: 66, height: 66,
-                      fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                    IgnorePointer(child: Image.network(identityFrameUrl, width: 78, height: 78,
+                      fit: BoxFit.contain, filterQuality: FilterQuality.high,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                 ],
               ),
             ),
