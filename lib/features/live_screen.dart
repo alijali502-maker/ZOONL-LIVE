@@ -22,6 +22,7 @@ import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 
 import 'pk_battle_screen.dart';
 import '../widgets/zoonl_user_level_sticker.dart';
+import '../widgets/zoonl_official_role_badge.dart';
 
 // Tables used: live_rooms (owner_id, room_name, is_live) and
 // chat_messages (room_id, sender_id, message).
@@ -867,6 +868,7 @@ class _LiveScreenState extends State<LiveScreen> {
   String _hostZoonlId = '';
   String? _hostAvatarUrl;
   String _hostFrameUrl = '';
+  bool _hostIsOwner = false;
   String? _myAvatarUrl;
   String _myFrameUrl = '';
   bool _isTrustedOwner = false;
@@ -1413,6 +1415,15 @@ class _LiveScreenState extends State<LiveScreen> {
           .select('display_name,avatar_url').eq('id', userId).maybeSingle();
       final publicProfile = await _supabase.from('user_public_profiles')
           .select('zoonl_id').eq('user_id', userId).maybeSingle();
+      var hostIsOwner = false;
+      try {
+        hostIsOwner = await _supabase.rpc(
+          'is_zoonl_owner_user',
+          params: <String, dynamic>{'p_user_id': userId},
+        ) == true;
+      } catch (_) {
+        // If the trusted role lookup is unavailable, do not show an Owner badge.
+      }
       var hostAlreadyFollows = false;
       try {
         if (_myId != null && _myId != userId) {
@@ -1449,6 +1460,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _hostAvatarUrl = profile?['avatar_url']?.toString();
         _hostZoonlId = (publicProfile?['zoonl_id'] ?? widget.userId).toString();
         _hostFrameUrl = hostFrameUrl.isNotEmpty ? hostFrameUrl : _liveBroadcasterDefaultFrameUrl;
+        _hostIsOwner = hostIsOwner;
         if (hostAlreadyFollows) {
           _chatFollowing.add(userId);
         } else {
@@ -1462,6 +1474,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _hostDisplayName = widget.userName;
         _hostZoonlId = widget.userId;
         _hostFrameUrl = _liveBroadcasterDefaultFrameUrl;
+        _hostIsOwner = false;
       });
     }
   }
@@ -1543,6 +1556,8 @@ class _LiveScreenState extends State<LiveScreen> {
                           ? Colors.white54 : const Color(0xFFFF405D), size: 17),
                   ),
                 ]),
+                if (_hostIsOwner)
+                  ZoonlOfficialRoleBadge(label: 'OFFICIAL PLATFORM OWNER', publicId: zoonlId),
                 const SizedBox(height: 3),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
