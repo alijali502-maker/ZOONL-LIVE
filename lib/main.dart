@@ -17,6 +17,7 @@ import 'svip_store_screen.dart';
 import 'features/live_screen.dart';
 import 'private_inbox_screen.dart';
 import 'features/short_video_screen.dart';
+import 'support_ai_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -1640,47 +1641,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       TextEditingController();
 
   bool registrationSubmitted = false;
-  bool aiExpanded = false;
-  bool femaleVoiceEnabled = true;
 
-  String selectedAiAnswer =
-      'ZOONL LIVE Support. Select a topic below.';
-
-  final List<Map<String, String>> aiQuickPrompts =
-      <Map<String, String>>[
-    <String, String>{
-      'q': '65% Earning & payout rule',
-      'a': 'Streamer earnings must be calculated from verified server-side gift transactions. Real payouts require an approved server ledger.',
-    },
-    <String, String>{
-      'q': 'Direct Hosting vs Agency registration',
-      'a': 'Direct hosting and agency registration require server-side application review and approval.',
-    },
-    <String, String>{
-      'q': 'Level 1 vs Level 5 Live rule',
-      'a': 'Verified Streamers may qualify at Level 1. Normal accounts need the configured minimum level.',
-    },
-    <String, String>{
-      'q': 'Admin Mute & Blacklist rule',
-      'a': 'Room moderation permissions must be checked against trusted server-side room roles.',
-    },
-    <String, String>{
-      'q': 'Private Room',
-      'a': 'Private rooms require server-generated access keys, invitations and server-side validation.',
-    },
-    <String, String>{
-      'q': 'Crown / Demon and Color Star',
-      'a': 'Stars and streamer crown levels are calculated from verified coin activity.',
-    },
-    <String, String>{
-      'q': 'New ID trial',
-      'a': 'Trial rewards must have an expiry and must not create real Coins or wallet credit.',
-    },
-    <String, String>{
-      'q': 'Owner permanent ban',
-      'a': 'Owner actions require a trusted server-side Owner role. A public account ID is not authorization.',
-    },
-  ];
 
   @override
   void dispose() {
@@ -1999,121 +1960,11 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   }
 
   Widget _buildSupportAiScreen() {
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        GestureDetector(
-          onTap: () {
-            setState(() => aiExpanded = !aiExpanded);
-          },
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF5FF),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: const Color(0xFF8B5CF6),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        const Icon(
-                          Icons.smart_toy,
-                          color: Color(0xFF8B5CF6),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          aiExpanded
-                              ? 'ZOONL AI Assistant'
-                              : 'AI Support (Tap to Open)',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Icon(
-                      aiExpanded
-                          ? Icons.expand_less
-                          : Icons.expand_more,
-                    ),
-                  ],
-                ),
-                if (aiExpanded) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: <Widget>[
-                      const Text('Female Voice: '),
-                      Switch(
-                        value: femaleVoiceEnabled,
-                        onChanged: (bool value) {
-                          setState(() {
-                            femaleVoiceEnabled = value;
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                  Text(
-                    selectedAiAnswer,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  const SizedBox(height: 10),
-                  ...aiQuickPrompts.map(
-                    (Map<String, String> item) {
-                      return ListTile(
-                        dense: true,
-                        title: Text(item['q'] ?? ''),
-                        trailing: const Icon(
-                          Icons.volume_up,
-                          size: 18,
-                          color: Color(0xFF8B5CF6),
-                        ),
-                        onTap: () {
-                          setState(() {
-                            selectedAiAnswer = item['a'] ?? '';
-                          });
-                        },
-                      );
-                    },
-                  ),
-                  const Text(
-                    'Voice playback requires voice-service integration.',
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _luxuryCard(
-          title: 'Support Team Contacts',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text('Support Email: ${store.supportEmail}'),
-              Text('Support Contact: ${store.supportContact}'),
-              Text(
-                'Official Hosting Email: ${store.officialHostingEmail}',
-              ),
-              Text(
-                'Official Hosting Contact: ${store.officialHostingContact}',
-              ),
-            ],
-          ),
-        ),
-      ],
+    return ZoonlSupportAiScreen(
+      supportEmail: store.supportEmail,
+      supportContact: store.supportContact,
+      hostingEmail: store.officialHostingEmail,
+      hostingContact: store.officialHostingContact,
     );
   }
 
