@@ -916,11 +916,21 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: _panel,
         title: Text('${decision == 'approved' ? 'Approve' : 'Reject'} top-up'),
-        content: TextField(
-          controller: note,
-          minLines: 2,
-          maxLines: 4,
-          decoration: const InputDecoration(labelText: 'Review note (optional)'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('User: ${request['username'] ?? 'ZOONL User'}', style: const TextStyle(fontWeight: FontWeight.w900)),
+              Text('ZOONL ID: ${request['zoonl_id'] ?? '—'}'),
+              Text('Payment amount: USD ${request['amount_usd'] ?? 0}'),
+              Text('Coins after approval: ${request['coins'] ?? 0}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF16845D))),
+              const SizedBox(height: 10),
+              TextField(controller: note, minLines: 2, maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Review note (optional)')),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -1938,7 +1948,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   : selected == 12
                                       ? 'Status: ${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Payout: ${row['payout_method'] ?? '—'} • 24h due: ${row['processing_due_at'] ?? 'Not recorded'}'
                                       : selected == 10
-                                          ? 'User: \${row['username'] ?? 'ZOONL User'} • ZOONL ID: \${row['zoonl_id'] ?? '—'} • Status: \${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Base: \${row['base_coins'] ?? row['coins'] ?? 0} • Bonus: \${row['bonus_percent'] ?? 0}% (+\${row['bonus_coins'] ?? 0}) • Total: \${row['coins'] ?? 0} Coins • Ref: \${row['payment_reference'] ?? '—}'
+                                          ? 'User: ${row['username'] ?? 'ZOONL User'} • ZOONL ID: ${row['zoonl_id'] ?? '—'} • Status: ${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Base: ${row['base_coins'] ?? row['coins'] ?? 0} • Bonus: ${row['bonus_percent'] ?? 0}% (+${row['bonus_coins'] ?? 0}) • Total: ${row['coins'] ?? 0} Coins • Ref: ${row['payment_reference'] ?? '—}'
                                           : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
                   return Card(
                     color: _panel,
