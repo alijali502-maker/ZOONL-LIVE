@@ -6618,9 +6618,10 @@ Future<void> _disconnectLiveKit() async {
 
   Widget _chatFolderControl() {
     if (!_chatComposerOpen) {
-      return _control(
-        icon: Icons.chat_bubble_rounded,
+      return _imageControl(
         label: 'Chat',
+        assetPath: '3D home design all folder/1797492675183.png',
+        size: 40,
         onTap: _openLiveChatComposer,
       );
     }
@@ -7449,13 +7450,13 @@ Future<void> _disconnectLiveKit() async {
           onTap: _toggleMicrophone,
         ),
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
-      if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
+      _imageControl(label: 'Music', assetPath: '3D home design all folder/1797492667154.png', size: 40, onTap: _openRoomMusicPanel),
       _chatFolderControl(),
       _imageControl(label: 'Share', assetPath: 'Profile frame live broad/1797410715492.png', size: 40, onTap: _showLiveShareSheet),
-      _control(icon: Icons.video_call_rounded, label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', onTap: _openCallControlPanel),
-      if (_selectedRoomType == 'video') _control(icon: Icons.sports_mma_rounded, label: 'PK', onTap: _openPkBattle),
-      _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
-      _control(icon: Icons.power_settings_new_rounded, label: 'End', color: const Color(0x995D496F), onTap: _endLive),
+      _imageControl(label: _pendingCallRequests.isEmpty ? 'Call' : 'Call ${_pendingCallRequests.length}', assetPath: '3D home design all folder/1797492660008.png', size: 40, onTap: _openCallControlPanel),
+      if (_selectedRoomType == 'video') _imageControl(label: 'PK', assetPath: '3D home design all folder/1796822922687.png', size: 40, onTap: _openPkBattle),
+      _imageControl(label: 'More', assetPath: '3D home design all folder/1797492663947.png', size: 40, onTap: _showMoreToolsSheet),
+      _imageControl(label: 'End', assetPath: '3D home design all folder/1797492655940.png', size: 40, onTap: _endLive),
     ];
   }
 
@@ -7463,7 +7464,7 @@ Future<void> _disconnectLiveKit() async {
     if (_isGuest) {
       return [
         _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
-        if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
+        _imageControl(label: 'Music', assetPath: '3D home design all folder/1797492667154.png', size: 40, onTap: _openRoomMusicPanel),
         _chatFolderControl(),
         _imageControl(label: 'Share', assetPath: 'Profile frame live broad/1797410715492.png', size: 40, onTap: _showLiveShareSheet),
         if (_selectedRoomType == 'audio')
@@ -7476,18 +7477,18 @@ Future<void> _disconnectLiveKit() async {
                 row['user_id']?.toString() == _myId && (row['seat_status'] == 'occupied' || row['seat_status'] == 'muted'));
             _openSeatEmojiPicker((ownSeat['seat_number'] as num).toInt());
           }),
-        _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
+        _imageControl(label: 'More', assetPath: '3D home design all folder/1797492663947.png', size: 40, onTap: _showMoreToolsSheet),
         _control(icon: Icons.power_settings_new_rounded, label: 'Leave', color: const Color(0x995D496F), onTap: _leaveViewer),
       ];
     }
     return [
       _imageControl(label: 'Gifts', assetPath: '3D home design all folder/1796822709231.png', onTap: _openGiftPanel),
-      if (_selectedRoomType == 'audio') _control(icon: Icons.library_music_rounded, label: 'Music', onTap: _openRoomMusicPanel),
+      _imageControl(label: 'Music', assetPath: '3D home design all folder/1797492667154.png', size: 40, onTap: _openRoomMusicPanel),
       _chatFolderControl(),
       _imageControl(label: 'Share', assetPath: 'Profile frame live broad/1797410715492.png', size: 40, onTap: _showLiveShareSheet),
-      if (_selectedRoomType == 'audio' && _guestCallOpen) _control(icon: Icons.call_rounded, label: 'Call / Join', onTap: _requestLiveCall),
+      if (_selectedRoomType == 'audio' && _guestCallOpen) _imageControl(label: 'Call / Join', assetPath: '3D home design all folder/1797492660008.png', size: 40, onTap: _requestLiveCall),
       if (_selectedRoomType != 'audio' && _guestCallOpen && !_isGuest)
-        _control(icon: Icons.call_rounded, label: 'Call', onTap: _openCallControlPanel),
+        _imageControl(label: 'Call', assetPath: '3D home design all folder/1797492660008.png', size: 40, onTap: _openCallControlPanel),
       _control(icon: Icons.more_horiz_rounded, label: 'More', onTap: _showMoreToolsSheet),
       _control(icon: Icons.exit_to_app, label: 'Leave', color: Colors.red, onTap: _leaveViewer),
     ];
