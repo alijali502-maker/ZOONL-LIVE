@@ -1003,8 +1003,21 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
       <String, String>{'label': 'Audio', 'image': '1796822822924.png'},
     ];
 
-    return SizedBox(
+    return Container(
       height: 80,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF17243A), Color(0xFF302347), Color(0xFF183A45)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ),
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: const Color(0x668BD6D1), width: 1),
+        boxShadow: const [
+          BoxShadow(color: Color(0x22101B2A), blurRadius: 10, offset: Offset(0, 3)),
+        ],
+      ),
       child: ListView.separated(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
         scrollDirection: Axis.horizontal,
