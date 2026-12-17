@@ -1620,6 +1620,46 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             .limit(200))
             .map((row) => Map<String, dynamic>.from(row))
             .toList();
+      } else if (selected == 10) {
+        final rawRequests = await Backend.client
+            .from('manual_topup_requests')
+            .select('*')
+            .order('created_at', ascending: false)
+            .limit(100);
+        final requestRows = List<Map<String, dynamic>>.from(rawRequests);
+        final userIds = requestRows
+            .map((row) => (row['user_id'] ?? '').toString())
+            .where((id) => id.isNotEmpty)
+            .toSet()
+            .toList();
+        final publicRows = userIds.isEmpty
+            ? <dynamic>[]
+            : await Backend.client.from('user_public_profiles')
+                .select('user_id,zoonl_id,username,display_name')
+                .inFilter('user_id', userIds);
+        final publicByUser = <String, Map<String, dynamic>>{
+          for (final raw in publicRows)
+            raw['user_id'].toString(): Map<String, dynamic>.from(raw),
+        };
+        rows = requestRows.map((row) {
+          final publicProfile = publicByUser[(row['user_id'] ?? '').toString()] ?? <String, dynamic>{};
+          return <String, dynamic>{
+            ...row,
+            'zoonl_id': publicProfile['zoonl_id'] ?? 'ID pending',
+            'username': publicProfile['username'] ?? publicProfile['display_name'] ?? 'ZOONL User',
+          };
+        }).toList();
+      } else if (selected == 11) {
+        final rawCards = await Backend.client
+            .from('manual_topup_payment_channels')
+            .select('*')
+            .order('created_at', ascending: false)
+            .limit(100);
+        rows = List<Map<String, dynamic>>.from(rawCards).where((row) =>
+          row['agency_id'] == null &&
+          ((row['bank_name'] ?? '').toString().trim().isNotEmpty ||
+           (row['wallet_name'] ?? '').toString().trim().isNotEmpty)
+        ).toList();
       } else if (selected == 18) {
         final raw = await Backend.client.rpc('owner_list_topup_agents');
         rows = raw is List
@@ -1821,7 +1861,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           child: FilledButton.icon(
             onPressed: loading ? null : () => _editTopupChannel(),
             icon: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 24),
-            label: const Text('ADD PAYMENT CHANNEL'),
+            label: const Text('ADD OFFICIAL PAYMENT CARD'),
           ),
         ),
       if (selected == 1)
@@ -1852,7 +1892,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 itemBuilder: (_, i) {
                   final row = filtered[i];
                   final title = selected == 10
-                      ? 'Manual Top-up • ${row['amount_usd'] ?? 0} USD'
+                      ? 'Top-up • USD ${row['amount_usd'] ?? 0} • ZOONL ID ${row['zoonl_id'] ?? '—'}'
+                      : selected == 11
+                          ? '${row['country'] ?? ''} • ${row['payment_method'] ?? ''} • ${row['label'] ?? ''}'
                       : selected == 12
                       ? 'Withdrawal • ${row['amount'] ?? 0} ${row['currency'] ?? ''}'
                       : selected == 20
@@ -1938,7 +1980,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                  if (action == 'toggle') _toggleTopupChannel(row);
                                },
                                itemBuilder: (_) => [
-                                 const PopupMenuItem(value: 'edit', child: Text('Edit channel')),
+                                 const PopupMenuItem(value: 'edit', child: Text('Edit payment card')),
                                  PopupMenuItem(
                                    value: 'toggle',
                                    child: Text(row['is_active'] == true ? 'Disable channel' : 'Enable channel'),
