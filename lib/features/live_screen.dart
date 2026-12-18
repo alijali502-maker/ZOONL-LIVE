@@ -1668,9 +1668,9 @@ class _LiveScreenState extends State<LiveScreen> {
         maxFrameRate: 24,
         processor: nextProcessor,
       ));
+      // The camera preview must not depend on the optional beauty processor.
       if (!nextProcessor.hasActiveProcessedTrack) {
-        throw StateError(nextProcessor.diagnostic ??
-            'ZOONL native frame processing did not attach to the camera.');
+        debugPrint('ZOONL_BEAUTY: Live preview started without effects: ${nextProcessor.diagnostic ?? "processor unavailable"}');
       }
       if (!mounted || _busy || _isLive || _selectedRoomType != 'video') {
         await nextTrack.stop();
