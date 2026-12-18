@@ -56,7 +56,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   Timer? _recordTimer;
   Timer? _countdownTimer;
   Stopwatch? _recordWatch;
-  String? _recordingPath;
   String? _musicPath;
   String? _musicName;
   double _trimStart = 0;
