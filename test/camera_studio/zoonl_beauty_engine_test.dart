@@ -60,6 +60,35 @@ void main() {
       expect(result.bytes[3], 255);
     });
 
+    test('builds a beauty frame from tracked face contours', () {
+      const face = ZoonlFaceMaskGeometry(
+        faceOval: [
+          ZoonlFacePoint(.1, .1),
+          ZoonlFacePoint(.9, .1),
+          ZoonlFacePoint(.9, .9),
+          ZoonlFacePoint(.1, .9),
+        ],
+        protectedRegions: [
+          [
+            ZoonlFacePoint(.4, .3),
+            ZoonlFacePoint(.6, .3),
+            ZoonlFacePoint(.6, .5),
+            ZoonlFacePoint(.4, .5),
+          ],
+        ],
+      );
+      final frame = ZoonlRgbaFrame.fromTrackedFaces(
+        width: 10,
+        height: 10,
+        bytes: Uint8List(10 * 10 * 4),
+        faces: const [face],
+      );
+      expect(frame.skinMask, isNotNull);
+      expect(frame.skinMask![4 * 10 + 5], 0);
+      expect(frame.skinMask![7 * 10 + 5], greaterThan(0));
+      expect(frame.isValid, isTrue);
+    });
+
     test('does not apply skin smoothing without a segmentation mask', () {
       final source = Uint8List.fromList([
         0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255,
