@@ -54,12 +54,9 @@ class CallService {
             processor: nextProcessor,
           ),
         );
-        if (!nextProcessor.hasActiveProcessedTrack) {
-          throw StateError(
-            nextProcessor.diagnostic ??
-                'ZOONL camera processing did not attach for this video call.',
-          );
-        }
+        // Keep the video call connected even if optional beauty processing
+        // is unavailable. Raw camera video is preferable to dropping audio
+        // and video together because an effects plugin failed to attach.
         await participant.publishVideoTrack(nextCameraTrack);
         _cameraTrack = nextCameraTrack;
         _beautyProcessor = nextProcessor;
