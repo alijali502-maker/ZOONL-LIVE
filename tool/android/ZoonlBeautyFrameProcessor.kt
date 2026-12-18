@@ -32,7 +32,7 @@ class ZoonlBeautyFrameProcessor(
     private var lastDetectionTimestampMs = 0L
     private var lastEyeBlinkLeft = 0.0
     private var lastEyeBlinkRight = 0.0
-    private var hasFacialTransform = false
+    private var facialTransformMatrix: FloatArray? = null
     private var lastProcessingError: String? = null
     private var skinMask: BooleanArray? = null
     private var lipMask: BooleanArray? = null
@@ -199,8 +199,8 @@ class ZoonlBeautyFrameProcessor(
                 // The transform is retained as tracking metadata for future
                 // pose-anchored AR placement. Normalized landmarks already
                 // live in image coordinates, so do not transform them twice.
-                hasFacialTransform = result.facialTransformationMatrixes()
-                    .orElse(emptyList()).isNotEmpty()
+                facialTransformMatrix = result.facialTransformationMatrixes()
+                    .orElse(emptyList()).firstOrNull()?.copyOf()
                 lastProcessingError = null
                 skinMask = rasterizeSkinMask(width, height, faces)
                 lipMask = rasterizeFeatureMask(width, height, faces, listOf(OUTER_LIPS, INNER_LIPS))
@@ -481,7 +481,8 @@ class ZoonlBeautyFrameProcessor(
 
     fun diagnostics(): Map<String, Any?> = mapOf(
         "hasFaceMask" to (skinMask != null),
-        "hasFacialTransform" to hasFacialTransform,
+        "hasFacialTransform" to (facialTransformMatrix != null),
+        "facialTransformMatrix" to facialTransformMatrix?.toList(),
         "eyeBlinkLeft" to lastEyeBlinkLeft,
         "eyeBlinkRight" to lastEyeBlinkRight,
         "lastProcessingError" to lastProcessingError,
@@ -496,6 +497,7 @@ class ZoonlBeautyFrameProcessor(
         eyeMask = null
         eyelinerMask = null
         cheekMask = null
+        facialTransformMatrix = null
     }
 
     private fun value(map: Map<String, Double>, key: String, fallback: Double = 0.0): Double =
