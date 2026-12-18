@@ -18,6 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/backend.dart';
+import '../camera_studio/zoonl_beauty_engine.dart';
 import '../public_user_profile_screen.dart';
 import '../private_inbox_screen.dart';
 import 'live_screen.dart';
@@ -73,6 +74,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   bool _recordingUsedBeauty = false;
   String? _beautyError;
   String _selectedFilter = 'Original';
+  ZoonlBeautySettings _shortBeautySettings = const ZoonlBeautySettings();
   String? _mediaPath;
   Uint8List? _photoBytes;
   int _recordSeconds = 0;
@@ -207,16 +209,144 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<void> _openRealEffects() async {
-    if (!_cameraPreviewReady) { _message('Start the camera first.'); return; }
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
+    if (!_cameraPreviewReady && !_showEditor) {
+      _message('Open the camera or Short editor first.');
+      return;
+    }
+    var draft = _shortBeautySettings;
+    var selectedId = _beautyEnabled ? draft.filterId : 'natural';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
       backgroundColor: const Color(0xFF21172E),
-      builder: (context) => const SafeArea(child: Padding(padding: EdgeInsets.all(20),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-          SizedBox(height: 12),
-          Text('The external beauty SDK has been removed from this camera path. Camera preview and recording are independent. Face smoothing, makeup, lenses and AR effects are unavailable until ZOONL native frame processing is implemented and tested.',
-            textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.45)),
-        ]))));
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, updateSheet) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              18, 18, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('ZOONL SHORT COLOR ENGINE',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Choose a look and tune its color recipe. These controls are baked into the exported Short. They do not alter the live camera preview.',
+                    style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
+                  ),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Original'),
+                        selected: !_beautyEnabled && selectedId == 'natural',
+                        onSelected: (_) => updateSheet(() {
+                          selectedId = 'natural';
+                          draft = const ZoonlBeautySettings();
+                        }),
+                      ),
+                      for (final look in ZoonlBeautyLooks.all)
+                        ChoiceChip(
+                          label: Text(look.name),
+                          selected: selectedId == look.id,
+                          onSelected: (_) => updateSheet(() {
+                            selectedId = look.id;
+                            draft = draft.copyWith(
+                              filterId: look.id,
+                              filterIntensity: 1,
+                              saturation: 1,
+                              contrast: 1,
+                              warmth: 0,
+                              brightness: 0,
+                              tint: 0,
+                            );
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _exportSlider('Filter strength', draft.filterIntensity, 0, 1,
+                    (v) => updateSheet(() => draft = draft.copyWith(filterIntensity: v))),
+                  _exportSlider('Saturation', draft.saturation, 0, 2,
+                    (v) => updateSheet(() => draft = draft.copyWith(saturation: v))),
+                  _exportSlider('Contrast', draft.contrast, 0, 2,
+                    (v) => updateSheet(() => draft = draft.copyWith(contrast: v))),
+                  _exportSlider('Warmth', draft.warmth, -1, 1,
+                    (v) => updateSheet(() => draft = draft.copyWith(warmth: v))),
+                  _exportSlider('Brightness', draft.brightness, -.5, .5,
+                    (v) => updateSheet(() => draft = draft.copyWith(brightness: v))),
+                  _exportSlider('Tint', draft.tint, -1, 1,
+                    (v) => updateSheet(() => draft = draft.copyWith(tint: v))),
+                  _exportSlider('Whitening', draft.whitening, 0, 1,
+                    (v) => updateSheet(() => draft = draft.copyWith(whitening: v))),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: OutlinedButton(
+                      onPressed: () {
+                        setState(() {
+                          _beautyEnabled = false;
+                          _selectedFilter = 'Original';
+                          _shortBeautySettings = const ZoonlBeautySettings();
+                        });
+                        Navigator.pop(sheetContext);
+                      },
+                      child: const Text('ORIGINAL'),
+                    )),
+                    const SizedBox(width: 10),
+                    Expanded(child: FilledButton(
+                      onPressed: () {
+                        final look = ZoonlBeautyLooks.byId(selectedId);
+                        setState(() {
+                          _shortBeautySettings = draft.copyWith(filterId: selectedId);
+                          _selectedFilter = look.name;
+                          _beautyEnabled = selectedId != 'natural' ||
+                              draft.filterIntensity > 0 ||
+                              draft.saturation != 1 ||
+                              draft.contrast != 1 ||
+                              draft.warmth != 0 ||
+                              draft.brightness != 0 ||
+                              draft.tint != 0 ||
+                              draft.whitening != 0;
+                        });
+                        Navigator.pop(sheetContext);
+                        _message('ZOONL color recipe saved for Short export.');
+                      },
+                      child: const Text('APPLY TO SHORT'),
+                    )),
+                  ]),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _exportSlider(
+    String label,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> onChanged,
+  ) {
+    final safe = value.clamp(min, max).toDouble();
+    return Row(children: [
+      SizedBox(width: 94, child: Text(label,
+        style: const TextStyle(color: Colors.white70, fontSize: 10))),
+      Expanded(child: Slider(
+        value: safe, min: min, max: max, onChanged: _recording ? null : onChanged,
+        activeColor: const Color(0xFFCE9BFF), inactiveColor: Colors.white12,
+      )),
+      SizedBox(width: 42, child: Text(safe.toStringAsFixed(2),
+        textAlign: TextAlign.end,
+        style: const TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w800))),
+    ]);
   }
 
   Future<void> _capturePhotoWithEffects() async {
@@ -375,7 +505,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<String> _exportVideoForPublish(String inputPath) async {
-    final duration = _trimEnd - _trimStart;
+    final sourceDuration = _editorPlayer?.value.duration.inMilliseconds ?? 0;
+    final effectiveEnd = sourceDuration > 0
+        ? math.min(_trimEnd, sourceDuration / 1000.0)
+        : _trimEnd;
+    final duration = effectiveEnd - _trimStart;
     if (duration < 1) throw StateError('Select at least one second of video.');
     final outputSeconds = duration / _speed;
     if (outputSeconds > 60.0) {
@@ -386,18 +520,17 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       throw StateError('The recorded video file is missing or incomplete.');
     }
     _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
+    final beautyParameters = _beautyEnabled
+        ? _shortBeautySettings.toVideoExportParameters()
+        : const <String, double>{};
 
-    // Do not re-encode a normal recording just to upload it. The editor's
-    // native export is only needed when the user actually trims, changes speed,
-    // or adds music. This avoids an unnecessary failure point on the default
-    // record -> publish path.
-    final sourceDuration = _editorPlayer?.value.duration.inMilliseconds ?? 0;
     final isFullLength = _trimStart <= 0.01 &&
         sourceDuration > 0 &&
-        _trimEnd >= sourceDuration / 1000.0 - 0.08;
+        effectiveEnd >= sourceDuration / 1000.0 - 0.08;
     final inputExtension = inputPath.split('.').last.toLowerCase();
     const storageVideoExtensions = <String>{'mp4', 'm4v', 'mov', 'webm'};
     if (isFullLength && _speed == 1 && _musicPath == null &&
+        beautyParameters.isEmpty &&
         storageVideoExtensions.contains(inputExtension)) {
       return inputPath;
     }
@@ -410,8 +543,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         inputPath: inputPath,
         outputPath: outputPath,
         trimStart: Duration(milliseconds: (_trimStart * 1000).round()),
-        trimEnd: Duration(milliseconds: (_trimEnd * 1000).round()),
+        trimEnd: Duration(milliseconds: (effectiveEnd * 1000).round()),
         speedMultiplier: _speed,
+        zoonlBeauty: beautyParameters,
       ),
       onProgress: (progress) {
         if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
@@ -421,6 +555,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     if (!await editedFile.exists() || await editedFile.length() < 1024) {
       throw StateError('Video editor returned an empty export file.');
     }
+    _recordedWithBeauty = beautyParameters.isNotEmpty;
     if (_musicPath == null) return editedPath;
     final mixedPath = '${directory.path}/zoonl_short_mix_${DateTime.now().microsecondsSinceEpoch}.mp4';
     if (mounted) setState(() => _exportProgress = 0);
@@ -1096,8 +1231,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 const SizedBox(height: 12),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
-                    onPressed: !_cameraPreviewReady || _recording || _countingDown || false
-                        ? null : _showZoonlFilterInfo,
+                    onPressed: (_recording || _countingDown) ? null : _openRealEffects,
                     icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                     label: const Text('FILTER LIBRARY'),
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
@@ -1137,7 +1271,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                   child: FilledButton.icon(
                     onPressed: !_cameraPreviewReady || _recording || _countingDown ? null : _openRealEffects,
                     icon: const Icon(Icons.face_retouching_natural_rounded),
-                    label: const Text('BEGIN BEAUTY • MAKEUP • LENS • ACCESSORIES'),
+                    label: const Text('ZOONL BEAUTY • COLOR FILTERS'),
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF7658D6),
                       foregroundColor: Colors.white,
