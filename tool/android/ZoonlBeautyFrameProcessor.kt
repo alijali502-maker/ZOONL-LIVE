@@ -189,7 +189,7 @@ class ZoonlBeautyFrameProcessor(
                 // Blendshape coefficients are expression signals, not geometry.
                 // Use eye-blink scores to avoid brightening closed eyelids.
                 val blendshapes = result.faceBlendshapes().orElse(emptyList())
-                val firstFaceCategories = blendshapes.firstOrNull()?.categories().orEmpty()
+                val firstFaceCategories = blendshapes.firstOrNull().orEmpty()
                 lastEyeBlinkLeft = firstFaceCategories.firstOrNull {
                     it.categoryName() == "eyeBlinkLeft"
                 }?.score()?.toDouble() ?: 0.0
