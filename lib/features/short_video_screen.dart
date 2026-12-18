@@ -18,6 +18,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 
 import '../core/backend.dart';
+import '../camera_studio/zoonl_beauty_engine.dart';
 import '../public_user_profile_screen.dart';
 import '../private_inbox_screen.dart';
 import 'live_screen.dart';
@@ -73,6 +74,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   bool _recordingUsedBeauty = false;
   String? _beautyError;
   String _selectedFilter = 'Original';
+  ZoonlBeautySettings _shortBeautySettings = const ZoonlBeautySettings();
   String? _mediaPath;
   Uint8List? _photoBytes;
   int _recordSeconds = 0;
@@ -190,7 +192,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (teethWhitening != null) _teethWhitening = teethWhitening.clamp(0.0, 1.0).toDouble();
       if (faceSlim != null) _faceSlim = faceSlim.clamp(-1.0, 1.0).toDouble();
     });
-    _message('Settings selected. Native face processing is not active yet.');
+    _message('Beauty values saved. Color grading is applied during Short export.');
   }
 
   Future<void> _applyMakeupLook(int look) async {
@@ -199,798 +201,140 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     _message('Makeup preset selected. Face-anchored rendering is not active yet.');
   }
 
-  Future<void> _showZoonlFilterInfo() async {
-    await showModalBottomSheet<void>(context: context, backgroundColor: const Color(0xFF17111F),
-      builder: (context) => const SafeArea(child: Padding(padding: EdgeInsets.all(22),
-        child: Text('ZOONL filter processing is being built into its independent camera engine. No external filter catalogue or licensed SDK is used.',
-          style: TextStyle(color: Colors.white, height: 1.5)))));
-  }
-
   Future<void> _openRealEffects() async {
-    if (!_cameraPreviewReady) { _message('Start the camera first.'); return; }
-    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
-      backgroundColor: const Color(0xFF21172E),
-      builder: (context) => const SafeArea(child: Padding(padding: EdgeInsets.all(20),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-          SizedBox(height: 12),
-          Text('The external beauty SDK has been removed from this camera path. Camera preview and recording are independent. Face smoothing, makeup, lenses and AR effects are unavailable until ZOONL native frame processing is implemented and tested.',
-            textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.45)),
-        ]))));
-  }
-
-  Future<void> _capturePhotoWithEffects() async {
-    final controller = _cameraController;
-    if (!_cameraPreviewReady || controller == null || _recording) return;
-    try {
-      final image = await controller.takePicture(); final bytes = await image.readAsBytes();
-      if (bytes.isEmpty) throw StateError('Camera returned an empty photo.');
-      _mediaPath = image.path; _photoBytes = bytes; _isPhoto = true; _recordedWithBeauty = false;
-      await _disposeCamera(); await _openEditor();
-    } catch (error) { _message('Photo capture failed: $error'); }
-  }
-
-  Future<void> _startRecording() async {
-    if (!_cameraPreviewReady || _cameraController == null || _recording || _stoppingRecording || _countingDown) {
-      _message('Camera preview is not ready yet.'); return;
-    }
-    final permission = await Permission.microphone.request();
-    if (!permission.isGranted) { _message('Microphone permission is required.'); return; }
-    if (!mounted || !_cameraPreviewReady) return;
-    setState(() { _countingDown = true; _countdownValue = 3; });
-    _countdownTimer?.cancel();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
-      if (!mounted || !_cameraPreviewReady) { timer.cancel(); if (mounted) setState(() => _countingDown = false); return; }
-      if (_countdownValue > 1) { setState(() => _countdownValue--); return; }
-      timer.cancel(); _countdownTimer = null; setState(() => _countingDown = false);
-      await _beginNativeRecording();
-    });
-  }
-
-  Future<void> _beginNativeRecording() async {
-    final controller = _cameraController;
-    if (!_cameraPreviewReady || controller == null || _recording || _stoppingRecording) return;
-    try {
-      await controller.startVideoRecording(); _recordingUsedBeauty = false;
-      _recordWatch = Stopwatch()..start();
-      if (mounted) setState(() { _recording = true; _recordSeconds = 0; });
-      _recordTimer?.cancel();
-      _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (mounted && _recording) {
-          final elapsed = _recordWatch?.elapsed.inSeconds ?? 0;
-          setState(() => _recordSeconds = elapsed.clamp(0, _maxRecordingSeconds));
-          if (elapsed >= _maxRecordingSeconds) unawaited(_stopRecording());
-        }
-      });
-    } catch (error) { _message('Recording could not start: $error'); }
-  }
-
-  Future<void> _stopRecording() async {
-    if (!_recording || _stoppingRecording) return;
-    _stoppingRecording = true; if (mounted) setState(() {});
-    _recordTimer?.cancel(); _recordTimer = null;
-    try {
-      final controller = _cameraController;
-      if (controller == null || !controller.value.isRecordingVideo) throw StateError('Camera recording session is no longer active.');
-      final result = await controller.stopVideoRecording(); _recordWatch?.stop();
-      final file = File(result.path);
-      if (!await file.exists() || await file.length() < 1024) throw StateError('Camera returned an incomplete recording file.');
-      if ((_recordWatch?.elapsed.inSeconds ?? 0) < 1) { _message('Record for at least one second before editing.'); return; }
-      _mediaPath = result.path; _isPhoto = false; _recordedWithBeauty = false; _recording = false;
-      await _disposeCamera(); await _openEditor();
-      if (mounted && _showEditor) _message('Recording saved. Review it, then tap PUBLISH SHORT.');
-    } catch (error) { _message('Recording could not be saved: $error'); }
-    finally { _recording = false; _stoppingRecording = false; if (mounted) setState(() {}); }
-  }
-
-  Future<void> _pickVideo() async {
-    await _disposeCamera();
-    try {
-      final file = await _picker.pickVideo(source: ImageSource.gallery, maxDuration: const Duration(seconds: 60));
-      if (file == null) { if (mounted && _tab == 0) unawaited(_openCamera()); return; }
-      _mediaPath = file.path;
-      _photoBytes = null;
-      _isPhoto = false;
-      _recordedWithBeauty = false;
-      await _openEditor();
-    } catch (error) {
-      _message('Video could not be selected: $error');
-      if (mounted && _tab == 0) unawaited(_openCamera());
-    }
-  }
-
-  Future<void> _pickPhoto({ImageSource source = ImageSource.gallery}) async {
-    await _disposeCamera();
-    try {
-      final file = await _picker.pickImage(source: source, imageQuality: 100);
-      if (file == null) { if (mounted && _tab == 0) unawaited(_openCamera()); return; }
-      _mediaPath = file.path;
-      _photoBytes = await file.readAsBytes();
-      _isPhoto = true;
-      _recordedWithBeauty = false;
-      _selectedFilter = 'Original';
-      await _openEditor();
-    } catch (error) {
-      _message('Photo could not be selected: $error');
-      if (mounted && _tab == 0) unawaited(_openCamera());
-    }
-  }
-
-  Future<void> _openEditor() async {
-    await _editorPlayer?.dispose();
-    _editorPlayer = null;
-    if (!_isPhoto && _mediaPath != null) {
-      final player = VideoPlayerController.file(File(_mediaPath!));
-      await player.initialize();
-      if (player.value.duration.inMilliseconds < 1000) {
-        await player.dispose();
-        _message('A Short must be at least one second long.');
-        return;
-      }
-      await player.setLooping(true);
-      _trimStart = 0;
-      _trimEnd = player.value.duration.inMilliseconds / 1000.0;
-      _speed = 1;
-      await player.setPlaybackSpeed(1);
-      _editorPlayer = player;
-      await player.play();
-    }
-    if (mounted) setState(() => _showEditor = true);
-  }
-
-  Future<void> _pickMusic() async {
-    try {
-      final result = await FilePicker.platform.pickFiles(
-        type: FileType.audio,
-        allowMultiple: false,
-        withData: false,
-      );
-      if (result == null || result.files.isEmpty) return;
-      final selected = result.files.single;
-      final path = selected.path;
-      if (path == null || !File(path).existsSync()) {
-        _message('This audio file is not available locally. Choose a downloaded audio file.');
-        return;
-      }
-      await _musicPlayer.stop();
-      await _musicPlayer.setFilePath(path);
-      await _musicPlayer.setLoopMode(LoopMode.one);
-      if (!mounted) return;
-      setState(() {
-        _musicPath = path;
-        _musicName = selected.name;
-      });
-      await _musicPlayer.play();
-    } catch (error) {
-      _message('Music could not be selected: $error');
-    }
-  }
-
-  Future<void> _removeMusic() async {
-    await _musicPlayer.stop();
-    if (mounted) setState(() {
-      _musicPath = null;
-      _musicName = null;
-    });
-  }
-
-  Future<String> _exportVideoForPublish(String inputPath) async {
-    final duration = _trimEnd - _trimStart;
-    if (duration < 1) throw StateError('Select at least one second of video.');
-    final outputSeconds = duration / _speed;
-    if (outputSeconds > 60.0) {
-      throw StateError('At this speed, the edited Short would exceed the 60-second limit. Shorten the selected clip.');
-    }
-    final source = File(inputPath);
-    if (!await source.exists() || await source.length() < 1024) {
-      throw StateError('The recorded video file is missing or incomplete.');
-    }
-    _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
-
-    // Do not re-encode a normal recording just to upload it. The editor's
-    // native export is only needed when the user actually trims, changes speed,
-    // or adds music. This avoids an unnecessary failure point on the default
-    // record -> publish path.
-    final sourceDuration = _editorPlayer?.value.duration.inMilliseconds ?? 0;
-    final isFullLength = _trimStart <= 0.01 &&
-        sourceDuration > 0 &&
-        _trimEnd >= sourceDuration / 1000.0 - 0.08;
-    final inputExtension = inputPath.split('.').last.toLowerCase();
-    const storageVideoExtensions = <String>{'mp4', 'm4v', 'mov', 'webm'};
-    if (isFullLength && _speed == 1 && _musicPath == null &&
-        storageVideoExtensions.contains(inputExtension)) {
-      return inputPath;
-    }
-
-    final directory = await getTemporaryDirectory();
-    final outputPath = '${directory.path}/zoonl_short_edit_${DateTime.now().microsecondsSinceEpoch}.mp4';
-    if (mounted) setState(() { _exportProgress = 0; _uploading = true; });
-    final editedPath = await NativeVideoEditor.processVideo(
-      VideoEditRequest(
-        inputPath: inputPath,
-        outputPath: outputPath,
-        trimStart: Duration(milliseconds: (_trimStart * 1000).round()),
-        trimEnd: Duration(milliseconds: (_trimEnd * 1000).round()),
-        speedMultiplier: _speed,
-      ),
-      onProgress: (progress) {
-        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
-      },
-    );
-    final editedFile = File(editedPath);
-    if (!await editedFile.exists() || await editedFile.length() < 1024) {
-      throw StateError('Video editor returned an empty export file.');
-    }
-    if (_musicPath == null) return editedPath;
-    final mixedPath = '${directory.path}/zoonl_short_mix_${DateTime.now().microsecondsSinceEpoch}.mp4';
-    if (mounted) setState(() => _exportProgress = 0);
-    return NativeVideoEditor.mergeAudioIntoVideo(
-      AudioMergeRequest(
-        inputVideoPath: editedPath,
-        audioPath: _musicPath!,
-        outputPath: mixedPath,
-        replaceExistingAudio: false,
-      ),
-      onProgress: (progress) {
-        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
-      },
-    );
-  }
-
-  Future<Uint8List> _normalizePhotoToPng(Uint8List bytes) async {
-    final completer = Completer<ui.Image>();
-    ui.decodeImageFromList(bytes, completer.complete);
-    final image = await completer.future;
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    if (data == null) throw StateError('Photo export failed.');
-    return data.buffer.asUint8List();
-  }
-
-  Future<String> _exportPhotoWithMusic(Uint8List photoBytes) async {
-    final audioPath = _musicPath;
-    if (audioPath == null) throw StateError('Choose a music track first.');
-    final directory = await getTemporaryDirectory();
-    final photoPath = '${directory.path}/zoonl_short_photo_${DateTime.now().microsecondsSinceEpoch}.png';
-    final outputPath = '${directory.path}/zoonl_short_photo_music_${DateTime.now().microsecondsSinceEpoch}.mp4';
-    await File(photoPath).writeAsBytes(photoBytes, flush: true);
-    if (mounted) setState(() { _exportProgress = 0; _uploading = true; });
-    final result = await NativeVideoEditor.composeImageWithAudio(
-      ImageVideoComposeRequest(
-        imagePath: photoPath,
-        audioPath: audioPath,
-        outputPath: outputPath,
-        targetWidth: 720,
-        targetHeight: 1280,
-        audioDurationMs: 15000,
-        frameRate: 30,
-      ),
-      onProgress: (progress) {
-        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
-      },
-    );
-    _preparedDurationSeconds = 15;
-    return result;
-  }
-
-  String _mediaFileExtension(String filePath) {
-    final name = filePath.split(Platform.pathSeparator).last;
-    final dot = name.lastIndexOf('.');
-    return dot < 0 ? '' : name.substring(dot + 1).toLowerCase();
-  }
-
-  String? _videoContentType(String extension) {
-    switch (extension.toLowerCase()) {
-      case 'mp4':
-      case 'm4v':
-        return 'video/mp4';
-      case 'mov':
-      case 'qt':
-        return 'video/quicktime';
-      case 'webm':
-        return 'video/webm';
-      default:
-        return null;
-    }
-  }
-
-  Future<void> _publishMedia() async {
-    final userId = _userId;
-    final path = _mediaPath;
-    if (userId == null || path == null || !File(path).existsSync()) {
-      _message('Sign in and select a valid video or photo first.');
+    if (!_cameraPreviewReady && !_showEditor) {
+      _message('Open the camera or Short editor first.');
       return;
     }
-    if (_uploading) return;
-    setState(() { _uploading = true; _exportProgress = 0; });
-    String? storagePath;
-    var uploadStage = 'preparing media';
-    try {
-      final sourceBytes = _isPhoto ? (_photoBytes ?? await File(path).readAsBytes()) : null;
-      final normalizedPhoto = _isPhoto ? await _normalizePhotoToPng(sourceBytes!) : null;
-      final uploadIsPhoto = _isPhoto && _musicPath == null;
-      uploadStage = 'exporting video';
-      final uploadPath = _isPhoto
-          ? (_musicPath == null ? path : await _exportPhotoWithMusic(normalizedPhoto!))
-          : await _exportVideoForPublish(path);
-      final objectId = DateTime.now().microsecondsSinceEpoch.toString();
-      final ext = uploadIsPhoto ? 'png' : _mediaFileExtension(uploadPath);
-      final contentType = uploadIsPhoto ? 'image/png' : _videoContentType(ext);
-      if (contentType == null) {
-        throw StateError('Unsupported video format .$ext. Choose MP4, MOV, or WebM; other formats are exported to MP4 before upload.');
-      }
-      storagePath = '$userId/$objectId.$ext';
-      final storage = _db.storage.from('zoonl-shorts');
-      uploadStage = 'uploading media to storage';
-      if (uploadIsPhoto) {
-        final normalized = normalizedPhoto!;
-        if (normalized.length > 100 * 1024 * 1024) {
-          throw StateError('Photo is larger than the 100 MB upload limit.');
-        }
-        await storage.uploadBinary(storagePath, normalized,
-          fileOptions: FileOptions(contentType: contentType, cacheControl: '3600', upsert: false));
-      } else {
-        final file = File(uploadPath);
-        if (!await file.exists() || await file.length() < 1024) {
-          throw StateError('The exported video file is missing or incomplete.');
-        }
-        if (await file.length() > 100 * 1024 * 1024) {
-          throw StateError('Video is larger than the 100 MB upload limit.');
-        }
-        await storage.upload(storagePath, file,
-          fileOptions: FileOptions(contentType: contentType, cacheControl: '3600', upsert: false));
-      }
-      final url = storage.getPublicUrl(storagePath);
-      uploadStage = 'saving Short details';
-      final duration = uploadIsPhoto ? 1 : _preparedDurationSeconds.clamp(1, 60).toInt();
-      final savedShort = await _db.from('short_videos').insert(<String, dynamic>{
-        'user_id': userId,
-        'storage_path': storagePath,
-        'video_url': url,
-        'caption': _caption.text.trim(),
-        'filter_name': _isPhoto
-            ? 'Photo • $_selectedFilter'
-            : (_recordedWithBeauty ? _selectedFilter : (_musicPath != null ? 'Original + Music' : 'Original')),
-        'duration_seconds': duration,
-        'media_type': uploadIsPhoto ? 'photo' : 'video',
-        'is_public': true,
-        'likes_count': 0,
-        'is_filter_baked': _isPhoto || _recordedWithBeauty,
-      }).select('id').single();
-      if (savedShort['id'] == null) {
-        throw StateError('Storage upload finished, but the Short record was not confirmed.');
-      }
-      _caption.clear();
-      await _musicPlayer.stop();
-      await _editorPlayer?.pause();
-      await _editorPlayer?.dispose();
-      _editorPlayer = null;
-      await _disposeCamera();
-      if (mounted) setState(() {
-        _showEditor = false;
-        _mediaPath = null;
-        _photoBytes = null;
-        _recordWatch = null;
-        _recordedWithBeauty = false;
-        _musicPath = null;
-        _musicName = null;
-        _preparedDurationSeconds = 0;
-        _recordSeconds = 0;
-        _tab = 1;
-      });
-      await _loadFeed();
-      _message('Your Short is published.');
-    } catch (error) {
-      if (storagePath != null) {
-        try { await _db.storage.from('zoonl-shorts').remove(<String>[storagePath]); } catch (_) {}
-      }
-      _message('Upload failed while $uploadStage: $error');
-    } finally {
-      if (mounted) setState(() { _uploading = false; _exportProgress = 0; });
-    }
-  }
-
-  Future<void> _loadFeed() async {
-    if (!mounted) return;
-    setState(() { _feedLoading = true; _feedError = null; });
-    try {
-      List<String> followedIds = <String>[];
-      if (widget.followingOnly) {
-        final current = _userId;
-        if (current != null) {
-          final follows = await _db.from('user_follows')
-              .select('following_id').eq('follower_id', current);
-          followedIds = List<Map<String, dynamic>>.from(follows)
-              .map((row) => row['following_id'].toString()).toList();
-        }
-      }
-      var query = _db.from('short_videos')
-          .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,created_at,is_filter_baked')
-          .eq('is_public', true);
-      if (widget.followingOnly) {
-        if (followedIds.isEmpty) {
-          if (mounted) setState(() { _feed = <Map<String, dynamic>>[]; _activeFeedIndex = 0; });
-          return;
-        }
-        query = query.inFilter('user_id', followedIds);
-      }
-      final rows = await query.order('created_at', ascending: false).limit(80);
-      final videos = List<Map<String, dynamic>>.from(rows);
-      final ids = videos.map((row) => row['user_id'].toString()).toSet().toList();
-      // Public feed identity must come only from the public profile view.
-      // The private profiles table intentionally limits reads to the owner.
-      final publicProfiles = ids.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await _db.from('user_public_profiles')
-          .select('user_id,zoonl_id,display_name,username,avatar_url').inFilter('user_id', ids));
-      final publicById = <String, Map<String, dynamic>>{
-        for (final profile in publicProfiles) profile['user_id'].toString(): profile,
-      };
-      final likedIds = <String>{};
-      final current = _userId;
-      final followingSet = <String>{};
-      if (current != null && videos.isNotEmpty) {
-        final likes = await _db.from('short_video_likes').select('video_id').eq('user_id', current);
-        for (final like in likes) { likedIds.add(like['video_id'].toString()); }
-        final follows = await _db.from('user_follows').select('following_id')
-            .eq('follower_id', current).inFilter('following_id', ids);
-        for (final follow in follows) { followingSet.add(follow['following_id'].toString()); }
-      }
-      final liveRows = videos.isEmpty ? <Map<String, dynamic>>[] :
-          List<Map<String, dynamic>>.from(await _db.from('live_rooms')
-              .select('id,owner_id,room_type').eq('is_live', true)
-              .eq('is_private', false).eq('is_locked', false)
-              .inFilter('owner_id', ids)
-              .order('created_at', ascending: false));
-      final liveByOwner = <String, Map<String, dynamic>>{};
-      for (final room in liveRows) {
-        liveByOwner.putIfAbsent(room['owner_id'].toString(), () => room);
-      }
-      _followingIds
-        ..clear()
-        ..addAll(followingSet);
-      for (final video in videos) {
-        final userId = video['user_id'].toString();
-        final publicProfile = publicById[userId] ?? <String, dynamic>{};
-        final displayName = (publicProfile['display_name'] ?? '').toString().trim();
-        final username = (publicProfile['username'] ?? '').toString().trim();
-        video['author_name'] = displayName.isNotEmpty
-            ? displayName
-            : (username.isNotEmpty ? username : 'ZOONL Creator');
-        video['author_username'] = publicProfile['username'];
-        video['author_avatar'] = publicProfile['avatar_url'];
-        video['author_zoonl_id'] = publicProfile['zoonl_id'] ?? '';
-        video['author_is_me'] = userId == current;
-        video['author_is_followed'] = followingSet.contains(userId);
-        video['liked_by_me'] = likedIds.contains(video['id'].toString());
-        final liveRoom = liveByOwner[userId];
-        video['author_is_live'] = liveRoom != null;
-        video['author_live_room_id'] = liveRoom?['id'];
-        video['author_live_room_type'] = liveRoom?['room_type'] ?? 'video';
-      }
-      if (mounted) setState(() {
-        _feed = videos;
-        _activeFeedIndex = 0;
-      });
-      if (_feedPager.hasClients) _feedPager.jumpToPage(0);
-    } catch (error) {
-      // Never leave an old creator/video visible when a refresh fails.
-      if (mounted) setState(() {
-        _feed = <Map<String, dynamic>>[];
-        _activeFeedIndex = 0;
-        _feedError = 'Short feed could not load: $error';
-      });
-      _message('Short feed could not load. Tap Retry to load it again.');
-    } finally {
-      if (mounted) setState(() => _feedLoading = false);
-    }
-  }
-
-  Future<void> _toggleLike(Map<String, dynamic> video) async {
-    try {
-      final result = await _db.rpc('toggle_short_video_like',
-        params: <String, dynamic>{'p_video_id': video['id']});
-      final data = Map<String, dynamic>.from(result as Map);
-      if (!mounted) return;
-      setState(() {
-        video['liked_by_me'] = data['liked'] == true;
-        video['likes_count'] = (data['likes_count'] as num?)?.toInt() ?? 0;
-      });
-    } catch (error) {
-      _message('Like could not be saved: $error');
-    }
-  }
-
-  Future<void> _toggleCreatorFollow(Map<String, dynamic> video) async {
-    final current = _userId;
-    final target = video['user_id']?.toString() ?? '';
-    if (current == null || target.isEmpty || target == current) return;
-    final wasFollowing = _followingIds.contains(target);
-    setState(() {
-      if (wasFollowing) { _followingIds.remove(target); }
-      else { _followingIds.add(target); }
-      video['author_is_followed'] = !wasFollowing;
-    });
-    try {
-      if (wasFollowing) {
-        await _db.from('user_follows').delete()
-            .eq('follower_id', current).eq('following_id', target);
-      } else {
-        await _db.from('user_follows').insert({
-          'follower_id': current,
-          'following_id': target,
-        });
-      }
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        if (wasFollowing) { _followingIds.add(target); }
-        else { _followingIds.remove(target); }
-        video['author_is_followed'] = wasFollowing;
-      });
-      _message('Follow update failed: $error');
-    }
-  }
-
-  void _openCreatorProfile(Map<String, dynamic> video) {
-    final userId = video['user_id']?.toString() ?? '';
-    if (userId.isEmpty) return;
-    final person = <String, dynamic>{
-      'user_id': userId,
-      'zoonl_id': video['author_zoonl_id'] ?? '',
-      'display_name': video['author_name'] ?? 'ZOONL Creator',
-      'username': video['author_username'] ?? '',
-      'avatar_url': video['author_avatar'] ?? '',
-    };
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => PublicUserProfileScreen(person: person, membership: 'NONE'),
-    ));
-  }
-
-  void _openCreatorMessage(Map<String, dynamic> video) {
-    final userId = video['user_id']?.toString() ?? '';
-    if (userId.isEmpty || userId == _userId) return;
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => PrivateChatScreen(
-        peerId: userId,
-        peerName: (video['author_name'] ?? 'ZOONL Creator').toString(),
-        peerAvatar: video['author_avatar']?.toString(),
-        peerZoonlId: (video['author_zoonl_id'] ?? 'ID').toString(),
-      ),
-    ));
-  }
-
-  Future<void> _openCreatorLive(Map<String, dynamic> video) async {
-    final userId = video['user_id']?.toString() ?? '';
-    if (userId.isEmpty) return;
-    try {
-      var roomId = video['author_live_room_id']?.toString() ?? '';
-      var roomType = video['author_live_room_type']?.toString() ?? 'video';
-      if (roomId.isEmpty) {
-        final rows = await _db.from('live_rooms').select('id,room_type')
-            .eq('owner_id', userId).eq('is_live', true)
-            .eq('is_private', false).eq('is_locked', false)
-            .order('created_at', ascending: false).limit(1);
-        if (rows is! List || rows.isEmpty) {
-          _message('This creator is not live right now.');
-          return;
-        }
-        final room = Map<String, dynamic>.from(rows.first as Map);
-        roomId = room['id'].toString();
-        roomType = (room['room_type'] ?? 'video').toString();
-      }
-      if (!mounted) return;
-      await Navigator.of(context).push<void>(MaterialPageRoute<void>(
-        builder: (_) => LiveScreen(
-          userName: (video['author_name'] ?? 'ZOONL Host').toString(),
-          userId: (video['author_zoonl_id'] ?? '').toString(),
-          joinRoomId: roomId,
-          roomType: roomType,
-        ),
-      ));
-    } catch (error) {
-      _message('Could not open creator LIVE: $error');
-    }
-  }
-
-  Future<void> _deleteVideo(Map<String, dynamic> video) async {
-    final userId = _userId;
-    if (userId == null || video['user_id']?.toString() != userId) {
-      _message('You can only delete your own Short.');
-      return;
-    }
-    final confirmed = await showDialog<bool>(
+    var draft = _shortBeautySettings;
+    var selectedId = _beautyEnabled ? draft.filterId : 'natural';
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete this Short?'),
-        content: const Text('This will remove the video from the feed and delete its uploaded file.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.of(dialogContext).pop(false), child: const Text('CANCEL')),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE05272)),
-            child: const Text('DELETE'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted) return;
-    try {
-      final storagePath = video['storage_path']?.toString() ?? '';
-      if (storagePath.isNotEmpty) {
-        await _db.storage.from('zoonl-shorts').remove(<String>[storagePath]);
-      }
-      await _db.from('short_videos')
-          .delete()
-          .eq('id', video['id'])
-          .eq('user_id', userId);
-      if (!mounted) return;
-      setState(() {
-        _feed.removeWhere((row) => row['id'].toString() == video['id'].toString());
-        _activeFeedIndex = _feed.isEmpty ? 0 : _activeFeedIndex.clamp(0, _feed.length - 1);
-      });
-      _message('Short deleted.');
-    } catch (error) {
-      _message('Could not delete this Short: $error');
-    }
-  }
-
-  Future<void> _openComments(Map<String, dynamic> video) async {
-    final controller = TextEditingController();
-    final videoId = video['id'].toString();
-
-    Future<List<Map<String, dynamic>>> loadComments() async {
-      final rows = await _db.from('short_video_comments')
-          .select('id,user_id,comment,created_at')
-          .eq('video_id', videoId)
-          .order('created_at', ascending: true)
-          .limit(100);
-      final items = List<Map<String, dynamic>>.from(rows);
-      final ids = items.map((row) => row['user_id'].toString()).toSet().toList();
-      final publicProfiles = ids.isEmpty ? <Map<String, dynamic>>[] :
-        List<Map<String, dynamic>>.from(await _db.from('user_public_profiles')
-          .select('user_id,display_name,username,avatar_url').inFilter('user_id', ids));
-      final publicById = <String, Map<String, dynamic>>{
-        for (final profile in publicProfiles) profile['user_id'].toString(): profile,
-      };
-      for (final item in items) {
-        final profile = publicById[item['user_id'].toString()] ?? <String, dynamic>{};
-        item['author_name'] = profile['display_name'] ?? profile['username'] ?? 'ZOONL User';
-        item['author_avatar'] = profile['avatar_url'];
-      }
-      return items;
-    }
-
-    try {
-      var comments = await loadComments();
-      if (!mounted) { controller.dispose(); return; }
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: _panel,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        builder: (sheetContext) => StatefulBuilder(
-          builder: (context, setSheetState) => SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height * .72,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(16, 14, 16, 12 + MediaQuery.of(context).viewInsets.bottom),
-                child: Column(children: [
-                  Row(children: [
-                    const Expanded(child: Text('COMMENTS', style: TextStyle(
-                      color: _gold, fontWeight: FontWeight.w900, letterSpacing: .8))),
-                    IconButton(onPressed: () => Navigator.of(sheetContext).pop(),
-                      icon: const Icon(Icons.close, color: Colors.white70)),
-                  ]),
-                  Expanded(
-                    child: comments.isEmpty
-                        ? const Center(child: Text('No comments yet. Start the conversation.',
-                            style: TextStyle(color: Colors.white54, fontSize: 12)))
-                        : ListView.separated(
-                            itemCount: comments.length,
-                            separatorBuilder: (_, __) => const Divider(color: Colors.white12),
-                            itemBuilder: (context, index) {
-                              final item = comments[index];
-                              final avatar = item['author_avatar']?.toString() ?? '';
-                              return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                CircleAvatar(radius: 16,
-                                  backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                                  child: avatar.startsWith('http') ? null :
-                                    const Icon(Icons.person, color: Colors.white70, size: 17)),
-                                const SizedBox(width: 9),
-                                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                  Text(item['author_name']?.toString() ?? 'ZOONL User',
-                                    style: const TextStyle(color: _gold, fontSize: 11, fontWeight: FontWeight.w800)),
-                                  const SizedBox(height: 3),
-                                  Text(item['comment']?.toString() ?? '',
-                                    style: const TextStyle(color: Colors.white, fontSize: 12)),
-                                ])),
-                              ]);
-                            },
-                          ),
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF21172E),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, updateSheet) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              18, 18, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 20,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('ZOONL SHORT COLOR ENGINE',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7)),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Choose a look and tune its color recipe. These controls are baked into the exported Short. They do not alter the live camera preview.',
+                    style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
                   ),
-                  Row(children: [
-                    Expanded(child: TextField(
-                      controller: controller,
-                      maxLength: 300,
-                      style: const TextStyle(color: Colors.white, fontSize: 12),
-                      decoration: InputDecoration(
-                        counterText: '',
-                        hintText: 'Write a comment…',
-                        hintStyle: const TextStyle(color: Colors.white38),
-                        filled: true,
-                        fillColor: const Color(0xFF1B1428),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(18)),
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  const SizedBox(height: 14),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: [
+                      ChoiceChip(
+                        label: const Text('Original'),
+                        selected: !_beautyEnabled && selectedId == 'natural',
+                        onSelected: (_) => updateSheet(() {
+                          selectedId = 'natural';
+                          draft = const ZoonlBeautySettings();
+                        }),
                       ),
-                    )),
-                    const SizedBox(width: 8),
-                    IconButton.filled(
-                      onPressed: () async {
-                        final message = controller.text.trim();
-                        if (message.isEmpty) return;
-                        try {
-                          await _db.from('short_video_comments').insert({
-                            'video_id': videoId,
-                            'user_id': _userId,
-                            'comment': message,
-                          });
-                          controller.clear();
-                          final refreshed = await loadComments();
-                          if (sheetContext.mounted) setSheetState(() => comments = refreshed);
-                        } catch (error) {
-                          _message('Comment could not be sent: $error');
-                        }
+                      for (final look in ZoonlBeautyLooks.all)
+                        ChoiceChip(
+                          label: Text(look.name),
+                          selected: selectedId == look.id,
+                          onSelected: (_) => updateSheet(() {
+                            selectedId = look.id;
+                            draft = draft.copyWith(
+                              filterId: look.id,
+                              filterIntensity: 1,
+                              saturation: 1,
+                              contrast: 1,
+                              warmth: 0,
+                              brightness: 0,
+                              tint: 0,
+                            );
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _exportSlider('Filter strength', draft.filterIntensity, 0, 1,
+                    (v) => updateSheet(() => draft = draft.copyWith(filterIntensity: v))),
+                  _exportSlider('Saturation', draft.saturation, 0, 2,
+                    (v) => updateSheet(() => draft = draft.copyWith(saturation: v))),
+                  _exportSlider('Contrast', draft.contrast, 0, 2,
+                    (v) => updateSheet(() => draft = draft.copyWith(contrast: v))),
+                  _exportSlider('Warmth', draft.warmth, -1, 1,
+                    (v) => updateSheet(() => draft = draft.copyWith(warmth: v))),
+                  _exportSlider('Brightness', draft.brightness, -.5, .5,
+                    (v) => updateSheet(() => draft = draft.copyWith(brightness: v))),
+                  _exportSlider('Tint', draft.tint, -1, 1,
+                    (v) => updateSheet(() => draft = draft.copyWith(tint: v))),
+                  _exportSlider('Whitening', draft.whitening, 0, 1,
+                    (v) => updateSheet(() => draft = draft.copyWith(whitening: v))),
+                  const SizedBox(height: 12),
+                  Row(children: [
+                    Expanded(child: OutlinedButton(
+                      onPressed: () {
+                        setState(() {
+                          _beautyEnabled = false;
+                          _selectedFilter = 'Original';
+                          _shortBeautySettings = const ZoonlBeautySettings();
+                        });
+                        Navigator.pop(sheetContext);
                       },
-                      style: IconButton.styleFrom(backgroundColor: const Color(0xFF8E61D8)),
-                      icon: const Icon(Icons.send_rounded, color: Colors.white),
-                    ),
+                      child: const Text('ORIGINAL'),
+                    )),
+                    const SizedBox(width: 10),
+                    Expanded(child: FilledButton(
+                      onPressed: () {
+                        final look = ZoonlBeautyLooks.byId(selectedId);
+                        setState(() {
+                          _shortBeautySettings = draft.copyWith(filterId: selectedId);
+                          _selectedFilter = look.name;
+                          _beautyEnabled = true;
+                        });
+                        Navigator.pop(sheetContext);
+                        _message('ZOONL color recipe saved for Short export.');
+                      },
+                      child: const Text('APPLY TO SHORT'),
+                    )),
                   ]),
-                ]),
+                ],
               ),
             ),
           ),
         ),
-      );
-    } catch (error) {
-      _message('Comments could not load: $error');
-    } finally {
-      controller.dispose();
-    }
-  }
-
-  String _time(int seconds) =>
-      '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
-
-  Widget _pill(String text, {bool active = false, VoidCallback? onTap}) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(22),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: active ? const LinearGradient(colors: [Color(0xFFB779F5), Color(0xFF7752C8)]) : null,
-          color: active ? null : Colors.white.withOpacity(.08),
-          border: Border.all(color: active ? _gold : Colors.white24),
-        ),
-        child: Text(text, style: TextStyle(color: Colors.white, fontSize: 11,
-          fontWeight: active ? FontWeight.w900 : FontWeight.w600)),
       ),
     );
   }
 
-  Widget _actionButton({
-    required IconData icon, required String label, required Color color,
-    required VoidCallback? onTap, double height = 46,
-  }) => SizedBox(height: height, child: FilledButton.icon(
-    onPressed: onTap,
-    style: FilledButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
-    icon: Icon(icon, size: 19),
-    label: FittedBox(child: Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900))),
-  ));
+  Widget _exportSlider(
+    String label,
+    double value,
+    double min,
+    double max,
+    ValueChanged<double> onChanged,
+  ) {
+    final safe = value.clamp(min, max).toDouble();
+    return Row(children: [
+      SizedBox(width: 94, child: Text(label,
+        style: const TextStyle(color: Colors.white70, fontSize: 10))),
+      Expanded(child: Slider(
+        value: safe, min: min, max: max, onChanged: _recording ? null : onChanged,
+        activeColor: const Color(0xFFCE9BFF), inactiveColor: Colors.white12,
+      )),
+      SizedBox(width: 42, child: Text(safe.toStringAsFixed(2),
+        textAlign: TextAlign.end,
+        style: const TextStyle(color: _gold, fontSize: 9, fontWeight: FontWeight.w800))),
+    ]);
+  }
+
 
   Widget _beautySlider(String label, double value, ValueChanged<double> onChanged) {
     return Padding(
@@ -1096,8 +440,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 const SizedBox(height: 12),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
-                    onPressed: !_cameraPreviewReady || _recording || _countingDown || false
-                        ? null : _showZoonlFilterInfo,
+                    onPressed: (_recording || _countingDown) ? null : _openRealEffects,
                     icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                     label: const Text('FILTER LIBRARY'),
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
@@ -1137,7 +480,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                   child: FilledButton.icon(
                     onPressed: !_cameraPreviewReady || _recording || _countingDown ? null : _openRealEffects,
                     icon: const Icon(Icons.face_retouching_natural_rounded),
-                    label: const Text('BEGIN BEAUTY • MAKEUP • LENS • ACCESSORIES'),
+                    label: const Text('ZOONL BEAUTY • COLOR FILTERS'),
                     style: FilledButton.styleFrom(
                       backgroundColor: const Color(0xFF7658D6),
                       foregroundColor: Colors.white,
