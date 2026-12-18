@@ -25,6 +25,11 @@ class ZoonlBeautyTrackProcessor
     double contrast = 1,
     double brightness = 0,
     double tint = 0,
+    double lipstick = 0,
+    double blush = 0,
+    double eyeshadow = 0,
+    double eyeliner = 0,
+    double eyeBrightness = 0,
   })  : _look = look,
         _intensity = intensity,
         _smoothing = smoothing,
@@ -34,7 +39,12 @@ class ZoonlBeautyTrackProcessor
         _saturation = saturation,
         _contrast = contrast,
         _brightness = brightness,
-        _tint = tint;
+        _tint = tint,
+        _lipstick = lipstick,
+        _blush = blush,
+        _eyeshadow = eyeshadow,
+        _eyeliner = eyeliner,
+        _eyeBrightness = eyeBrightness;
 
   static const MethodChannel _channel = MethodChannel('zoonl_beauty_native');
 
@@ -48,6 +58,11 @@ class ZoonlBeautyTrackProcessor
   double _contrast;
   double _brightness;
   double _tint;
+  double _lipstick;
+  double _blush;
+  double _eyeshadow;
+  double _eyeliner;
+  double _eyeBrightness;
 
   MediaStreamTrack? _sourceTrack;
   bool _attached = false;
@@ -99,6 +114,11 @@ class ZoonlBeautyTrackProcessor
       ...settings.toVideoExportParameters(),
       'smoothing': settings.smoothing,
       'glow': settings.glow,
+      'lipstick': _lipstick.clamp(0.0, 1.0).toDouble(),
+      'blush': _blush.clamp(0.0, 1.0).toDouble(),
+      'eyeshadow': _eyeshadow.clamp(0.0, 1.0).toDouble(),
+      'eyeliner': _eyeliner.clamp(0.0, 1.0).toDouble(),
+      'eyeBrightness': _eyeBrightness.clamp(0.0, 1.0).toDouble(),
     };
   }
 
@@ -176,6 +196,11 @@ class ZoonlBeautyTrackProcessor
     double? contrast,
     double? brightness,
     double? tint,
+    double? lipstick,
+    double? blush,
+    double? eyeshadow,
+    double? eyeliner,
+    double? eyeBrightness,
   }) async {
     _look = look;
     _intensity = intensity;
@@ -187,6 +212,11 @@ class ZoonlBeautyTrackProcessor
     if (contrast != null) _contrast = contrast;
     if (brightness != null) _brightness = brightness;
     if (tint != null) _tint = tint;
+    if (lipstick != null) _lipstick = lipstick;
+    if (blush != null) _blush = blush;
+    if (eyeshadow != null) _eyeshadow = eyeshadow;
+    if (eyeliner != null) _eyeliner = eyeliner;
+    if (eyeBrightness != null) _eyeBrightness = eyeBrightness;
     final track = _sourceTrack;
     if (!_attached || track == null) return;
     try {
