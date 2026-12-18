@@ -234,7 +234,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7)),
                   const SizedBox(height: 6),
                   const Text(
-                    'Choose a look and tune its color recipe. These controls are baked into the exported Short. They do not alter the live camera preview.',
+                    'Choose a look and tune its color recipe. These controls are baked into the exported Short. The editor preview remains the original until export.',
                     style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
                   ),
                   const SizedBox(height: 14),
@@ -1389,6 +1389,16 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             : player != null && player.value.isInitialized
                 ? AspectRatio(aspectRatio: player.value.aspectRatio, child: VideoPlayer(player))
                 : const Center(child: CircularProgressIndicator(color: _gold))),
+      const SizedBox(height: 10),
+      OutlinedButton.icon(
+        onPressed: _uploading ? null : _openRealEffects,
+        icon: const Icon(Icons.auto_awesome_rounded),
+        label: Text(_beautyEnabled ? 'COLOR LOOK: $_selectedFilter' : 'ADD COLOR LOOK'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: Colors.white,
+          side: const BorderSide(color: _gold),
+        ),
+      ),
       if (!_isPhoto && player != null && player.value.isInitialized) ...[
         const SizedBox(height: 10),
         Row(children: [
