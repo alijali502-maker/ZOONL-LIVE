@@ -56,6 +56,22 @@ class ZoonlBeautySettings {
   final double highlights;
   final double shadows;
 
+  /// Color controls supported by the native Short export shader.
+  /// Face-aware retouch, makeup and AR are intentionally not represented here.
+  Map<String, double> toVideoExportParameters() {
+    final look = ZoonlBeautyLooks.byId(filterId);
+    final amount = filterIntensity.clamp(0.0, 1.0).toDouble();
+    double mix(double a, double b) => a + (b - a) * amount;
+    return <String, double>{
+      'saturation': mix(saturation, look.saturation).clamp(0.0, 2.0).toDouble(),
+      'contrast': mix(contrast, look.contrast).clamp(0.0, 2.0).toDouble(),
+      'warmth': (warmth + look.warmth * amount).clamp(-1.0, 1.0).toDouble(),
+      'brightness': (brightness + look.brightness * amount).clamp(-0.5, 0.5).toDouble(),
+      'tint': (tint + look.tint * amount).clamp(-1.0, 1.0).toDouble(),
+      'whitening': whitening.clamp(0.0, 1.0).toDouble(),
+    };
+  }
+
   ZoonlBeautySettings copyWith({
     String? filterId,
     double? filterIntensity,
