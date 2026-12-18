@@ -1491,7 +1491,7 @@ class _LiveScreenState extends State<LiveScreen> {
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 174),
+          constraints: const BoxConstraints(maxWidth: 154),
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
           decoration: BoxDecoration(
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
@@ -1503,9 +1503,12 @@ class _LiveScreenState extends State<LiveScreen> {
             children: [
               if (identityFrameUrl.startsWith('http'))
                 Positioned.fill(
-                  child: IgnorePointer(child: Image.network(identityFrameUrl,
-                    fit: BoxFit.fill, filterQuality: FilterQuality.high,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink())),
+                  child: IgnorePointer(child: Transform.scale(
+                    scale: 1.22,
+                    child: Image.network(identityFrameUrl,
+                      fit: BoxFit.fill, filterQuality: FilterQuality.high,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  )),
                 ),
               Row(mainAxisSize: MainAxisSize.min, children: [
                 SizedBox(
@@ -6749,6 +6752,8 @@ Future<void> _disconnectLiveKit() async {
           ),
         ),
       ),
+      if (_selectedRoomType == 'audio')
+        Positioned(left: 8, right: 8, top: MediaQuery.of(context).padding.top + 68, child: _audioSeatStage()),
       Positioned(
         left: 12,
         top: MediaQuery.of(context).padding.top + 2,
@@ -6770,8 +6775,6 @@ Future<void> _disconnectLiveKit() async {
               : math.max(0, (_lk?.remoteParticipants.length ?? 0) - 1),
         ),
       ),
-      if (_selectedRoomType == 'audio')
-        Positioned(left: 8, right: 8, top: MediaQuery.of(context).padding.top + 68, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null && _selectedRoomType == 'audio')
@@ -6784,7 +6787,7 @@ Future<void> _disconnectLiveKit() async {
           right: 12,
           bottom: 58 + safeBottom,
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? 132 : 320),
+            constraints: BoxConstraints(maxHeight: _selectedRoomType == 'audio' ? 260 : 320),
             child: ListView.builder(
               reverse: true,
               shrinkWrap: true,
