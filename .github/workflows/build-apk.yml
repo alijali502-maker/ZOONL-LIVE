@@ -23,7 +23,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: zoonl-live-${{ github.ref }}
+  group: zoonl-live-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
