@@ -54,6 +54,37 @@ jobs:
           flutter create --platforms=android --project-name zoonl_live --org com.zoonllive /tmp/zoonl-live-scaffold
           cp -R /tmp/zoonl-live-scaffold/android "$GITHUB_WORKSPACE/android"
 
+      - name: Install ZOONL native Android camera pipeline
+        run: |
+          set -euo pipefail
+          native_dir="android/app/src/main/kotlin/com/zoonllive/zoonl_live"
+          mkdir -p "$native_dir"
+          cp tool/android/MainActivity.kt "$native_dir/MainActivity.kt"
+          cp tool/android/ZoonlBeautyFrameProcessor.kt "$native_dir/ZoonlBeautyFrameProcessor.kt"
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          dependency = 'implementation("com.google.mediapipe:tasks-vision:1.4.0")'
+          if dependency not in source:
+              marker = "dependencies {"
+              if marker not in source:
+                  raise SystemExit("Android app dependencies block was not found.")
+              source = source.replace(marker, marker + "\n    " + dependency, 1)
+              path.write_text(source)
+          print("Installed ZOONL's MediaPipe-powered Android frame processor and pinned Tasks Vision 1.4.0.")
+          PY
+
+      - name: Download the pinned MediaPipe face landmark model
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/assets
+          curl --fail --location --retry 3 \
+            'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' \
+            --output android/app/src/main/assets/face_landmarker.task
+          test -s android/app/src/main/assets/face_landmarker.task
+          echo "Installed the Face Landmarker model required by the ZOONL camera processor."
+
       - name: Add Maven Central mirror for transient rate limits
         run: |
           python3 - <<'PY'
@@ -195,6 +226,8 @@ jobs:
               "-dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile",
               "-dontwarn com.google.mediapipe.proto.GraphTemplateProto$CalculatorGraphTemplate",
               "-dontwarn javax.xml.stream.**",
+              "-keep class com.google.mediapipe.tasks.vision.facelandmarker.** { *; }",
+              "-keep class com.google.mediapipe.framework.image.** { *; }",
           ]
           for rule in additions:
               if rule not in existing.splitlines():
