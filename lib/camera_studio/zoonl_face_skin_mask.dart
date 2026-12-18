@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:typed_data';
 
 /// Normalized landmark point in camera-frame coordinates (0..1).
@@ -36,7 +35,6 @@ abstract final class ZoonlFaceSkinMaskBuilder {
     required int height,
     required List<ZoonlFaceMaskGeometry> faces,
     int supersampling = 2,
-    double edgeFeather = 0.012,
   }) {
     if (width <= 0 || height <= 0) {
       throw ArgumentError('Mask dimensions must be positive.');
