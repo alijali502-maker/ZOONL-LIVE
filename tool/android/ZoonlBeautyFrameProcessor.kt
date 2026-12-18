@@ -69,6 +69,11 @@ class ZoonlBeautyFrameProcessor(
         val tint = value(config, "tint").coerceIn(-1.0, 1.0)
         val whitening = value(config, "whitening").coerceIn(0.0, 1.0)
         val glow = value(config, "glow").coerceIn(0.0, 1.0)
+        val fade = value(config, "fade").coerceIn(0.0, 1.0)
+        val vignette = value(config, "vignette").coerceIn(0.0, 1.0)
+        val grain = value(config, "grain").coerceIn(0.0, 1.0)
+        val highlights = value(config, "highlights").coerceIn(-1.0, 1.0)
+        val shadows = value(config, "shadows").coerceIn(-1.0, 1.0)
         val lipstick = value(config, "lipstick").coerceIn(0.0, 1.0)
         val blush = value(config, "blush").coerceIn(0.0, 1.0)
         val eyeshadow = value(config, "eyeshadow").coerceIn(0.0, 1.0)
@@ -79,7 +84,9 @@ class ZoonlBeautyFrameProcessor(
             eyeliner > 0.001 || eyeBrightness > 0.001
         val hasWork = needsFaceMask || saturation != 1.0 || contrast != 1.0 ||
             abs(warmth) > 0.001 || abs(brightness) > 0.001 ||
-            abs(tint) > 0.001 || glow > 0.001
+            abs(tint) > 0.001 || glow > 0.001 || fade > 0.001 ||
+            vignette > 0.001 || grain > 0.001 ||
+            abs(highlights) > 0.001 || abs(shadows) > 0.001
         if (!hasWork) return frame
 
         // WebRTC's toI420() is nullable. A frame without an I420 buffer
@@ -110,7 +117,8 @@ class ZoonlBeautyFrameProcessor(
             }
             applyColorGrade(
                 output, width, height, skinMask, saturation, contrast, warmth,
-                brightness, tint, whitening, glow,
+                brightness, tint, whitening, glow, fade, vignette, grain,
+                highlights, shadows,
             )
             if (lipstick > 0.001 || blush > 0.001 || eyeshadow > 0.001 ||
                 eyeliner > 0.001 || eyeBrightness > 0.001
@@ -399,6 +407,11 @@ class ZoonlBeautyFrameProcessor(
         tint: Double,
         whitening: Double,
         glow: Double,
+        fade: Double,
+        vignette: Double,
+        grain: Double,
+        highlights: Double,
+        shadows: Double,
     ) {
         val yPlane = output.dataY
         val yStride = output.strideY
@@ -408,8 +421,18 @@ class ZoonlBeautyFrameProcessor(
                 val original = yPlane.get(index).toInt() and 0xff
                 val luma = original.toDouble()
                 val highlight = max(0.0, (luma - 150.0) / 105.0)
-                val adjusted = (luma - 128.0) * contrast + 128.0 +
-                    brightness * 255.0 + whitening * 20.0 + highlight * glow * 18.0
+                val shadow = max(0.0, (128.0 - luma) / 128.0)
+                val nx = (x + 0.5) / width * 2.0 - 1.0
+                val ny = (y + 0.5) / height * 2.0 - 1.0
+                val edge = ((nx * nx + ny * ny) / 2.0).coerceIn(0.0, 1.0)
+                val vignetteFactor = 1.0 - vignette * edge * 0.72
+                val fadeLift = fade * 26.0
+                val tone = highlights * highlight * 30.0 + shadows * shadow * 26.0
+                val hash = ((x * 73856093) xor (y * 19349663) xor (width * 83492791)) and 0xff
+                val noise = ((hash / 255.0) - 0.5) * grain * 10.0
+                val adjusted = ((luma - 128.0) * contrast + 128.0 +
+                    brightness * 255.0 + whitening * 20.0 + highlight * glow * 18.0 +
+                    tone + fadeLift + noise) * vignetteFactor
                 yPlane.put(index, adjusted.roundToInt().coerceIn(0, 255).toByte())
             }
         }
