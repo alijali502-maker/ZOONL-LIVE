@@ -6,7 +6,6 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
 import 'package:livekit_client/livekit_client.dart' as livekit;
 import 'package:file_picker/file_picker.dart';
@@ -51,7 +50,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   ZoonlBeautyTrackProcessor? _beautyProcessor;
   rtc.MediaRecorder? _videoRecorder;
   String? _recordingPath;
-  final GlobalKey _cameraPreviewKey = GlobalKey();
   bool _cameraPreviewReady = false;
   bool _switchingCamera = false;
   VideoPlayerController? _editorPlayer;
@@ -480,35 +478,48 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<void> _capturePhotoWithEffects() async {
-    if (!_cameraPreviewReady || _cameraTrack == null || _recording) return;
+    final track = _cameraTrack;
+    if (!_cameraPreviewReady || track == null || _recording) return;
+    final directory = await getTemporaryDirectory();
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final temporaryVideo = '${directory.path}/zoonl_photo_frame_$stamp.mp4';
+    final photoPath = '${directory.path}/zoonl_photo_$stamp.png';
+    final recorder = rtc.MediaRecorder();
+    var started = false;
     try {
-      final renderObject = _cameraPreviewKey.currentContext?.findRenderObject();
-      if (renderObject is! RenderRepaintBoundary) {
-        throw StateError('Processed camera preview is not ready for photo capture.');
-      }
-      final image = await renderObject.toImage(pixelRatio: 1);
-      try {
-        final data = await image.toByteData(format: ui.ImageByteFormat.png);
-        if (data == null) throw StateError('Processed photo could not be encoded.');
-        final bytes = data.buffer.asUint8List();
-        if (bytes.isEmpty) throw StateError('Processed photo is empty.');
-        final directory = await getTemporaryDirectory();
-        final path = '${directory.path}/zoonl_short_photo_${DateTime.now().microsecondsSinceEpoch}.png';
-        await File(path).writeAsBytes(bytes, flush: true);
-        _mediaPath = path;
-        _photoBytes = bytes;
-        _isPhoto = true;
-        _recordedWithBeauty = true;
-      } finally {
-        image.dispose();
-      }
+      await recorder.start(temporaryVideo, videoTrack: track.mediaStreamTrack);
+      started = true;
+      await Future<void>.delayed(const Duration(milliseconds: 650));
+      await recorder.stop();
+      started = false;
+      final extracted = await NativeVideoEditor.extractThumbnail(
+        VideoThumbnailRequest(
+          inputPath: temporaryVideo,
+          outputPath: photoPath,
+          position: const Duration(milliseconds: 250),
+          quality: 100,
+        ),
+      );
+      final bytes = await File(extracted).readAsBytes();
+      if (bytes.isEmpty) throw StateError('Processed camera photo is empty.');
+      _mediaPath = extracted;
+      _photoBytes = bytes;
+      _isPhoto = true;
+      _recordedWithBeauty = _beautyProcessor?.hasActiveProcessedTrack == true;
       await _disposeCamera();
       await _openEditor();
     } catch (error) {
       _message('Photo capture failed: $error');
+    } finally {
+      if (started) {
+        try { await recorder.stop(); } catch (_) {}
+      }
+      try {
+        final file = File(temporaryVideo);
+        if (await file.exists()) await file.delete();
+      } catch (_) {}
     }
   }
-
   Future<void> _startRecording() async {
     if (!_cameraPreviewReady || _cameraTrack == null || _beautyProcessor?.hasActiveProcessedTrack != true || _recording || _stoppingRecording || _countingDown) {
       _message('Camera preview is not ready yet.'); return;
@@ -1370,12 +1381,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         children: [
           const ColoredBox(color: Color(0xFF090812)),
           if (_cameraMounted && _cameraTrack != null)
-            RepaintBoundary(
-              key: _cameraPreviewKey,
-              child: livekit.VideoTrackRenderer(
-                _cameraTrack!,
-                fit: livekit.VideoViewFit.cover,
-              ),
+            livekit.VideoTrackRenderer(
+              _cameraTrack!,
+              fit: livekit.VideoViewFit.cover,
             )
           else
             const DecoratedBox(
