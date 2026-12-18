@@ -6,7 +6,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:camera/camera.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' as rtc;
+import 'package:livekit_client/livekit_client.dart' as livekit;
 import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:native_video_editor/native_video_editor.dart';
@@ -19,6 +21,7 @@ import 'package:video_player/video_player.dart';
 
 import '../core/backend.dart';
 import '../camera_studio/zoonl_beauty_engine.dart';
+import '../camera_studio/zoonl_beauty_track_processor.dart';
 import '../public_user_profile_screen.dart';
 import '../private_inbox_screen.dart';
 import 'live_screen.dart';
@@ -44,7 +47,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   bool _beautyEnabled = false;
   bool _cameraMounted = false;
-  CameraController? _cameraController;
+  livekit.LocalVideoTrack? _cameraTrack;
+  ZoonlBeautyTrackProcessor? _beautyProcessor;
+  rtc.MediaRecorder? _videoRecorder;
+  String? _recordingPath;
+  final GlobalKey _cameraPreviewKey = GlobalKey();
   bool _cameraPreviewReady = false;
   bool _switchingCamera = false;
   VideoPlayerController? _editorPlayer;
