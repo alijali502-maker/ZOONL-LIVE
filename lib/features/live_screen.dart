@@ -1210,8 +1210,28 @@ class _LiveScreenState extends State<LiveScreen> {
               errorBuilder: (_, __, ___) => const Icon(
                 Icons.stars_rounded, color: Color(0xFFFFD66E), size: 58),
             ),
+            if (star > 0)
+              Container(
+                width: 100,
+                height: 40,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _starColors[star - 1].withOpacity(.72),
+                      blurRadius: 13,
+                      spreadRadius: 2,
+                    ),
+                    BoxShadow(
+                      color: const Color(0xFFFFE9A8).withOpacity(.42),
+                      blurRadius: 5,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+              ),
             ColorFiltered(
-              colorFilter: _hostStarDailyCoins >= _starThresholds.first && star > 0
+              colorFilter: star > 0
                   ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
                   : const ColorFilter.matrix(<double>[
                       .2126, .7152, .0722, 0, 0,
@@ -1221,13 +1241,30 @@ class _LiveScreenState extends State<LiveScreen> {
                     ]),
               child: Image.network(
                 _starAssetUrl(_starPattiFile(star)),
-                width: 96,
-                height: 36,
+                width: 104,
+                height: 42,
                 fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(
-                  Icons.workspace_premium_rounded, color: Color(0xFFB8B8C0), size: 38),
+                errorBuilder: (_, __, ___) => Icon(
+                  Icons.workspace_premium_rounded,
+                  color: star > 0 ? _starColors[star - 1] : const Color(0xFFB8B8C0),
+                  size: 38),
               ),
             ),
+            if (star > 0)
+              Positioned(
+                bottom: 2,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: const Color(0xE91C1230),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _starColors[star - 1], width: .8),
+                  ),
+                  child: Text('$star STAR',
+                    style: TextStyle(color: _starColors[star - 1], fontSize: 7, fontWeight: FontWeight.w900,
+                      shadows: const [Shadow(color: Colors.white70, blurRadius: 4)])),
+                ),
+              ),
           ],
         ),
       ),
