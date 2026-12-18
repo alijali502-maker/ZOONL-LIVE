@@ -125,20 +125,31 @@ class ZoonlRgbaFrame {
     required this.height,
     required this.bytes,
     this.rowStride,
+    this.skinMask,
+    this.skinMaskRowStride,
   });
 
   final int width;
   final int height;
   final Uint8List bytes;
   final int? rowStride;
+  /// Optional per-pixel skin confidence mask (0 = untouched, 255 = full effect).
+  /// A face-landmark/segmentation adapter must supply this mask; the engine
+  /// never guesses which pixels are skin.
+  final Uint8List? skinMask;
+  final int? skinMaskRowStride;
 
   int get effectiveRowStride => rowStride ?? width * 4;
+  int get effectiveSkinMaskRowStride => skinMaskRowStride ?? width;
 
   bool get isValid =>
       width > 0 &&
       height > 0 &&
       effectiveRowStride >= width * 4 &&
-      bytes.length >= effectiveRowStride * height;
+      bytes.length >= effectiveRowStride * height &&
+      (skinMask == null ||
+          (effectiveSkinMaskRowStride >= width &&
+              skinMask!.length >= effectiveSkinMaskRowStride * height));
 }
 
 /// Shared contract for preview, recording and publisher-specific adapters.
@@ -176,6 +187,10 @@ class ZoonlBeautyEngine implements ZoonlFrameEffectEngine {
     final amount = _unit(_settings.filterIntensity);
     final output = Uint8List.fromList(input.bytes);
     final stride = input.effectiveRowStride;
+    // Skin retouch is deliberately mask-gated. Without a real upstream face
+    // segmentation mask, smoothing/sharpening leave every pixel untouched.
+    final smoothed = _maskedSkinRetouch(input, _unit(_settings.smoothing));
+    final sharpen = _unit(_settings.sharpen);
 
     final saturation = _mix(_settings.saturation, look.saturation, amount);
     final contrast = _mix(_settings.contrast, look.contrast, amount);
@@ -187,9 +202,9 @@ class ZoonlBeautyEngine implements ZoonlFrameEffectEngine {
       final row = y * stride;
       for (var x = 0; x < input.width; x++) {
         final i = row + x * 4;
-        final r = input.bytes[i].toDouble();
-        final g = input.bytes[i + 1].toDouble();
-        final b = input.bytes[i + 2].toDouble();
+        final r = smoothed[i].toDouble();
+        final g = smoothed[i + 1].toDouble();
+        final b = smoothed[i + 2].toDouble();
 
         final luma = .2126 * r + .7152 * g + .0722 * b;
         final grey = luma;
@@ -204,6 +219,17 @@ class ZoonlBeautyEngine implements ZoonlFrameEffectEngine {
         nr += warmth * 42 + brightness * 255 + whitening * 255;
         ng += warmth * 8 + brightness * 255 + whitening * 255;
         nb -= warmth * 38;
+
+        // Unsharp detail recovery is also restricted to the supplied skin
+        // mask, so hair, eyes, background and clothing are not altered.
+        if (sharpen > 0 && input.skinMask != null) {
+          final maskIndex = y * input.effectiveSkinMaskRowStride + x;
+          final skin = input.skinMask![maskIndex] / 255.0;
+          final detail = 0.22 * sharpen * skin;
+          nr += (input.bytes[i] - smoothed[i]) * detail;
+          ng += (input.bytes[i + 1] - smoothed[i + 1]) * detail;
+          nb += (input.bytes[i + 2] - smoothed[i + 2]) * detail;
+        }
 
         // Subtle highlight lift for a glow-like colour response. This is
         // colour grading only, not a claim of face-aware skin retouching.
@@ -225,7 +251,47 @@ class ZoonlBeautyEngine implements ZoonlFrameEffectEngine {
       height: input.height,
       bytes: output,
       rowStride: input.rowStride,
+      skinMask: input.skinMask,
+      skinMaskRowStride: input.skinMaskRowStride,
     );
+  }
+
+  Uint8List _maskedSkinRetouch(ZoonlRgbaFrame input, double amount) {
+    final result = Uint8List.fromList(input.bytes);
+    final mask = input.skinMask;
+    if (amount <= 0 || mask == null) return result;
+    final stride = input.effectiveRowStride;
+    final maskStride = input.effectiveSkinMaskRowStride;
+    // 3x3 edge-preserving blend: local colour differences reduce smoothing
+    // across strong edges, while the segmentation mask confines it to skin.
+    for (var y = 0; y < input.height; y++) {
+      for (var x = 0; x < input.width; x++) {
+        final maskValue = mask[y * maskStride + x] / 255.0;
+        final blend = amount * maskValue * .62;
+        if (blend <= 0) continue;
+        final index = y * stride + x * 4;
+        for (var channel = 0; channel < 3; channel++) {
+          final center = input.bytes[index + channel].toDouble();
+          var weighted = 0.0;
+          var totalWeight = 0.0;
+          for (var dy = -1; dy <= 1; dy++) {
+            final py = (y + dy).clamp(0, input.height - 1);
+            for (var dx = -1; dx <= 1; dx++) {
+              final px = (x + dx).clamp(0, input.width - 1);
+              final neighbour = input.bytes[py * stride + px * 4 + channel].toDouble();
+              final distance = (neighbour - center).abs();
+              final weight = (dx == 0 && dy == 0 ? 2.0 : 1.0) /
+                  (1.0 + distance / 32.0);
+              weighted += neighbour * weight;
+              totalWeight += weight;
+            }
+          }
+          final average = weighted / totalWeight;
+          result[index + channel] = _byte(center + (average - center) * blend);
+        }
+      }
+    }
+    return result;
   }
 
   static double _unit(double value) => value.clamp(0.0, 1.0).toDouble();
