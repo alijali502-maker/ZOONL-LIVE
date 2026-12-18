@@ -37,6 +37,11 @@ class ZoonlBeautySettings {
     this.grain = 0,
     this.highlights = 0,
     this.shadows = 0,
+    this.lipstick = 0,
+    this.blush = 0,
+    this.eyeshadow = 0,
+    this.eyeliner = 0,
+    this.eyeBrightness = 0,
   });
 
   final String filterId;
@@ -55,6 +60,11 @@ class ZoonlBeautySettings {
   final double grain;
   final double highlights;
   final double shadows;
+  final double lipstick;
+  final double blush;
+  final double eyeshadow;
+  final double eyeliner;
+  final double eyeBrightness;
 
   /// Color controls supported by the native Short export shader.
   /// Face-aware retouch, makeup and AR are intentionally not represented here.
@@ -89,6 +99,11 @@ class ZoonlBeautySettings {
     double? grain,
     double? highlights,
     double? shadows,
+    double? lipstick,
+    double? blush,
+    double? eyeshadow,
+    double? eyeliner,
+    double? eyeBrightness,
   }) => ZoonlBeautySettings(
     filterId: filterId ?? this.filterId,
     filterIntensity: filterIntensity ?? this.filterIntensity,
@@ -106,6 +121,11 @@ class ZoonlBeautySettings {
     grain: grain ?? this.grain,
     highlights: highlights ?? this.highlights,
     shadows: shadows ?? this.shadows,
+    lipstick: lipstick ?? this.lipstick,
+    blush: blush ?? this.blush,
+    eyeshadow: eyeshadow ?? this.eyeshadow,
+    eyeliner: eyeliner ?? this.eyeliner,
+    eyeBrightness: eyeBrightness ?? this.eyeBrightness,
   );
 }
 
