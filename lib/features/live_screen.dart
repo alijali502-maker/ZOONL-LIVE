@@ -6996,10 +6996,6 @@ Future<void> _disconnectLiveKit() async {
 
   // Audio-room seat UI is backed by the room seat snapshot RPC.
   Widget _audioSeatStage() {
-    final ownSeatMatches = _guestSeats.where((seat) =>
-        seat['user_id']?.toString() == _myId && (seat['seat_status'] == 'occupied' || seat['seat_status'] == 'muted')).toList();
-    final ownSeatNumber = ownSeatMatches.isEmpty ? null
-        : (ownSeatMatches.first['seat_number'] as num?)?.toInt();
     final seats = <Map<String, dynamic>>[];
     // Partner seats are rendered first so they occupy the dedicated top row.
     if (_audioPartnerSeatsEnabled) {
@@ -7112,21 +7108,6 @@ Future<void> _disconnectLiveKit() async {
                 child: Text(seat['prime_badge'].toString().toUpperCase(),
                   style: const TextStyle(color: Color(0xFF39233F), fontSize: 6, fontWeight: FontWeight.w900)),
               )),
-            if (active && seatUserId != null && _seatGiftOverlays.containsKey(seatUserId))
-              Positioned.fill(child: IgnorePointer(child: Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFFFD36A), width: 2),
-                  boxShadow: const [BoxShadow(color: Color(0xFFFFD36A), blurRadius: 12, spreadRadius: 2)],
-                ),
-                child: ClipOval(child: (() {
-                  final giftImage = (_seatGiftOverlays[seatUserId]!['image_url'] ?? '').toString();
-                  return giftImage.startsWith('http')
-                    ? Image.network(giftImage, fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD36A), size: 26))
-                    : const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD36A), size: 26);
-                })()),
-              ))),
             if (active && (seat['is_host_muted'] == true || seat['is_audio_enabled'] == false))
               Positioned(right: 0, top: 0, child: Container(
                 width: 22, height: 22,
