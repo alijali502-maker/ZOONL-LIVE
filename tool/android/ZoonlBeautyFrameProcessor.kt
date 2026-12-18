@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.os.SystemClock
+import android.util.Log
 import com.cloudwebrtc.webrtc.video.LocalVideoTrack
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -29,6 +30,10 @@ class ZoonlBeautyFrameProcessor(
     private val landmarker: FaceLandmarker
     private var frameIndex = 0
     private var lastDetectionTimestampMs = 0L
+    private var lastEyeBlinkLeft = 0.0
+    private var lastEyeBlinkRight = 0.0
+    private var hasFacialTransform = false
+    private var lastProcessingError: String? = null
     private var skinMask: BooleanArray? = null
     private var lipMask: BooleanArray? = null
     private var eyeMask: BooleanArray? = null
@@ -47,6 +52,8 @@ class ZoonlBeautyFrameProcessor(
             )
             .setRunningMode(RunningMode.VIDEO)
             .setNumFaces(4)
+            .setOutputFaceBlendshapes(true)
+            .setOutputFacialTransformationMatrixes(true)
             .setMinFaceDetectionConfidence(0.5f)
             .setMinFacePresenceConfidence(0.5f)
             .setMinTrackingConfidence(0.5f)
@@ -125,14 +132,16 @@ class ZoonlBeautyFrameProcessor(
             ) {
                 applyMakeup(
                     output, width, height, lipstick, blush, eyeshadow,
-                    eyeliner, eyeBrightness,
+                    eyeliner, eyeBrightness * (1.0 - max(lastEyeBlinkLeft, lastEyeBlinkRight)).coerceIn(0.0, 1.0),
                 )
             }
             frameIndex++
             val processed = VideoFrame(output, frame.rotation, frame.timestampNs)
             output = null
             return processed
-        } catch (_: Throwable) {
+        } catch (error: Throwable) {
+            lastProcessingError = "Frame processing failed: ${error.javaClass.simpleName}: ${error.message}"
+            Log.e(TAG, lastProcessingError ?: "ZOONL beauty frame processing failed", error)
             output?.release()
             return frame
         } finally {
@@ -177,6 +186,22 @@ class ZoonlBeautyFrameProcessor(
                 val faces = result.faceLandmarks().map { landmarks ->
                     landmarks.map { Point(it.x().toDouble(), it.y().toDouble()) }
                 }
+                // Blendshape coefficients are expression signals, not geometry.
+                // Use eye-blink scores to avoid brightening closed eyelids.
+                val blendshapes = result.faceBlendshapes().orElse(emptyList())
+                val firstFaceCategories = blendshapes.firstOrNull()?.categories().orEmpty()
+                lastEyeBlinkLeft = firstFaceCategories.firstOrNull {
+                    it.categoryName() == "eyeBlinkLeft"
+                }?.score()?.toDouble() ?: 0.0
+                lastEyeBlinkRight = firstFaceCategories.firstOrNull {
+                    it.categoryName() == "eyeBlinkRight"
+                }?.score()?.toDouble() ?: 0.0
+                // The transform is retained as tracking metadata for future
+                // pose-anchored AR placement. Normalized landmarks already
+                // live in image coordinates, so do not transform them twice.
+                hasFacialTransform = result.facialTransformationMatrixes()
+                    .orElse(emptyList()).isNotEmpty()
+                lastProcessingError = null
                 skinMask = rasterizeSkinMask(width, height, faces)
                 lipMask = rasterizeFeatureMask(width, height, faces, listOf(OUTER_LIPS, INNER_LIPS))
                 eyeMask = rasterizeFeatureMask(width, height, faces, listOf(LEFT_EYE, RIGHT_EYE))
@@ -454,6 +479,14 @@ class ZoonlBeautyFrameProcessor(
         }
     }
 
+    fun diagnostics(): Map<String, Any?> = mapOf(
+        "hasFaceMask" to (skinMask != null),
+        "hasFacialTransform" to hasFacialTransform,
+        "eyeBlinkLeft" to lastEyeBlinkLeft,
+        "eyeBlinkRight" to lastEyeBlinkRight,
+        "lastProcessingError" to lastProcessingError,
+    )
+
     fun close() {
         if (closed) return
         closed = true
@@ -506,6 +539,7 @@ class ZoonlBeautyFrameProcessor(
     private data class Point(val x: Double, val y: Double)
 
     companion object {
+        private const val TAG = "ZOONL_BEAUTY"
         private val FACE_OVAL = intArrayOf(
             10, 338, 297, 332, 284, 251, 389, 356, 454, 323, 361, 288,
             397, 365, 379, 378, 400, 377, 152, 148, 176, 149, 150, 136,
