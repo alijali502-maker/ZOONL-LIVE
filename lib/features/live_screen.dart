@@ -1487,109 +1487,105 @@ class _LiveScreenState extends State<LiveScreen> {
     // Live Broad and Audio Broad. Optional profile themes remain separate.
     final identityFrameUrl = _liveBroadcasterDefaultFrameUrl;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(11),
       child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
+        filter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 206),
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+          constraints: const BoxConstraints(maxWidth: 174),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
           decoration: BoxDecoration(
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
               colors: [Color(0xC9B99DE8), Color(0xC98D75C6), Color(0xC96A9EAA)]),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFFFE0A0), width: 1),
+            borderRadius: BorderRadius.circular(11),
+            border: Border.all(color: const Color(0xFFFFE0A0), width: .8),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            SizedBox(
-              width: 60, height: 60,
-              child: Stack(
-                alignment: Alignment.center,
-                clipBehavior: Clip.none,
-                children: [
-                  SizedBox(
-                    width: 40, height: 40,
-                    child: Container(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1),
-                      ),
-                      child: ClipOval(
-                        child: (_hostAvatarUrl ?? '').trim().isNotEmpty
-                            ? Image.network(_hostAvatarUrl!, fit: BoxFit.cover,
-                                errorBuilder: (_, __, ___) => const ColoredBox(
-                                  color: Color(0xFFB99AD7),
-                                  child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
-                                ))
-                            : const ColoredBox(
-                                color: Color(0xFFB7DFF4),
-                                child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
-                              ),
-                      ),
-                    ),
-                  ),
-                  if (identityFrameUrl.startsWith('http'))
-                    IgnorePointer(child: Image.network(identityFrameUrl, width: 60, height: 60,
-                      fit: BoxFit.contain, filterQuality: FilterQuality.high,
-                      errorBuilder: (_, __, ___) => const SizedBox.shrink())),
-                ],
-              ),
-            ),
-            const SizedBox(width: 5),
-            Flexible(child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(mainAxisSize: MainAxisSize.min, children: [
-                  Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: const Color(0xFF493568), fontSize: 11, fontWeight: FontWeight.w900))),
-                  const SizedBox(width: 2),
-                  IconButton(
-                    tooltip: _chatFollowing.contains(ownerId) ? 'Following' : 'Follow streamer',
-                    visualDensity: VisualDensity.compact,
-                    constraints: const BoxConstraints.tightFor(width: 22, height: 22),
-                    padding: EdgeInsets.zero,
-                    onPressed: ownerId.isEmpty || _chatFollowing.contains(ownerId)
-                        ? null : () => _followFromLiveChat(ownerId),
-                    icon: Icon(_chatFollowing.contains(ownerId)
-                        ? Icons.check_circle_rounded : Icons.add_circle_rounded,
-                      color: _chatFollowing.contains(ownerId)
-                          ? Colors.white54 : const Color(0xFFFF405D), size: 17),
-                  ),
-                ]),
-                if (_hostIsOwner)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEBD8FF),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(color: const Color(0xFF8E63C7), width: .7),
-                    ),
-                    child: const Text('OFFICIAL OWNER',
-                      style: TextStyle(color: Color(0xFF493568), fontSize: 7, fontWeight: FontWeight.w900)),
-                  ),
-                const SizedBox(height: 2),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFFFFE7A6), Color(0xFFB8792E), Color(0xFF70421F)],
-                    ),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFFFFF0C2), width: .8),
-                    boxShadow: const [BoxShadow(color: Color(0x665D3A17), blurRadius: 7)],
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.diamonds, size: 12),
-                    const SizedBox(width: 3),
-                    Text(
-                      'DIAMOND  $_hostDiamondBalance',
-                      style: const TextStyle(color: Color(0xFF271707), fontSize: 8, fontWeight: FontWeight.w900),
-                    ),
-                  ]),
+          child: Stack(
+            children: [
+              if (identityFrameUrl.startsWith('http'))
+                Positioned.fill(
+                  child: IgnorePointer(child: Image.network(identityFrameUrl,
+                    fit: BoxFit.fill, filterQuality: FilterQuality.high,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                 ),
-              ],
-            )),
-          ]),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                SizedBox(
+                  width: 42, height: 42,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1),
+                    ),
+                    child: ClipOval(
+                      child: (_hostAvatarUrl ?? '').trim().isNotEmpty
+                          ? Image.network(_hostAvatarUrl!, fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => const ColoredBox(
+                                color: Color(0xFFB99AD7),
+                                child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
+                              ))
+                          : const ColoredBox(
+                              color: Color(0xFFB7DFF4),
+                              child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
+                            ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Flexible(child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Color(0xFF493568), fontSize: 10, fontWeight: FontWeight.w900))),
+                      const SizedBox(width: 1),
+                      IconButton(
+                        tooltip: _chatFollowing.contains(ownerId) ? 'Following' : 'Follow streamer',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints.tightFor(width: 19, height: 19),
+                        padding: EdgeInsets.zero,
+                        onPressed: ownerId.isEmpty || _chatFollowing.contains(ownerId)
+                            ? null : () => _followFromLiveChat(ownerId),
+                        icon: Icon(_chatFollowing.contains(ownerId)
+                            ? Icons.check_circle_rounded : Icons.add_circle_rounded,
+                          color: _chatFollowing.contains(ownerId)
+                              ? Colors.white54 : const Color(0xFFFF405D), size: 15),
+                      ),
+                    ]),
+                    if (_hostIsOwner)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFEBD8FF),
+                          borderRadius: BorderRadius.circular(5),
+                          border: Border.all(color: const Color(0xFF8E63C7), width: .6),
+                        ),
+                        child: const Text('OFFICIAL OWNER',
+                          style: TextStyle(color: Color(0xFF493568), fontSize: 6, fontWeight: FontWeight.w900)),
+                      ),
+                    const SizedBox(height: 1),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFFE7A6), Color(0xFFB8792E), Color(0xFF70421F)],
+                        ),
+                        borderRadius: BorderRadius.circular(7),
+                        border: Border.all(color: const Color(0xFFFFF0C2), width: .6),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.diamonds, size: 10),
+                        const SizedBox(width: 2),
+                        Text(
+                          'DIAMOND  $_hostDiamondBalance',
+                          style: const TextStyle(color: Color(0xFF271707), fontSize: 7, fontWeight: FontWeight.w900),
+                        ),
+                      ]),
+                    ),
+                  ],
+                )),
+              ]),
+            ],
+          ),
         ),
       ),
     );
