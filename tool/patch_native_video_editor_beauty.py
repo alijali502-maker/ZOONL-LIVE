@@ -118,20 +118,21 @@ private class ZoonlBeautyRgbEffect(
         val lb = 0.0722f
         val inverse = 1f - saturation
         val offset = brightness + whitening
+        // AndroidX Media3 RgbMatrix uses an OpenGL column-major matrix.
         return floatArrayOf(
             (lr * inverse + saturation) * contrast * redGain,
-            (lg * inverse) * contrast * redGain,
-            (lb * inverse) * contrast * redGain,
-            offset,
             (lr * inverse) * contrast * greenGain,
-            (lg * inverse + saturation) * contrast * greenGain,
-            (lb * inverse) * contrast * greenGain,
-            offset,
             (lr * inverse) * contrast * blueGain,
+            0f,
+            (lg * inverse) * contrast * redGain,
+            (lg * inverse + saturation) * contrast * greenGain,
             (lg * inverse) * contrast * blueGain,
+            0f,
+            (lb * inverse) * contrast * redGain,
+            (lb * inverse) * contrast * greenGain,
             (lb * inverse + saturation) * contrast * blueGain,
-            offset,
-            0f, 0f, 0f, 1f,
+            0f,
+            offset, offset, offset, 1f,
         )
     }
 }
