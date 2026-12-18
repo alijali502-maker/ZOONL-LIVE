@@ -239,22 +239,22 @@ jobs:
           print("Added narrowly scoped R8 rules for optional MediaPipe profiler/template proto classes.")
           PY
 
-      - name: Configure Model Viewer Android requirements
+      - name: Configure MediaPipe Vision Android minimum SDK
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/build.gradle.kts")
           if p.exists():
               s = p.read_text()
-              s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
+              s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 28")
               p.write_text(s)
           else:
               p = Path("android/app/build.gradle")
               if p.exists():
                   s = p.read_text()
-                  s = s.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
+                  s = s.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 28")
                   p.write_text(s)
-          print("Model Viewer Android minSdk configured.")
+          print("MediaPipe Vision Android minSdk configured to API 28.")
           PY
 
       - name: Exclude duplicate LiveKit and UTD noise AAR
