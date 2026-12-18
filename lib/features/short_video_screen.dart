@@ -576,10 +576,43 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     final completer = Completer<ui.Image>();
     ui.decodeImageFromList(bytes, completer.complete);
     final image = await completer.future;
-    final data = await image.toByteData(format: ui.ImageByteFormat.png);
-    image.dispose();
-    if (data == null) throw StateError('Photo export failed.');
-    return data.buffer.asUint8List();
+    try {
+      if (!_beautyEnabled) {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (data == null) throw StateError('Photo export failed.');
+        return data.buffer.asUint8List();
+      }
+      final raw = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      if (raw == null) throw StateError('Photo pixels could not be decoded.');
+      final processed = ZoonlBeautyEngine(initial: _shortBeautySettings).processRgba(
+        ZoonlRgbaFrame(
+          width: image.width,
+          height: image.height,
+          bytes: raw.buffer.asUint8List(),
+          rowStride: image.width * 4,
+        ),
+      );
+      final processedCompleter = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
+        processed.bytes,
+        image.width,
+        image.height,
+        ui.PixelFormat.rgba8888,
+        processedCompleter.complete,
+        rowBytes: image.width * 4,
+      );
+      final processedImage = await processedCompleter.future;
+      try {
+        final output = await processedImage.toByteData(format: ui.ImageByteFormat.png);
+        if (output == null) throw StateError('ZOONL photo effect could not be encoded.');
+        _recordedWithBeauty = true;
+        return output.buffer.asUint8List();
+      } finally {
+        processedImage.dispose();
+      }
+    } finally {
+      image.dispose();
+    }
   }
 
   Future<String> _exportPhotoWithMusic(Uint8List photoBytes) async {
