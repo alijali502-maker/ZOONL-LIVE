@@ -30,6 +30,10 @@ class ZoonlBeautyFrameProcessor(
     private var frameIndex = 0
     private var lastDetectionTimestampMs = 0L
     private var skinMask: BooleanArray? = null
+    private var lipMask: BooleanArray? = null
+    private var eyeMask: BooleanArray? = null
+    private var eyelinerMask: BooleanArray? = null
+    private var cheekMask: BooleanArray? = null
     private var maskWidth = 0
     private var maskHeight = 0
     @Volatile private var closed = false
@@ -65,9 +69,17 @@ class ZoonlBeautyFrameProcessor(
         val tint = value(config, "tint").coerceIn(-1.0, 1.0)
         val whitening = value(config, "whitening").coerceIn(0.0, 1.0)
         val glow = value(config, "glow").coerceIn(0.0, 1.0)
-        val hasWork = smoothing > 0.001 || saturation != 1.0 || contrast != 1.0 ||
+        val lipstick = value(config, "lipstick").coerceIn(0.0, 1.0)
+        val blush = value(config, "blush").coerceIn(0.0, 1.0)
+        val eyeshadow = value(config, "eyeshadow").coerceIn(0.0, 1.0)
+        val eyeliner = value(config, "eyeliner").coerceIn(0.0, 1.0)
+        val eyeBrightness = value(config, "eyeBrightness").coerceIn(0.0, 1.0)
+        val needsFaceMask = smoothing > 0.001 || whitening > 0.001 ||
+            lipstick > 0.001 || blush > 0.001 || eyeshadow > 0.001 ||
+            eyeliner > 0.001 || eyeBrightness > 0.001
+        val hasWork = needsFaceMask || saturation != 1.0 || contrast != 1.0 ||
             abs(warmth) > 0.001 || abs(brightness) > 0.001 ||
-            abs(tint) > 0.001 || whitening > 0.001 || glow > 0.001
+            abs(tint) > 0.001 || glow > 0.001
         if (!hasWork) return frame
 
         val source = try {
@@ -86,7 +98,7 @@ class ZoonlBeautyFrameProcessor(
             copyPlane(source.dataU, source.strideU, output.dataU, output.strideU, chromaWidth, chromaHeight)
             copyPlane(source.dataV, source.strideV, output.dataV, output.strideV, chromaWidth, chromaHeight)
 
-            if (smoothing > 0.001 || whitening > 0.001) {
+            if (needsFaceMask) {
                 if (frameIndex % 2 == 0 || skinMask == null ||
                     maskWidth != width || maskHeight != height
                 ) {
@@ -98,6 +110,14 @@ class ZoonlBeautyFrameProcessor(
                 output, width, height, skinMask, saturation, contrast, warmth,
                 brightness, tint, whitening, glow,
             )
+            if (lipstick > 0.001 || blush > 0.001 || eyeshadow > 0.001 ||
+                eyeliner > 0.001 || eyeBrightness > 0.001
+            ) {
+                applyMakeup(
+                    output, width, height, lipstick, blush, eyeshadow,
+                    eyeliner, eyeBrightness,
+                )
+            }
             frameIndex++
             val processed = VideoFrame(output, frame.rotation, frame.timestampNs)
             output = null
@@ -148,6 +168,10 @@ class ZoonlBeautyFrameProcessor(
                     landmarks.map { Point(it.x().toDouble(), it.y().toDouble()) }
                 }
                 skinMask = rasterizeSkinMask(width, height, faces)
+                lipMask = rasterizeFeatureMask(width, height, faces, listOf(OUTER_LIPS, INNER_LIPS))
+                eyeMask = rasterizeFeatureMask(width, height, faces, listOf(LEFT_EYE, RIGHT_EYE))
+                eyelinerMask = eyeMask?.let { edgeMask(it, width, height) }
+                cheekMask = rasterizeCheekMask(width, height, faces)
                 maskWidth = width
                 maskHeight = height
             } finally {
@@ -188,6 +212,136 @@ class ZoonlBeautyFrameProcessor(
             }
         }
         return mask
+    }
+
+    private fun rasterizeFeatureMask(
+        width: Int,
+        height: Int,
+        faces: List<List<Point>>,
+        regions: List<IntArray>,
+    ): BooleanArray {
+        val mask = BooleanArray(width * height)
+        for (face in faces) {
+            if (face.size < 468) continue
+            for (indices in regions) {
+                val polygon = select(face, indices)
+                val minX = (polygon.minOf { it.x }.coerceIn(0.0, 1.0) * width).toInt().coerceIn(0, width - 1)
+                val maxX = (polygon.maxOf { it.x }.coerceIn(0.0, 1.0) * width).toInt().coerceIn(0, width - 1)
+                val minY = (polygon.minOf { it.y }.coerceIn(0.0, 1.0) * height).toInt().coerceIn(0, height - 1)
+                val maxY = (polygon.maxOf { it.y }.coerceIn(0.0, 1.0) * height).toInt().coerceIn(0, height - 1)
+                for (y in minY..maxY) for (x in minX..maxX) {
+                    if (inside(polygon, (x + 0.5) / width, (y + 0.5) / height)) {
+                        mask[y * width + x] = true
+                    }
+                }
+            }
+        }
+        return mask
+    }
+
+    private fun rasterizeCheekMask(
+        width: Int,
+        height: Int,
+        faces: List<List<Point>>,
+    ): BooleanArray {
+        val mask = BooleanArray(width * height)
+        for (face in faces) {
+            if (face.size < 468) continue
+            for (index in intArrayOf(205, 425)) {
+                val center = face[index]
+                val radiusX = 0.055
+                val radiusY = 0.035
+                val minX = ((center.x - radiusX).coerceIn(0.0, 1.0) * width).toInt()
+                val maxX = ((center.x + radiusX).coerceIn(0.0, 1.0) * width).toInt()
+                val minY = ((center.y - radiusY).coerceIn(0.0, 1.0) * height).toInt()
+                val maxY = ((center.y + radiusY).coerceIn(0.0, 1.0) * height).toInt()
+                for (y in minY until maxY.coerceAtMost(height)) {
+                    for (x in minX until maxX.coerceAtMost(width)) {
+                        val dx = (x + 0.5 - center.x * width) / (radiusX * width)
+                        val dy = (y + 0.5 - center.y * height) / (radiusY * height)
+                        if (dx * dx + dy * dy <= 1.0) mask[y * width + x] = true
+                    }
+                }
+            }
+        }
+        return mask
+    }
+
+    private fun edgeMask(source: BooleanArray, width: Int, height: Int): BooleanArray {
+        val output = BooleanArray(source.size)
+        for (y in 1 until height - 1) for (x in 1 until width - 1) {
+            val index = y * width + x
+            if (!source[index]) continue
+            if (!source[index - 1] || !source[index + 1] ||
+                !source[index - width] || !source[index + width]
+            ) output[index] = true
+        }
+        return output
+    }
+
+    private fun applyMakeup(
+        output: JavaI420Buffer,
+        width: Int,
+        height: Int,
+        lipstick: Double,
+        blush: Double,
+        eyeshadow: Double,
+        eyeliner: Double,
+        eyeBrightness: Double,
+    ) {
+        val lips = lipMask
+        val eyes = eyeMask
+        val liner = eyelinerMask
+        val cheeks = cheekMask
+        val yPlane = output.dataY
+        val yStride = output.strideY
+        for (y in 0 until height) for (x in 0 until width) {
+            val index = y * width + x
+            val planeIndex = y * yStride + x
+            var value = yPlane.get(planeIndex).toInt() and 0xff
+            if (lips?.getOrNull(index) == true && lipstick > 0.001) {
+                value -= (lipstick * 7).roundToInt()
+            }
+            if (eyes?.getOrNull(index) == true && eyeshadow > 0.001) {
+                value -= (eyeshadow * 5).roundToInt()
+                value += (eyeBrightness * 13).roundToInt()
+            }
+            if (liner?.getOrNull(index) == true && eyeliner > 0.001) {
+                value -= (eyeliner * 46).roundToInt()
+            }
+            if (cheeks?.getOrNull(index) == true && blush > 0.001) {
+                value += (blush * 2).roundToInt()
+            }
+            yPlane.put(planeIndex, value.coerceIn(0, 255).toByte())
+        }
+
+        val chromaWidth = (width + 1) / 2
+        val chromaHeight = (height + 1) / 2
+        val uPlane = output.dataU
+        val vPlane = output.dataV
+        for (y in 0 until chromaHeight) for (x in 0 until chromaWidth) {
+            val px = min(width - 1, x * 2)
+            val py = min(height - 1, y * 2)
+            val pixel = py * width + px
+            val ui = y * output.strideU + x
+            val vi = y * output.strideV + x
+            var u = (uPlane.get(ui).toInt() and 0xff) - 128
+            var v = (vPlane.get(vi).toInt() and 0xff) - 128
+            if (lips?.getOrNull(pixel) == true && lipstick > 0.001) {
+                u += (lipstick * 8).roundToInt()
+                v += (lipstick * 24).roundToInt()
+            }
+            if (eyes?.getOrNull(pixel) == true && eyeshadow > 0.001) {
+                u += (eyeshadow * 7).roundToInt()
+                v -= (eyeshadow * 5).roundToInt()
+            }
+            if (cheeks?.getOrNull(pixel) == true && blush > 0.001) {
+                u += (blush * 5).roundToInt()
+                v += (blush * 13).roundToInt()
+            }
+            uPlane.put(ui, (u + 128).coerceIn(0, 255).toByte())
+            vPlane.put(vi, (v + 128).coerceIn(0, 255).toByte())
+        }
     }
 
     private fun applySkinSmoothing(
@@ -280,6 +434,10 @@ class ZoonlBeautyFrameProcessor(
         closed = true
         try { landmarker.close() } catch (_: Throwable) {}
         skinMask = null
+        lipMask = null
+        eyeMask = null
+        eyelinerMask = null
+        cheekMask = null
     }
 
     private fun value(map: Map<String, Double>, key: String, fallback: Double = 0.0): Double =
