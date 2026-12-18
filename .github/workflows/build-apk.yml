@@ -68,9 +68,12 @@ jobs:
           dependency = 'implementation("com.google.mediapipe:tasks-vision:1.4.0")'
           if dependency not in source:
               marker = "dependencies {"
-              if marker not in source:
-                  raise SystemExit("Android app dependencies block was not found.")
-              source = source.replace(marker, marker + "\n    " + dependency, 1)
+              if marker in source:
+                  source = source.replace(marker, marker + "\n    " + dependency, 1)
+              else:
+                  # Flutter's generated Kotlin DSL template can omit this block.
+                  # A top-level dependencies block is valid Kotlin DSL.
+                  source = source.rstrip() + "\n\ndependencies {\n    " + dependency + "\n}\n"
               path.write_text(source)
           print("Installed ZOONL's MediaPipe-powered Android frame processor and pinned Tasks Vision 1.4.0.")
           PY
