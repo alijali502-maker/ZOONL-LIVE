@@ -1,14 +1,17 @@
-import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:livekit_client/livekit_client.dart' as livekit;
-import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStreamTrack;
-import 'package:utd_media_client/utd_media_client.dart' as utd;
-import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
+import 'dart:io';
 
-/// Bridges the UTD native effects pipeline into LiveKit's TrackProcessor API.
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
+import 'package:flutter_webrtc/flutter_webrtc.dart' show MediaStreamTrack;
+import 'package:livekit_client/livekit_client.dart' as livekit;
+
+import 'zoonl_beauty_engine.dart';
+
+/// Connects LiveKit's camera track to ZOONL's own Android frame processor.
 ///
-/// Adapts the UTD native effects lifecycle to LiveKit's video processor API.
-/// Both APIs use flutter_webrtc MediaStreamTrack; concrete runtime classes
-/// are not required to match.
+/// The native processor is attached to the source track before LiveKit
+/// publishes it. The same source track is then returned as the processed track;
+/// frames are transformed inside flutter_webrtc's LocalVideoTrack pipeline.
 class ZoonlBeautyTrackProcessor
     extends livekit.TrackProcessor<livekit.VideoProcessorOptions> {
   ZoonlBeautyTrackProcessor({
@@ -25,7 +28,7 @@ class ZoonlBeautyTrackProcessor
         _glow = glow,
         _warmth = warmth;
 
-  final VideoEffectsProcessor effects = VideoEffectsProcessor.create();
+  static const MethodChannel _channel = MethodChannel('zoonl_beauty_native');
 
   String _look;
   double _intensity;
@@ -34,98 +37,110 @@ class ZoonlBeautyTrackProcessor
   double _glow;
   double _warmth;
 
-  bool _initialized = false;
+  MediaStreamTrack? _sourceTrack;
+  bool _attached = false;
   String? _lastError;
 
-  bool get hasActiveProcessedTrack =>
-      _initialized && effects.isSupported && effects.processedTrack != null;
-
+  bool get hasActiveProcessedTrack => _attached && _sourceTrack != null;
   String? get diagnostic => _lastError;
 
   @override
-  String get name => 'zoonl-live-beauty';
+  String get name => 'zoonl-native-beauty';
 
   @override
-  MediaStreamTrack? get processedTrack {
-    if (!_initialized) return null;
-    // Both processors expose flutter_webrtc MediaStreamTrack. Do not compare
-    // runtimeType: the native effects pipeline may return a valid wrapper
-    // implementation whose concrete class differs from the camera source.
-    return effects.processedTrack;
+  MediaStreamTrack? get processedTrack =>
+      hasActiveProcessedTrack ? _sourceTrack : null;
+
+  String _lookId() {
+    final normalized = _look.trim().toLowerCase().replaceAll(' ', '_');
+    for (final item in ZoonlBeautyLooks.all) {
+      if (item.id == normalized || item.name.toLowerCase() == _look.trim().toLowerCase()) {
+        return item.id;
+      }
+    }
+    const aliases = <String, String>{
+      'soft_glow': 'clean_glow',
+      'sunset': 'golden_hour',
+      'mono': 'noir',
+      'black_white': 'noir',
+      'blue': 'blue_mist',
+      'warm': 'peach',
+      'cool': 'ice',
+    };
+    return aliases[normalized] ?? 'natural';
   }
 
-  utd.VideoProcessorOptions _toUtdOptions(
-    livekit.VideoProcessorOptions options,
-  ) {
-    // Both SDKs expose the underlying flutter_webrtc MediaStreamTrack.
-    // The processor APIs share the flutter_webrtc track type.
-    return utd.VideoProcessorOptions(track: options.track as dynamic);
+  Map<String, double> _settingsMap() {
+    final settings = ZoonlBeautySettings(
+      filterId: _lookId(),
+      filterIntensity: _intensity.clamp(0.0, 1.0).toDouble(),
+      smoothing: _smoothing.clamp(0.0, 1.0).toDouble(),
+      whitening: _whitening.clamp(0.0, 1.0).toDouble(),
+      glow: _glow.clamp(0.0, 1.0).toDouble(),
+      warmth: _warmth.clamp(-1.0, 1.0).toDouble(),
+    );
+    return <String, double>{
+      ...settings.toVideoExportParameters(),
+      'smoothing': settings.smoothing,
+      'glow': settings.glow,
+    };
+  }
+
+  Future<void> _attach(MediaStreamTrack track) async {
+    if (kIsWeb || !Platform.isAndroid) {
+      _lastError = 'The ZOONL native frame processor is currently available on Android only.';
+      return;
+    }
+    final attached = await _channel.invokeMethod<bool>('attach', <String, Object?>{
+      'trackId': track.id,
+      'settings': _settingsMap(),
+    });
+    if (attached != true) {
+      throw StateError('The native ZOONL frame processor did not attach to the camera track.');
+    }
+    _sourceTrack = track;
+    _attached = true;
+    _lastError = null;
+  }
+
+  Future<void> _detach() async {
+    final track = _sourceTrack;
+    _sourceTrack = null;
+    final wasAttached = _attached;
+    _attached = false;
+    if (!wasAttached || track == null || kIsWeb || !Platform.isAndroid) return;
+    try {
+      await _channel.invokeMethod<void>('detach', <String, Object?>{
+        'trackId': track.id,
+      });
+    } catch (error) {
+      _lastError = 'ZOONL native processor cleanup failed: $error';
+    }
   }
 
   @override
   Future<void> init(livekit.VideoProcessorOptions options) async {
-    _lastError = null;
-    _initialized = false;
+    await _detach();
+    final track = options.track;
     try {
-      if (!effects.isSupported) {
-        _lastError = 'Native video effects are not supported on this device.';
-        debugPrint('ZOONL_BEAUTY: $_lastError');
-        return;
-      }
-      await effects.init(_toUtdOptions(options));
-      _initialized = true;
-      await _applySettings();
-      if (effects.processedTrack == null) {
-        _lastError = 'Native effects initialized but returned no processed camera track.';
-        debugPrint('ZOONL_BEAUTY: $_lastError');
-      }
+      await _attach(track);
     } catch (error, stackTrace) {
-      _initialized = false;
-      _lastError = 'Beauty processor initialization failed: $error';
-      debugPrint('ZOONL_BEAUTY: $_lastError\\n$stackTrace');
-      try {
-        await effects.destroy();
-      } catch (cleanupError) {
-        debugPrint('ZOONL_BEAUTY cleanup failed: $cleanupError');
-      }
+      _attached = false;
+      _sourceTrack = null;
+      _lastError = 'ZOONL beauty initialization failed: $error';
+      debugPrint('ZOONL_BEAUTY: $_lastError\n$stackTrace');
     }
   }
 
   @override
   Future<void> restart(livekit.VideoProcessorOptions options) async {
-    _initialized = false;
-    _lastError = null;
-    try {
-      if (!effects.isSupported) {
-        _lastError = 'Native video effects are not supported on this device.';
-        debugPrint('ZOONL_BEAUTY: $_lastError');
-        return;
-      }
-      await effects.restart(_toUtdOptions(options));
-      _initialized = true;
-      await _applySettings();
-      if (effects.processedTrack == null) {
-        _lastError = 'Native effects restart returned no processed camera track.';
-        debugPrint('ZOONL_BEAUTY: $_lastError');
-      }
-    } catch (error, stackTrace) {
-      _initialized = false;
-      _lastError = 'Beauty processor restart failed: $error';
-      debugPrint('ZOONL_BEAUTY: $_lastError\\n$stackTrace');
-      try {
-        await effects.destroy();
-      } catch (cleanupError) {
-        debugPrint('ZOONL_BEAUTY cleanup failed: $cleanupError');
-      }
-    }
+    await _detach();
+    await init(options);
   }
 
   @override
   Future<void> destroy() async {
-    _initialized = false;
-    try {
-      await effects.destroy();
-    } catch (_) {}
+    await _detach();
   }
 
   @override
@@ -148,69 +163,19 @@ class ZoonlBeautyTrackProcessor
     _whitening = whitening;
     _glow = glow;
     _warmth = warmth;
-    await _applySettings();
-  }
-
-  Future<void> _applySettings() async {
-    if (!_initialized) return;
+    final track = _sourceTrack;
+    if (!_attached || track == null) return;
     try {
-      await effects.setEnabled(true);
-
-      final presetKey = _look == 'Soft Glow' ? 'clean_glow' : null;
-      if (presetKey != null) {
-        await effects.applyPreset(VideoEffectsPresets.byKey(presetKey));
-      } else {
-        await effects.applyPreset(null);
-        final filterKey = _filterKey(_look);
-        await effects.setFilter(
-          filterKey,
-          intensity: _intensity.clamp(0.0, 1.0),
-        );
-      }
-      await effects.setSmoothing(_smoothing.clamp(0.0, 1.0));
-      await effects.setWhitening(_whitening.clamp(0.0, 1.0));
-      await effects.setGlow(_glow.clamp(0.0, 1.0));
-      await effects.setSkinToneShift(_warmth.clamp(-1.0, 1.0));
+      await _channel.invokeMethod<void>('update', <String, Object?>{
+        'trackId': track.id,
+        'settings': _settingsMap(),
+      });
+      _lastError = null;
     } catch (error, stackTrace) {
-      _lastError = 'Beauty settings could not be applied: $error';
-      debugPrint('ZOONL_BEAUTY: $_lastError\\n$stackTrace');
+      _lastError = 'ZOONL beauty settings could not be applied: $error';
+      debugPrint('ZOONL_BEAUTY: $_lastError\n$stackTrace');
     }
   }
 
-  String? _filterKey(String label) {
-    final normalized = label.trim().toLowerCase();
-    if (normalized.isEmpty || normalized == 'natural' || normalized == 'none') {
-      return null;
-    }
-
-    // Resolve against the installed 0.16.2 catalog instead of assuming that
-    // hand-written display labels are native LUT keys.
-    for (final filter in VideoEffectsFilters.all) {
-      if (filter.key.toLowerCase() == normalized ||
-          filter.label.trim().toLowerCase() == normalized) {
-        return filter.key;
-      }
-    }
-
-    const legacyAliases = <String, String>{
-      'sunset': 'golden_hour',
-      'mono': 'noir_bw',
-      'soft glow': 'clean_girl',
-    };
-    final alias = legacyAliases[normalized];
-    if (alias == null) return null;
-    for (final filter in VideoEffectsFilters.all) {
-      if (filter.key == alias) return filter.key;
-    }
-    return null;
-  }
-
-  Future<void> dispose() async {
-    try {
-      await destroy();
-    } catch (_) {}
-    try {
-      effects.dispose();
-    } catch (_) {}
-  }
+  Future<void> dispose() async => destroy();
 }
