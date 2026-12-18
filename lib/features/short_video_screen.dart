@@ -138,55 +138,133 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   Future<void> _openCamera() async {
     if (_cameraLoading || _cameraMounted || !mounted || _showEditor || _tab != 0) return;
-    setState(() { _cameraLoading = true; _cameraPreviewReady = false; _beautyError = null; });
+    setState(() {
+      _cameraLoading = true;
+      _cameraPreviewReady = false;
+      _beautyError = null;
+    });
+    ZoonlBeautyTrackProcessor? processor;
+    livekit.LocalVideoTrack? track;
     try {
-      final permission = await Permission.camera.request();
-      if (!permission.isGranted) throw StateError('Camera permission is required.');
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) throw StateError('No camera is available on this device.');
-      final preferred = cameras.where((c) => c.lensDirection ==
-          (_frontCamera ? CameraLensDirection.front : CameraLensDirection.back));
-      final controller = CameraController(preferred.isNotEmpty ? preferred.first : cameras.first,
-          ResolutionPreset.high, enableAudio: true);
-      await controller.initialize();
-      if (!mounted) { await controller.dispose(); return; }
-      _cameraController = controller;
-      setState(() { _cameraMounted = true; _cameraPreviewReady = true; _cameraLoading = false;
-        _beautyError = 'ZOONL camera is active. Face beauty and AR processing are not active yet.'; });
+      final cameraPermission = await Permission.camera.request();
+      if (!cameraPermission.isGranted) {
+        throw StateError('Camera permission is required.');
+      }
+      final microphonePermission = await Permission.microphone.request();
+      if (!microphonePermission.isGranted) {
+        throw StateError('Microphone permission is required for Short recording.');
+      }
+      processor = ZoonlBeautyTrackProcessor(
+        look: _beautyEnabled ? _shortBeautySettings.filterId : 'natural',
+        intensity: _beautyEnabled ? _shortBeautySettings.filterIntensity : 0,
+        smoothing: _smoothing,
+        whitening: _beautyEnabled ? _shortBeautySettings.whitening : _whitening,
+        glow: _glow,
+        warmth: _beautyEnabled ? _shortBeautySettings.warmth : 0,
+        saturation: _beautyEnabled ? _shortBeautySettings.saturation : 1,
+        contrast: _beautyEnabled ? _shortBeautySettings.contrast : 1,
+        brightness: _beautyEnabled ? _shortBeautySettings.brightness : 0,
+        tint: _beautyEnabled ? _shortBeautySettings.tint : 0,
+      );
+      track = await livekit.LocalVideoTrack.createCameraTrack(
+        livekit.CameraCaptureOptions(
+          cameraPosition: _frontCamera
+              ? livekit.CameraPosition.front
+              : livekit.CameraPosition.back,
+          maxFrameRate: 24,
+          processor: processor,
+        ),
+      );
+      if (!processor.hasActiveProcessedTrack) {
+        throw StateError(processor.diagnostic ??
+            'ZOONL frame processing did not attach to the Short camera.');
+      }
+      if (!mounted) {
+        await track.stop();
+        track.dispose();
+        await processor.dispose();
+        return;
+      }
+      _cameraTrack = track;
+      _beautyProcessor = processor;
+      _selectedFilter = _beautyEnabled
+          ? ZoonlBeautyLooks.byId(_shortBeautySettings.filterId).name
+          : 'Natural';
+      _recordingUsedBeauty = true;
+      setState(() {
+        _cameraMounted = true;
+        _cameraPreviewReady = true;
+        _cameraLoading = false;
+        _beautyError = null;
+      });
     } catch (error) {
-      _beautyError = error.toString(); _message('Camera could not start: $error');
-      if (mounted) setState(() => _cameraLoading = false);
+      try { await track?.stop(); } catch (_) {}
+      try { track?.dispose(); } catch (_) {}
+      try { await processor?.dispose(); } catch (_) {}
+      _cameraTrack = null;
+      _beautyProcessor = null;
+      _beautyError = error.toString();
+      _message('ZOONL camera could not start: $error');
+      if (mounted) setState(() {
+        _cameraMounted = false;
+        _cameraPreviewReady = false;
+        _cameraLoading = false;
+      });
     }
   }
 
   Future<void> _disposeCamera() async {
-    _countdownTimer?.cancel(); _countdownTimer = null; _countingDown = false;
-    final controller = _cameraController; _cameraController = null;
-    _cameraMounted = false; _cameraPreviewReady = false;
-    if (controller != null) {
-      try { if (controller.value.isRecordingVideo) await controller.stopVideoRecording(); } catch (_) {}
-      try { await controller.dispose(); } catch (_) {}
+    _countdownTimer?.cancel();
+    _countdownTimer = null;
+    _countingDown = false;
+    final recorder = _videoRecorder;
+    _videoRecorder = null;
+    if (recorder != null) {
+      try { await recorder.stop(); } catch (_) {}
     }
-    if (mounted) setState(() { _cameraLoading = false; _recording = false; _stoppingRecording = false; });
+    final track = _cameraTrack;
+    final processor = _beautyProcessor;
+    _cameraTrack = null;
+    _beautyProcessor = null;
+    _cameraMounted = false;
+    _cameraPreviewReady = false;
+    if (track != null) {
+      try { await track.stop(); } catch (_) {}
+      try { track.dispose(); } catch (_) {}
+    }
+    try { await processor?.dispose(); } catch (_) {}
+    if (mounted) setState(() {
+      _cameraLoading = false;
+      _recording = false;
+      _stoppingRecording = false;
+    });
   }
 
   Future<void> _flipCamera() async {
-    if (!_cameraPreviewReady || _recording || _switchingCamera) return;
+    final track = _cameraTrack;
+    if (!_cameraPreviewReady || track == null || _recording || _switchingCamera) return;
     setState(() => _switchingCamera = true);
     try {
-      final cameras = await availableCameras();
-      final direction = _frontCamera ? CameraLensDirection.back : CameraLensDirection.front;
-      final matches = cameras.where((c) => c.lensDirection == direction);
-      if (matches.isEmpty) throw StateError('The requested camera is unavailable.');
-      final old = _cameraController; _cameraController = null; await old?.dispose();
-      final next = CameraController(matches.first, ResolutionPreset.high, enableAudio: true);
-      await next.initialize();
-      if (!mounted) { await next.dispose(); return; }
-      _cameraController = next; setState(() => _frontCamera = !_frontCamera);
+      final nextPosition = _frontCamera
+          ? livekit.CameraPosition.back
+          : livekit.CameraPosition.front;
+      await track.setCameraPosition(nextPosition);
+      if (_beautyProcessor?.hasActiveProcessedTrack != true) {
+        throw StateError(_beautyProcessor?.diagnostic ??
+            'ZOONL frame processing did not restart after camera switch.');
+      }
+      if (mounted) setState(() => _frontCamera = !_frontCamera);
     } catch (error) {
       _message('Camera switch failed: $error');
-      if (_cameraController == null && mounted) setState(() { _cameraMounted = false; _cameraPreviewReady = false; });
-    } finally { if (mounted) setState(() => _switchingCamera = false); }
+      if (_beautyProcessor?.hasActiveProcessedTrack != true && mounted) {
+        setState(() {
+          _cameraMounted = false;
+          _cameraPreviewReady = false;
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _switchingCamera = false);
+    }
   }
 
   Future<void> _applyBeauty({double? smoothing, double? whitening, double? glow,
@@ -357,18 +435,37 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<void> _capturePhotoWithEffects() async {
-    final controller = _cameraController;
-    if (!_cameraPreviewReady || controller == null || _recording) return;
+    if (!_cameraPreviewReady || _cameraTrack == null || _recording) return;
     try {
-      final image = await controller.takePicture(); final bytes = await image.readAsBytes();
-      if (bytes.isEmpty) throw StateError('Camera returned an empty photo.');
-      _mediaPath = image.path; _photoBytes = bytes; _isPhoto = true; _recordedWithBeauty = false;
-      await _disposeCamera(); await _openEditor();
-    } catch (error) { _message('Photo capture failed: $error'); }
+      final renderObject = _cameraPreviewKey.currentContext?.findRenderObject();
+      if (renderObject is! RenderRepaintBoundary) {
+        throw StateError('Processed camera preview is not ready for photo capture.');
+      }
+      final image = await renderObject.toImage(pixelRatio: 1);
+      try {
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (data == null) throw StateError('Processed photo could not be encoded.');
+        final bytes = data.buffer.asUint8List();
+        if (bytes.isEmpty) throw StateError('Processed photo is empty.');
+        final directory = await getTemporaryDirectory();
+        final path = '${directory.path}/zoonl_short_photo_${DateTime.now().microsecondsSinceEpoch}.png';
+        await File(path).writeAsBytes(bytes, flush: true);
+        _mediaPath = path;
+        _photoBytes = bytes;
+        _isPhoto = true;
+        _recordedWithBeauty = true;
+      } finally {
+        image.dispose();
+      }
+      await _disposeCamera();
+      await _openEditor();
+    } catch (error) {
+      _message('Photo capture failed: $error');
+    }
   }
 
   Future<void> _startRecording() async {
-    if (!_cameraPreviewReady || _cameraController == null || _recording || _stoppingRecording || _countingDown) {
+    if (!_cameraPreviewReady || _cameraTrack == null || _beautyProcessor?.hasActiveProcessedTrack != true || _recording || _stoppingRecording || _countingDown) {
       _message('Camera preview is not ready yet.'); return;
     }
     final permission = await Permission.microphone.request();
@@ -385,12 +482,27 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<void> _beginNativeRecording() async {
-    final controller = _cameraController;
-    if (!_cameraPreviewReady || controller == null || _recording || _stoppingRecording) return;
+    final track = _cameraTrack;
+    final processor = _beautyProcessor;
+    if (!_cameraPreviewReady || track == null || processor?.hasActiveProcessedTrack != true ||
+        _recording || _stoppingRecording) return;
     try {
-      await controller.startVideoRecording(); _recordingUsedBeauty = false;
+      final directory = await getTemporaryDirectory();
+      final path = '${directory.path}/zoonl_short_record_${DateTime.now().microsecondsSinceEpoch}.mp4';
+      final recorder = rtc.MediaRecorder();
+      await recorder.start(
+        path,
+        videoTrack: track.mediaStreamTrack,
+        audioChannel: rtc.RecorderAudioChannel.INPUT,
+      );
+      _videoRecorder = recorder;
+      _recordingPath = path;
+      _recordingUsedBeauty = true;
       _recordWatch = Stopwatch()..start();
-      if (mounted) setState(() { _recording = true; _recordSeconds = 0; });
+      if (mounted) setState(() {
+        _recording = true;
+        _recordSeconds = 0;
+      });
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted && _recording) {
@@ -399,25 +511,51 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           if (elapsed >= _maxRecordingSeconds) unawaited(_stopRecording());
         }
       });
-    } catch (error) { _message('Recording could not start: $error'); }
+    } catch (error) {
+      _message('ZOONL processed recording could not start: $error');
+    }
   }
 
   Future<void> _stopRecording() async {
     if (!_recording || _stoppingRecording) return;
-    _stoppingRecording = true; if (mounted) setState(() {});
-    _recordTimer?.cancel(); _recordTimer = null;
+    _stoppingRecording = true;
+    if (mounted) setState(() {});
+    _recordTimer?.cancel();
+    _recordTimer = null;
     try {
-      final controller = _cameraController;
-      if (controller == null || !controller.value.isRecordingVideo) throw StateError('Camera recording session is no longer active.');
-      final result = await controller.stopVideoRecording(); _recordWatch?.stop();
-      final file = File(result.path);
-      if (!await file.exists() || await file.length() < 1024) throw StateError('Camera returned an incomplete recording file.');
-      if ((_recordWatch?.elapsed.inSeconds ?? 0) < 1) { _message('Record for at least one second before editing.'); return; }
-      _mediaPath = result.path; _isPhoto = false; _recordedWithBeauty = false; _recording = false;
-      await _disposeCamera(); await _openEditor();
-      if (mounted && _showEditor) _message('Recording saved. Review it, then tap PUBLISH SHORT.');
-    } catch (error) { _message('Recording could not be saved: $error'); }
-    finally { _recording = false; _stoppingRecording = false; if (mounted) setState(() {}); }
+      final recorder = _videoRecorder;
+      final path = _recordingPath;
+      if (recorder == null || path == null) {
+        throw StateError('The processed recording session is no longer active.');
+      }
+      await recorder.stop();
+      _videoRecorder = null;
+      _recordingPath = null;
+      _recordWatch?.stop();
+      final file = File(path);
+      if (!await file.exists() || await file.length() < 1024) {
+        throw StateError('ZOONL returned an incomplete processed recording.');
+      }
+      if ((_recordWatch?.elapsed.inSeconds ?? 0) < 1) {
+        await file.delete();
+        throw StateError('Record for at least one second before editing.');
+      }
+      _mediaPath = path;
+      _isPhoto = false;
+      _recordedWithBeauty = _recordingUsedBeauty;
+      _recording = false;
+      await _disposeCamera();
+      await _openEditor();
+      if (mounted && _showEditor) {
+        _message('Processed recording saved. Review it, then publish your Short.');
+      }
+    } catch (error) {
+      _message('Processed recording could not be saved: $error');
+    } finally {
+      _recording = false;
+      _stoppingRecording = false;
+      if (mounted) setState(() {});
+    }
   }
 
   Future<void> _pickVideo() async {
@@ -1186,8 +1324,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Color(0xFF090812)),
-          if (_cameraMounted && _cameraController != null && _cameraController!.value.isInitialized)
-            RepaintBoundary(child: CameraPreview(_cameraController!))
+          if (_cameraMounted && _cameraTrack != null)
+            RepaintBoundary(
+              key: _cameraPreviewKey,
+              child: livekit.VideoTrackRenderer(
+                _cameraTrack!,
+                fit: livekit.VideoViewFit.cover,
+              ),
+            )
           else
             const DecoratedBox(
               decoration: BoxDecoration(gradient: LinearGradient(
