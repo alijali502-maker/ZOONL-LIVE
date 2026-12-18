@@ -65,17 +65,21 @@ jobs:
           from pathlib import Path
           path = Path("android/app/build.gradle.kts")
           source = path.read_text()
-          dependency = 'implementation("com.google.mediapipe:tasks-vision:1.4.0")'
-          if dependency not in source:
-              marker = "dependencies {"
-              if marker in source:
-                  source = source.replace(marker, marker + "\n    " + dependency, 1)
-              else:
-                  # Flutter's generated Kotlin DSL template can omit this block.
-                  # A top-level dependencies block is valid Kotlin DSL.
-                  source = source.rstrip() + "\n\ndependencies {\n    " + dependency + "\n}\n"
-              path.write_text(source)
-          print("Installed ZOONL's MediaPipe-powered Android frame processor and pinned Tasks Vision 1.4.0.")
+          dependencies = [
+              'implementation("com.google.mediapipe:tasks-vision:1.4.0")',
+              # Match flutter_webrtc 1.4.0's Android WebRTC artifact so native
+              # Kotlin code can resolve org.webrtc.VideoFrame and VideoProcessor.
+              'implementation("io.github.webrtc-sdk:android:144.7559.01")',
+          ]
+          for dependency in dependencies:
+              if dependency not in source:
+                  marker = "dependencies {"
+                  if marker in source:
+                      source = source.replace(marker, marker + "\n    " + dependency, 1)
+                  else:
+                      source = source.rstrip() + "\n\ndependencies {\n    " + dependency + "\n}\n"
+          path.write_text(source)
+          print("Installed MediaPipe Tasks Vision 1.4.0 and the matching flutter_webrtc 1.4.0 Android WebRTC artifact.")
           PY
 
       - name: Download the pinned MediaPipe face landmark model
