@@ -1993,11 +1993,11 @@ class _LiveScreenState extends State<LiveScreen> {
       _roomOwnerId = room['owner_id'] as String?;
       if (_roomOwnerId != null) unawaited(_loadHostIdentity(_roomOwnerId!));
       _roomName = (room['room_name'] ?? '').toString();
+      _selectedRoomType = (room['room_type'] ?? 'video').toString().toLowerCase();
       _audioThemeCode = (room['audio_theme_code'] ?? 'aurora').toString();
       _audioSeatCapacity = (room['audio_seat_capacity'] as num?)?.toInt() ?? 8;
       _audioPartnerSeatsEnabled = room['audio_partner_seats_enabled'] == true;
       if (_selectedRoomType == 'audio') unawaited(_applyRoomMusicState(room));
-      _selectedRoomType = (room['room_type'] ?? 'video').toString().toLowerCase();
       _privateRoom = room['is_private'] == true;
       _lockedRoom = room['is_locked'] == true;
       _previewFilter = _previewFilters.contains(room['video_filter_code']?.toString())
@@ -5373,7 +5373,13 @@ Future<void> _disconnectLiveKit() async {
       _giftBanner = data;
       final receiverId = data['receiver_id']?.toString();
       if (receiverId != null && receiverId.isNotEmpty) {
-        _seatGiftOverlays[receiverId] = Map<String, dynamic>.from(data);
+        final previous = _seatGiftOverlays[receiverId];
+        final previousCoins = (previous?['seat_total_coins'] as num?)?.toInt() ?? 0;
+        final currentCoins = (data['total_coins'] as num?)?.toInt() ?? 0;
+        _seatGiftOverlays[receiverId] = <String, dynamic>{
+          ...data,
+          'seat_total_coins': previousCoins + currentCoins,
+        };
       }
     });
     _seatGiftOverlayTimer?.cancel();
@@ -5476,28 +5482,33 @@ Future<void> _disconnectLiveKit() async {
     final receiver = (gift['receiver_name'] ?? 'Host').toString();
     final giftName = (gift['gift_name'] ?? 'Gift').toString();
     final coins = (gift['total_coins'] as num?)?.toInt() ?? 0;
+    final media = (gift['media_url'] ?? gift['image_url'] ?? '').toString();
     return IgnorePointer(child: ClipRRect(
       borderRadius: BorderRadius.circular(18),
       child: Container(
-        height: 27,
+        height: 48,
+        padding: const EdgeInsets.symmetric(horizontal: 7),
         decoration: BoxDecoration(
-          color: const Color(0xCC38264F),
-          border: Border.all(color: const Color(0x77FFE0A0)),
+          color: const Color(0xDD38264F),
+          border: Border.all(color: const Color(0x99FFE0A0)),
           borderRadius: BorderRadius.circular(18),
         ),
-        child: TweenAnimationBuilder<double>(
-          key: ValueKey('${sender}_${receiver}_${giftName}_${gift['total_coins']}'),
-          tween: Tween(begin: 1.0, end: -1.0),
-          duration: const Duration(seconds: 7),
-          builder: (context, value, child) => FractionalTranslation(
-            translation: Offset(value * .28, 0),
-            child: child,
-          ),
-          child: Center(child: Text('$sender sent $giftName to $receiver • $coins coins',
-            maxLines: 1, overflow: TextOverflow.ellipsis,
+        child: Row(children: [
+          if (media.startsWith('http'))
+            Padding(
+              padding: const EdgeInsets.only(right: 7),
+              child: _LiveGiftMedia(url: media, size: 38),
+            )
+          else
+            const Padding(
+              padding: EdgeInsets.only(right: 7),
+              child: Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFE39A), size: 24),
+            ),
+          Expanded(child: Text('$sender sent $giftName to $receiver • $coins coins',
+            maxLines: 2, overflow: TextOverflow.ellipsis,
             style: const TextStyle(color: Color(0xFFFFE8B5), fontSize: 9,
               fontWeight: FontWeight.w800))),
-        ),
+        ]),
       ),
     ));
   }
@@ -6755,7 +6766,7 @@ Future<void> _disconnectLiveKit() async {
         ),
       ),
       if (_selectedRoomType == 'audio')
-        Positioned(left: 8, right: 8, top: MediaQuery.of(context).padding.top + 122, child: _audioSeatStage()),
+        Positioned(left: 8, right: 8, top: MediaQuery.of(context).padding.top + 82, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null && _selectedRoomType == 'audio')
@@ -7035,7 +7046,7 @@ Future<void> _disconnectLiveKit() async {
                       final seatedUserId = seat['user_id']?.toString();
                       if (seatedUserId == _myId) {
                         _openSeatEmojiPicker(number);
-                      } else if (_isGuest && seatedUserId != null && seatedUserId.isNotEmpty) {
+                      } else if (seatedUserId != null && seatedUserId.isNotEmpty) {
                         _openGiftPanel(receiverId: seatedUserId, receiverName: name);
                       }
                     }
@@ -7132,11 +7143,21 @@ Future<void> _disconnectLiveKit() async {
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900,
             shadows: [Shadow(color: Color(0xDD12091D), blurRadius: 5)])),
-        if (active && (seat['zoonl_id'] ?? '').toString().isNotEmpty)
-          Text('ID ${seat['zoonl_id']}', maxLines: 1, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFFE5D8FF), fontSize: 8, fontWeight: FontWeight.w800)),
-        if (active) Text(hostSeat ? 'HOST' : ((seat['is_audio_enabled'] == false) ? 'MUTED' : 'LIVE'),
-          style: const TextStyle(color: Color(0xFFB9A6E5), fontSize: 7, fontWeight: FontWeight.w900)),
+        if (active && _seatGiftOverlays.containsKey(seatUserId))
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 10),
+              const SizedBox(width: 2),
+              Text(
+                ((_seatGiftOverlays[seatUserId]!['seat_total_coins'] ??
+                  _seatGiftOverlays[seatUserId]!['total_coins'] ?? 0).toString()),
+                style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 8, fontWeight: FontWeight.w900),
+              ),
+            ]),
+          ),
+        if (active && seat['is_audio_enabled'] == false)
+          const Text('MUTED', style: TextStyle(color: Color(0xFFB9A6E5), fontSize: 7, fontWeight: FontWeight.w900)),
         if (_isHost && !hostSeat && active)
           Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
@@ -7162,29 +7183,25 @@ Future<void> _disconnectLiveKit() async {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
         color: const Color(0x1A6C568A),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: const Color(0x22FFE0A0)),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Row(children: [
-          const Expanded(child: Text('AUDIO BROADCAST',
-            style: TextStyle(color: Colors.white, fontSize: 10,
-              fontWeight: FontWeight.w900, letterSpacing: .8))),
-          Text('${_audioSeatCapacity} SEATS',
-            style: const TextStyle(color: Color(0xFFB9A6E5), fontSize: 9, fontWeight: FontWeight.w900)),
-          if (_isHost) IconButton(
-            visualDensity: VisualDensity.compact,
-            constraints: const BoxConstraints.tightFor(width: 30, height: 28),
-            padding: EdgeInsets.zero,
-            tooltip: 'Seat layout',
-            onPressed: _showAudioSeatLayoutPicker,
-            icon: const Icon(Icons.tune_rounded, color: Color(0xFFB9A6E5), size: 18),
+        if (_isHost)
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
+              visualDensity: VisualDensity.compact,
+              constraints: const BoxConstraints.tightFor(width: 28, height: 22),
+              padding: EdgeInsets.zero,
+              tooltip: 'Seat layout',
+              onPressed: _showAudioSeatLayoutPicker,
+              icon: const Icon(Icons.tune_rounded, color: Color(0xFFB9A6E5), size: 16),
+            ),
           ),
-        ]),
-        const SizedBox(height: 6),
         if (_audioPartnerSeatsEnabled) ...[
           const SizedBox(height: 2),
           const Text('PARTNER DUO', style: TextStyle(
@@ -7214,17 +7231,6 @@ Future<void> _disconnectLiveKit() async {
             children: mainSeats.map(buildSeatTile).toList(),
           );
         }),
-        if (ownSeatNumber != null)
-          Padding(padding: const EdgeInsets.only(top: 6),
-            child: OutlinedButton.icon(
-              onPressed: () => _openSeatEmojiPicker(ownSeatNumber),
-              icon: const Icon(Icons.emoji_emotions_rounded, size: 16),
-              label: const Text('EMOJI'),
-              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFFD9CCFF),
-                side: const BorderSide(color: Color(0xFFD9CCFF)),
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                textStyle: const TextStyle(fontSize: 8, fontWeight: FontWeight.w900)),
-            )),
           ]),
     );
   }
@@ -7486,13 +7492,6 @@ Future<void> _disconnectLiveKit() async {
         if (_selectedRoomType == 'audio')
           _imageControl(label: _microphoneEnabled ? 'Unmute' : 'Mute',
             assetPath: 'Profile frame live broad/1797410719602.png', size: 40, onTap: _toggleMicrophone),
-        if (_selectedRoomType == 'audio' && _guestSeats.any((row) =>
-            row['user_id']?.toString() == _myId && (row['seat_status'] == 'occupied' || row['seat_status'] == 'muted')))
-          _control(icon: Icons.emoji_emotions_rounded, label: 'Emoji', onTap: () {
-            final ownSeat = _guestSeats.firstWhere((row) =>
-                row['user_id']?.toString() == _myId && (row['seat_status'] == 'occupied' || row['seat_status'] == 'muted'));
-            _openSeatEmojiPicker((ownSeat['seat_number'] as num).toInt());
-          }),
         _imageControl(label: 'More', assetPath: '3D home design all folder/1797492663947.png', size: 40, onTap: _showMoreToolsSheet),
         _control(icon: Icons.power_settings_new_rounded, label: 'Leave', color: const Color(0x995D496F), onTap: _leaveViewer),
       ];
