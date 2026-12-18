@@ -13,6 +13,40 @@ if entry is None:
     raise SystemExit("native_video_editor is not installed.")
 uri = urlparse(entry["rootUri"])
 root = Path(unquote(uri.path)) if uri.scheme == "file" else (config.parent / unquote(entry["rootUri"])).resolve()
+dart_request = root / "lib/src/models/video_edit_request.dart"
+if not dart_request.is_file():
+    raise SystemExit("The expected native_video_editor Dart request model was not found.")
+dart_source = dart_request.read_text()
+if "final Map<String, double> zoonlBeauty;" not in dart_source:
+    dart_source = dart_source.replace(
+        "    this.muteAudio = false,",
+        "    this.muteAudio = false,\n    this.zoonlBeauty = const <String, double>{},",
+        1,
+    )
+    dart_source = dart_source.replace(
+        "  final bool muteAudio;",
+        "  final bool muteAudio;\n\n  /// Optional ZOONL native color controls for Android video export.\n  final Map<String, double> zoonlBeauty;",
+        1,
+    )
+    dart_source = dart_source.replace(
+        "      'muteAudio': muteAudio,",
+        "      'muteAudio': muteAudio,\n      'zoonlBeauty': zoonlBeauty,",
+        1,
+    )
+    dart_source = dart_source.replace(
+        "    cropRect?.validate();",
+        """    const allowedBeautyKeys = <String>{
+      'saturation', 'contrast', 'warmth', 'brightness', 'tint', 'whitening',
+    };
+    if (!zoonlBeauty.keys.every(allowedBeautyKeys.contains) ||
+        zoonlBeauty.values.any((value) => !value.isFinite)) {
+      throw ArgumentError('zoonlBeauty contains invalid native color controls.');
+    }
+    cropRect?.validate();""",
+        1,
+    )
+    dart_request.write_text(dart_source)
+
 request = root / "android/src/main/kotlin/com/example/native_video_editor/VideoEditRequest.kt"
 pipeline = root / "android/src/main/kotlin/com/example/native_video_editor/VideoTransformerPipeline.kt"
 if not request.is_file() or not pipeline.is_file():
