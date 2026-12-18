@@ -230,5 +230,5 @@ class ZoonlBeautyEngine implements ZoonlFrameEffectEngine {
 
   static double _unit(double value) => value.clamp(0.0, 1.0).toDouble();
   static double _mix(double a, double b, double t) => a + (b - a) * t;
-  static int _byte(double value) => value.round().clamp(0, 255);
+  static int _byte(double value) => value.round().clamp(0, 255).toInt();
 }
