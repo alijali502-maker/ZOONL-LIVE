@@ -79,6 +79,11 @@ class ZoonlBeautySettings {
       'brightness': (brightness + look.brightness * amount).clamp(-0.5, 0.5).toDouble(),
       'tint': (tint + look.tint * amount).clamp(-1.0, 1.0).toDouble(),
       'whitening': whitening.clamp(0.0, 1.0).toDouble(),
+      'fade': (_settings.fade + look.fade * amount).clamp(0.0, 1.0).toDouble(),
+      'vignette': (_settings.vignette + look.vignette * amount).clamp(0.0, 1.0).toDouble(),
+      'grain': (_settings.grain + look.grain * amount).clamp(0.0, 1.0).toDouble(),
+      'highlights': (_settings.highlights + look.highlights * amount).clamp(-1.0, 1.0).toDouble(),
+      'shadows': (_settings.shadows + look.shadows * amount).clamp(-1.0, 1.0).toDouble(),
     };
   }
 
