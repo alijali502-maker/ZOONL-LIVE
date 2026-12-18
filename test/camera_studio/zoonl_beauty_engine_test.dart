@@ -56,6 +56,7 @@ void main() {
       final controls = settings.toVideoExportParameters();
       expect(controls.keys.toSet(), {
         'saturation', 'contrast', 'warmth', 'brightness', 'tint', 'whitening',
+        'fade', 'vignette', 'grain', 'highlights', 'shadows',
       });
       expect(controls['saturation'], closeTo(1.1, .0001));
       expect(controls['warmth'], closeTo(.3, .0001));
