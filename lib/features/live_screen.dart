@@ -1491,8 +1491,8 @@ class _LiveScreenState extends State<LiveScreen> {
       child: BackdropFilter(
         filter: ui.ImageFilter.blur(sigmaX: 7, sigmaY: 7),
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 226),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          constraints: const BoxConstraints(maxWidth: 206),
+          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
           decoration: BoxDecoration(
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
               colors: [Color(0xC9B99DE8), Color(0xC98D75C6), Color(0xC96A9EAA)]),
@@ -1501,13 +1501,13 @@ class _LiveScreenState extends State<LiveScreen> {
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             SizedBox(
-              width: 78, height: 78,
+              width: 60, height: 60,
               child: Stack(
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,
                 children: [
                   SizedBox(
-                    width: 48, height: 48,
+                    width: 40, height: 40,
                     child: Container(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
@@ -1528,13 +1528,13 @@ class _LiveScreenState extends State<LiveScreen> {
                     ),
                   ),
                   if (identityFrameUrl.startsWith('http'))
-                    IgnorePointer(child: Image.network(identityFrameUrl, width: 78, height: 78,
+                    IgnorePointer(child: Image.network(identityFrameUrl, width: 60, height: 60,
                       fit: BoxFit.contain, filterQuality: FilterQuality.high,
                       errorBuilder: (_, __, ___) => const SizedBox.shrink())),
                 ],
               ),
             ),
-            const SizedBox(width: 9),
+            const SizedBox(width: 5),
             Flexible(child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1557,10 +1557,19 @@ class _LiveScreenState extends State<LiveScreen> {
                   ),
                 ]),
                 if (_hostIsOwner)
-                  ZoonlOfficialRoleBadge(label: 'OFFICIAL PLATFORM OWNER', publicId: zoonlId),
-                const SizedBox(height: 3),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEBD8FF),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: const Color(0xFF8E63C7), width: .7),
+                    ),
+                    child: const Text('OFFICIAL OWNER',
+                      style: TextStyle(color: Color(0xFF493568), fontSize: 7, fontWeight: FontWeight.w900)),
+                  ),
+                const SizedBox(height: 2),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                       colors: [Color(0xFFFFE7A6), Color(0xFFB8792E), Color(0xFF70421F)],
@@ -1570,11 +1579,11 @@ class _LiveScreenState extends State<LiveScreen> {
                     boxShadow: const [BoxShadow(color: Color(0x665D3A17), blurRadius: 7)],
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.diamonds, size: 15),
-                    const SizedBox(width: 4),
+                    const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.diamonds, size: 12),
+                    const SizedBox(width: 3),
                     Text(
                       'DIAMOND  $_hostDiamondBalance',
-                      style: const TextStyle(color: Color(0xFF271707), fontSize: 9, fontWeight: FontWeight.w900),
+                      style: const TextStyle(color: Color(0xFF271707), fontSize: 8, fontWeight: FontWeight.w900),
                     ),
                   ]),
                 ),
@@ -6766,7 +6775,7 @@ Future<void> _disconnectLiveKit() async {
         ),
       ),
       if (_selectedRoomType == 'audio')
-        Positioned(left: 8, right: 8, top: MediaQuery.of(context).padding.top + 82, child: _audioSeatStage()),
+        Positioned(left: 8, right: 8, top: MediaQuery.of(context).padding.top + 68, child: _audioSeatStage()),
       if (_selectedRoomType == 'video' && ((_isHost && _guestSeats.any((seat) => seat['seat_status'] == 'occupied')) || _isGuest))
         Positioned(right: 12, top: 145, child: _guestMiniOverlay()),
       if (_giftBanner != null && _selectedRoomType == 'audio')
@@ -7176,11 +7185,11 @@ Future<void> _disconnectLiveKit() async {
             alignment: Alignment.centerRight,
             child: IconButton(
               visualDensity: VisualDensity.compact,
-              constraints: const BoxConstraints.tightFor(width: 28, height: 22),
+              constraints: const BoxConstraints.tightFor(width: 24, height: 16),
               padding: EdgeInsets.zero,
               tooltip: 'Seat layout',
               onPressed: _showAudioSeatLayoutPicker,
-              icon: const Icon(Icons.tune_rounded, color: Color(0xFFB9A6E5), size: 16),
+              icon: const Icon(Icons.tune_rounded, color: Color(0xFFB9A6E5), size: 14),
             ),
           ),
         if (_audioPartnerSeatsEnabled) ...[
