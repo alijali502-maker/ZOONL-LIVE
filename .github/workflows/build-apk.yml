@@ -318,16 +318,10 @@ jobs:
 
       - name: Build release APK
         if: "!contains(github.event.head_commit.message, '[skip-apk]')"
-        env:
-          NOSMAI_ANDROID_LICENSE_KEY: ${{ secrets.NOSMAI_ANDROID_LICENSE_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${NOSMAI_ANDROID_LICENSE_KEY:-}" ]; then
-            echo "Missing required repository secret: NOSMAI_ANDROID_LICENSE_KEY"
-            exit 1
-          fi
           export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000"
-          BUILD_COMMAND=(flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }} --target-platform android-arm,android-arm64 --dart-define=NOSMAI_ANDROID_LICENSE_KEY="$NOSMAI_ANDROID_LICENSE_KEY")
+          BUILD_COMMAND=(flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }} --target-platform android-arm,android-arm64)
           for attempt in 1 2; do
             echo "APK build attempt $attempt of 2"
             if "${BUILD_COMMAND[@]}"; then
