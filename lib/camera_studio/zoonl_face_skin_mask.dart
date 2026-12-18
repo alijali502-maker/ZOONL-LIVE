@@ -72,7 +72,7 @@ abstract final class ZoonlFaceSkinMaskBuilder {
           if (covered == 0) continue;
           final coverage = covered / samples;
           final index = y * width + x;
-          final value = (255 * confidence * coverage).round().clamp(0, 255);
+          final value = (255 * confidence * coverage).round().clamp(0, 255).toInt();
           if (value > output[index]) output[index] = value;
         }
       }
