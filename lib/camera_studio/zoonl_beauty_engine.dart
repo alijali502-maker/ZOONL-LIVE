@@ -73,8 +73,8 @@ class ZoonlBeautySettings {
     final amount = filterIntensity.clamp(0.0, 1.0).toDouble();
     double mix(double a, double b) => a + (b - a) * amount;
     return <String, double>{
-      'saturation': mix(saturation, look.saturation).clamp(0.0, 2.0).toDouble(),
-      'contrast': mix(contrast, look.contrast).clamp(0.0, 2.0).toDouble(),
+      'saturation': (saturation * mix(1.0, look.saturation, amount)).clamp(0.0, 2.0).toDouble(),
+      'contrast': (contrast * mix(1.0, look.contrast, amount)).clamp(0.0, 2.0).toDouble(),
       'warmth': (warmth + look.warmth * amount).clamp(-1.0, 1.0).toDouble(),
       'brightness': (brightness + look.brightness * amount).clamp(-0.5, 0.5).toDouble(),
       'tint': (tint + look.tint * amount).clamp(-1.0, 1.0).toDouble(),
