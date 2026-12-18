@@ -5939,6 +5939,7 @@ Future<void> _disconnectLiveKit() async {
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () => setSheetState(() {
                     selected='Natural'; strength=.35; smoothing=.15; whitening=.45; glow=.15; warmth=0;
+                    lipstick=0; blush=0; eyeshadow=0; eyeliner=0; eyeBrightness=0;
                   }), icon: const Icon(Icons.refresh), label: const Text('RESET'))),
                   const SizedBox(width: 8),
                   Expanded(child: FilledButton.icon(
