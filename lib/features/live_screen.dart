@@ -18,9 +18,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer, VideoPlayerController;
 import 'package:url_launcher/url_launcher.dart';
 import 'package:just_audio/just_audio.dart' show AudioPlayer, ProcessingState;
-import 'package:utd_video_effects_kit/utd_video_effects_kit.dart';
 
 import 'pk_battle_screen.dart';
+import '../camera_studio/zoonl_beauty_engine.dart';
 import '../widgets/zoonl_user_level_sticker.dart';
 import '../widgets/zoonl_official_role_badge.dart';
 
@@ -793,10 +793,8 @@ class _LiveScreenState extends State<LiveScreen> {
   XFile? _roomPosterFile;
   String? _roomPosterUrl;
   bool _posterUploading = false;
-  List<String> get _previewFilters => <String>[
-    'Natural',
-    ...VideoEffectsFilters.all.map((filter) => filter.label),
-  ];
+  List<String> get _previewFilters =>
+      ZoonlBeautyLooks.all.map((look) => look.name).toList(growable: false);
 
   String? _roomId;
   String? _roomOwnerId;
