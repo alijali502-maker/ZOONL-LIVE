@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+export 'zoonl_face_skin_mask.dart' show ZoonlFacePoint, ZoonlFaceMaskGeometry, ZoonlFaceSkinMaskBuilder;
+
 import 'zoonl_face_skin_mask.dart';
 
 /// ZOONL's independent beauty-engine core.
