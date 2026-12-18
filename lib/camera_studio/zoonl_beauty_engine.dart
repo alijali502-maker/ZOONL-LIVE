@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'zoonl_face_skin_mask.dart';
+
 /// ZOONL's independent beauty-engine core.
 ///
 /// This layer owns the effect catalogue, user settings and deterministic RGBA
@@ -138,6 +140,32 @@ class ZoonlRgbaFrame {
   /// never guesses which pixels are skin.
   final Uint8List? skinMask;
   final int? skinMaskRowStride;
+
+  /// Builds a frame with a skin mask rasterized from real face-tracker output.
+  /// Protected eye/lip contours are excluded before the beauty pipeline runs.
+  factory ZoonlRgbaFrame.fromTrackedFaces({
+    required int width,
+    required int height,
+    required Uint8List bytes,
+    int? rowStride,
+    required List<ZoonlFaceMaskGeometry> faces,
+    int supersampling = 2,
+  }) {
+    final mask = ZoonlFaceSkinMaskBuilder.build(
+      width: width,
+      height: height,
+      faces: faces,
+      supersampling: supersampling,
+    );
+    return ZoonlRgbaFrame(
+      width: width,
+      height: height,
+      bytes: bytes,
+      rowStride: rowStride,
+      skinMask: mask,
+      skinMaskRowStride: width,
+    );
+  }
 
   int get effectiveRowStride => rowStride ?? width * 4;
   int get effectiveSkinMaskRowStride => skinMaskRowStride ?? width;
