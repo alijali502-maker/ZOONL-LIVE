@@ -41,6 +41,38 @@ void main() {
       expect(result.bytes[0], greaterThan(source[0]));
     });
 
+    test('smooths only pixels selected by the supplied skin mask', () {
+      final source = Uint8List.fromList([
+        0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255,
+      ]);
+      final engine = ZoonlBeautyEngine(
+        initial: const ZoonlBeautySettings(smoothing: 1),
+      );
+      final result = engine.processRgba(ZoonlRgbaFrame(
+        width: 3,
+        height: 1,
+        bytes: source,
+        skinMask: Uint8List.fromList([255, 0, 0]),
+      ));
+      expect(result.bytes[0], greaterThan(0));
+      expect(result.bytes[4], 255);
+      expect(result.bytes[8], 0);
+      expect(result.bytes[3], 255);
+    });
+
+    test('does not apply skin smoothing without a segmentation mask', () {
+      final source = Uint8List.fromList([
+        0, 0, 0, 255, 255, 255, 255, 255, 0, 0, 0, 255,
+      ]);
+      final engine = ZoonlBeautyEngine(
+        initial: const ZoonlBeautySettings(smoothing: 1),
+      );
+      final result = engine.processRgba(
+        ZoonlRgbaFrame(width: 3, height: 1, bytes: source),
+      );
+      expect(result.bytes, source);
+    });
+
     test('rejects malformed frame buffers', () {
       final engine = ZoonlBeautyEngine();
       expect(
