@@ -1663,6 +1663,10 @@ class _LiveScreenState extends State<LiveScreen> {
         maxFrameRate: 24,
         processor: nextProcessor,
       ));
+      if (!nextProcessor.hasActiveProcessedTrack) {
+        throw StateError(nextProcessor.diagnostic ??
+            'ZOONL native frame processing did not attach to the camera.');
+      }
       if (!mounted || _busy || _isLive || _selectedRoomType != 'video') {
         await nextTrack.stop();
         nextTrack.dispose();
@@ -1681,11 +1685,6 @@ class _LiveScreenState extends State<LiveScreen> {
       }
       if (oldProcessor != null) {
         try { await oldProcessor.dispose(); } catch (_) {}
-      }
-      final active = _previewBeautyProcessor;
-      if (active != null && !active.hasActiveProcessedTrack) {
-        _previewError = active.diagnostic ?? 'Native beauty processing is not active on this device.';
-        _showMessage('Camera preview is ready, but Beauty is not active: ' + _previewError!);
       }
     } catch (error) {
       try { await nextTrack?.stop(); } catch (_) {}
