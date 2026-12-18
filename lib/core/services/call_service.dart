@@ -119,9 +119,6 @@ class CallService {
 
     if (track != null) {
       try {
-        await currentRoom?.localParticipant?.unpublishTrack(track);
-      } catch (_) {}
-      try {
         await track.stop();
       } catch (_) {}
       try {
