@@ -2,6 +2,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zoonl_live/camera_studio/zoonl_face_skin_mask.dart';
 
 void main() {
+
+  group('MediaPipe 478 landmark adapter', () {
+    test('maps face oval and protected facial features from real mesh points', () {
+      final landmarks = List<ZoonlFacePoint>.generate(
+        478,
+        (index) => ZoonlFacePoint(index / 1000, index / 2000),
+      );
+      final face = ZoonlFaceMaskGeometry.fromMediaPipe478(
+        landmarks: landmarks,
+        confidence: .8,
+      );
+      expect(face.faceOval, hasLength(36));
+      expect(face.protectedRegions, hasLength(8));
+      expect(face.protectedRegions[0].first, landmarks[33]);
+      expect(face.protectedRegions[4].first, landmarks[61]);
+      expect(face.confidence, .8);
+    });
+
+    test('rejects incomplete face meshes instead of inventing geometry', () {
+      expect(
+        () => ZoonlFaceMaskGeometry.fromMediaPipe478(
+          landmarks: List<ZoonlFacePoint>.filled(
+            100, const ZoonlFacePoint(.5, .5),
+          ),
+        ),
+        throwsArgumentError,
+      );
+    });
+  });
+
   group('ZoonlFaceSkinMaskBuilder', () {
     const oval = <ZoonlFacePoint>[
       ZoonlFacePoint(.2, .2),
