@@ -789,6 +789,11 @@ class _LiveScreenState extends State<LiveScreen> {
   double _beautyWhitening = 0.45;
   double _beautyGlow = 0.15;
   double _beautyWarmth = 0.0;
+  double _beautyLipstick = 0.0;
+  double _beautyBlush = 0.0;
+  double _beautyEyeshadow = 0.0;
+  double _beautyEyeliner = 0.0;
+  double _beautyEyeBrightness = 0.0;
   final ImagePicker _roomPosterPicker = ImagePicker();
   XFile? _roomPosterFile;
   String? _roomPosterUrl;
@@ -2096,6 +2101,11 @@ class _LiveScreenState extends State<LiveScreen> {
       whitening: _beautyWhitening,
       glow: _beautyGlow,
       warmth: _beautyWarmth,
+      lipstick: _beautyLipstick,
+      blush: _beautyBlush,
+      eyeshadow: _beautyEyeshadow,
+      eyeliner: _beautyEyeliner,
+      eyeBrightness: _beautyEyeBrightness,
     );
   }
 
@@ -2112,6 +2122,11 @@ class _LiveScreenState extends State<LiveScreen> {
       whitening: _beautyWhitening,
       glow: _beautyGlow,
       warmth: _beautyWarmth,
+      lipstick: _beautyLipstick,
+      blush: _beautyBlush,
+      eyeshadow: _beautyEyeshadow,
+      eyeliner: _beautyEyeliner,
+      eyeBrightness: _beautyEyeBrightness,
     );
     if (!processor.hasActiveProcessedTrack && processor.diagnostic != null) {
       _showMessage('Beauty update failed: ${processor.diagnostic}');
@@ -5777,6 +5792,11 @@ Future<void> _disconnectLiveKit() async {
     var whitening = _beautyWhitening;
     var glow = _beautyGlow;
     var warmth = _beautyWarmth;
+    var lipstick = _beautyLipstick;
+    var blush = _beautyBlush;
+    var eyeshadow = _beautyEyeshadow;
+    var eyeliner = _beautyEyeliner;
+    var eyeBrightness = _beautyEyeBrightness;
     var tab = 'Filters';
     var saving = false;
     const tabs = <String>['Beauty', 'Filters', 'Makeup', 'AR'];
@@ -5797,7 +5817,7 @@ Future<void> _disconnectLiveKit() async {
                   const Expanded(child: Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900))),
                   Switch(value: selected != 'Natural' || smoothing > 0 || whitening > 0 || glow > 0,
                     onChanged: saving ? null : (v) => setSheetState(() {
-                      if (!v) { selected='Natural'; strength=0; smoothing=0; whitening=0; glow=0; warmth=0; }
+                      if (!v) { selected='Natural'; strength=0; smoothing=0; whitening=0; glow=0; warmth=0; lipstick=0; blush=0; eyeshadow=0; eyeliner=0; eyeBrightness=0; }
                       else { selected='Natural'; strength=.65; smoothing=.25; whitening=.45; glow=.2; }
                     })),
                 ]),
@@ -5840,26 +5860,10 @@ Future<void> _disconnectLiveKit() async {
                 const SizedBox(height: 10),
                 Expanded(child: tab == 'Filters'
                   ? Column(children: [
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: _activeBeautyProcessor == null || !_activeBeautyProcessor!.hasActiveProcessedTrack
-                              ? null
-                              : () async {
-                                  Navigator.of(context).pop();
-                                  await Future<void>.delayed(Duration.zero);
-                                  final processor = _activeBeautyProcessor;
-                                  if (processor != null && processor.hasActiveProcessedTrack) {
-                                    await VideoEffectsSheet.show(
-                                      this.context,
-                                      processor: processor.effects,
-                                      heightFactor: .84,
-                                    );
-                                  }
-                                },
-                          icon: const Icon(Icons.tune_rounded),
-                          label: const Text('OPEN COMPLETE FILTER LIBRARY  •  46+ LOOKS'),
-                        ),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('24 ZOONL BUILT-IN LOOKS • SELECT ONE TO APPLY',
+                          style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800)),
                       ),
                       const SizedBox(height: 8),
                       Expanded(child: GridView.builder(
@@ -5907,39 +5911,30 @@ Future<void> _disconnectLiveKit() async {
                         _beautySliderRow('Skin Glow', glow, (v) => setSheetState(() => glow=v), Icons.water_drop),
                         _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
                         _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
-                        const Text('The full native effects studio includes Beauty, 46+ individual colour looks, face makeup, and face-tracked accessories. Choose effects one at a time or combine supported looks.',
+                        const Text('Face-aware smoothing, tracked skin whitening, glow, warmth and the 24 ZOONL colour looks are processed on the outgoing camera frames.',
                           style: TextStyle(color: Colors.white54, fontSize: 11)),
                       ])
-                    : Center(child: Container(width: double.infinity, padding: const EdgeInsets.all(22),
-                        decoration: BoxDecoration(color: const Color(0xFF21152F), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x66A45BFF))),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(tab == 'Makeup' ? Icons.brush : Icons.face_3, color: const Color(0xFFE6C47A), size: 40),
-                          const SizedBox(height: 8),
-                          Text(tab == 'Makeup' ? 'REAL FACE MAKEUP' : 'REAL FACE ACCESSORIES',
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-                          const SizedBox(height: 8),
-                          const Text('Choose individual lipstick, eyeshadow, blush, eye-colour and face-tracked accessory effects in the native studio.',
-                            textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 11)),
-                          const SizedBox(height: 12),
-                          FilledButton.icon(
-                            onPressed: _activeBeautyProcessor == null || !_activeBeautyProcessor!.hasActiveProcessedTrack
-                                ? null
-                                : () async {
-                                    Navigator.of(context).pop();
-                                    await Future<void>.delayed(Duration.zero);
-                                    await VideoEffectsSheet.show(
-                                      this.context,
-                                      processor: _activeBeautyProcessor!.effects,
-                                      heightFactor: .84,
-                                    );
-                                  },
-                            icon: Icon(tab == 'Makeup' ? Icons.brush : Icons.auto_awesome),
-                            label: Text(tab == 'Makeup' ? 'OPEN REAL MAKEUP' : 'OPEN REAL AR EFFECTS'),
-                          ),
-                          if (_activeBeautyProcessor == null || !_activeBeautyProcessor!.hasActiveProcessedTrack)
-                            const Text('Start video Live first. These controls apply to the outgoing processed camera.',
-                              textAlign: TextAlign.center, style: TextStyle(color: Colors.white54, fontSize: 10)),
-                        ])))),
+                    : tab == 'Makeup'
+                      ? ListView(children: [
+                          _beautySliderRow('Lipstick', lipstick, (v) => setSheetState(() => lipstick = v), Icons.brush),
+                          _beautySliderRow('Blush', blush, (v) => setSheetState(() => blush = v), Icons.face_3),
+                          _beautySliderRow('Eyeshadow', eyeshadow, (v) => setSheetState(() => eyeshadow = v), Icons.remove_red_eye),
+                          _beautySliderRow('Eyeliner', eyeliner, (v) => setSheetState(() => eyeliner = v), Icons.visibility),
+                          _beautySliderRow('Eye Brightness', eyeBrightness, (v) => setSheetState(() => eyeBrightness = v), Icons.light_mode),
+                          const Text('These makeup layers follow the detected face landmarks and are rendered into the outgoing camera frames.',
+                            style: TextStyle(color: Colors.white54, fontSize: 11)),
+                        ])
+                      : Center(child: Container(width: double.infinity, padding: const EdgeInsets.all(22),
+                          decoration: BoxDecoration(color: const Color(0xFF21152F), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x66A45BFF))),
+                          child: Column(mainAxisSize: MainAxisSize.min, children: [
+                            const Icon(Icons.face_3, color: Color(0xFFE6C47A), size: 40),
+                            const SizedBox(height: 8),
+                            const Text('FACE-TRACKED ACCESSORIES',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+                            const SizedBox(height: 8),
+                            const Text('The face landmark stream is active. Accessory assets and background segmentation are not enabled in this build.',
+                              textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 11)),
+                          ]))),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () => setSheetState(() {
@@ -5958,7 +5953,9 @@ Future<void> _disconnectLiveKit() async {
                         }
                         if (mounted) setState(() {
                           _previewFilter=selected; _filterStrength=strength; _beautySmoothing=smoothing;
-                          _beautyWhitening=whitening; _beautyGlow=glow; _beautyWarmth=warmth; _filterConfirmed=true;
+                          _beautyWhitening=whitening; _beautyGlow=glow; _beautyWarmth=warmth;
+                    _beautyLipstick=lipstick; _beautyBlush=blush; _beautyEyeshadow=eyeshadow;
+                    _beautyEyeliner=eyeliner; _beautyEyeBrightness=eyeBrightness; _filterConfirmed=true;
                         });
                         if (liveNow) {
                           await _updateLiveBeautyProcessor(look: selected, strength: strength);
@@ -5968,6 +5965,8 @@ Future<void> _disconnectLiveKit() async {
                             await previewProcessor.update(
                               look: selected, intensity: strength, smoothing: smoothing,
                               whitening: whitening, glow: glow, warmth: warmth,
+                              lipstick: lipstick, blush: blush, eyeshadow: eyeshadow,
+                              eyeliner: eyeliner, eyeBrightness: eyeBrightness,
                             );
                           }
                         }
