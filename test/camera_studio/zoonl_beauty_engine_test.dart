@@ -11,6 +11,51 @@ void main() {
       expect(ZoonlBeautyLooks.byId('unknown').id, 'natural');
     });
 
+    test('each named look carries its own processing recipe', () {
+      final clean = ZoonlBeautyLooks.byId('clean_glow');
+      final film = ZoonlBeautyLooks.byId('film');
+      final noir = ZoonlBeautyLooks.byId('noir');
+      expect(clean.highlights, isNot(0));
+      expect(film.grain, greaterThan(0));
+      expect(film.fade, greaterThan(0));
+      expect(noir.saturation, 0);
+      expect(noir.vignette, greaterThan(0));
+      expect(ZoonlBeautyLooks.all.map((look) => look.id).toSet().length,
+          ZoonlBeautyLooks.all.length);
+    });
+
+    test('applies film grain and vignette as pixel processing, not labels', () {
+      final source = Uint8List.fromList(List<int>.filled(8 * 8 * 4, 150)
+        .asMap().entries.expand((entry) => entry.key % 4 == 3
+            ? <int>[255] : <int>[entry.value]).toList());
+      final engine = ZoonlBeautyEngine(
+        initial: const ZoonlBeautySettings(
+          filterId: 'film',
+          filterIntensity: 1,
+        ),
+      );
+      final result = engine.processRgba(
+        ZoonlRgbaFrame(width: 8, height: 8, bytes: source),
+      );
+      expect(result.bytes, isNot(source));
+      expect(result.bytes, isNot(equals(source)));
+      expect(result.bytes[3], 255);
+    });
+
+    test('copyWith preserves and updates independent effect controls', () {
+      const initial = ZoonlBeautySettings(
+        tint: .2, fade: .3, vignette: .4, grain: .5,
+        highlights: -.2, shadows: .25,
+      );
+      final updated = initial.copyWith(grain: .8, shadows: -.4);
+      expect(updated.tint, .2);
+      expect(updated.fade, .3);
+      expect(updated.vignette, .4);
+      expect(updated.grain, .8);
+      expect(updated.highlights, -.2);
+      expect(updated.shadows, -.4);
+    });
+
     test('returns an unchanged frame at neutral settings', () {
       final source = Uint8List.fromList([32, 96, 160, 255]);
       final engine = ZoonlBeautyEngine();
