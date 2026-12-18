@@ -119,6 +119,11 @@ class ZoonlBeautyTrackProcessor
       'eyeshadow': _eyeshadow.clamp(0.0, 1.0).toDouble(),
       'eyeliner': _eyeliner.clamp(0.0, 1.0).toDouble(),
       'eyeBrightness': _eyeBrightness.clamp(0.0, 1.0).toDouble(),
+      'fade': settings.toVideoExportParameters()['fade']!,
+      'vignette': settings.toVideoExportParameters()['vignette']!,
+      'grain': settings.toVideoExportParameters()['grain']!,
+      'highlights': settings.toVideoExportParameters()['highlights']!,
+      'shadows': settings.toVideoExportParameters()['shadows']!,
     };
   }
 
