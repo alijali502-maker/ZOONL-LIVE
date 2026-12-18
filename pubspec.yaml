@@ -14,12 +14,8 @@ dependencies:
   flutter_svg: ^2.0.10+1
   supabase_flutter: ^2.9.0
   url_launcher: ^6.3.2
-  livekit_client: 2.10.0
-  flutter_webrtc: 1.6.0
-  nosmai_webrtc_bridge:
-    git:
-      url: https://github.com/nosmai/nosmai_webrtc_bridge.git
-      ref: 85f8f220542bc2dc6d6521737b4eb5b8100dc654
+  livekit_client: 2.8.1
+  flutter_webrtc: 1.4.0
   flutter_dotenv: ^5.2.1
   permission_handler: ^11.3.1
   video_player: ^2.9.2
