@@ -90,6 +90,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   double _smoothing = .42;
   double _whitening = .20;
   double _glow = .16;
+  double _lipstick = 0;
+  double _blush = 0;
+  double _eyeshadow = 0;
+  double _eyeliner = 0;
+  double _eyeBrightness = 0;
   double _teethWhitening = 0;
   double _faceSlim = 0;
   int _makeupPreset = 0;
@@ -169,6 +174,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         contrast: _beautyEnabled ? _shortBeautySettings.contrast : 1,
         brightness: _beautyEnabled ? _shortBeautySettings.brightness : 0,
         tint: _beautyEnabled ? _shortBeautySettings.tint : 0,
+        lipstick: _lipstick,
+        blush: _blush,
+        eyeshadow: _eyeshadow,
+        eyeliner: _eyeliner,
+        eyeBrightness: _eyeBrightness,
       );
       track = await livekit.LocalVideoTrack.createCameraTrack(
         livekit.CameraCaptureOptions(
@@ -292,6 +302,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       contrast: _beautyEnabled ? _shortBeautySettings.contrast : 1,
       brightness: _beautyEnabled ? _shortBeautySettings.brightness : 0,
       tint: _beautyEnabled ? _shortBeautySettings.tint : 0,
+      lipstick: _lipstick,
+      blush: _blush,
+      eyeshadow: _eyeshadow,
+      eyeliner: _eyeliner,
+      eyeBrightness: _eyeBrightness,
     );
     _message('ZOONL camera effects updated live.');
   }
@@ -316,6 +331,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
     var draft = _shortBeautySettings;
     var selectedId = _beautyEnabled ? draft.filterId : 'natural';
+    var draftLipstick = _lipstick;
+    var draftBlush = _blush;
+    var draftEyeshadow = _eyeshadow;
+    var draftEyeliner = _eyeliner;
+    var draftEyeBrightness = _eyeBrightness;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -385,6 +405,16 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     (v) => updateSheet(() => draft = draft.copyWith(tint: v))),
                   _exportSlider('Whitening', draft.whitening, 0, 1,
                     (v) => updateSheet(() => draft = draft.copyWith(whitening: v))),
+                  _exportSlider('Lipstick', draftLipstick, 0, 1,
+                    (v) => updateSheet(() => draftLipstick = v)),
+                  _exportSlider('Blush', draftBlush, 0, 1,
+                    (v) => updateSheet(() => draftBlush = v)),
+                  _exportSlider('Eyeshadow', draftEyeshadow, 0, 1,
+                    (v) => updateSheet(() => draftEyeshadow = v)),
+                  _exportSlider('Eyeliner', draftEyeliner, 0, 1,
+                    (v) => updateSheet(() => draftEyeliner = v)),
+                  _exportSlider('Eye brightness', draftEyeBrightness, 0, 1,
+                    (v) => updateSheet(() => draftEyeBrightness = v)),
                   const SizedBox(height: 12),
                   Row(children: [
                     Expanded(child: OutlinedButton(
@@ -396,6 +426,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           _smoothing = 0;
                           _whitening = 0;
                           _glow = 0;
+                          _lipstick = 0;
+                          _blush = 0;
+                          _eyeshadow = 0;
+                          _eyeliner = 0;
+                          _eyeBrightness = 0;
                         });
                         unawaited(_beautyProcessor?.update(
                           look: 'natural',
@@ -408,6 +443,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           contrast: 1,
                           brightness: 0,
                           tint: 0,
+                          lipstick: 0,
+                          blush: 0,
+                          eyeshadow: 0,
+                          eyeliner: 0,
+                          eyeBrightness: 0,
                         ));
                         Navigator.pop(sheetContext);
                       },
@@ -420,6 +460,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                         setState(() {
                           _shortBeautySettings = draft.copyWith(filterId: selectedId);
                           _selectedFilter = look.name;
+                          _lipstick = draftLipstick;
+                          _blush = draftBlush;
+                          _eyeshadow = draftEyeshadow;
+                          _eyeliner = draftEyeliner;
+                          _eyeBrightness = draftEyeBrightness;
                           _beautyEnabled = selectedId != 'natural' ||
                               draft.filterIntensity > 0 ||
                               draft.saturation != 1 ||
@@ -440,6 +485,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           contrast: draft.contrast,
                           brightness: draft.brightness,
                           tint: draft.tint,
+                          lipstick: draftLipstick,
+                          blush: draftBlush,
+                          eyeshadow: draftEyeshadow,
+                          eyeliner: draftEyeliner,
+                          eyeBrightness: draftEyeBrightness,
                         ));
                         Navigator.pop(sheetContext);
                         _message('ZOONL color recipe saved for Short export.');
