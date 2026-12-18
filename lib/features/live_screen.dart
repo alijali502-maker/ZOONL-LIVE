@@ -5934,7 +5934,7 @@ Future<void> _disconnectLiveKit() async {
                             const SizedBox(height: 8),
                             const Text('The face landmark stream is active. Accessory assets and background segmentation are not enabled in this build.',
                               textAlign: TextAlign.center, style: TextStyle(color: Colors.white60, fontSize: 11)),
-                          ]))),
+                          ])))),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(onPressed: saving ? null : () => setSheetState(() {
