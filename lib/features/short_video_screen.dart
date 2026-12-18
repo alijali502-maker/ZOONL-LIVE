@@ -123,7 +123,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     _feedPager.dispose();
     _editorPlayer?.dispose();
     unawaited(_musicPlayer.dispose());
-    _cameraController?.dispose();
+    final recorder = _videoRecorder;
+    if (recorder != null) unawaited(recorder.stop());
+    final cameraTrack = _cameraTrack;
+    if (cameraTrack != null) {
+      unawaited(cameraTrack.stop().then((_) => cameraTrack.dispose()));
+    }
+    unawaited(_beautyProcessor?.dispose() ?? Future<void>.value());
     super.dispose();
   }
 
@@ -277,7 +283,19 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (teethWhitening != null) _teethWhitening = teethWhitening.clamp(0.0, 1.0).toDouble();
       if (faceSlim != null) _faceSlim = faceSlim.clamp(-1.0, 1.0).toDouble();
     });
-    _message('Settings selected. Native face processing is not active yet.');
+    await _beautyProcessor?.update(
+      look: _beautyEnabled ? _shortBeautySettings.filterId : 'natural',
+      intensity: _beautyEnabled ? _shortBeautySettings.filterIntensity : 0,
+      smoothing: _smoothing,
+      whitening: _whitening,
+      glow: _glow,
+      warmth: _beautyEnabled ? _shortBeautySettings.warmth : 0,
+      saturation: _beautyEnabled ? _shortBeautySettings.saturation : 1,
+      contrast: _beautyEnabled ? _shortBeautySettings.contrast : 1,
+      brightness: _beautyEnabled ? _shortBeautySettings.brightness : 0,
+      tint: _beautyEnabled ? _shortBeautySettings.tint : 0,
+    );
+    _message('ZOONL camera effects updated live.');
   }
 
   Future<void> _applyMakeupLook(int look) async {
@@ -319,7 +337,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7)),
                   const SizedBox(height: 6),
                   const Text(
-                    'Choose a look and tune its color recipe. These controls are baked into the exported Short. The editor preview remains the original until export.',
+                    'Choose a look and tune its color recipe. The camera preview and new recordings receive effects live. Gallery media receives supported color grading during export.',
                     style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
                   ),
                   const SizedBox(height: 14),
@@ -377,7 +395,22 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           _beautyEnabled = false;
                           _selectedFilter = 'Original';
                           _shortBeautySettings = const ZoonlBeautySettings();
+                          _smoothing = 0;
+                          _whitening = 0;
+                          _glow = 0;
                         });
+                        unawaited(_beautyProcessor?.update(
+                          look: 'natural',
+                          intensity: 0,
+                          smoothing: 0,
+                          whitening: 0,
+                          glow: 0,
+                          warmth: 0,
+                          saturation: 1,
+                          contrast: 1,
+                          brightness: 0,
+                          tint: 0,
+                        ));
                         Navigator.pop(sheetContext);
                       },
                       child: const Text('ORIGINAL'),
@@ -398,6 +431,18 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                               draft.tint != 0 ||
                               draft.whitening != 0;
                         });
+                        unawaited(_beautyProcessor?.update(
+                          look: selectedId,
+                          intensity: draft.filterIntensity,
+                          smoothing: _smoothing,
+                          whitening: draft.whitening,
+                          glow: _glow,
+                          warmth: draft.warmth,
+                          saturation: draft.saturation,
+                          contrast: draft.contrast,
+                          brightness: draft.brightness,
+                          tint: draft.tint,
+                        ));
                         Navigator.pop(sheetContext);
                         _message('ZOONL color recipe saved for Short export.');
                       },
@@ -665,7 +710,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       throw StateError('The recorded video file is missing or incomplete.');
     }
     _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
-    final beautyParameters = _beautyEnabled
+    final beautyParameters = _beautyEnabled && !_recordedWithBeauty
         ? _shortBeautySettings.toVideoExportParameters()
         : const <String, double>{};
 
@@ -722,7 +767,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     ui.decodeImageFromList(bytes, completer.complete);
     final image = await completer.future;
     try {
-      if (!_beautyEnabled) {
+      if (!_beautyEnabled || _recordedWithBeauty) {
         final data = await image.toByteData(format: ui.ImageByteFormat.png);
         if (data == null) throw StateError('Photo export failed.');
         return data.buffer.asUint8List();
