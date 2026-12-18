@@ -42,6 +42,26 @@ void main() {
       expect(result.bytes[3], 255);
     });
 
+    test('exports the selected look as independent native color controls', () {
+      const settings = ZoonlBeautySettings(
+        filterId: 'golden_hour',
+        filterIntensity: 1,
+        saturation: 1.1,
+        contrast: 1.05,
+        warmth: .1,
+        brightness: .02,
+        tint: .03,
+        whitening: .25,
+      );
+      final controls = settings.toVideoExportParameters();
+      expect(controls.keys.toSet(), {
+        'saturation', 'contrast', 'warmth', 'brightness', 'tint', 'whitening',
+      });
+      expect(controls['saturation'], closeTo(1.1, .0001));
+      expect(controls['warmth'], closeTo(.3, .0001));
+      expect(controls['whitening'], closeTo(.25, .0001));
+    });
+
     test('copyWith preserves and updates independent effect controls', () {
       const initial = ZoonlBeautySettings(
         tint: .2, fade: .3, vignette: .4, grain: .5,
