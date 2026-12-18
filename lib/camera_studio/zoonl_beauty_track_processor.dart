@@ -21,12 +21,20 @@ class ZoonlBeautyTrackProcessor
     required double whitening,
     required double glow,
     required double warmth,
+    double saturation = 1,
+    double contrast = 1,
+    double brightness = 0,
+    double tint = 0,
   })  : _look = look,
         _intensity = intensity,
         _smoothing = smoothing,
         _whitening = whitening,
         _glow = glow,
-        _warmth = warmth;
+        _warmth = warmth,
+        _saturation = saturation,
+        _contrast = contrast,
+        _brightness = brightness,
+        _tint = tint;
 
   static const MethodChannel _channel = MethodChannel('zoonl_beauty_native');
 
@@ -36,6 +44,10 @@ class ZoonlBeautyTrackProcessor
   double _whitening;
   double _glow;
   double _warmth;
+  double _saturation;
+  double _contrast;
+  double _brightness;
+  double _tint;
 
   MediaStreamTrack? _sourceTrack;
   bool _attached = false;
@@ -78,6 +90,10 @@ class ZoonlBeautyTrackProcessor
       whitening: _whitening.clamp(0.0, 1.0).toDouble(),
       glow: _glow.clamp(0.0, 1.0).toDouble(),
       warmth: _warmth.clamp(-1.0, 1.0).toDouble(),
+      saturation: _saturation.clamp(0.0, 2.0).toDouble(),
+      contrast: _contrast.clamp(0.0, 2.0).toDouble(),
+      brightness: _brightness.clamp(-0.5, 0.5).toDouble(),
+      tint: _tint.clamp(-1.0, 1.0).toDouble(),
     );
     return <String, double>{
       ...settings.toVideoExportParameters(),
@@ -156,6 +172,10 @@ class ZoonlBeautyTrackProcessor
     required double whitening,
     required double glow,
     required double warmth,
+    double? saturation,
+    double? contrast,
+    double? brightness,
+    double? tint,
   }) async {
     _look = look;
     _intensity = intensity;
@@ -163,6 +183,10 @@ class ZoonlBeautyTrackProcessor
     _whitening = whitening;
     _glow = glow;
     _warmth = warmth;
+    if (saturation != null) _saturation = saturation;
+    if (contrast != null) _contrast = contrast;
+    if (brightness != null) _brightness = brightness;
+    if (tint != null) _tint = tint;
     final track = _sourceTrack;
     if (!_attached || track == null) return;
     try {
