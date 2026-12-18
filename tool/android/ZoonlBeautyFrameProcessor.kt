@@ -86,7 +86,7 @@ class ZoonlBeautyFrameProcessor(
             copyPlane(source.dataU, source.strideU, output.dataU, output.strideU, chromaWidth, chromaHeight)
             copyPlane(source.dataV, source.strideV, output.dataV, output.strideV, chromaWidth, chromaHeight)
 
-            if (smoothing > 0.001) {
+            if (smoothing > 0.001 || whitening > 0.001) {
                 if (frameIndex % 2 == 0 || skinMask == null ||
                     maskWidth != width || maskHeight != height
                 ) {
@@ -95,7 +95,7 @@ class ZoonlBeautyFrameProcessor(
                 applySkinSmoothing(output, width, height, smoothing)
             }
             applyColorGrade(
-                output, width, height, saturation, contrast, warmth,
+                output, width, height, skinMask, saturation, contrast, warmth,
                 brightness, tint, whitening, glow,
             )
             frameIndex++
@@ -235,6 +235,7 @@ class ZoonlBeautyFrameProcessor(
         output: JavaI420Buffer,
         width: Int,
         height: Int,
+        faceMask: BooleanArray?,
         saturation: Double,
         contrast: Double,
         warmth: Double,
