@@ -82,8 +82,10 @@ class ZoonlBeautyFrameProcessor(
             abs(tint) > 0.001 || glow > 0.001
         if (!hasWork) return frame
 
+        // WebRTC's toI420() is nullable. A frame without an I420 buffer
+        // cannot be processed safely, so preserve and pass through that frame.
         val source = try {
-            frame.buffer.toI420()
+            frame.buffer.toI420() ?: return frame
         } catch (_: Throwable) {
             return frame
         }
