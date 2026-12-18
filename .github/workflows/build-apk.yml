@@ -261,18 +261,22 @@ jobs:
           print("MediaPipe Vision Android minSdk configured to API 28.")
           PY
 
-      - name: Exclude duplicate LiveKit and UTD noise AAR
+      - name: Preserve LiveKit audio noise dependency
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           p = Path("android/app/build.gradle.kts")
-          s = p.read_text()
-          marker = 'exclude(group = "io.livekit", module = "noise")'
-          if marker not in s:
-              s += "\nconfigurations.configureEach {\n    " + marker + "\n}\n"
-          p.write_text(s)
-          print("Kept one byte-identical noise AAR to avoid duplicate Android classes.")
+          source = p.read_text()
+          exclusion = 'exclude(group = "io.livekit", module = "noise")'
+          if exclusion in source:
+              source = source.replace(exclusion, "")
+              source = source.replace(
+                  "configurations.configureEach {\\n    \\n}\\n",
+                  "",
+              )
+              p.write_text(source)
+          print("Preserved LiveKit's required io.livekit:noise:2.0.0 audio analyzer dependency.")
           PY
 
       - name: Resolve duplicate LiteRT native GPU library
