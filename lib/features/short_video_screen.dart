@@ -15,7 +15,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
-import 'package:nosmai_effects_sdk/nosmai_effects_sdk.dart';
 
 import '../core/backend.dart';
 import '../public_user_profile_screen.dart';
@@ -41,18 +40,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   final PageController _feedPager = PageController();
   final AudioPlayer _musicPlayer = AudioPlayer();
 
-  bool _nosmaiInitialized = false;
-  bool _beautyPrepared = false;
   bool _beautyEnabled = false;
   bool _cameraMounted = false;
+  CameraController? _cameraController;
   bool _cameraPreviewReady = false;
-  bool _previewInitializationInProgress = false;
-  bool _loadingNosmaiFilters = false;
-  bool _applyingNosmaiFilter = false;
   bool _switchingCamera = false;
-  String _filterCatalogMessage = 'Loading Nosmai filter catalog…';
-  List<NosmaiFilter> _nosmaiFilters = <NosmaiFilter>[];
-  NosmaiFilter? _activeNosmaiFilter;
   VideoPlayerController? _editorPlayer;
   Timer? _recordTimer;
   Timer? _countdownTimer;
@@ -121,8 +113,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     _feedPager.dispose();
     _editorPlayer?.dispose();
     unawaited(_musicPlayer.dispose());
-    // NosmaiCameraPreview owns its PlatformView disposal. Do not start an
-    // asynchronous global camera teardown from State.dispose().
+    _cameraController?.dispose();
     super.dispose();
   }
 
@@ -137,216 +128,60 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   Future<void> _openCamera() async {
     if (_cameraLoading || _cameraMounted || !mounted || _showEditor || _tab != 0) return;
-    setState(() {
-      _cameraLoading = true;
-      _cameraPreviewReady = false;
-      _beautyError = null;
-    });
+    setState(() { _cameraLoading = true; _cameraPreviewReady = false; _beautyError = null; });
     try {
-      final cameraPermission = await Permission.camera.request();
-      if (!cameraPermission.isGranted) throw StateError('Camera permission is required.');
-      if (!NosmaiFlutter.instance.isInitialized) {
-        const licenseKey = String.fromEnvironment('NOSMAI_ANDROID_LICENSE_KEY');
-        if (licenseKey.isEmpty) {
-          throw StateError('Nosmai Android license key was not included in this build.');
-        }
-        final initialized = await NosmaiFlutter.initialize(licenseKey);
-        if (!initialized) throw StateError('Nosmai rejected the license key for this app identity.');
-      }
-      _nosmaiInitialized = true;
-      if (!mounted) return;
-      setState(() {
-        _cameraMounted = true;
-        _cameraLoading = true;
-      });
+      final permission = await Permission.camera.request();
+      if (!permission.isGranted) throw StateError('Camera permission is required.');
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) throw StateError('No camera is available on this device.');
+      final preferred = cameras.where((c) => c.lensDirection ==
+          (_frontCamera ? CameraLensDirection.front : CameraLensDirection.back));
+      final controller = CameraController(preferred.isNotEmpty ? preferred.first : cameras.first,
+          ResolutionPreset.high, enableAudio: true);
+      await controller.initialize();
+      if (!mounted) { await controller.dispose(); return; }
+      _cameraController = controller;
+      setState(() { _cameraMounted = true; _cameraPreviewReady = true; _cameraLoading = false;
+        _beautyError = 'ZOONL camera is active. Face beauty and AR processing are not active yet.'; });
     } catch (error) {
-      _beautyError = error.toString();
-      _message('Nosmai camera could not start: $error');
+      _beautyError = error.toString(); _message('Camera could not start: $error');
       if (mounted) setState(() => _cameraLoading = false);
     }
   }
 
-  void _onNosmaiPreviewInitialized() {
-    unawaited(_finishNosmaiPreviewInitialization());
-  }
-
-  Future<void> _finishNosmaiPreviewInitialization() async {
-    if (_previewInitializationInProgress || _cameraPreviewReady) return;
-    _previewInitializationInProgress = true;
-    try {
-      final nosmai = NosmaiFlutter.instance;
-      final beautyEnabled = await nosmai.isBeautyFilterEnabled();
-      final prepared = await nosmai.prepareBeautyFilters();
-      if (prepared && beautyEnabled) {
-        await nosmai.applySkinSmoothing(_smoothing);
-        await nosmai.applySkinWhitening(_whitening);
-        await nosmai.applySharpening(_glow);
-      }
-      if (!mounted) return;
-      setState(() {
-        _beautyEnabled = beautyEnabled;
-        _beautyPrepared = prepared && beautyEnabled;
-        _cameraPreviewReady = true;
-        _cameraLoading = false;
-        _beautyError = !beautyEnabled
-            ? 'Nosmai Beauty & Makeup is not enabled for this project license.'
-            : (!prepared ? 'Nosmai Beauty resources could not be prepared.' : null);
-      });
-      if (!_beautyPrepared) {
-        _message(_beautyError!);
-      }
-      unawaited(_loadNosmaiFilters());
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _beautyEnabled = false;
-        _beautyPrepared = false;
-        _cameraPreviewReady = true;
-        _cameraLoading = false;
-        _beautyError = 'Camera is ready, but Nosmai Beauty could not initialize: $error';
-      });
-      _message(_beautyError!);
-      unawaited(_loadNosmaiFilters());
-    } finally {
-      _previewInitializationInProgress = false;
-    }
-  }
-
-  Future<void> _loadNosmaiFilters() async {
-    if (!_nosmaiInitialized || _loadingNosmaiFilters) return;
-    setState(() => _loadingNosmaiFilters = true);
-    final nosmai = NosmaiFlutter.instance;
-    final collected = <NosmaiFilter>[];
-    final errors = <String>[];
-    try {
-      // Production local filters are manifest-discovered and returned by category.
-      try {
-        final localGroups = await nosmai.getAllLocalFilters(forceRefresh: true);
-        for (final group in localGroups.values) {
-          collected.addAll(group);
-        }
-      } catch (error) {
-        errors.add('Local catalog: $error');
-        try {
-          collected.addAll(await nosmai.getLocalFilters(forceRefresh: true));
-        } catch (fallbackError) {
-          errors.add('Local fallback: $fallbackError');
-        }
-      }
-
-      // Request every licensed Cloud Filter category and let the SDK follow
-      // pagination. One unavailable category must not hide the other results.
-      bool cloudEnabled = false;
-      try {
-        cloudEnabled = await nosmai.isCloudFilterEnabled();
-      } catch (error) {
-        errors.add('Cloud capability: $error');
-      }
-      if (cloudEnabled) {
-        for (final cloudType in NosmaiCloudFilterType.values) {
-          try {
-            collected.addAll(await nosmai.getCloudFilters(
-              filterType: cloudType,
-              limit: 50,
-              fetchAllPages: true,
-            ));
-          } catch (error) {
-            errors.add('${cloudType.name}: $error');
-          }
-        }
-      } else {
-        errors.add('Cloud Filters are not enabled for this Nosmai project/license.');
-      }
-
-      final unique = <String, NosmaiFilter>{};
-      for (final filter in collected) {
-        final key = filter.isCloudFilter
-            ? 'cloud:${filter.cloudIdentifier}'
-            : 'local:${filter.type}:${filter.path}';
-        unique[key] = filter;
-      }
-      final filters = unique.values.toList()
-        ..sort((a, b) => a.displayName.toLowerCase().compareTo(b.displayName.toLowerCase()));
-      if (!mounted) return;
-      setState(() {
-        _nosmaiFilters = filters;
-        _filterCatalogMessage = filters.isEmpty
-            ? (errors.isEmpty
-                ? 'No local filter packages or licensed Cloud Filters were returned by Nosmai.'
-                : 'Nosmai returned no filters. Check project licensing, local manifests, and catalog access.')
-            : '${filters.length} Nosmai filters and effects loaded'
-                '${errors.isEmpty ? '' : ' • some categories unavailable'}';
-      });
-      if (filters.isEmpty && errors.isNotEmpty) {
-        _message('Nosmai filter catalog check: ${errors.take(2).join(' | ')}');
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _filterCatalogMessage = 'Nosmai catalog could not be read: $error');
-        _message('Nosmai filter catalog failed: $error');
-      }
-    } finally {
-      if (mounted) setState(() => _loadingNosmaiFilters = false);
-    }
-  }
-
   Future<void> _disposeCamera() async {
-    _countdownTimer?.cancel();
-    _countdownTimer = null;
-    _countingDown = false;
-    if (_recording) {
-      try {
-        await _stopRecording();
-      } catch (_) {}
+    _countdownTimer?.cancel(); _countdownTimer = null; _countingDown = false;
+    final controller = _cameraController; _cameraController = null;
+    _cameraMounted = false; _cameraPreviewReady = false;
+    if (controller != null) {
+      try { if (controller.value.isRecordingVideo) await controller.stopVideoRecording(); } catch (_) {}
+      try { await controller.dispose(); } catch (_) {}
     }
-    if (_nosmaiInitialized && _cameraMounted) {
-      try {
-        await NosmaiFlutter.instance.endCameraSession();
-      } catch (error) {
-        _beautyError = 'Camera session cleanup reported: $error';
-      }
-    }
-    if (mounted) {
-      setState(() {
-        _cameraMounted = false;
-        _cameraPreviewReady = false;
-        _cameraLoading = false;
-      });
-    } else {
-      _cameraMounted = false;
-      _cameraPreviewReady = false;
-    }
+    if (mounted) setState(() { _cameraLoading = false; _recording = false; _stoppingRecording = false; });
   }
 
   Future<void> _flipCamera() async {
-    if (!_cameraPreviewReady || _recording || !_nosmaiInitialized || _switchingCamera) return;
+    if (!_cameraPreviewReady || _recording || _switchingCamera) return;
     setState(() => _switchingCamera = true);
     try {
-      final switched = await NosmaiFlutter.instance.switchCamera();
-      if (!switched) {
-        _message('Nosmai could not switch the camera. Wait for the preview, then try again.');
-      } else if (mounted) {
-        setState(() => _frontCamera = !_frontCamera);
-      }
+      final cameras = await availableCameras();
+      final direction = _frontCamera ? CameraLensDirection.back : CameraLensDirection.front;
+      final matches = cameras.where((c) => c.lensDirection == direction);
+      if (matches.isEmpty) throw StateError('The requested camera is unavailable.');
+      final old = _cameraController; _cameraController = null; await old?.dispose();
+      final next = CameraController(matches.first, ResolutionPreset.high, enableAudio: true);
+      await next.initialize();
+      if (!mounted) { await next.dispose(); return; }
+      _cameraController = next; setState(() => _frontCamera = !_frontCamera);
     } catch (error) {
       _message('Camera switch failed: $error');
-    } finally {
-      if (mounted) setState(() => _switchingCamera = false);
-    }
+      if (_cameraController == null && mounted) setState(() { _cameraMounted = false; _cameraPreviewReady = false; });
+    } finally { if (mounted) setState(() => _switchingCamera = false); }
   }
 
-  Future<void> _applyBeauty({
-    double? smoothing,
-    double? whitening,
-    double? glow,
-    double? teethWhitening,
-    double? faceSlim,
-  }) async {
+  Future<void> _applyBeauty({double? smoothing, double? whitening, double? glow,
+      double? teethWhitening, double? faceSlim}) async {
     if (!mounted) return;
-    if (!_beautyPrepared || !_nosmaiInitialized || !_cameraPreviewReady) {
-      _message(_beautyError ?? 'Nosmai Beauty is not ready for this project.');
-      return;
-    }
     setState(() {
       if (smoothing != null) _smoothing = smoothing.clamp(0.0, 1.0).toDouble();
       if (whitening != null) _whitening = whitening.clamp(0.0, 1.0).toDouble();
@@ -354,422 +189,68 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (teethWhitening != null) _teethWhitening = teethWhitening.clamp(0.0, 1.0).toDouble();
       if (faceSlim != null) _faceSlim = faceSlim.clamp(-1.0, 1.0).toDouble();
     });
-    final nosmai = NosmaiFlutter.instance;
-    try {
-      if (smoothing != null) await nosmai.applySkinSmoothing(_smoothing);
-      if (whitening != null) await nosmai.applySkinWhitening(_whitening);
-      if (glow != null) await nosmai.applySharpening(_glow);
-      if (teethWhitening != null) await nosmai.applyTeethWhitening(_teethWhitening);
-      if (faceSlim != null) {
-        await nosmai.setReshape(type: NosmaiReshapeType.faceSlim, value: _faceSlim);
-      }
-      _recordingUsedBeauty = true;
-    } catch (error) {
-      _message('Nosmai beauty control could not be applied: $error');
-    }
+    _message('Settings selected. Native face processing is not active yet.');
   }
 
   Future<void> _applyMakeupLook(int look) async {
-    if (!_beautyPrepared || !_cameraPreviewReady || !_nosmaiInitialized) {
-      _message(_beautyError ?? 'Nosmai Beauty & Makeup is not enabled or ready.');
-      return;
-    }
     if (look < 1 || look > 3) return;
-    try {
-      final nosmai = NosmaiFlutter.instance;
-      await nosmai.removeAllMakeup();
-      late final bool lipstick;
-      late final bool eyeshadow;
-      late final bool blush;
-      late final bool lashes;
-      late final bool brows;
-      if (look == 1) {
-        lipstick = await nosmai.applyLipstick(style: NosmaiLipstickStyle.natural, intensity: .45);
-        eyeshadow = await nosmai.applyEyeshadow(style: NosmaiEyeshadowStyle.natural, intensity: .25);
-        blush = await nosmai.applyBlusher(style: NosmaiBlusherStyle.natural, intensity: .35);
-        lashes = await nosmai.applyEyelash(style: NosmaiEyelashStyle.natural, intensity: .35);
-        brows = await nosmai.applyEyebrow(style: NosmaiEyebrowStyle.natural, intensity: .35);
-      } else if (look == 2) {
-        lipstick = await nosmai.applyLipstick(style: NosmaiLipstickStyle.classic, intensity: .55);
-        eyeshadow = await nosmai.applyEyeshadow(style: NosmaiEyeshadowStyle.shimmer, intensity: .40);
-        blush = await nosmai.applyBlusher(style: NosmaiBlusherStyle.round, intensity: .40);
-        lashes = await nosmai.applyEyelash(style: NosmaiEyelashStyle.wispy, intensity: .55);
-        brows = await nosmai.applyEyebrow(style: NosmaiEyebrowStyle.arched, intensity: .45);
-      } else {
-        lipstick = await nosmai.applyLipstick(style: NosmaiLipstickStyle.matte, intensity: .75);
-        eyeshadow = await nosmai.applyEyeshadow(style: NosmaiEyeshadowStyle.smokey, intensity: .60);
-        blush = await nosmai.applyBlusher(style: NosmaiBlusherStyle.contour, intensity: .45);
-        lashes = await nosmai.applyEyelash(style: NosmaiEyelashStyle.dramatic, intensity: .65);
-        brows = await nosmai.applyEyebrow(style: NosmaiEyebrowStyle.bold, intensity: .55);
-      }
-      if (!lipstick || !eyeshadow || !blush || !lashes || !brows) {
-        throw StateError('Nosmai rejected one or more makeup layers. Check Beauty & Makeup access in Nosmai Console.');
-      }
-      if (!mounted) return;
-      setState(() => _makeupPreset = look);
-      _recordingUsedBeauty = true;
-      _message(look == 1 ? 'Natural makeup applied.' : look == 2 ? 'Soft Glam makeup applied.' : 'Glam makeup applied.');
-    } catch (error) {
-      try { await NosmaiFlutter.instance.removeAllMakeup(); } catch (_) {}
-      if (mounted) setState(() => _makeupPreset = 0);
-      _message('Makeup look could not be applied: $error');
-    }
+    setState(() => _makeupPreset = look);
+    _message('Makeup preset selected. Face-anchored rendering is not active yet.');
   }
 
-  Future<void> _selectNosmaiFilter(NosmaiFilter filter) async {
-    if (_applyingNosmaiFilter || !_cameraPreviewReady) return;
-    setState(() => _applyingNosmaiFilter = true);
-    try {
-      final nosmai = NosmaiFlutter.instance;
-      String path = filter.path;
-      if (filter.isCloudFilter) {
-        final cachedPathExists = path.isNotEmpty && await File(path).exists();
-        if (!filter.isDownloaded || !cachedPathExists) {
-          final response = await nosmai.downloadCloudFilter(filter.cloudIdentifier);
-          final success = response['success'] == true;
-          final downloadedPath = response['path'];
-          if (!success || downloadedPath is! String || downloadedPath.isEmpty ||
-              !await File(downloadedPath).exists()) {
-            throw StateError(response['error']?.toString() ??
-                'Nosmai did not return a completed local filter package.');
-          }
-          path = downloadedPath;
-        }
-      }
-      if (path.isEmpty) throw StateError('Nosmai did not provide a local effect package path.');
-      final applied = await nosmai.applyEffect(path);
-      if (!applied) throw StateError('Nosmai did not apply this effect package.');
-      if (!mounted) return;
-      setState(() {
-        _activeNosmaiFilter = filter;
-        _selectedFilter = filter.displayName;
-        _recordingUsedBeauty = true;
-      });
-    } catch (error) {
-      _message('Filter could not be applied: $error');
-    } finally {
-      if (mounted) setState(() => _applyingNosmaiFilter = false);
-    }
-  }
-
-  Future<void> _clearNosmaiFilters() async {
-    if (!_nosmaiInitialized || !_cameraPreviewReady) return;
-    try {
-      await NosmaiFlutter.instance.clearAll();
-      if (_beautyPrepared) {
-        await NosmaiFlutter.instance.removeAllBeautyEffects();
-        await NosmaiFlutter.instance.applySkinSmoothing(0);
-        await NosmaiFlutter.instance.applySkinWhitening(0);
-        await NosmaiFlutter.instance.applySharpening(0);
-        await NosmaiFlutter.instance.applyTeethWhitening(0);
-        await NosmaiFlutter.instance.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
-      }
-      if (mounted) setState(() {
-        _activeNosmaiFilter = null;
-        _selectedFilter = 'Original';
-        _smoothing = 0;
-        _whitening = 0;
-        _glow = 0;
-        _teethWhitening = 0;
-        _faceSlim = 0;
-        _makeupPreset = 0;
-      });
-    } catch (error) {
-      _message('Could not reset Nosmai effects: $error');
-    }
-  }
-
-  Future<void> _showAllNosmaiFilters() async {
-    if (!_cameraPreviewReady) {
-      _message('Wait until the Nosmai camera preview is ready.');
-      return;
-    }
-    String searchQuery = '';
-    String selectedCategory = 'all';
-    const categories = <String, String>{
-      'all': 'All',
-      'filter': 'Filters',
-      'beautyEffect': 'Beauty',
-      'effect': 'AR Effects',
-      'background': 'Backgrounds',
-      'game': 'Games',
-      'beauty': 'Legacy Beauty',
-      'unknown': 'Other',
-    };
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF17111F),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, setSheetState) {
-          final query = searchQuery.trim().toLowerCase();
-          final visibleFilters = _nosmaiFilters.where((filter) {
-            final matchesCategory = selectedCategory == 'all' ||
-                filter.filterCategory.name == selectedCategory;
-            final searchable = '${filter.displayName} ${filter.name} ${filter.description} '
-                '${filter.category ?? ''} ${(filter.tags ?? const <String>[]).join(' ')}'
-                .toLowerCase();
-            return matchesCategory && (query.isEmpty || searchable.contains(query));
-          }).toList();
-          return SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(context).size.height * .86,
-              child: Column(children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 10),
-                  child: Row(children: [
-                    const Expanded(child: Text('NOSMAI FILTER & EFFECT LIBRARY',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .4))),
-                    IconButton(onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.close, color: Colors.white70)),
-                  ]),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                  child: TextField(
-                    onChanged: (value) => setSheetState(() => searchQuery = value),
-                    style: const TextStyle(color: Colors.white, fontSize: 13),
-                    decoration: InputDecoration(
-                      hintText: 'Search filters, makeup, effects…',
-                      hintStyle: const TextStyle(color: Colors.white54, fontSize: 12),
-                      prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFFFFD58A)),
-                      filled: true, fillColor: const Color(0xFF2A2038),
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  height: 42,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    children: categories.entries.map((entry) => Padding(
-                      padding: const EdgeInsets.only(right: 7),
-                      child: ChoiceChip(
-                        label: Text(entry.value),
-                        selected: selectedCategory == entry.key,
-                        onSelected: (_) => setSheetState(() => selectedCategory = entry.key),
-                        selectedColor: const Color(0xFF7752C8),
-                        backgroundColor: const Color(0xFF2A2038),
-                        labelStyle: TextStyle(color: Colors.white,
-                          fontSize: 10, fontWeight: selectedCategory == entry.key
-                              ? FontWeight.w900 : FontWeight.w600),
-                        side: BorderSide(color: selectedCategory == entry.key
-                            ? const Color(0xFFFFD58A) : Colors.white24),
-                      ),
-                    )).toList(),
-                  ),
-                ),
-                if (_loadingNosmaiFilters)
-                  const Padding(padding: EdgeInsets.only(top: 6),
-                    child: LinearProgressIndicator(minHeight: 2)),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
-                  child: Align(alignment: Alignment.centerLeft,
-                    child: Text('${visibleFilters.length} AVAILABLE • ${_applyingNosmaiFilter ? 'APPLYING…' : 'TAP TO DOWNLOAD & APPLY'}',
-                      style: const TextStyle(color: Colors.white60, fontSize: 9,
-                        fontWeight: FontWeight.w800, letterSpacing: .5))),
-                ),
-                Expanded(
-                  child: visibleFilters.isEmpty
-                      ? Center(child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(
-                            _nosmaiFilters.isEmpty ? _filterCatalogMessage : 'No Nosmai items match this search/category.',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.white70, fontSize: 12),
-                          ),
-                        ))
-                      : GridView.builder(
-                          padding: const EdgeInsets.all(12),
-                          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: 3, crossAxisSpacing: 10,
-                            mainAxisSpacing: 12, childAspectRatio: .72,
-                          ),
-                          itemCount: visibleFilters.length,
-                          itemBuilder: (context, index) {
-                            final filter = visibleFilters[index];
-                            final selected = _activeNosmaiFilter?.id == filter.id &&
-                                _activeNosmaiFilter?.type == filter.type;
-                            return InkWell(
-                              onTap: _applyingNosmaiFilter ? null : () {
-                                Navigator.pop(sheetContext);
-                                unawaited(_selectNosmaiFilter(filter));
-                              },
-                              borderRadius: BorderRadius.circular(13),
-                              child: Column(children: [
-                                Expanded(
-                                  child: Container(
-                                    width: double.infinity,
-                                    clipBehavior: Clip.antiAlias,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF30253D),
-                                      borderRadius: BorderRadius.circular(13),
-                                      border: Border.all(
-                                        color: selected ? const Color(0xFF8DE7E0) : Colors.white24,
-                                        width: selected ? 2 : 1,
-                                      ),
-                                    ),
-                                    child: NosmaiFilterPreview(
-                                      filter: filter, width: 150, height: 170,
-                                      fit: BoxFit.cover,
-                                      placeholder: (_) => const Center(
-                                        child: Icon(Icons.auto_awesome, color: Colors.white54)),
-                                      errorBuilder: (_) => const Center(
-                                        child: Icon(Icons.image_not_supported_outlined, color: Colors.white54)),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 5),
-                                Text(filter.displayName, maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white,
-                                    fontSize: 10, fontWeight: FontWeight.w800)),
-                                Text(categories[filter.filterCategory.name] ??
-                                    filter.filterCategory.name,
-                                  maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white54, fontSize: 8)),
-                              ]),
-                            );
-                          },
-                        ),
-                ),
-                if (_applyingNosmaiFilter)
-                  const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: Text('Downloading and applying selected Nosmai package…',
-                      style: TextStyle(color: Color(0xFFFFD58A), fontSize: 10))),
-              ]),
-            ),
-          );
-        },
-      ),
-    );
+  Future<void> _showZoonlFilterInfo() async {
+    await showModalBottomSheet<void>(context: context, backgroundColor: const Color(0xFF17111F),
+      builder: (context) => const SafeArea(child: Padding(padding: EdgeInsets.all(22),
+        child: Text('ZOONL filter processing is being built into its independent camera engine. No external filter catalogue or licensed SDK is used.',
+          style: TextStyle(color: Colors.white, height: 1.5)))));
   }
 
   Future<void> _openRealEffects() async {
-    if (!_cameraPreviewReady || !_nosmaiInitialized) {
-      _message('Nosmai camera preview is not ready yet.');
-      return;
-    }
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
+    if (!_cameraPreviewReady) { _message('Start the camera first.'); return; }
+    await showModalBottomSheet<void>(context: context, isScrollControlled: true,
       backgroundColor: const Color(0xFF21172E),
-      builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
-        return SafeArea(child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(context).padding.bottom + 22),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('NOSMAI BEAUTY & MAKEUP', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7)),
-            if (!_beautyPrepared)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(_beautyError ?? 'Beauty & Makeup is not enabled for this Nosmai project.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFFFFC078), fontSize: 11)),
-              ),
-            const SizedBox(height: 12),
-            _beautySlider('Skin smoothing', _smoothing, (v) { setSheetState(() {}); unawaited(_applyBeauty(smoothing: v)); }),
-            _beautySlider('Skin whitening', _whitening, (v) { setSheetState(() {}); unawaited(_applyBeauty(whitening: v)); }),
-            _beautySlider('Sharpening', _glow, (v) { setSheetState(() {}); unawaited(_applyBeauty(glow: v)); }),
-            _beautySlider('Teeth whitening', _teethWhitening, (v) { setSheetState(() {}); unawaited(_applyBeauty(teethWhitening: v)); }),
-            _beautySlider('Face reshape', (_faceSlim + 1) / 2, (v) { setSheetState(() {}); unawaited(_applyBeauty(faceSlim: v * 2 - 1)); }),
-            const SizedBox(height: 10),
-            const Align(alignment: Alignment.centerLeft,
-              child: Text('MAKEUP LOOKS', style: TextStyle(color: Color(0xFFFFD58A), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8))),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              ChoiceChip(label: const Text('NATURAL'), selected: _makeupPreset == 1,
-                onSelected: _beautyPrepared && !_recording ? (_) { setSheetState(() {}); unawaited(_applyMakeupLook(1)); } : null),
-              ChoiceChip(label: const Text('SOFT GLAM'), selected: _makeupPreset == 2,
-                onSelected: _beautyPrepared && !_recording ? (_) { setSheetState(() {}); unawaited(_applyMakeupLook(2)); } : null),
-              ChoiceChip(label: const Text('GLAM'), selected: _makeupPreset == 3,
-                onSelected: _beautyPrepared && !_recording ? (_) { setSheetState(() {}); unawaited(_applyMakeupLook(3)); } : null),
-            ]),
-            const SizedBox(height: 8),
-            SizedBox(width: double.infinity, child: OutlinedButton(
-              onPressed: !_beautyPrepared || _recording ? null : () async {
-                await NosmaiFlutter.instance.removeAllBeautyEffects();
-                await NosmaiFlutter.instance.applySkinSmoothing(0);
-                await NosmaiFlutter.instance.applySkinWhitening(0);
-                await NosmaiFlutter.instance.applySharpening(0);
-                await NosmaiFlutter.instance.applyTeethWhitening(0);
-                await NosmaiFlutter.instance.setReshape(type: NosmaiReshapeType.faceSlim, value: 0);
-                if (mounted) setState(() {
-                  _smoothing = 0; _whitening = 0; _glow = 0;
-                  _teethWhitening = 0; _faceSlim = 0; _makeupPreset = 0;
-                });
-                setSheetState(() {});
-              },
-              child: const Text('RESET BEAUTY & MAKEUP'),
-            )),
-          ]),
-        ));
-      }),
-    );
+      builder: (context) => const SafeArea(child: Padding(padding: EdgeInsets.all(20),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+          SizedBox(height: 12),
+          Text('The external beauty SDK has been removed from this camera path. Camera preview and recording are independent. Face smoothing, makeup, lenses and AR effects are unavailable until ZOONL native frame processing is implemented and tested.',
+            textAlign: TextAlign.center, style: TextStyle(color: Colors.white70, height: 1.45)),
+        ]))));
   }
 
   Future<void> _capturePhotoWithEffects() async {
-    if (!_cameraPreviewReady || !_nosmaiInitialized || _recording) return;
+    final controller = _cameraController;
+    if (!_cameraPreviewReady || controller == null || _recording) return;
     try {
-      final result = await NosmaiFlutter.instance.capturePhoto();
-      if (!result.success) throw StateError(result.error ?? 'Nosmai photo capture failed.');
-      Uint8List? bytes;
-      if (result.imagePath != null && await File(result.imagePath!).exists()) {
-        bytes = await File(result.imagePath!).readAsBytes();
-      } else if (result.imageData != null) {
-        bytes = Uint8List.fromList(result.imageData!);
-      }
-      if (bytes == null || bytes.isEmpty) throw StateError('Nosmai returned an empty photo.');
-      final dir = await getTemporaryDirectory();
-      final path = result.imagePath ?? '${dir.path}/zoonl_nosmai_photo_${DateTime.now().microsecondsSinceEpoch}.jpg';
-      if (result.imagePath == null) await File(path).writeAsBytes(bytes, flush: true);
-      _mediaPath = path;
-      _photoBytes = bytes;
-      _isPhoto = true;
-      _recordedWithBeauty = true;
-      await _disposeCamera();
-      await _openEditor();
-    } catch (error) {
-      _message('Photo capture failed: $error');
-    }
+      final image = await controller.takePicture(); final bytes = await image.readAsBytes();
+      if (bytes.isEmpty) throw StateError('Camera returned an empty photo.');
+      _mediaPath = image.path; _photoBytes = bytes; _isPhoto = true; _recordedWithBeauty = false;
+      await _disposeCamera(); await _openEditor();
+    } catch (error) { _message('Photo capture failed: $error'); }
   }
 
   Future<void> _startRecording() async {
-    if (!_cameraPreviewReady || !_nosmaiInitialized || _recording || _stoppingRecording || _countingDown) {
-      _message('Nosmai camera preview is not ready yet.');
-      return;
+    if (!_cameraPreviewReady || _cameraController == null || _recording || _stoppingRecording || _countingDown) {
+      _message('Camera preview is not ready yet.'); return;
     }
-    final micPermission = await Permission.microphone.request();
-    if (!micPermission.isGranted) {
-      _message('Microphone permission is required to record a video.');
-      return;
-    }
+    final permission = await Permission.microphone.request();
+    if (!permission.isGranted) { _message('Microphone permission is required.'); return; }
     if (!mounted || !_cameraPreviewReady) return;
     setState(() { _countingDown = true; _countdownValue = 3; });
     _countdownTimer?.cancel();
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) async {
-      if (!mounted || !_cameraPreviewReady) {
-        timer.cancel();
-        if (mounted) setState(() => _countingDown = false);
-        return;
-      }
+      if (!mounted || !_cameraPreviewReady) { timer.cancel(); if (mounted) setState(() => _countingDown = false); return; }
       if (_countdownValue > 1) { setState(() => _countdownValue--); return; }
-      timer.cancel();
-      _countdownTimer = null;
-      setState(() => _countingDown = false);
+      timer.cancel(); _countdownTimer = null; setState(() => _countingDown = false);
       await _beginNativeRecording();
     });
   }
 
   Future<void> _beginNativeRecording() async {
-    if (!_cameraPreviewReady || _recording || _stoppingRecording) return;
+    final controller = _cameraController;
+    if (!_cameraPreviewReady || controller == null || _recording || _stoppingRecording) return;
     try {
-      final started = await NosmaiFlutter.instance.startRecording();
-      if (!started) throw StateError('Nosmai did not start recording. Wait for the camera preview to become ready.');
-      _recordingUsedBeauty = _activeNosmaiFilter != null || _smoothing > 0 || _whitening > 0 ||
-          _glow > 0 || _teethWhitening > 0 || _faceSlim != 0 || _makeupPreset != 0;
+      await controller.startVideoRecording(); _recordingUsedBeauty = false;
       _recordWatch = Stopwatch()..start();
       if (mounted) setState(() { _recording = true; _recordSeconds = 0; });
       _recordTimer?.cancel();
@@ -782,42 +263,23 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       });
     } catch (error) { _message('Recording could not start: $error'); }
   }
+
   Future<void> _stopRecording() async {
     if (!_recording || _stoppingRecording) return;
-    _stoppingRecording = true;
-    if (mounted) setState(() {});
-    _recordTimer?.cancel();
-    _recordTimer = null;
+    _stoppingRecording = true; if (mounted) setState(() {});
+    _recordTimer?.cancel(); _recordTimer = null;
     try {
-      final result = await NosmaiFlutter.instance.stopRecording();
-      _recordWatch?.stop();
-      if (!result.success || result.videoPath == null) {
-        throw StateError(result.error ?? 'Nosmai could not finalize the video.');
-      }
-      if (result.duration < 1) {
-        try { await File(result.videoPath!).delete(); } catch (_) {}
-        _message('Record for at least one second before editing.');
-        return;
-      }
-      final recordedFile = File(result.videoPath!);
-      if (!await recordedFile.exists() || await recordedFile.length() < 1024) {
-        throw StateError('Nosmai returned an incomplete recording file.');
-      }
-      _mediaPath = result.videoPath!;
-      _isPhoto = false;
-      _recordedWithBeauty = _recordingUsedBeauty;
-      await _disposeCamera();
-      await _openEditor();
-      if (mounted && _showEditor) {
-        _message('Nosmai recording finalized. Review the clip, then tap PUBLISH SHORT.');
-      }
-    } catch (error) {
-      _message('Recording could not be saved: $error');
-    } finally {
-      _recording = false;
-      _stoppingRecording = false;
-      if (mounted) setState(() {});
-    }
+      final controller = _cameraController;
+      if (controller == null || !controller.value.isRecordingVideo) throw StateError('Camera recording session is no longer active.');
+      final result = await controller.stopVideoRecording(); _recordWatch?.stop();
+      final file = File(result.path);
+      if (!await file.exists() || await file.length() < 1024) throw StateError('Camera returned an incomplete recording file.');
+      if ((_recordWatch?.elapsed.inSeconds ?? 0) < 1) { _message('Record for at least one second before editing.'); return; }
+      _mediaPath = result.path; _isPhoto = false; _recordedWithBeauty = false; _recording = false;
+      await _disposeCamera(); await _openEditor();
+      if (mounted && _showEditor) _message('Recording saved. Review it, then tap PUBLISH SHORT.');
+    } catch (error) { _message('Recording could not be saved: $error'); }
+    finally { _recording = false; _stoppingRecording = false; if (mounted) setState(() {}); }
   }
 
   Future<void> _pickVideo() async {
@@ -1548,16 +1010,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         fit: StackFit.expand,
         children: [
           const ColoredBox(color: Color(0xFF090812)),
-          if (_cameraMounted && _nosmaiInitialized)
-            RepaintBoundary(child: NosmaiCameraPreview(
-              onInitialized: _onNosmaiPreviewInitialized,
-              onError: (error) {
-                if (mounted) setState(() {
-                  _beautyError = error;
-                  _cameraLoading = false;
-                });
-              },
-            ))
+          if (_cameraMounted && _cameraController != null && _cameraController!.value.isInitialized)
+            RepaintBoundary(child: CameraPreview(_cameraController!))
           else
             const DecoratedBox(
               decoration: BoxDecoration(gradient: LinearGradient(
@@ -1641,8 +1095,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 const SizedBox(height: 12),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
-                    onPressed: !_cameraPreviewReady || _recording || _countingDown || _applyingNosmaiFilter
-                        ? null : _showAllNosmaiFilters,
+                    onPressed: !_cameraPreviewReady || _recording || _countingDown || false
+                        ? null : _showZoonlFilterInfo,
                     icon: const Icon(Icons.auto_awesome_rounded, size: 18),
                     label: const Text('FILTER LIBRARY'),
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
