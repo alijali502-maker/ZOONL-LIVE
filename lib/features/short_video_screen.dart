@@ -188,9 +188,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           processor: processor,
         ),
       );
+      // Camera capture must remain usable even when the optional beauty
+      // processor cannot attach. Never let a filter failure disable recording.
       if (!processor.hasActiveProcessedTrack) {
-        throw StateError(processor.diagnostic ??
-            'ZOONL frame processing did not attach to the Short camera.');
+        debugPrint('ZOONL_BEAUTY: camera started without live effects: ${processor.diagnostic ?? "processor unavailable"}');
       }
       if (!mounted) {
         await track.stop();
@@ -203,7 +204,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _selectedFilter = _beautyEnabled
           ? ZoonlBeautyLooks.byId(_shortBeautySettings.filterId).name
           : 'Natural';
-      _recordingUsedBeauty = true;
+      _recordingUsedBeauty = processor.hasActiveProcessedTrack;
       setState(() {
         _cameraMounted = true;
         _cameraPreviewReady = true;
@@ -262,19 +263,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           ? livekit.CameraPosition.back
           : livekit.CameraPosition.front;
       await track.setCameraPosition(nextPosition);
-      if (_beautyProcessor?.hasActiveProcessedTrack != true) {
-        throw StateError(_beautyProcessor?.diagnostic ??
-            'ZOONL frame processing did not restart after camera switch.');
-      }
+      // Camera switching is independent from optional beauty processing.
       if (mounted) setState(() => _frontCamera = !_frontCamera);
     } catch (error) {
       _message('Camera switch failed: $error');
-      if (_beautyProcessor?.hasActiveProcessedTrack != true && mounted) {
-        setState(() {
-          _cameraMounted = false;
-          _cameraPreviewReady = false;
-        });
-      }
+      // Keep the existing preview alive if only the optional effects pipeline
+      // failed during a camera switch.
     } finally {
       if (mounted) setState(() => _switchingCamera = false);
     }
@@ -307,7 +301,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       eyeliner: _eyeliner,
       eyeBrightness: _eyeBrightness,
     );
-    _message('ZOONL camera effects updated live.');
+    _message(_beautyProcessor?.hasActiveProcessedTrack == true
+        ? 'ZOONL camera effects updated live.'
+        : 'Camera is running. Live effects are unavailable until the beauty processor attaches.');
   }
 
   Future<void> _applyMakeupLook(int look) async {
@@ -570,7 +566,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
   }
   Future<void> _startRecording() async {
-    if (!_cameraPreviewReady || _cameraTrack == null || _beautyProcessor?.hasActiveProcessedTrack != true || _recording || _stoppingRecording || _countingDown) {
+    if (!_cameraPreviewReady || _cameraTrack == null || _recording || _stoppingRecording || _countingDown) {
       _message('Camera preview is not ready yet.'); return;
     }
     final permission = await Permission.microphone.request();
@@ -589,8 +585,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   Future<void> _beginNativeRecording() async {
     final track = _cameraTrack;
     final processor = _beautyProcessor;
-    if (!_cameraPreviewReady || track == null || processor?.hasActiveProcessedTrack != true ||
-        _recording || _stoppingRecording) return;
+    if (!_cameraPreviewReady || track == null || _recording || _stoppingRecording) return;
     try {
       final directory = await getTemporaryDirectory();
       final path = '${directory.path}/zoonl_short_record_${DateTime.now().microsecondsSinceEpoch}.mp4';
@@ -602,7 +597,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       );
       _videoRecorder = recorder;
       _recordingPath = path;
-      _recordingUsedBeauty = true;
+      _recordingUsedBeauty = processor?.hasActiveProcessedTrack == true;
       _recordWatch = Stopwatch()..start();
       if (mounted) setState(() {
         _recording = true;
