@@ -2151,6 +2151,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           PageView.builder(
             controller: _feedPager,
             scrollDirection: Axis.vertical,
+            allowImplicitScrolling: true,
             itemCount: _feed.length,
             onPageChanged: (index) => setState(() => _activeFeedIndex = index),
             itemBuilder: (context, index) {
