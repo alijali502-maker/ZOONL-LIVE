@@ -1191,7 +1191,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         for (final profile in publicProfiles) profile['user_id'].toString(): profile,
       };
       final likedIds = <String>{};
-      final current = _userId;
       final followingSet = <String>{};
       if (current != null) {
         if (videos.isNotEmpty) {
