@@ -226,7 +226,10 @@ class ZoonlBeautyTrackProcessor
     if (eyeliner != null) _eyeliner = eyeliner;
     if (eyeBrightness != null) _eyeBrightness = eyeBrightness;
     final track = _sourceTrack;
-    if (!_attached || track == null) return;
+    if (!_attached || track == null) {
+      _lastError = 'ZOONL beauty processor is not attached to the active camera track.';
+      throw StateError(_lastError);
+    }
     try {
       await _channel.invokeMethod<void>('update', <String, Object?>{
         'trackId': track.id,
