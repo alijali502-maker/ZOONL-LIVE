@@ -2163,7 +2163,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 key: ValueKey(video['id']),
                 video: video,
                 active: index == _activeFeedIndex,
-                preload: (index - _activeFeedIndex).abs() <= 1,
+                preload: index == _activeFeedIndex || index == _activeFeedIndex + 1,
                 canDelete: video['user_id']?.toString() == _userId,
                 onLike: () => _toggleLike(video),
                 onComments: () => _openComments(video),
