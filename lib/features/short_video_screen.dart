@@ -30,8 +30,9 @@ class ShortVideoScreen extends StatefulWidget {
   // a separate Create/Record route is open.
   static final ValueNotifier<bool> studioAudioSuppressed = ValueNotifier<bool>(false);
 
-  const ShortVideoScreen({super.key, this.followingOnly = false, this.onExitFullScreen, this.startInStudio = false});
+  const ShortVideoScreen({super.key, this.followingOnly = false, this.liveOnly = false, this.onExitFullScreen, this.startInStudio = false});
   final bool followingOnly;
+  final bool liveOnly;
   final VoidCallback? onExitFullScreen;
   final bool startInStudio;
 
@@ -1165,7 +1166,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             .map((row) => row['following_id'].toString()).toList();
       }
       List<Map<String, dynamic>> videos = <Map<String, dynamic>>[];
-      if (!widget.followingOnly || followedIds.isNotEmpty) {
+      if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty)) {
         var query = _db.from('short_videos')
             .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,created_at,is_filter_baked')
             .eq('is_public', true);
@@ -2137,14 +2138,16 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.video_library_outlined, color: Color(0xFF8DE7E0), size: 54),
             const SizedBox(height: 12),
-            const Text('No Shorts yet', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+            Text(widget.liveOnly ? 'No LIVE broadcasts right now' : (widget.followingOnly ? 'No Following videos yet' : 'No Shorts yet'),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
-            const Text('Create the first Short.', style: TextStyle(color: Colors.white70, fontSize: 11)),
+            Text(widget.liveOnly ? 'Public video broadcasts will appear here while they are live.' : 'Create or discover short videos.',
+              style: const TextStyle(color: Colors.white70, fontSize: 11), textAlign: TextAlign.center),
             const SizedBox(height: 14),
             FilledButton.icon(
-              onPressed: _openCreateOptions,
-              icon: const Icon(Icons.add),
-              label: const Text('CREATE SHORT'),
+              onPressed: () => unawaited(_loadFeed()),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('REFRESH FEED'),
             ),
           ]))
         else
