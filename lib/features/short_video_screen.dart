@@ -306,6 +306,46 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         : 'Camera is running. Live effects are unavailable until the beauty processor attaches.');
   }
 
+  Future<void> _previewShortBeautySettings(ZoonlBeautySettings settings) async {
+    final processor = _beautyProcessor;
+    if (!_cameraPreviewReady || processor == null ||
+        !processor.hasActiveProcessedTrack) {
+      _message(processor?.diagnostic ??
+          'ZOONL camera effects are not attached. Camera startup must complete with the effects engine active.');
+      return;
+    }
+    try {
+      await processor.update(
+        look: settings.filterId,
+        intensity: settings.filterIntensity,
+        smoothing: _smoothing,
+        whitening: settings.whitening,
+        glow: _glow,
+        warmth: settings.warmth,
+        saturation: settings.saturation,
+        contrast: settings.contrast,
+        brightness: settings.brightness,
+        tint: settings.tint,
+        lipstick: _lipstick,
+        blush: _blush,
+        eyeshadow: _eyeshadow,
+        eyeliner: _eyeliner,
+        eyeBrightness: _eyeBrightness,
+      );
+      if (!mounted) return;
+      setState(() {
+        _shortBeautySettings = settings;
+        _beautyEnabled = settings.filterId != 'natural' ||
+            settings.filterIntensity > 0 ||
+            settings.whitening > 0 ||
+            settings.smoothing > 0;
+        _selectedFilter = ZoonlBeautyLooks.byId(settings.filterId).name;
+      });
+    } catch (error) {
+      _message('ZOONL filter could not be applied to the live camera: $error');
+    }
+  }
+
   Future<void> _applyMakeupLook(int look) async {
     if (look < 1 || look > 3) return;
     setState(() => _makeupPreset = look);
@@ -361,18 +401,21 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                       ChoiceChip(
                         label: const Text('Original'),
                         selected: !_beautyEnabled && selectedId == 'natural',
-                        onSelected: (_) => updateSheet(() {
-                          selectedId = 'natural';
-                          draft = const ZoonlBeautySettings();
-                        }),
+                        onSelected: (_) {
+                          const next = ZoonlBeautySettings();
+                          updateSheet(() {
+                            selectedId = 'natural';
+                            draft = next;
+                          });
+                          unawaited(_previewShortBeautySettings(next));
+                        },
                       ),
                       for (final look in ZoonlBeautyLooks.all)
                         ChoiceChip(
                           label: Text(look.name),
                           selected: selectedId == look.id,
-                          onSelected: (_) => updateSheet(() {
-                            selectedId = look.id;
-                            draft = draft.copyWith(
+                          onSelected: (_) {
+                            final next = draft.copyWith(
                               filterId: look.id,
                               filterIntensity: 1,
                               saturation: 1,
@@ -381,7 +424,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                               brightness: 0,
                               tint: 0,
                             );
-                          }),
+                            updateSheet(() {
+                              selectedId = look.id;
+                              draft = next;
+                            });
+                            unawaited(_previewShortBeautySettings(next));
+                          },
                         ),
                     ],
                   ),
