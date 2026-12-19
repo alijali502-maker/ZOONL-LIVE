@@ -404,6 +404,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .74),
       backgroundColor: const Color(0xFF21172E),
       builder: (sheetContext) => StatefulBuilder(
         builder: (sheetContext, updateSheet) => SafeArea(
@@ -432,7 +433,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                       crossAxisCount: 3,
                       crossAxisSpacing: 9,
                       mainAxisSpacing: 9,
-                      childAspectRatio: 1.18,
+                      childAspectRatio: 1,
                     ),
                     itemBuilder: (context, index) {
                       final isOriginal = index == 0;
@@ -450,7 +451,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                         _ => const [Color(0xFF4ED6C7), Color(0xFF3D6EB7)],
                       };
                       return InkWell(
-                        borderRadius: BorderRadius.circular(13),
+                        borderRadius: BorderRadius.circular(60),
                         onTap: () {
                           final next = isOriginal
                               ? const ZoonlBeautySettings()
@@ -482,7 +483,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                                   ? const [Color(0xFF3B3545), Color(0xFF17131F)]
                                   : colors,
                             ),
-                            borderRadius: BorderRadius.circular(13),
+                            shape: BoxShape.circle,
                             border: Border.all(
                               color: selected ? const Color(0xFFFFD58A) : Colors.white24,
                               width: selected ? 2 : 1,
