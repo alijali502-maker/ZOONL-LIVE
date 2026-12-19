@@ -2291,7 +2291,7 @@ class _PkBattleLivePreview extends StatefulWidget {
 
 class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
   livekit.Room? _room;
-  final Map<String, livekit.VideoTrack> _tracks = <String, livekit.VideoTrack>{};
+  final Map<String, livekit.RemoteVideoTrack> _tracks = <String, livekit.RemoteVideoTrack>{};
   bool _connecting = false;
   String? _error;
 
@@ -2323,11 +2323,11 @@ class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
         if (!publication.subscribed) unawaited(publication.subscribe());
       }
     }
-    final next = <String, livekit.VideoTrack>{};
+    final next = <String, livekit.RemoteVideoTrack>{};
     for (final participant in room.remoteParticipants.values) {
       for (final publication in participant.videoTrackPublications) {
         final track = publication.track;
-        if (publication.subscribed && track is livekit.VideoTrack) {
+        if (publication.subscribed && track != null) {
           next[participant.identity] = track;
         }
       }
@@ -2383,7 +2383,7 @@ class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
     if (mounted) setState(() {});
   }
 
-  livekit.VideoTrack? _trackFor(String userId) => _tracks[userId];
+  livekit.RemoteVideoTrack? _trackFor(String userId) => _tracks[userId];
 
   Widget _playerTile(Map<String, dynamic> participant) {
     final userId = (participant['user_id'] ?? '').toString();
