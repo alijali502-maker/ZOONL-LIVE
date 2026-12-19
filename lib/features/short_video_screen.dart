@@ -103,6 +103,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   int _makeupPreset = 0;
   List<Map<String, dynamic>> _feed = <Map<String, dynamic>>[];
   final Set<String> _followingIds = <String>{};
+  List<Map<String, dynamic>> _followingLive = <Map<String, dynamic>>[];
 
   SupabaseClient get _db => Backend.client;
   String? get _userId => _db.auth.currentUser?.id;
@@ -1155,28 +1156,23 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     if (!mounted) return;
     setState(() { _feedLoading = true; _feedError = null; });
     try {
+      final current = _userId;
       List<String> followedIds = <String>[];
-      if (widget.followingOnly) {
-        final current = _userId;
-        if (current != null) {
-          final follows = await _db.from('user_follows')
-              .select('following_id').eq('follower_id', current);
-          followedIds = List<Map<String, dynamic>>.from(follows)
-              .map((row) => row['following_id'].toString()).toList();
-        }
+      if (current != null) {
+        final follows = await _db.from('user_follows')
+            .select('following_id').eq('follower_id', current);
+        followedIds = List<Map<String, dynamic>>.from(follows)
+            .map((row) => row['following_id'].toString()).toList();
       }
-      var query = _db.from('short_videos')
-          .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,created_at,is_filter_baked')
-          .eq('is_public', true);
-      if (widget.followingOnly) {
-        if (followedIds.isEmpty) {
-          if (mounted) setState(() { _feed = <Map<String, dynamic>>[]; _activeFeedIndex = 0; });
-          return;
-        }
-        query = query.inFilter('user_id', followedIds);
+      List<Map<String, dynamic>> videos = <Map<String, dynamic>>[];
+      if (!widget.followingOnly || followedIds.isNotEmpty) {
+        var query = _db.from('short_videos')
+            .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,created_at,is_filter_baked')
+            .eq('is_public', true);
+        if (widget.followingOnly) query = query.inFilter('user_id', followedIds);
+        final rows = await query.order('created_at', ascending: false).limit(80);
+        videos = List<Map<String, dynamic>>.from(rows);
       }
-      final rows = await query.order('created_at', ascending: false).limit(80);
-      final videos = List<Map<String, dynamic>>.from(rows);
       // Enforce Following membership again on the client. This prevents any
       // unrelated public Short from leaking into the Following tab if a
       // backend query/policy ever returns a broader result set.
@@ -1185,7 +1181,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         videos.removeWhere((video) =>
             !allowedCreators.contains(video['user_id']?.toString() ?? ''));
       }
-      final ids = videos.map((row) => row['user_id'].toString()).toSet().toList();
+      final ids = <String>{...videos.map((row) => row['user_id'].toString()), if (widget.followingOnly) ...followedIds}.toList();
       // Public feed identity must come only from the public profile view.
       // The private profiles table intentionally limits reads to the owner.
       final publicProfiles = ids.isEmpty ? <Map<String, dynamic>>[] :
@@ -1197,19 +1193,42 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       final likedIds = <String>{};
       final current = _userId;
       final followingSet = <String>{};
-      if (current != null && videos.isNotEmpty) {
-        final likes = await _db.from('short_video_likes').select('video_id').eq('user_id', current);
-        for (final like in likes) { likedIds.add(like['video_id'].toString()); }
-        final follows = await _db.from('user_follows').select('following_id')
-            .eq('follower_id', current).inFilter('following_id', ids);
-        for (final follow in follows) { followingSet.add(follow['following_id'].toString()); }
+      if (current != null) {
+        if (videos.isNotEmpty) {
+          final likes = await _db.from('short_video_likes').select('video_id').eq('user_id', current);
+          for (final like in likes) { likedIds.add(like['video_id'].toString()); }
+        }
+        if (ids.isNotEmpty) {
+          final follows = await _db.from('user_follows').select('following_id')
+              .eq('follower_id', current).inFilter('following_id', ids);
+          for (final follow in follows) { followingSet.add(follow['following_id'].toString()); }
+        }
       }
-      final liveRows = videos.isEmpty ? <Map<String, dynamic>>[] :
-          List<Map<String, dynamic>>.from(await _db.from('live_rooms')
-              .select('id,owner_id,room_type').eq('is_live', true)
-              .eq('is_private', false).eq('is_locked', false)
-              .inFilter('owner_id', ids)
-              .order('created_at', ascending: false));
+      final heartbeatCutoff = DateTime.now().toUtc()
+          .subtract(const Duration(seconds: 90)).toIso8601String();
+      final sessionRows = await _db.from('room_live_sessions')
+          .select('room_id').eq('session_status', 'live')
+          .gte('last_heartbeat_at', heartbeatCutoff);
+      final activeRoomIds = (sessionRows as List)
+          .map((row) => (row as Map)['room_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty).toSet().toList();
+      List<Map<String, dynamic>> liveRows = <Map<String, dynamic>>[];
+      if (activeRoomIds.isNotEmpty) {
+        var liveQuery = _db.from('live_rooms')
+            .select('id,owner_id,room_name,room_type,viewer_count,created_at')
+            .eq('is_live', true).eq('is_private', false).eq('is_locked', false)
+            .eq('room_type', 'video').inFilter('id', activeRoomIds);
+        if (widget.followingOnly) {
+          if (followedIds.isNotEmpty) {
+            liveQuery = liveQuery.inFilter('owner_id', followedIds);
+            liveRows = List<Map<String, dynamic>>.from(
+                await liveQuery.order('created_at', ascending: false).limit(30));
+          }
+        } else {
+          liveRows = List<Map<String, dynamic>>.from(
+              await liveQuery.order('created_at', ascending: false).limit(30));
+        }
+      }
       final liveByOwner = <String, Map<String, dynamic>>{};
       for (final room in liveRows) {
         liveByOwner.putIfAbsent(room['owner_id'].toString(), () => room);
@@ -1217,6 +1236,17 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _followingIds
         ..clear()
         ..addAll(followingSet);
+      final profileIds = <String>{...ids, ...liveRows.map((room) => room['owner_id'].toString())}.toList();
+      final missingLiveProfiles = profileIds.where((id) => !publicById.containsKey(id)).toList();
+      if (missingLiveProfiles.isNotEmpty) {
+        final extraProfiles = await _db.from('user_public_profiles')
+            .select('user_id,zoonl_id,display_name,username,avatar_url')
+            .inFilter('user_id', missingLiveProfiles);
+        for (final profile in extraProfiles as List) {
+          final item = Map<String, dynamic>.from(profile as Map);
+          publicById[item['user_id'].toString()] = item;
+        }
+      }
       for (final video in videos) {
         final userId = video['user_id'].toString();
         final publicProfile = publicById[userId] ?? <String, dynamic>{};
@@ -1236,8 +1266,46 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         video['author_live_room_id'] = liveRoom?['id'];
         video['author_live_room_type'] = liveRoom?['room_type'] ?? 'video';
       }
+      final liveItems = <Map<String, dynamic>>[];
+      for (final room in liveRows) {
+        final ownerId = room['owner_id']?.toString() ?? '';
+        if (ownerId.isEmpty) continue;
+        final profile = publicById[ownerId] ?? <String, dynamic>{};
+        final displayName = (profile['display_name'] ?? '').toString().trim();
+        final username = (profile['username'] ?? '').toString().trim();
+        liveItems.add(<String, dynamic>{
+          'id': 'live_${room['id']}', 'feed_type': 'live', 'user_id': ownerId,
+          'storage_path': '', 'video_url': '',
+          'caption': (room['room_name'] ?? 'LIVE broadcast').toString(),
+          'filter_name': 'LIVE NOW', 'duration_seconds': 0, 'media_type': 'live',
+          'likes_count': 0,
+          'author_name': displayName.isNotEmpty ? displayName : (username.isNotEmpty ? username : 'ZOONL Host'),
+          'author_username': profile['username'], 'author_avatar': profile['avatar_url'],
+          'author_zoonl_id': profile['zoonl_id'] ?? '',
+          'author_is_me': ownerId == current, 'author_is_followed': followedIds.contains(ownerId),
+          'author_is_live': true, 'author_live_room_id': room['id'],
+          'author_live_room_type': room['room_type'] ?? 'video',
+          'viewer_count': (room['viewer_count'] as num?)?.toInt() ?? 0,
+        });
+      }
+      final followingLive = widget.followingOnly
+          ? liveItems.where((item) => followedIds.contains(item['user_id'])).toList()
+          : <Map<String, dynamic>>[];
+      final mergedFeed = <Map<String, dynamic>>[];
+      var nextLive = 0;
+      for (var i = 0; i < videos.length; i++) {
+        mergedFeed.add(videos[i]);
+        final insertLive = widget.followingOnly ? i == 0 : (i + 1) % 5 == 0;
+        if (insertLive && nextLive < liveItems.length) mergedFeed.add(liveItems[nextLive++]);
+      }
+      while (nextLive < liveItems.length && mergedFeed.length < videos.length + 4 &&
+          nextLive < (widget.followingOnly ? liveItems.length : 4)) {
+        mergedFeed.add(liveItems[nextLive++]);
+      }
+      if (videos.isEmpty) mergedFeed.addAll(liveItems.skip(nextLive).take(8));
       if (mounted) setState(() {
-        _feed = videos;
+        _feed = mergedFeed;
+        _followingLive = followingLive;
         _activeFeedIndex = 0;
       });
       if (_feedPager.hasClients) _feedPager.jumpToPage(0);
@@ -2092,6 +2160,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 key: ValueKey(video['id']),
                 video: video,
                 active: index == _activeFeedIndex,
+                preload: (index - _activeFeedIndex).abs() <= 1,
                 canDelete: video['user_id']?.toString() == _userId,
                 onLike: () => _toggleLike(video),
                 onComments: () => _openComments(video),
@@ -2108,6 +2177,36 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 onOpenLive: () => _openCreatorLive(video),
               );
             },
+          ),
+        if (widget.followingOnly && _followingLive.isNotEmpty)
+          Positioned(
+            left: 10, right: 10, top: 7,
+            child: SafeArea(bottom: false, child: SizedBox(
+              height: 76,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _followingLive.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final item = _followingLive[index];
+                  final avatar = item['author_avatar']?.toString() ?? '';
+                  return GestureDetector(
+                    onTap: () => _openCreatorLive(item),
+                    child: SizedBox(width: 62, child: Column(children: [
+                      Container(padding: const EdgeInsets.all(2.5),
+                        decoration: const BoxDecoration(shape: BoxShape.circle,
+                          gradient: LinearGradient(colors: [Color(0xFFFF3D68), Color(0xFFFFA24C), Color(0xFFB65CFF)]),
+                          boxShadow: [BoxShadow(color: Color(0x66FF3D68), blurRadius: 8)]),
+                        child: CircleAvatar(radius: 22, backgroundColor: const Color(0xFF39264D),
+                          backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                          child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white70))),
+                      const SizedBox(height: 3),
+                      const Text('LIVE', style: TextStyle(color: Color(0xFFFF526F), fontSize: 9, fontWeight: FontWeight.w900)),
+                    ])),
+                  );
+                },
+              ),
+            )),
           ),
         if (widget.onExitFullScreen != null)
           Positioned(
@@ -2170,6 +2269,7 @@ class _ShortFeedTile extends StatefulWidget {
     super.key,
     required this.video,
     required this.active,
+    required this.preload,
     required this.canDelete,
     required this.onLike,
     required this.onComments,
@@ -2182,6 +2282,7 @@ class _ShortFeedTile extends StatefulWidget {
   });
   final Map<String, dynamic> video;
   final bool active;
+  final bool preload;
   final bool canDelete;
   final VoidCallback onLike;
   final VoidCallback onComments;
@@ -2198,12 +2299,19 @@ class _ShortFeedTile extends StatefulWidget {
 
 class _ShortFeedTileState extends State<_ShortFeedTile> {
   VideoPlayerController? _controller;
+  livekit.Room? _livePreviewRoom;
+  livekit.VideoTrack? _livePreviewTrack;
+  bool _livePreviewConnecting = false;
+  bool _livePreviewFailed = false;
   bool _loading = true;
   bool _failed = false;
   bool _livePulse = true;
   Timer? _pulseTimer;
 
+  bool get _isLiveFeed => widget.video['feed_type'] == 'live';
+
   bool get _isPhoto {
+    if (_isLiveFeed) return false;
     final type = widget.video['media_type']?.toString();
     if (type != null) return type == 'photo';
     final path = widget.video['storage_path']?.toString().toLowerCase() ?? '';
@@ -2214,7 +2322,11 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   void initState() {
     super.initState();
     ShortVideoScreen.studioAudioSuppressed.addListener(_handleStudioAudioSuppression);
-    _initPlayer();
+    if (_isLiveFeed) {
+      if (widget.active) unawaited(_connectLivePreview());
+    } else {
+      _initPlayer();
+    }
     _pulseTimer = Timer.periodic(const Duration(milliseconds: 650), (_) {
       if (mounted && widget.video['author_is_live'] == true) {
         setState(() => _livePulse = !_livePulse);
@@ -2227,9 +2339,11 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   void _handleStudioAudioSuppression() {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
-    if (ShortVideoScreen.studioAudioSuppressed.value) {
+    if (ShortVideoScreen.studioAudioSuppressed.value || !widget.active) {
+      unawaited(controller.setVolume(0));
       unawaited(controller.pause());
-    } else if (widget.active) {
+    } else {
+      unawaited(controller.setVolume(1));
       unawaited(controller.play());
     }
   }
@@ -2237,15 +2351,102 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   @override
   void didUpdateWidget(covariant _ShortFeedTile oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.active == widget.active) return;
-    if (widget.active) {
-      unawaited(_initPlayer());
-    } else {
+    if (_isLiveFeed) {
+      if (widget.active && !oldWidget.active) unawaited(_connectLivePreview());
+      if (!widget.active && oldWidget.active) unawaited(_disconnectLivePreview());
+      return;
+    }
+    if (!widget.preload) {
       final previous = _controller;
       _controller = null;
-      _initializing = false;
-      if (mounted) setState(() { _loading = true; _failed = false; });
       if (previous != null) unawaited(previous.dispose());
+      if (mounted) setState(() { _loading = true; _failed = false; });
+      return;
+    }
+    if (widget.preload && !oldWidget.preload) {
+      unawaited(_initPlayer());
+      return;
+    }
+    if (widget.active != oldWidget.active) unawaited(_syncPlayback());
+  }
+
+  Future<void> _syncPlayback() async {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    try {
+      if (widget.active && !ShortVideoScreen.studioAudioSuppressed.value) {
+        await controller.setVolume(1);
+        await controller.play();
+      } else {
+        await controller.setVolume(0);
+        await controller.pause();
+      }
+    } catch (_) {}
+  }
+
+  void _onLivePreviewChanged() {
+    final room = _livePreviewRoom;
+    if (room == null) return;
+    for (final participant in room.remoteParticipants.values) {
+      for (final publication in participant.videoTrackPublications) {
+        if (!publication.subscribed) unawaited(publication.subscribe());
+      }
+      for (final publication in participant.audioTrackPublications) {
+        if (!publication.subscribed) unawaited(publication.subscribe());
+      }
+    }
+    livekit.VideoTrack? nextTrack;
+    for (final participant in room.remoteParticipants.values) {
+      for (final publication in participant.videoTrackPublications) {
+        final track = publication.track;
+        if (publication.subscribed && track is livekit.VideoTrack) {
+          nextTrack = track;
+          break;
+        }
+      }
+      if (nextTrack != null) break;
+    }
+    if (mounted && !identical(nextTrack, _livePreviewTrack)) {
+      setState(() => _livePreviewTrack = nextTrack);
+    }
+  }
+
+  Future<void> _connectLivePreview() async {
+    if (!widget.active || _livePreviewRoom != null || _livePreviewConnecting || !mounted) return;
+    final roomId = widget.video['author_live_room_id']?.toString() ?? '';
+    if (roomId.isEmpty) {
+      if (mounted) setState(() => _livePreviewFailed = true);
+      return;
+    }
+    _livePreviewConnecting = true;
+    try {
+      final response = await Backend.client.functions.invoke(
+        'livekit-token', body: <String, dynamic>{'room_id': roomId});
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final room = livekit.Room();
+      _livePreviewRoom = room;
+      room.addListener(_onLivePreviewChanged);
+      await room.connect(data['url'] as String, data['token'] as String,
+        roomOptions: const livekit.RoomOptions(adaptiveStream: true, dynacast: true));
+      _onLivePreviewChanged();
+      if (mounted) setState(() { _livePreviewFailed = false; _loading = false; });
+    } catch (error) {
+      debugPrint('ZOONL_LIVE_PREVIEW: $error');
+      await _disconnectLivePreview();
+      if (mounted) setState(() { _livePreviewFailed = true; _loading = false; });
+    } finally {
+      _livePreviewConnecting = false;
+    }
+  }
+
+  Future<void> _disconnectLivePreview() async {
+    final room = _livePreviewRoom;
+    _livePreviewRoom = null;
+    _livePreviewTrack = null;
+    if (room != null) {
+      room.removeListener(_onLivePreviewChanged);
+      try { await room.disconnect(); } catch (_) {}
+      room.dispose();
     }
   }
 
@@ -2254,7 +2455,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       if (mounted) setState(() => _loading = false);
       return;
     }
-    if (!widget.active || _initializing || _controller != null) return;
+    if (!widget.preload || _initializing || _controller != null) return;
     _initializing = true;
     VideoPlayerController? controller;
     try {
@@ -2263,14 +2464,14 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       controller = VideoPlayerController.networkUrl(uri);
       _controller = controller;
       await controller.initialize();
-      if (!mounted || !widget.active || !identical(_controller, controller)) {
+      if (!mounted || !widget.preload || !identical(_controller, controller)) {
         await controller.dispose();
         return;
       }
       await controller.setLooping(true);
-      await controller.setVolume(1.0);
+      await controller.setVolume(widget.active && !ShortVideoScreen.studioAudioSuppressed.value ? 1.0 : 0.0);
       await controller.seekTo(Duration.zero);
-      if (!ShortVideoScreen.studioAudioSuppressed.value) {
+      if (widget.active && !ShortVideoScreen.studioAudioSuppressed.value) {
         await controller.play();
       } else {
         await controller.pause();
@@ -2290,6 +2491,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     ShortVideoScreen.studioAudioSuppressed.removeListener(_handleStudioAudioSuppression);
     _pulseTimer?.cancel();
     _controller?.dispose();
+    unawaited(_disconnectLivePreview());
     super.dispose();
   }
 
@@ -2304,7 +2506,24 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       clipBehavior: Clip.antiAlias,
       decoration: const BoxDecoration(color: Color(0xFF090812)),
       child: Stack(fit: StackFit.expand, children: [
-        if (_isPhoto)
+        if (_isLiveFeed)
+          GestureDetector(
+            onTap: widget.onOpenLive,
+            child: _livePreviewTrack != null
+                ? livekit.VideoTrackRenderer(_livePreviewTrack!)
+                : ColoredBox(
+                    color: const Color(0xFF171323),
+                    child: Stack(fit: StackFit.expand, children: [
+                      if (avatar.startsWith('http')) Image.network(avatar, fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      if (_livePreviewConnecting || (!_livePreviewFailed && _livePreviewTrack == null))
+                        const Center(child: CircularProgressIndicator(color: Color(0xFFFFD58A))),
+                      if (_livePreviewFailed)
+                        const Center(child: Icon(Icons.wifi_off_rounded, color: Colors.white70, size: 42)),
+                    ]),
+                  ),
+          )
+        else if (_isPhoto)
           Image.network(url, fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.white54, size: 42)))
         else if (_failed)
@@ -2322,6 +2541,16 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               width: _controller!.value.size.width, height: _controller!.value.size.height,
               child: VideoPlayer(_controller!))),
           ),
+        if (_isLiveFeed)
+          Positioned(left: 14, top: 54, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(color: const Color(0xFFE9234F), borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white, width: 1)),
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.circle, color: Colors.white, size: 7), SizedBox(width: 5),
+              Text('LIVE NOW', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+            ]),
+          )),
         const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
           decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
@@ -2361,8 +2590,12 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             Text(widget.video['caption']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
             const SizedBox(height: 5),
-            Text(widget.video['filter_name']?.toString() ?? 'Natural',
-              style: const TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w800)),
+            if (_isLiveFeed)
+              Text('${(widget.video['viewer_count'] as num?)?.toInt() ?? 0} watching now',
+                style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))
+            else
+              Text(widget.video['filter_name']?.toString() ?? 'Natural',
+                style: const TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w800)),
           ])),
         Positioned(right: 10, bottom: 22, child: Column(children: [
           Stack(clipBehavior: Clip.none, children: [
