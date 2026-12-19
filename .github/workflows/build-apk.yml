@@ -86,6 +86,41 @@ jobs:
           print("Installed MediaPipe Tasks Vision 1.4.0 and the matching flutter_webrtc 1.4.0 Android WebRTC artifact.")
           PY
 
+      - name: Install Tencent S1-07 lens and motion resources
+        run: |
+          set -euo pipefail
+          sdk_zip=/tmp/tencent-xmagic-s1-07.zip
+          sdk_root=/tmp/tencent-xmagic-s1-07
+          assets=android/app/src/main/assets
+          mkdir -p "$sdk_root" "$assets"
+          curl --fail --location --retry 3 \
+            'https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/Android/latest/xmagic_S1-07_android_latest.zip' \
+            --output "$sdk_zip"
+          unzip -q "$sdk_zip" -d "$sdk_root"
+          find_dir() {
+            find "$sdk_root" -type d -name "$1" -print -quit
+          }
+          lut_dir="$(find_dir lut)"
+          motion_dir="$(find_dir MotionRes)"
+          if [ -z "$lut_dir" ] || [ -z "$motion_dir" ]; then
+            echo "Tencent S1-07 archive is missing its required lut or MotionRes resources."
+            find "$sdk_root" -maxdepth 5 -type d | sort | head -200
+            exit 1
+          fi
+          rm -rf "$assets/lut" "$assets/MotionRes"
+          cp -a "$lut_dir" "$assets/lut"
+          cp -a "$motion_dir" "$assets/MotionRes"
+          for resource in Light3DPlugin LightBodyPlugin LightCore LightHandPlugin LightSegmentPlugin; do
+            source_dir="$(find_dir "$resource")"
+            if [ -n "$source_dir" ]; then
+              rm -rf "$assets/$resource"
+              cp -a "$source_dir" "$assets/$resource"
+            fi
+          done
+          test -n "$(find "$assets/lut" -type f -print -quit)"
+          test -n "$(find "$assets/MotionRes" -type f -print -quit)"
+          echo "Installed Tencent S1-07 LUT filters and MotionRes lens materials into Android app assets."
+          
       - name: Download the pinned MediaPipe face landmark model
         run: |
           set -euo pipefail
