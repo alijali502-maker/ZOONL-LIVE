@@ -228,7 +228,7 @@ class ZoonlBeautyTrackProcessor
     final track = _sourceTrack;
     if (!_attached || track == null) {
       _lastError = 'ZOONL beauty processor is not attached to the active camera track.';
-      throw StateError(_lastError);
+      throw StateError(_lastError ?? 'ZOONL beauty processor is unavailable.');
     }
     try {
       await _channel.invokeMethod<void>('update', <String, Object?>{
