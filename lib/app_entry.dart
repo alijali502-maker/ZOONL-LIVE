@@ -60,7 +60,13 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   void initState() {
     super.initState();
     _singleDeviceAuthSubscription = Backend.authChanges.listen((state) {
-      if (state.event == AuthChangeEvent.signedIn && state.session != null) {
+      if (state.event == AuthChangeEvent.signedOut) {
+        // Drop user-scoped futures so the next login always reloads fresh data.
+        _profileLoads.clear();
+        _ownerLoads.clear();
+        _homeLoads.clear();
+        if (mounted) setState(() {});
+      } else if (state.event == AuthChangeEvent.signedIn && state.session != null) {
         // Revoke refresh tokens for every other device while preserving this session.
         Backend.client.auth.signOut(scope: SignOutScope.others).catchError((_) {});
       }
