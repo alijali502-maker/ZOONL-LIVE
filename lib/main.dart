@@ -1805,17 +1805,86 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
   Widget _buildLiveSection() => _activeRoomList('video');
 
+  Future<List<Map<String, dynamic>>> _loadActivePkBattles() async {
+    // Home PK is a live feed, not match history or an invitation queue.
+    final rows = await Backend.client
+        .from('pk_battles')
+        .select('id,battle_type,battle_status,duration_minutes,max_participants,started_at')
+        .eq('battle_status', 'active')
+        .not('started_at', 'is', null)
+        .order('started_at', ascending: false)
+        .limit(20);
+    final battles = <Map<String, dynamic>>[];
+    for (final raw in rows as List) {
+      final battle = Map<String, dynamic>.from(raw as Map);
+      final battleId = (battle['id'] as num?)?.toInt();
+      if (battleId == null) continue;
+      final participantRows = await Backend.client
+          .from('pk_participants')
+          .select('user_id,team_number,score')
+          .eq('battle_id', battleId)
+          .order('team_number')
+          .order('joined_at');
+      final participants = (participantRows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      if (participants.length < 2) continue;
+      final userIds = participants
+          .map((row) => (row['user_id'] ?? '').toString())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      if (userIds.length < 2) continue;
+      final profileRows = await Backend.client
+          .from('user_public_profiles')
+          .select('user_id,display_name,username,avatar_url,zoonl_id')
+          .inFilter('user_id', userIds);
+      final profiles = <String, Map<String, dynamic>>{
+        for (final row in profileRows as List)
+          (row['user_id'] ?? '').toString(): Map<String, dynamic>.from(row as Map),
+      };
+      final roomRows = await Backend.client
+          .from('live_rooms')
+          .select('id,owner_id,room_name,viewer_count')
+          .inFilter('owner_id', userIds)
+          .eq('is_live', true)
+          .eq('room_type', 'video')
+          .eq('is_private', false)
+          .eq('is_locked', false)
+          .order('created_at', ascending: false);
+      final rooms = (roomRows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      if (rooms.isEmpty) continue;
+      battle['participants'] = participants;
+      battle['profiles'] = profiles;
+      battle['live_rooms'] = rooms;
+      battles.add(battle);
+    }
+    return battles;
+  }
+
+  Future<void> _openPkLiveRoom(Map<String, dynamic> battle) async {
+    final rooms = (battle['live_rooms'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    if (rooms.isEmpty || !mounted) return;
+    final room = rooms.first;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LiveScreen(
+          userName: (store.currentUser['name'] ?? 'ZOONL User').toString(),
+          userId: (store.currentUser['id'] ?? '').toString(),
+          joinRoomId: room['id'].toString(),
+          roomType: 'video',
+        ),
+      ),
+    );
+  }
+
   Widget _buildPkSection() {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: Backend.client
-          .from('pk_battles')
-          .select('id,battle_type,battle_status,duration_minutes,max_participants,started_at')
-          .inFilter('battle_status', ['active', 'live', 'started'])
-          .order('started_at', ascending: false)
-          .limit(20)
-          .then((rows) => (rows as List)
-              .map((row) => Map<String, dynamic>.from(row as Map))
-              .toList()),
+      future: _loadActivePkBattles(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -1830,36 +1899,91 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         if (battles.isEmpty) {
           return _emptyState(
             'No active PK battle',
-            'PK will appear here only after a real battle has started.',
+            'Only started matches with live participants appear here. Waiting rooms and old matches stay hidden.',
           );
         }
-        return ListView(
-          padding: const EdgeInsets.all(12),
-          children: battles.map((battle) {
-            final type = (battle['battle_type'] ?? 'PK').toString();
-            final duration = (battle['duration_minutes'] as num?)?.toInt() ?? 0;
-            final participants = (battle['max_participants'] as num?)?.toInt() ?? 0;
-            return _luxuryCard(
-              title: 'LIVE PK BATTLE • $type',
-              child: Row(
-                children: [
-                  const Icon(Icons.sports_martial_arts_rounded, color: Color(0xFFE6C47A), size: 30),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      duration > 0
-                          ? '$duration min • $participants participants'
-                          : '$participants participants',
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+        return RefreshIndicator(
+          onRefresh: () async { if (mounted) setState(() {}); },
+          child: ListView(
+            padding: const EdgeInsets.all(12),
+            children: battles.map((battle) {
+              final type = (battle['battle_type'] ?? 'PK').toString();
+              final duration = (battle['duration_minutes'] as num?)?.toInt() ?? 0;
+              final participants = (battle['participants'] as List? ?? const [])
+                  .whereType<Map<String, dynamic>>()
+                  .toList();
+              final profiles = (battle['profiles'] as Map?)?.cast<String, Map<String, dynamic>>() ??
+                  <String, Map<String, dynamic>>{};
+              final rooms = (battle['live_rooms'] as List? ?? const [])
+                  .whereType<Map<String, dynamic>>()
+                  .toList();
+              final room = rooms.first;
+              final roomOwner = (room['owner_id'] ?? '').toString();
+              final roomProfile = profiles[roomOwner] ?? const <String, dynamic>{};
+              final ownerName = (roomProfile['display_name'] ?? roomProfile['username'] ?? 'ZOONL LIVE').toString();
+              final ownerAvatar = (roomProfile['avatar_url'] ?? '').toString();
+              final teamOne = participants.where((p) => (p['team_number'] as num?)?.toInt() == 1).toList();
+              final teamTwo = participants.where((p) => (p['team_number'] as num?)?.toInt() == 2).toList();
+              Widget playerFace(Map<String, dynamic> participant) {
+                final uid = (participant['user_id'] ?? '').toString();
+                final profile = profiles[uid] ?? const <String, dynamic>{};
+                final avatar = (profile['avatar_url'] ?? '').toString();
+                final name = (profile['display_name'] ?? profile['username'] ?? 'ZOONL User').toString();
+                return Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  CircleAvatar(
+                    radius: 29,
+                    backgroundColor: const Color(0xFFE8DDF8),
+                    backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                    child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF72519B)),
                   ),
-                  const Icon(Icons.circle, color: Colors.redAccent, size: 9),
-                  const SizedBox(width: 5),
-                  const Text('LIVE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
-                ],
-              ),
-            );
-          }).toList(),
+                  const SizedBox(height: 4),
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                ]));
+              }
+              return InkWell(
+                onTap: () => _openPkLiveRoom(battle),
+                borderRadius: BorderRadius.circular(20),
+                child: _luxuryCard(
+                  title: 'LIVE PK BATTLE • $type',
+                  child: Column(children: [
+                    Row(children: [
+                      if (teamOne.isNotEmpty) playerFace(teamOne.first),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: Text('VS', style: TextStyle(color: Color(0xFFB04B9D), fontWeight: FontWeight.w900, fontSize: 17)),
+                      ),
+                      if (teamTwo.isNotEmpty) playerFace(teamTwo.first),
+                    ]),
+                    const SizedBox(height: 9),
+                    Row(children: [
+                      if (ownerAvatar.startsWith('http'))
+                        CircleAvatar(radius: 12, backgroundImage: NetworkImage(ownerAvatar))
+                      else
+                        const CircleAvatar(radius: 12, child: Icon(Icons.person, size: 14)),
+                      const SizedBox(width: 7),
+                      Expanded(child: Text(ownerName + ' • ' + (room['viewer_count'] ?? 0).toString() + ' viewers',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
+                      const Icon(Icons.circle, color: Colors.redAccent, size: 9),
+                      const SizedBox(width: 5),
+                      const Text('LIVE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Expanded(child: Text(teamOne.length.toString() + ' on Team 1',
+                        style: const TextStyle(fontSize: 9, color: Colors.black54))),
+                      Expanded(child: Text(teamTwo.length.toString() + ' on Team 2', textAlign: TextAlign.end,
+                        style: const TextStyle(fontSize: 9, color: Colors.black54))),
+                    ]),
+                    const SizedBox(height: 5),
+                    Text(duration > 0 ? duration.toString() + ' min match • Tap to enter live room' : 'Tap to enter live room',
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF7654A0))),
+                  ]),
+                ),
+              );
+            }).toList(),
+          ),
         );
       },
     );
