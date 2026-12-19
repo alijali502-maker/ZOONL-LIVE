@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
@@ -98,12 +99,14 @@ class ZoonlBeautyTrackProcessor
   }
 
   Map<String, double> _settingsMap() {
+    final look = ZoonlBeautyLooks.byId(_lookId());
+    final amount = _intensity.clamp(0.0, 1.0).toDouble();
     final settings = ZoonlBeautySettings(
       filterId: _lookId(),
-      filterIntensity: _intensity.clamp(0.0, 1.0).toDouble(),
-      smoothing: _smoothing.clamp(0.0, 1.0).toDouble(),
-      whitening: _whitening.clamp(0.0, 1.0).toDouble(),
-      glow: _glow.clamp(0.0, 1.0).toDouble(),
+      filterIntensity: amount,
+      smoothing: math.max(_smoothing, look.smoothing * amount).clamp(0.0, 1.0).toDouble(),
+      whitening: math.max(_whitening, look.whitening * amount).clamp(0.0, 1.0).toDouble(),
+      glow: math.max(_glow, look.glow * amount).clamp(0.0, 1.0).toDouble(),
       warmth: _warmth.clamp(-1.0, 1.0).toDouble(),
       saturation: _saturation.clamp(0.0, 2.0).toDouble(),
       contrast: _contrast.clamp(0.0, 2.0).toDouble(),
