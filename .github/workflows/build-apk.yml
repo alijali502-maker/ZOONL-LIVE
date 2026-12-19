@@ -67,6 +67,10 @@ jobs:
           source = path.read_text()
           dependencies = [
               'implementation("com.google.mediapipe:tasks-vision:1.4.0")',
+              # Tencent Effect Advanced S1-07, pinned to the 3.9.3 release line.
+              'implementation("com.tencent.mediacloud:TencentEffect_S1-07:3.9.3.21")',
+              'implementation("com.google.code.gson:gson:2.8.2")',
+              'implementation("com.tencent.tav:libpag:4.4.24-noffavc")',
               # Match flutter_webrtc 1.4.0's Android WebRTC artifact so native
               # Kotlin code can resolve org.webrtc.VideoFrame and VideoProcessor.
               'implementation("io.github.webrtc-sdk:android:144.7559.01")',
@@ -263,6 +267,16 @@ jobs:
               "-dontwarn com.google.mediapipe.**",
               "-keep class com.google.protobuf.** { *; }",
               "-dontwarn com.google.protobuf.**",
+              # Tencent Effect JNI entry points are resolved reflectively.
+              "-keep class com.tencent.xmagic.** { *; }",
+              "-keep class org.light.** { *; }",
+              "-keep class org.libpag.** { *; }",
+              "-keep class org.extra.** { *; }",
+              "-keep class com.gyailib.** { *; }",
+              "-keep class com.tencent.cloud.iai.lib.** { *; }",
+              "-keep class com.tencent.beacon.** { *; }",
+              "-keep class com.tencent.qimei.** { *; }",
+              "-keep class androidx.exifinterface.** { *; }",
               "-keepattributes SourceFile,LineNumberTable,EnclosingMethod,InnerClasses",
           ]
           for rule in additions:
