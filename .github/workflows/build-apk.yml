@@ -67,8 +67,8 @@ jobs:
           source = path.read_text()
           dependencies = [
               'implementation("com.google.mediapipe:tasks-vision:1.4.0")',
-              # Tencent Effect Advanced S1-07, pinned to the 3.9.3 release line.
-              'implementation("com.tencent.mediacloud:TencentEffect_S1-07:3.9.3.21")',
+              # Tencent S1-07 is imported from the official SDK ZIP as a local AAR.
+              'implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))',
               'implementation("com.google.code.gson:gson:2.8.2")',
               'implementation("com.tencent.tav:libpag:4.4.24-noffavc")',
               # Match flutter_webrtc 1.4.0's Android WebRTC artifact so native
@@ -92,11 +92,44 @@ jobs:
           sdk_zip=/tmp/tencent-xmagic-s1-07.zip
           sdk_root=/tmp/tencent-xmagic-s1-07
           assets=android/app/src/main/assets
-          mkdir -p "$sdk_root" "$assets"
+          app_libs=android/app/libs
+          app_jni=android/app/src/main/jniLibs
+          mkdir -p "$sdk_root" "$assets" "$app_libs" "$app_jni"
           curl --fail --location --retry 3 \
             'https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/Android/latest/xmagic_S1-07_android_latest.zip' \
             --output "$sdk_zip"
           unzip -q "$sdk_zip" -d "$sdk_root"
+          # Tencent's official Android package ships Xmagic as local AAR files.
+          mapfile -t aar_files < <(find "$sdk_root" -type f -name '*.aar' -print)
+          if [ "${#aar_files[@]}" -eq 0 ]; then
+            echo "Tencent S1-07 archive contains no Android AAR files."
+            find "$sdk_root" -maxdepth 5 -type f | sort | head -200
+            exit 1
+          fi
+          rm -f "$app_libs"/*.aar
+          for aar in "${aar_files[@]}"; do cp "$aar" "$app_libs/"; done
+          # Extract native libraries for the supported Android ABIs.
+          while IFS= read -r so; do
+            rel="${so#"$sdk_root"/}"
+            abi="$(printf '%s' "$rel" | grep -oE 'arm64-v8a|armeabi-v7a|x86_64|x86' | head -1 || true)"
+            if [ -n "$abi" ]; then
+              mkdir -p "$app_jni/$abi"
+              cp "$so" "$app_jni/$abi/"
+            fi
+          done < <(find "$sdk_root" -type f -name '*.so' -print)
+          while IFS= read -r archive; do
+            abi="$(basename "$(dirname "$archive")")"
+            case "$abi" in arm64-v8a|armeabi-v7a|x86_64|x86) ;;
+              *) continue ;;
+            esac
+            mkdir -p "$app_jni/$abi"
+            unzip -oq "$archive" -d "$app_jni/$abi"
+          done < <(find "$sdk_root" -type f -path '*/jniLibs/*' -name '*.zip' -print)
+          if ! find "$app_jni" -type f -name '*.so' -print -quit | grep -q .; then
+            echo "Tencent S1-07 archive contains no extracted native .so libraries."
+            find "$sdk_root" -maxdepth 6 -type f | sort | head -200
+            exit 1
+          fi
           find_dir() {
             find "$sdk_root" -type d -name "$1" -print -quit
           }
