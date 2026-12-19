@@ -2201,7 +2201,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
                           child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white70))),
                       const SizedBox(height: 3),
-                      const Text('LIVE', style: TextStyle(color: Color(0xFFFF526F), fontSize: 9, fontWeight: FontWeight.w900)),
+                      Text((item['author_name'] ?? 'LIVE').toString(), maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w800)),
                     ])),
                   );
                 },
@@ -2291,7 +2292,7 @@ class _ShortFeedTile extends StatefulWidget {
   final VoidCallback onOpenProfile;
   final VoidCallback onFollow;
   final VoidCallback onMessage;
-  final VoidCallback onOpenLive;
+  final Future<void> Function() onOpenLive;
 
   @override
   State<_ShortFeedTile> createState() => _ShortFeedTileState();
@@ -2382,6 +2383,19 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
         await controller.pause();
       }
     } catch (_) {}
+  }
+
+  Future<void> _enterLive() async {
+    final controller = _controller;
+    if (controller != null && controller.value.isInitialized) {
+      try { await controller.setVolume(0); await controller.pause(); } catch (_) {}
+    }
+    if (_isLiveFeed) await _disconnectLivePreview();
+    try { await widget.onOpenLive(); } finally {
+      if (!mounted) return;
+      if (_isLiveFeed && widget.active) unawaited(_connectLivePreview());
+      else if (widget.active) unawaited(_syncPlayback());
+    }
   }
 
   void _onLivePreviewChanged() {
@@ -2509,7 +2523,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       child: Stack(fit: StackFit.expand, children: [
         if (_isLiveFeed)
           GestureDetector(
-            onTap: widget.onOpenLive,
+            onTap: _enterLive,
             child: _livePreviewTrack != null
                 ? livekit.VideoTrackRenderer(_livePreviewTrack!)
                 : ColoredBox(
@@ -2568,7 +2582,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                 if (widget.video['author_is_live'] == true) ...[
                   const SizedBox(width: 7),
                   GestureDetector(
-                    onTap: widget.onOpenLive,
+                    onTap: _enterLive,
                     child: AnimatedOpacity(
                       opacity: _livePulse ? 1 : .55,
                       duration: const Duration(milliseconds: 450),
