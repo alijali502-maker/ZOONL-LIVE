@@ -30,6 +30,7 @@ class ZoonlBeautyFrameProcessor(
     private val landmarker: FaceLandmarker
     private var frameIndex = 0
     private var lastDetectionTimestampMs = 0L
+    private var lastFaceSeenTimestampMs = 0L
     private var lastEyeBlinkLeft = 0.0
     private var lastEyeBlinkRight = 0.0
     private var facialTransformMatrix: FloatArray? = null
@@ -202,13 +203,26 @@ class ZoonlBeautyFrameProcessor(
                 facialTransformMatrix = result.facialTransformationMatrixes()
                     .orElse(emptyList()).firstOrNull()?.copyOf()
                 lastProcessingError = null
-                skinMask = rasterizeSkinMask(width, height, faces)
-                lipMask = rasterizeFeatureMask(width, height, faces, listOf(OUTER_LIPS, INNER_LIPS))
-                eyeMask = rasterizeFeatureMask(width, height, faces, listOf(LEFT_EYE, RIGHT_EYE))
-                eyelinerMask = eyeMask?.let { edgeMask(it, width, height) }
-                cheekMask = rasterizeCheekMask(width, height, faces)
-                maskWidth = width
-                maskHeight = height
+                if (faces.isNotEmpty()) {
+                    // Keep the last valid landmarks through brief detector dropouts.
+                    // This prevents makeup and skin retouch from blinking off during motion.
+                    skinMask = rasterizeSkinMask(width, height, faces)
+                    lipMask = rasterizeFeatureMask(width, height, faces, listOf(OUTER_LIPS))
+                    eyeMask = rasterizeFeatureMask(width, height, faces, listOf(LEFT_EYE, RIGHT_EYE))
+                    eyelinerMask = eyeMask?.let { edgeMask(it, width, height) }
+                    cheekMask = rasterizeCheekMask(width, height, faces)
+                    lastFaceSeenTimestampMs = timestamp
+                    maskWidth = width
+                    maskHeight = height
+                } else if (lastFaceSeenTimestampMs == 0L || timestamp - lastFaceSeenTimestampMs > 350L) {
+                    skinMask = null
+                    lipMask = null
+                    eyeMask = null
+                    eyelinerMask = null
+                    cheekMask = null
+                    maskWidth = width
+                    maskHeight = height
+                }
             } finally {
                 image.close()
             }
@@ -395,7 +409,9 @@ class ZoonlBeautyFrameProcessor(
                 original[y * width + x] = yPlane.get(y * stride + x)
             }
         }
-        val blend = amount * 0.58
+        // A stronger edge-aware blend gives visible natural retouch without
+        // averaging across eyes, lips, hairline, or high-contrast facial edges.
+        val blend = amount * 0.72
         for (y in 1 until height - 1) {
             for (x in 1 until width - 1) {
                 val index = y * width + x
@@ -455,8 +471,14 @@ class ZoonlBeautyFrameProcessor(
                 val tone = highlights * highlight * 30.0 + shadows * shadow * 26.0
                 val hash = ((x * 73856093) xor (y * 19349663) xor (width * 83492791)) and 0xff
                 val noise = ((hash / 255.0) - 0.5) * grain * 10.0
+                val isFaceSkin = faceMask?.getOrNull(y * width + x) == true
+                // Whitening and glow are beauty retouch, not scene filters.
+                // Restrict them to the tracked skin mask so the background and
+                // clothing retain their original exposure and colour.
+                val skinWhitening = if (isFaceSkin) whitening * 13.0 else 0.0
+                val skinGlow = if (isFaceSkin) highlight * glow * 12.0 else 0.0
                 val adjusted = ((luma - 128.0) * contrast + 128.0 +
-                    brightness * 255.0 + whitening * 20.0 + highlight * glow * 18.0 +
+                    brightness * 255.0 + skinWhitening + skinGlow +
                     tone + fadeLift + noise) * vignetteFactor
                 yPlane.put(index, adjusted.roundToInt().coerceIn(0, 255).toByte())
             }
