@@ -26,6 +26,10 @@ import '../private_inbox_screen.dart';
 import 'live_screen.dart';
 
 class ShortVideoScreen extends StatefulWidget {
+  // Shared across feed routes so the underlying For You player is muted while
+  // a separate Create/Record route is open.
+  static final ValueNotifier<bool> studioAudioSuppressed = ValueNotifier<bool>(false);
+
   const ShortVideoScreen({super.key, this.followingOnly = false, this.onExitFullScreen, this.startInStudio = false});
   final bool followingOnly;
   final VoidCallback? onExitFullScreen;
@@ -109,6 +113,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     if (widget.startInStudio) {
       _tab = 0;
+      ShortVideoScreen.studioAudioSuppressed.value = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) unawaited(_openCamera());
       });
@@ -121,6 +126,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     _recordTimer?.cancel();
     _countdownTimer?.cancel();
+    if (widget.startInStudio) {
+      ShortVideoScreen.studioAudioSuppressed.value = false;
+    }
     _caption.dispose();
     _feedPager.dispose();
     _editorPlayer?.dispose();
@@ -179,18 +187,35 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         eyeliner: _eyeliner,
         eyeBrightness: _eyeBrightness,
       );
-      track = await livekit.LocalVideoTrack.createCameraTrack(
-        livekit.CameraCaptureOptions(
-          cameraPosition: _frontCamera
-              ? livekit.CameraPosition.front
-              : livekit.CameraPosition.back,
-          maxFrameRate: 24,
-          processor: processor,
-        ),
-      );
-      // Camera capture must remain usable even when the optional beauty
-      // processor cannot attach. Never let a filter failure disable recording.
-      if (!processor.hasActiveProcessedTrack) {
+      try {
+        track = await livekit.LocalVideoTrack.createCameraTrack(
+          livekit.CameraCaptureOptions(
+            cameraPosition: _frontCamera
+                ? livekit.CameraPosition.front
+                : livekit.CameraPosition.back,
+            maxFrameRate: 24,
+            processor: processor,
+          ),
+        );
+      } catch (beautyStartError) {
+        // MediaPipe/FaceLandmarker is an optional effects layer. If its graph
+        // cannot initialize, release it and retry the camera without a
+        // processor so recording remains available instead of a blank studio.
+        _beautyError = beautyStartError.toString();
+        debugPrint('ZOONL_BEAUTY: effects engine failed; retrying plain camera: $beautyStartError');
+        try { await processor.dispose(); } catch (_) {}
+        processor = null;
+        track = await livekit.LocalVideoTrack.createCameraTrack(
+          livekit.CameraCaptureOptions(
+            cameraPosition: _frontCamera
+                ? livekit.CameraPosition.front
+                : livekit.CameraPosition.back,
+            maxFrameRate: 24,
+          ),
+        );
+      }
+      if (processor != null && !processor.hasActiveProcessedTrack) {
+        _beautyError = processor.diagnostic;
         debugPrint('ZOONL_BEAUTY: camera started without live effects: ${processor.diagnostic ?? "processor unavailable"}');
       }
       if (!mounted) {
@@ -1087,6 +1112,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       }
       final rows = await query.order('created_at', ascending: false).limit(80);
       final videos = List<Map<String, dynamic>>.from(rows);
+      // Enforce Following membership again on the client. This prevents any
+      // unrelated public Short from leaking into the Following tab if a
+      // backend query/policy ever returns a broader result set.
+      if (widget.followingOnly) {
+        final allowedCreators = followedIds.toSet();
+        videos.removeWhere((video) =>
+            !allowedCreators.contains(video['user_id']?.toString() ?? ''));
+      }
       final ids = videos.map((row) => row['user_id'].toString()).toSet().toList();
       // Public feed identity must come only from the public profile view.
       // The private profiles table intentionally limits reads to the owner.
@@ -2047,6 +2080,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   @override
   void initState() {
     super.initState();
+    ShortVideoScreen.studioAudioSuppressed.addListener(_handleStudioAudioSuppression);
     _initPlayer();
     _pulseTimer = Timer.periodic(const Duration(milliseconds: 650), (_) {
       if (mounted && widget.video['author_is_live'] == true) {
@@ -2056,6 +2090,16 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   }
 
   bool _initializing = false;
+
+  void _handleStudioAudioSuppression() {
+    final controller = _controller;
+    if (controller == null || !controller.value.isInitialized) return;
+    if (ShortVideoScreen.studioAudioSuppressed.value) {
+      unawaited(controller.pause());
+    } else if (widget.active) {
+      unawaited(controller.play());
+    }
+  }
 
   @override
   void didUpdateWidget(covariant _ShortFeedTile oldWidget) {
@@ -2093,7 +2137,11 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       await controller.setLooping(true);
       await controller.setVolume(1.0);
       await controller.seekTo(Duration.zero);
-      await controller.play();
+      if (!ShortVideoScreen.studioAudioSuppressed.value) {
+        await controller.play();
+      } else {
+        await controller.pause();
+      }
       if (mounted) setState(() { _loading = false; _failed = false; });
     } catch (error) {
       if (identical(_controller, controller)) _controller = null;
@@ -2106,6 +2154,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
 
   @override
   void dispose() {
+    ShortVideoScreen.studioAudioSuppressed.removeListener(_handleStudioAudioSuppression);
     _pulseTimer?.cancel();
     _controller?.dispose();
     super.dispose();
