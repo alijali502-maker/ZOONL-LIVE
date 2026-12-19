@@ -170,6 +170,9 @@ class ZoonlBeautyTrackProcessor
       _sourceTrack = null;
       _lastError = 'ZOONL beauty initialization failed: $error';
       debugPrint('ZOONL_BEAUTY: $_lastError\n$stackTrace');
+      // A camera without its requested frame processor is not a successful
+      // filtered-camera session. Let camera startup surface this failure.
+      rethrow;
     }
   }
 
@@ -233,6 +236,7 @@ class ZoonlBeautyTrackProcessor
     } catch (error, stackTrace) {
       _lastError = 'ZOONL beauty settings could not be applied: $error';
       debugPrint('ZOONL_BEAUTY: $_lastError\n$stackTrace');
+      throw StateError(_lastError);
     }
   }
 
