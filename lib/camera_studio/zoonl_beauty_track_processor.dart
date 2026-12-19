@@ -227,8 +227,9 @@ class ZoonlBeautyTrackProcessor
     if (eyeBrightness != null) _eyeBrightness = eyeBrightness;
     final track = _sourceTrack;
     if (!_attached || track == null) {
-      _lastError = 'ZOONL beauty processor is not attached to the active camera track.';
-      throw StateError(_lastError ?? 'ZOONL beauty processor is unavailable.');
+      const message = 'ZOONL beauty processor is not attached to the active camera track.';
+      _lastError = message;
+      throw StateError(message);
     }
     try {
       await _channel.invokeMethod<void>('update', <String, Object?>{
@@ -237,9 +238,10 @@ class ZoonlBeautyTrackProcessor
       });
       _lastError = null;
     } catch (error, stackTrace) {
-      _lastError = 'ZOONL beauty settings could not be applied: $error';
-      debugPrint('ZOONL_BEAUTY: $_lastError\n$stackTrace');
-      throw StateError(_lastError);
+      final message = 'ZOONL beauty settings could not be applied: $error';
+      _lastError = message;
+      debugPrint('ZOONL_BEAUTY: $message\n$stackTrace');
+      throw StateError(message);
     }
   }
 
