@@ -618,9 +618,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           eyeBrightness: draftEyeBrightness,
                         ));
                         Navigator.pop(sheetContext);
-                        _message('ZOONL color recipe saved for Short export.');
+                        _message('Filter and camera adjustments updated.');
                       },
-                      child: const Text('APPLY TO SHORT'),
+                      child: const Text('DONE'),
                     )),
                   ]),
                 ],
