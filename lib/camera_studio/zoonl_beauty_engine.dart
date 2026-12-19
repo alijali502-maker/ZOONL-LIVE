@@ -149,6 +149,9 @@ class ZoonlBeautyLook {
     this.grain = 0,
     this.highlights = 0,
     this.shadows = 0,
+    this.smoothing = 0,
+    this.whitening = 0,
+    this.glow = 0,
   });
 
   final String id;
@@ -164,20 +167,24 @@ class ZoonlBeautyLook {
   final double grain;
   final double highlights;
   final double shadows;
+  /// Face-aware beauty controls applied by the live Android frame processor.
+  final double smoothing;
+  final double whitening;
+  final double glow;
 }
 
 /// Built-in looks are authored by ZOONL; no external SDK catalogue is used.
 abstract final class ZoonlBeautyLooks {
   static const List<ZoonlBeautyLook> all = [
     ZoonlBeautyLook(id: 'natural', name: 'Natural', family: ZoonlEffectFamily.natural),
-    ZoonlBeautyLook(id: 'soft_day', name: 'Soft Day', family: ZoonlEffectFamily.natural, brightness: .035, saturation: .96, fade: .025, highlights: -.08),
-    ZoonlBeautyLook(id: 'clean_glow', name: 'Clean Glow', family: ZoonlEffectFamily.natural, brightness: .045, contrast: .96, warmth: .025, highlights: .12, shadows: .08),
-    ZoonlBeautyLook(id: 'pearl', name: 'Pearl', family: ZoonlEffectFamily.natural, brightness: .055, saturation: .88, tint: .035, fade: .08, highlights: .16),
-    ZoonlBeautyLook(id: 'rose', name: 'Rose', family: ZoonlEffectFamily.warm, warmth: .09, saturation: 1.08, tint: .12, shadows: .035),
-    ZoonlBeautyLook(id: 'peach', name: 'Peach', family: ZoonlEffectFamily.warm, warmth: .12, brightness: .025, saturation: 1.05, tint: .075, highlights: .08),
+    ZoonlBeautyLook(id: 'soft_day', name: 'Soft Day', family: ZoonlEffectFamily.natural, brightness: .035, saturation: .96, fade: .025, highlights: -.08, smoothing: .28, whitening: .08, glow: .12),
+    ZoonlBeautyLook(id: 'clean_glow', name: 'Clean Glow', family: ZoonlEffectFamily.natural, brightness: .045, contrast: .96, warmth: .025, highlights: .12, shadows: .08, smoothing: .42, whitening: .12, glow: .2),
+    ZoonlBeautyLook(id: 'pearl', name: 'Pearl', family: ZoonlEffectFamily.natural, brightness: .055, saturation: .88, tint: .035, fade: .08, highlights: .16, smoothing: .5, whitening: .22, glow: .24),
+    ZoonlBeautyLook(id: 'rose', name: 'Rose', family: ZoonlEffectFamily.warm, warmth: .09, saturation: 1.08, tint: .12, shadows: .035, smoothing: .3, whitening: .08, glow: .14),
+    ZoonlBeautyLook(id: 'peach', name: 'Peach', family: ZoonlEffectFamily.warm, warmth: .12, brightness: .025, saturation: 1.05, tint: .075, highlights: .08, smoothing: .38, whitening: .1, glow: .16),
     ZoonlBeautyLook(id: 'golden_hour', name: 'Golden Hour', family: ZoonlEffectFamily.warm, warmth: .2, contrast: 1.06, highlights: .18, shadows: -.06),
     ZoonlBeautyLook(id: 'cocoa', name: 'Cocoa', family: ZoonlEffectFamily.warm, warmth: .1, saturation: .82, contrast: 1.08, tint: -.08, fade: .035),
-    ZoonlBeautyLook(id: 'fresh', name: 'Fresh', family: ZoonlEffectFamily.natural, saturation: 1.12, contrast: .98, shadows: .09, highlights: .035),
+    ZoonlBeautyLook(id: 'fresh', name: 'Fresh', family: ZoonlEffectFamily.natural, saturation: 1.12, contrast: .98, shadows: .09, highlights: .035, smoothing: .35, whitening: .1, glow: .18),
     ZoonlBeautyLook(id: 'vivid', name: 'Vivid', family: ZoonlEffectFamily.vivid, saturation: 1.32, contrast: 1.08, highlights: .06, shadows: -.12),
     ZoonlBeautyLook(id: 'summer', name: 'Summer', family: ZoonlEffectFamily.warm, warmth: .14, saturation: 1.2, brightness: .025, tint: .045, highlights: .12),
     ZoonlBeautyLook(id: 'amber', name: 'Amber', family: ZoonlEffectFamily.warm, warmth: .24, saturation: .94, contrast: 1.05, vignette: .12, highlights: .10),
@@ -190,7 +197,7 @@ abstract final class ZoonlBeautyLooks {
     ZoonlBeautyLook(id: 'noir', name: 'Noir', family: ZoonlEffectFamily.monochrome, saturation: 0, contrast: 1.2, vignette: .24, grain: .12, highlights: -.10),
     ZoonlBeautyLook(id: 'silver', name: 'Silver', family: ZoonlEffectFamily.monochrome, saturation: .12, contrast: 1.08, brightness: .035, tint: -.025, fade: .04),
     ZoonlBeautyLook(id: 'film', name: 'Film', family: ZoonlEffectFamily.cinematic, saturation: .9, contrast: 1.04, warmth: .045, fade: .12, grain: .08, vignette: .10),
-    ZoonlBeautyLook(id: 'dream', name: 'Dream', family: ZoonlEffectFamily.natural, saturation: .92, contrast: .9, brightness: .07, fade: .14, highlights: .18, vignette: .06),
+    ZoonlBeautyLook(id: 'dream', name: 'Dream', family: ZoonlEffectFamily.natural, saturation: .92, contrast: .9, brightness: .07, fade: .14, highlights: .18, vignette: .06, smoothing: .48, whitening: .16, glow: .28),
     ZoonlBeautyLook(id: 'night', name: 'Night', family: ZoonlEffectFamily.cinematic, saturation: .9, contrast: 1.16, brightness: -.04, vignette: .16, shadows: -.18, tint: -.04),
     ZoonlBeautyLook(id: 'mint', name: 'Mint', family: ZoonlEffectFamily.cool, warmth: -.1, saturation: 1.08, brightness: .02, tint: .10, shadows: .07),
   ];
