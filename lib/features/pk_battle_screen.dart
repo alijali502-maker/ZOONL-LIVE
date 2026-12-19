@@ -1465,6 +1465,13 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
             ),
           ),
           Align(
+            alignment: leftScore == rightScore
+                ? Alignment.center
+                : (leftScore > rightScore ? const Alignment(.72, 0) : const Alignment(-.72, 0)),
+            child: const IgnorePointer(child: Text('😢', style: TextStyle(fontSize: 16,
+              shadows: [Shadow(color: Colors.black87, blurRadius: 5)]))),
+          ),
+          Align(
             alignment: Alignment(leftFraction * 2 - 1, 0),
             child: Container(
               width: 3,
