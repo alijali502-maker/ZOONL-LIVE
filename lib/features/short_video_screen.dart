@@ -765,8 +765,18 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       throw StateError('The recorded video file is missing or incomplete.');
     }
     _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
+    // The native_video_editor export shader currently implements these six
+    // controls. Keep face retouch and unsupported spatial effects out of its
+    // request instead of sending keys that its strict validator rejects.
+    const nativeExportControls = <String>{
+      'saturation', 'contrast', 'warmth', 'brightness', 'tint', 'whitening',
+    };
     final beautyParameters = _beautyEnabled && !_recordedWithBeauty
-        ? _shortBeautySettings.toVideoExportParameters()
+        ? Map<String, double>.fromEntries(
+            _shortBeautySettings.toVideoExportParameters().entries.where(
+              (entry) => nativeExportControls.contains(entry.key),
+            ),
+          )
         : const <String, double>{};
 
     final isFullLength = _trimStart <= 0.01 &&
