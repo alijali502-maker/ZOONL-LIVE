@@ -1756,10 +1756,14 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   Widget _buildEmbeddedBattleArena(List<Widget> tiles, bool active, int teamOneScore, int teamTwoScore) {
-    final waiting = (_battle?['battle_status'] ?? '') == 'waiting';
+    final status = (_battle?['battle_status'] ?? '').toString();
+    final waiting = status == 'waiting';
+    final completed = status == 'completed';
     final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
     final maxParticipants = (_battle?['max_participants'] as num?)?.toInt() ?? 2;
-    final canStart = waiting && isParticipant && _participants.length >= 2 &&
+    // Only the live-room host starts the match. Joining players never auto-start it.
+    final canStart = waiting && isParticipant && widget.canCreateBattle &&
+        _participants.length >= 2 &&
         (_battle?['battle_type'] != 'friend' || _participants.length == 2);
     final isLargeBattle = maxParticipants > 2 || tiles.length > 2;
     return Scaffold(
@@ -1894,6 +1898,37 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                         ]),
                         _pkChatStrip(),
                       ])
+                    : completed
+                      ? Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text(
+                            teamOneScore == teamTwoScore ? '🤝 PK DRAW' :
+                              (teamOneScore > teamTwoScore ? '🏆 TEAM 1 WINS' : '🏆 TEAM 2 WINS'),
+                            style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 18, fontWeight: FontWeight.w900),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(children: [
+                            Expanded(child: _pkScoreSide('', teamOneScore, const Color(0xFFFF82A8))),
+                            const Expanded(child: Center(child: Text('FINAL', style: TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w900)))),
+                            Expanded(child: _pkScoreSide('', teamTwoScore, const Color(0xFF83E5DF), alignRight: true)),
+                          ]),
+                          const SizedBox(height: 5),
+                          Text(teamOneScore == teamTwoScore ? 'Both teams finished level.' :
+                            (teamOneScore > teamTwoScore ? '😢 TEAM 2 • LOSS' : '😢 TEAM 1 • LOSS'),
+                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                          const SizedBox(height: 6),
+                          Row(children: [
+                            Expanded(child: FilledButton(
+                              onPressed: _busy ? null : _voteRematch,
+                              child: const Text('REMATCH'),
+                            )),
+                            const SizedBox(width: 6),
+                            Expanded(child: OutlinedButton(
+                              onPressed: _busy ? null : _cancelBattle,
+                              style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: const BorderSide(color: Colors.white54)),
+                              child: const Text('CLOSE PK'),
+                            )),
+                          ]),
+                        ])
                     : Column(mainAxisSize: MainAxisSize.min, children: [
                         Row(children: [
                           Expanded(child: Text(_pkTeamName(1), style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
