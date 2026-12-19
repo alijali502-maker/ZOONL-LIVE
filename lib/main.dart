@@ -1685,7 +1685,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       case 1:
         return ShortVideoScreen(followingOnly: true, onExitFullScreen: widget.onExitShortVideo);
       case 2:
-        return _buildLiveSection();
+        return const ShortVideoScreen(liveOnly: true);
       case 3:
         return _buildPkSection();
       case 4:
