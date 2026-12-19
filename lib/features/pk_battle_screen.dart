@@ -1057,20 +1057,6 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                 style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
             ]),
           )),
-        Positioned(left: 7, right: 7, bottom: 7,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xDD171222), Color(0xAA3C2853)],
-              ),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900,
-              )),
-          )),
       ]),
     );
   }
@@ -1406,15 +1392,16 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     return Column(
       crossAxisAlignment: alignRight ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       children: [
-        Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7)),
-        const SizedBox(height: 2),
+        if (label.isNotEmpty)
+          Text(label.toUpperCase(), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: color, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .7)),
+        if (label.isNotEmpty) const SizedBox(height: 2),
         Row(mainAxisSize: MainAxisSize.min, children: [
           Text(score.toString(), style: const TextStyle(
-            color: Colors.white, fontSize: 22, fontWeight: FontWeight.w900,
+            color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900,
           )),
           const SizedBox(width: 4),
-          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 15),
+          const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 14),
         ]),
       ],
     );
@@ -1512,57 +1499,35 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     final userId = (donor?['user_id'] ?? '').toString();
     final profile = _profiles[userId] ?? const <String, dynamic>{};
     final avatar = (profile['avatar_url'] ?? '').toString();
-    final name = donor == null
-        ? 'OPEN'
-        : (profile['display_name'] ?? profile['username'] ?? 'Supporter').toString();
     final coins = (donor?['coins'] as num?)?.toInt() ?? 0;
     final rankColor = rank == 1
         ? const Color(0xFFFFD56D)
-        : rank == 2
-            ? const Color(0xFFB8D5FF)
-            : const Color(0xFFD6A58A);
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 2),
-      padding: const EdgeInsets.fromLTRB(3, 5, 3, 5),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: team == 1
-              ? const [Color(0xFF60304C), Color(0xFF321D39)]
-              : const [Color(0xFF245A67), Color(0xFF1A2C45)],
-        ),
-        borderRadius: BorderRadius.circular(11),
-        border: Border.all(color: rankColor.withOpacity(.75), width: rank == 1 ? 1.4 : .8),
-        boxShadow: const [BoxShadow(color: Color(0x44000000), blurRadius: 5, offset: Offset(0, 2))],
-      ),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Stack(alignment: Alignment.topRight, children: [
-          CircleAvatar(
-            radius: 15,
-            backgroundColor: const Color(0xFF79658C),
-            backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-            child: avatar.startsWith('http')
-                ? null
-                : const Icon(Icons.event_seat_rounded, color: Colors.white70, size: 17),
-          ),
-          Container(
-            width: 13,
-            height: 13,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: rankColor, shape: BoxShape.circle),
-            child: Text(rank.toString(), style: const TextStyle(
-              color: Color(0xFF30213C), fontSize: 8, fontWeight: FontWeight.w900,
+        : rank == 2 ? const Color(0xFFB8D5FF) : const Color(0xFFD6A58A);
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          Stack(clipBehavior: Clip.none, children: [
+            CircleAvatar(
+              radius: 12,
+              backgroundColor: const Color(0xFF79658C),
+              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+              child: avatar.startsWith('http') ? null
+                  : const Icon(Icons.person_outline_rounded, color: Colors.white70, size: 13),
+            ),
+            Positioned(right: -4, top: -5, child: Container(
+              width: 12, height: 12, alignment: Alignment.center,
+              decoration: BoxDecoration(color: rankColor, shape: BoxShape.circle),
+              child: Text(rank.toString(), style: const TextStyle(
+                color: Color(0xFF30213C), fontSize: 7, fontWeight: FontWeight.w900)),
             )),
-          ),
+          ]),
+          const SizedBox(width: 3),
+          Flexible(child: Text(coins > 0 ? coins.toString() : '—',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: rankColor, fontSize: 8, fontWeight: FontWeight.w900))),
         ]),
-        const SizedBox(height: 3),
-        Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-          textAlign: TextAlign.center,
-          style: const TextStyle(color: Colors.white, fontSize: 7.5, fontWeight: FontWeight.w800)),
-        Text(coins == 0 ? 'TOP ' + rank.toString() : coins.toString(),
-          maxLines: 1, style: TextStyle(color: rankColor, fontSize: 8, fontWeight: FontWeight.w900)),
-      ]),
+      ),
     );
   }
 
@@ -1669,17 +1634,17 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     return Expanded(child: GestureDetector(
       onTap: _showPkFansRanking,
       child: Container(
-      padding: const EdgeInsets.fromLTRB(4, 6, 4, 5),
+      padding: const EdgeInsets.fromLTRB(3, 4, 3, 4),
       decoration: BoxDecoration(
         color: const Color(0x7720172B),
         borderRadius: BorderRadius.circular(13),
         border: Border.all(color: color.withOpacity(.5)),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(team == 1 ? 'TEAM 1 • TOP SUPPORTERS' : 'TEAM 2 • TOP SUPPORTERS',
+        Text(team == 1 ? 'TOP SUPPORTERS' : 'TOP SUPPORTERS',
           maxLines: 1, overflow: TextOverflow.ellipsis,
           style: TextStyle(color: color, fontSize: 7.5, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 5),
+        const SizedBox(height: 3),
         Row(children: [
           for (var rank = 1; rank <= 3; rank++)
             Expanded(child: _pkSupporterSeat(team, rank)),
@@ -1822,8 +1787,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                 child: active
                     ? Column(mainAxisSize: MainAxisSize.min, children: [
                         Row(children: [
-                          Expanded(child: _pkScoreSide(_pkTeamName(1), teamOneScore, const Color(0xFFFF82A8))),
-                          Expanded(child: _pkScoreSide(_pkTeamName(2), teamTwoScore, const Color(0xFF83E5DF), alignRight: true)),
+                          Expanded(child: _pkScoreSide('', teamOneScore, const Color(0xFFFF82A8))),
+                          Expanded(child: _pkScoreSide('', teamTwoScore, const Color(0xFF83E5DF), alignRight: true)),
                         ]),
                         const SizedBox(height: 5),
                         _pkMovingScoreBar(teamOneScore, teamTwoScore),
