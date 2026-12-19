@@ -743,6 +743,7 @@ class LiveScreen extends StatefulWidget {
   // null = you go live as Host. A room id = you watch as Viewer.
   final String? joinRoomId;
   final String roomType;
+  final int? initialPkBattleId;
 
   const LiveScreen({
     super.key,
@@ -750,6 +751,7 @@ class LiveScreen extends StatefulWidget {
     required this.userId,
     this.joinRoomId,
     this.roomType = 'video',
+    this.initialPkBattleId,
   });
 
   @override
@@ -763,6 +765,7 @@ class _LiveScreenState extends State<LiveScreen> {
 
   bool _isLive = false;
   bool _busy = false;
+  bool _initialPkOpened = false;
   bool _microphoneEnabled = true;
   bool _cameraEnabled = true;
   bool _frontLiveCamera = true;
@@ -2073,6 +2076,17 @@ class _LiveScreenState extends State<LiveScreen> {
       unawaited(_loadHostDiamondBalance(roomId));
       unawaited(_loadChatModerationAccess());
       joined = true;
+      // Enter the real Live Room first, then place the active PK overlay above it.
+      // This keeps the room's own chat, gifts, profile and controls underneath.
+      final initialPkBattleId = widget.initialPkBattleId;
+      if (initialPkBattleId != null && !_initialPkOpened) {
+        _initialPkOpened = true;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _isLive) {
+            unawaited(_pushPkBattle(initialBattleId: initialPkBattleId, mode: PkMode.friend));
+          }
+        });
+      }
       // Announce this authenticated viewer using their server-owned equipped entry.
       unawaited(_supabase.rpc('zoonl_emit_room_entry', params: <String, dynamic>{'p_room_id': roomId})
           .then((_) {}).catchError((_) {}));
