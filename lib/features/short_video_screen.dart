@@ -345,9 +345,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       await processor.update(
         look: settings.filterId,
         intensity: settings.filterIntensity,
-        smoothing: _smoothing,
+        smoothing: settings.smoothing,
         whitening: settings.whitening,
-        glow: _glow,
+        glow: settings.glow,
         warmth: settings.warmth,
         saturation: settings.saturation,
         contrast: settings.contrast,
@@ -362,6 +362,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (!mounted) return;
       setState(() {
         _shortBeautySettings = settings;
+        _smoothing = settings.smoothing;
+        _whitening = settings.whitening;
+        _glow = settings.glow;
         _beautyEnabled = settings.filterId != 'natural' ||
             settings.filterIntensity > 0 ||
             settings.whitening > 0 ||
@@ -1567,6 +1570,95 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     );
   }
 
+  Future<void> _selectStudioFilter(ZoonlBeautyLook look) async {
+    final settings = ZoonlBeautySettings(
+      filterId: look.id,
+      filterIntensity: look.id == 'natural' ? 0 : 1,
+      smoothing: look.smoothing,
+      whitening: look.whitening,
+      glow: look.glow,
+      warmth: look.warmth,
+      saturation: look.saturation,
+      contrast: look.contrast,
+      brightness: look.brightness,
+      tint: look.tint,
+    );
+    await _previewShortBeautySettings(settings);
+  }
+
+  Widget _buildQuickFilterRail() {
+    final selectedId = _beautyEnabled ? _shortBeautySettings.filterId : 'natural';
+    final quickLooks = ZoonlBeautyLooks.all.take(7).toList();
+    return SizedBox(
+      height: 86,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        children: [
+          for (final look in quickLooks)
+            GestureDetector(
+              onTap: (_recording || _countingDown || !_cameraPreviewReady)
+                  ? null : () => unawaited(_selectStudioFilter(look)),
+              child: SizedBox(
+                width: 66,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: switch (look.family) {
+                            ZoonlEffectFamily.warm => const [Color(0xFFFFB36D), Color(0xFFB64E72)],
+                            ZoonlEffectFamily.cool => const [Color(0xFF7DE7E0), Color(0xFF5367C9)],
+                            ZoonlEffectFamily.cinematic => const [Color(0xFFB68BD8), Color(0xFF30233F)],
+                            ZoonlEffectFamily.monochrome => const [Color(0xFFE0E2E8), Color(0xFF555B68)],
+                            ZoonlEffectFamily.vivid => const [Color(0xFFFF579B), Color(0xFF7654E8)],
+                            _ => const [Color(0xFF65D9C7), Color(0xFF387BAA)],
+                          },
+                        ),
+                        border: Border.all(
+                          color: selectedId == look.id ? const Color(0xFFFFD58A) : Colors.white54,
+                          width: selectedId == look.id ? 3 : 1,
+                        ),
+                        boxShadow: selectedId == look.id
+                            ? const [BoxShadow(color: Color(0x88B98AFF), blurRadius: 10)]
+                            : const [],
+                      ),
+                      child: Icon(
+                        look.id == 'natural' ? Icons.face_rounded : Icons.auto_awesome_rounded,
+                        color: Colors.white,
+                        size: 23,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(look.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+            ),
+          GestureDetector(
+            onTap: (_recording || _countingDown) ? null : _openRealEffects,
+            child: const SizedBox(
+              width: 66,
+              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                CircleAvatar(radius: 27, backgroundColor: Color(0xFF7658D6),
+                  child: Icon(Icons.more_horiz_rounded, color: Colors.white, size: 28)),
+                SizedBox(height: 4),
+                Text('More', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+              ]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildStudio() {
     return LayoutBuilder(builder: (context, constraints) {
       return Stack(
@@ -1659,15 +1751,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                       onTap: (_recording || _countingDown || _stoppingRecording) ? null : () => setState(() => _maxRecordingSeconds = seconds))),
                 ]),
                 const SizedBox(height: 12),
+                _buildQuickFilterRail(),
                 Row(children: [
-                  Expanded(child: OutlinedButton.icon(
-                    onPressed: (_recording || _countingDown) ? null : _openRealEffects,
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 18),
-                    label: const Text('FILTER LIBRARY'),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
-                      side: const BorderSide(color: Color(0xFFFFD58A))),
-                  )),
-                  const SizedBox(width: 7),
                   Expanded(child: OutlinedButton.icon(
                     onPressed: (_recording || _countingDown) ? null : _pickVideo,
                     icon: const Icon(Icons.video_library_rounded, size: 18),
@@ -1675,9 +1760,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white38)),
                   )),
-                ]),
-                const SizedBox(height: 7),
-                Row(children: [
+                  const SizedBox(width: 7),
                   Expanded(child: OutlinedButton.icon(
                     onPressed: (_recording || _countingDown) ? null : _pickPhoto,
                     icon: const Icon(Icons.photo_library_rounded, size: 18),
@@ -1685,7 +1768,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
                       side: const BorderSide(color: Colors.white38)),
                   )),
-                  const SizedBox(width: 7),
+                ]),
+                const SizedBox(height: 7),
+                Row(children: [
                   Expanded(child: OutlinedButton.icon(
                     onPressed: !_cameraPreviewReady || _recording || _countingDown
                         ? null : _capturePhotoWithEffects,
@@ -1695,20 +1780,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                       side: const BorderSide(color: Colors.white38)),
                   )),
                 ]),
-                const SizedBox(height: 9),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: !_cameraPreviewReady || _recording || _countingDown ? null : _openRealEffects,
-                    icon: const Icon(Icons.face_retouching_natural_rounded),
-                    label: const Text('ZOONL BEAUTY • COLOR FILTERS'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFF7658D6),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-                    ),
-                  ),
-                ),
                 if (_cameraMounted && _beautyError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
