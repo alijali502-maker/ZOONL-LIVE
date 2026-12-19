@@ -570,7 +570,9 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
            (previousBattleId != nextBattleId && startedAt != null &&
             DateTime.now().toUtc().difference(startedAt.toUtc()) < const Duration(seconds: 8)));
       setState(() {
-        _showVersusIntro = battleJustStarted;
+        // Keep the existing Live Room header and controls visible while PK starts.
+        // The full-screen versus intro obscures the host profile and room UI.
+        _showVersusIntro = !widget.embeddedInLiveRoom && battleJustStarted;
         _battleId = battle == null ? null : (battle['id'] as num).toInt();
         _battle = battle;
         _participants = participants;
@@ -955,12 +957,18 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
 
   void _onPkRoomChanged() {
     final room = _pkRoom;
-    if (room != null && _mutedPkRemoteIds.isNotEmpty) {
+    if (room != null) {
       for (final participant in room.remoteParticipants.values) {
-        if (!_mutedPkRemoteIds.contains(participant.identity)) continue;
-        for (final publication in participant.audioTrackPublications) {
-          final track = publication.track;
-          if (track is RemoteAudioTrack) track.mediaStreamTrack.enabled = false;
+        // Explicitly request each opponent camera publication. This also
+        // covers tracks announced before the first renderer is built.
+        for (final publication in participant.videoTrackPublications) {
+          if (!publication.subscribed) unawaited(publication.subscribe());
+        }
+        if (_mutedPkRemoteIds.contains(participant.identity)) {
+          for (final publication in participant.audioTrackPublications) {
+            final track = publication.track;
+            if (track is RemoteAudioTrack) track.mediaStreamTrack.enabled = false;
+          }
         }
       }
     }
@@ -1098,7 +1106,7 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   }
 
   VideoTrack? _pkVideoTrackFor(String userId) {
-    if (userId == _uid) return _localPkVideoTrack() ?? widget.sourceVideoTrack;
+    if (userId == _uid) return _localPkVideoTrack();
     final participant = _pkRoom?.remoteParticipants[userId];
     if (participant == null) return null;
     for (final publication in participant.videoTrackPublications) {
@@ -1777,24 +1785,13 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
       backgroundColor: Colors.transparent,
       body: LayoutBuilder(builder: (context, constraints) {
         final availableHeight = constraints.maxHeight;
-        final videoTop = 72.0;
-        final videoHeight = (availableHeight * (isLargeBattle ? .48 : .43))
-            .clamp(isLargeBattle ? 250.0 : 230.0, isLargeBattle ? 390.0 : 350.0);
-        final panelTop = videoTop + videoHeight + 8;
+        // The underlying Live Room keeps its profile, level, stars, viewer
+        // count, chat composer and folders. PK occupies only the central area.
+        final videoTop = 104.0;
+        final videoHeight = (availableHeight * (isLargeBattle ? .39 : .37))
+            .clamp(isLargeBattle ? 210.0 : 205.0, isLargeBattle ? 310.0 : 300.0);
+        final panelTop = videoTop + videoHeight + 2;
         return Stack(children: [
-          const Positioned(left: 0, right: 0, top: 0, bottom: 82,
-            child: ColoredBox(color: Color(0xFF100D18))),
-          Positioned(
-            top: 0, left: 0, right: 0,
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(height: 32, alignment: Alignment.center,
-                decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF8E49E8), Color(0xFFFF4E9B), Color(0xFF21B9C7)])),
-                child: const Text('✦  ZOONL  PK  ✦', style: TextStyle(color: Colors.white, fontSize: 16,
-                  fontWeight: FontWeight.w900, letterSpacing: 2, shadows: [Shadow(color: Color(0xAA24123D), blurRadius: 8, offset: Offset(0, 2))]))),
-              const SizedBox(height: 5),
-              _pkIdentityHeader(),
-            ]),
-          ),
           Positioned(
             top: videoTop, left: 8, right: 8,
             height: videoHeight,
@@ -1851,25 +1848,19 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                   ),
           ),
           Positioned(
-            top: 38, right: 10,
+            top: 106, right: 8,
             child: Material(
-              color: const Color(0xDD21152F),
-              borderRadius: BorderRadius.circular(18),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                const Padding(
-                  padding: EdgeInsets.only(left: 10),
-                  child: Text('PK LIVE', style: TextStyle(color: Color(0xFFFFD978), fontSize: 10, fontWeight: FontWeight.w900)),
-                ),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.close_rounded, color: Colors.white, size: 18),
-                ),
-              ]),
+              color: const Color(0xAA21152F),
+              borderRadius: BorderRadius.circular(16),
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.close_rounded, color: Colors.white, size: 17),
+              ),
             ),
           ),
           Positioned(
-            top: panelTop, left: 7, right: 7, bottom: 90,
+            top: panelTop, left: 4, right: 4, bottom: 90,
             child: SingleChildScrollView(
               physics: const ClampingScrollPhysics(),
               child: Container(
