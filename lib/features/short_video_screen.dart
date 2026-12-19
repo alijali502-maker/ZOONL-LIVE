@@ -2301,7 +2301,7 @@ class _ShortFeedTile extends StatefulWidget {
 class _ShortFeedTileState extends State<_ShortFeedTile> {
   VideoPlayerController? _controller;
   livekit.Room? _livePreviewRoom;
-  livekit.VideoTrack? _livePreviewTrack;
+  livekit.RemoteVideoTrack? _livePreviewTrack;
   bool _livePreviewConnecting = false;
   bool _livePreviewFailed = false;
   bool _loading = true;
@@ -2409,11 +2409,11 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
         if (!publication.subscribed) unawaited(publication.subscribe());
       }
     }
-    livekit.VideoTrack? nextTrack;
+    livekit.RemoteVideoTrack? nextTrack;
     for (final participant in room.remoteParticipants.values) {
       for (final publication in participant.videoTrackPublications) {
         final track = publication.track;
-        if (publication.subscribed && track is livekit.VideoTrack) {
+        if (publication.subscribed && track != null) {
           nextTrack = track;
           break;
         }
