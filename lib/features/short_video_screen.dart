@@ -457,11 +457,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                               : draft.copyWith(
                                   filterId: look!.id,
                                   filterIntensity: 1,
-                                  saturation: 1,
-                                  contrast: 1,
-                                  warmth: 0,
-                                  brightness: 0,
-                                  tint: 0,
+                                  smoothing: look.smoothing,
+                                  whitening: look.whitening,
+                                  glow: look.glow,
+                                  saturation: look.saturation,
+                                  contrast: look.contrast,
+                                  warmth: look.warmth,
+                                  brightness: look.brightness,
+                                  tint: look.tint,
                                 );
                           updateSheet(() {
                             selectedId = id;
