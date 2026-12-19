@@ -2525,7 +2525,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
           GestureDetector(
             onTap: _enterLive,
             child: _livePreviewTrack != null
-                ? livekit.VideoTrackRenderer(_livePreviewTrack!)
+                ? livekit.VideoTrackRenderer(_livePreviewTrack!, fit: livekit.VideoViewFit.cover)
                 : ColoredBox(
                     color: const Color(0xFF171323),
                     child: Stack(fit: StackFit.expand, children: [
