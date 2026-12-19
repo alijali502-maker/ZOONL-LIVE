@@ -221,7 +221,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (!mounted) {
         await track.stop();
         track.dispose();
-        await processor.dispose();
+        await processor?.dispose();
         return;
       }
       _cameraTrack = track;
@@ -229,13 +229,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _selectedFilter = _beautyEnabled
           ? ZoonlBeautyLooks.byId(_shortBeautySettings.filterId).name
           : 'Natural';
-      _recordingUsedBeauty = processor.hasActiveProcessedTrack;
+      _recordingUsedBeauty = processor?.hasActiveProcessedTrack == true;
       setState(() {
         _cameraMounted = true;
         _cameraPreviewReady = true;
         _cameraLoading = false;
-        _beautyError = null;
       });
+      if (_beautyError != null) {
+        _message('Camera is ready. Beauty filters are temporarily unavailable: $_beautyError');
+      }
     } catch (error) {
       try { await track?.stop(); } catch (_) {}
       try { track?.dispose(); } catch (_) {}
