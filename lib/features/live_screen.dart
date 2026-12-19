@@ -2128,7 +2128,7 @@ class _LiveScreenState extends State<LiveScreen> {
       eyeliner: _beautyEyeliner,
       eyeBrightness: _beautyEyeBrightness,
     );
-    if (!processor.hasActiveProcessedTrack && processor.diagnostic != null) {
+    if (processor.diagnostic != null) {
       _showMessage('Beauty update failed: ${processor.diagnostic}');
     }
   }
@@ -6495,7 +6495,16 @@ Future<void> _disconnectLiveKit() async {
                     ),
                     Row(children: [
                       const Text('Strength', style: TextStyle(color: Colors.white70, fontSize: 10)),
-                      Expanded(child: Slider(value: _filterStrength, onChanged: _busy ? null : (v) => setState(() => _filterStrength = v))),
+                      Expanded(child: Slider(
+                        value: _filterStrength,
+                        onChanged: _busy ? null : (v) {
+                          setState(() => _filterStrength = v);
+                          unawaited(_updateLiveBeautyProcessor(
+                            look: _preliveFilterEnabled ? _previewFilter : 'Natural',
+                            strength: _preliveFilterEnabled ? v : 0.0,
+                          ));
+                        },
+                      )),
                       Text('${(_filterStrength * 100).round()}%', style: const TextStyle(color: Colors.white, fontSize: 10)),
                     ]),
                     const Text('Preview shows the selected colour look. Face smoothing and whitening are processed on the outgoing LiveKit camera after GO LIVE.',
