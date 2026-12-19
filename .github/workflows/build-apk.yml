@@ -250,6 +250,11 @@ jobs:
               "-dontwarn javax.xml.stream.**",
               "-keep class com.google.mediapipe.tasks.vision.facelandmarker.** { *; }",
               "-keep class com.google.mediapipe.framework.image.** { *; }",
+              # MediaPipe loads generated protobuf descriptors reflectively. R8 must
+              # preserve generated message class names and field names, including
+              # fields such as platform_for used by the FaceLandmarker graph.
+              "-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }",
+              "-keep class * extends com.google.protobuf.GeneratedMessageV3 { *; }",
           ]
           for rule in additions:
               if rule not in existing.splitlines():
