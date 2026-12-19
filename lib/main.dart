@@ -1611,6 +1611,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   String selectedVideoFilter = 'VIP Velvet Glow';
   bool recordingShort = false;
   int _activePkFeedIndex = 0;
+  Future<List<Map<String, dynamic>>>? _pkBattlesFuture;
 
   final TextEditingController shortCaptionCtrl =
       TextEditingController();
@@ -1812,7 +1813,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     final rows = await Backend.client
         .from('pk_battles')
         .select('id,battle_type,battle_status,duration_minutes,max_participants,started_at')
-        .eq('battle_status', 'active')
+        .inFilter('battle_status', <String>['active', 'live', 'started'])
         .not('started_at', 'is', null)
         .order('started_at', ascending: false)
         .limit(20);
@@ -1887,7 +1888,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
   Widget _buildPkSection() {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _loadActivePkBattles(),
+      future: _pkBattlesFuture ??= _loadActivePkBattles(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());
@@ -1906,7 +1907,11 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           );
         }
         return RefreshIndicator(
-          onRefresh: () async { if (mounted) setState(() {}); },
+          onRefresh: () async {
+            final next = _loadActivePkBattles();
+            if (mounted) setState(() => _pkBattlesFuture = next);
+            await next;
+          },
           child: PageView.builder(
             scrollDirection: Axis.vertical,
             itemCount: battles.length,
