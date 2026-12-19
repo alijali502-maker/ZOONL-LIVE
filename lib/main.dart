@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:livekit_client/livekit_client.dart' as livekit;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType;
 
 import 'app_entry.dart' as entry;
 import 'core/app_config.dart';
@@ -2294,11 +2295,17 @@ class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
   final Map<String, livekit.RemoteVideoTrack> _tracks = <String, livekit.RemoteVideoTrack>{};
   bool _connecting = false;
   String? _error;
+  dynamic _scoreChannel;
+  late List<Map<String, dynamic>> _liveParticipants;
 
   @override
   void initState() {
     super.initState();
-    if (widget.active) unawaited(_connect());
+    _liveParticipants = widget.participants.map((p) => Map<String, dynamic>.from(p)).toList();
+    if (widget.active) {
+      unawaited(_connect());
+      unawaited(_subscribeScores());
+    }
   }
 
   @override
@@ -2307,8 +2314,49 @@ class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
     if (oldWidget.active == widget.active) return;
     if (widget.active) {
       unawaited(_connect());
+      unawaited(_subscribeScores());
     } else {
       unawaited(_disconnect());
+      unawaited(_unsubscribeScores());
+    }
+  }
+
+  Future<void> _subscribeScores() async {
+    if (_scoreChannel != null) return;
+    final channel = Backend.client.channel('pk_preview_scores_${widget.battleId}')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.update,
+        schema: 'public', table: 'pk_participants',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'battle_id', value: widget.battleId),
+        callback: (_) => unawaited(_refreshScores()),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public', table: 'pk_participants',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'battle_id', value: widget.battleId),
+        callback: (_) => unawaited(_refreshScores()),
+      );
+    _scoreChannel = channel;
+    await channel.subscribe();
+  }
+
+  Future<void> _refreshScores() async {
+    try {
+      final rows = await Backend.client.from('pk_participants')
+          .select('user_id,team_number,score').eq('battle_id', widget.battleId);
+      if (!mounted || !widget.active) return;
+      setState(() => _liveParticipants = List<Map<String, dynamic>>.from(
+          (rows as List).map((row) => Map<String, dynamic>.from(row as Map))));
+    } catch (error) {
+      debugPrint('ZOONL_PK_SCORE_PREVIEW: $error');
+    }
+  }
+
+  Future<void> _unsubscribeScores() async {
+    final channel = _scoreChannel;
+    _scoreChannel = null;
+    if (channel != null) {
+      try { await Backend.client.removeChannel(channel); } catch (_) {}
     }
   }
 
@@ -2422,6 +2470,7 @@ class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
 
   @override
   void dispose() {
+    unawaited(_unsubscribeScores());
     final room = _room;
     _room = null;
     if (room != null) {
@@ -2434,10 +2483,10 @@ class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
 
   @override
   Widget build(BuildContext context) {
-    final teamOne = widget.participants.where((p) => (p['team_number'] as num?)?.toInt() == 1).toList();
-    final teamTwo = widget.participants.where((p) => (p['team_number'] as num?)?.toInt() == 2).toList();
-    final left = teamOne.isNotEmpty ? teamOne.first : (widget.participants.isNotEmpty ? widget.participants.first : null);
-    final right = teamTwo.isNotEmpty ? teamTwo.first : (widget.participants.length > 1 ? widget.participants[1] : null);
+    final teamOne = _liveParticipants.where((p) => (p['team_number'] as num?)?.toInt() == 1).toList();
+    final teamTwo = _liveParticipants.where((p) => (p['team_number'] as num?)?.toInt() == 2).toList();
+    final left = teamOne.isNotEmpty ? teamOne.first : (_liveParticipants.isNotEmpty ? _liveParticipants.first : null);
+    final right = teamTwo.isNotEmpty ? teamTwo.first : (_liveParticipants.length > 1 ? _liveParticipants[1] : null);
     final scoreOne = teamOne.fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
     final scoreTwo = teamTwo.fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
     return Column(children: [
