@@ -2626,7 +2626,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             ),
             if (authorIsLive) Positioned(right: -3, top: -3, child: GestureDetector(
               onTap: _enterLive,
-              child: AnimatedContainer,
+              child: AnimatedContainer(
                 duration: const Duration(milliseconds: 450),
                 width: 15, height: 15,
                 decoration: BoxDecoration(color: const Color(0xFFE9234F), shape: BoxShape.circle,
