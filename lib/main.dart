@@ -1877,6 +1877,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           userId: (store.currentUser['id'] ?? '').toString(),
           joinRoomId: room['id'].toString(),
           roomType: 'video',
+          initialPkBattleId: (battle['id'] as num).toInt(),
         ),
       ),
     );
