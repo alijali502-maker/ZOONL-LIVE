@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:printing/printing.dart';
 import 'core/backend.dart';
+import 'core/zoonl_topup_receipt.dart';
+import 'core/zoonl_theme.dart';
 import 'owner_agency_review_screen.dart';
 import 'agency_host_portals_screen.dart';
 import 'host_verification_screen.dart';
 import 'admin_actions_panel.dart';
-import 'profile_social_wallet_screen.dart';
+import 'profile_social_wallet_screen.dart' show ZoonlCosmeticCatalogScreen;
 import 'svip_store_screen.dart';
-import 'owner_earning_settings_screen.dart';
+import 'owner_earning_settings_screen.dart' show OwnerEarningSettingsScreen;
+import 'owner_topup_offer_manager_screen.dart';
+import 'currency_exchange_settings_screen.dart';
 
 
 
@@ -141,18 +146,23 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Security & Audit', Icons.security_outlined),
     _PortalSection('Owner Settings', Icons.settings_outlined),
     _PortalSection('Manual Top-up Requests', Icons.payments_outlined),
-    _PortalSection('Payment Channels', Icons.account_balance_outlined),
+    _PortalSection('Payment Cards', Icons.account_balance_outlined),
     _PortalSection('Withdrawal Requests', Icons.request_quote_outlined),
     _PortalSection('Host Verification', Icons.verified_user_outlined),
     _PortalSection('Store & Cosmetics', Icons.storefront_outlined),
     _PortalSection('SVIP Membership', Icons.diamond_outlined),
     _PortalSection('Host Applications', Icons.how_to_reg_outlined),
     _PortalSection('Earning Rules & Salary', Icons.monetization_on_outlined),
+    _PortalSection('Top-up Agents', Icons.support_agent_outlined),
+    _PortalSection('User Reports', Icons.flag_outlined),
+    _PortalSection('Agency Statements', Icons.archive_outlined),
+    _PortalSection('Global Top-up Offer', Icons.campaign_outlined),
+    _PortalSection('Currency Exchange Rates', Icons.currency_exchange_rounded),
   ];
 
   static const List<String> _portalTables = [
     '',
-    'owner_admin_permissions',
+    'admin_roles',
     'agency_applications',
     'profiles',
     'wallets',
@@ -168,6 +178,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     '',
     '',
     'host_applications',
+    '',
+    '',
+    'user_reports',
+    'agency_monthly_statements',
+    '',
     '',
   ];
 
@@ -280,10 +295,14 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       }
       final maxValue = int.tryParse(maxCoins.text.trim()) ?? -1;
       final dailyValue = int.tryParse(dailyLimit.text.trim()) ?? -1;
+      if (permissions['manage_topups'] == true &&
+          (maxValue <= 0 || dailyValue <= 0 || dailyValue < maxValue)) {
+        throw ArgumentError('For Admin Top-up, set a positive per-transaction limit and a daily limit equal to or greater than it. Only the Owner is unlimited.');
+      }
       if (maxValue < 0 || dailyValue < 0) {
         throw ArgumentError('Top-up limits must be zero or positive numbers.');
       }
-      await Backend.client.rpc(
+      final rawResult = await Backend.client.rpc(
         'owner_manage_official_admin',
         params: {
           'p_zoonl_id': id,
@@ -293,9 +312,17 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           'p_daily_coin_limit': dailyValue,
         },
       );
+      final adminResult = rawResult is Map
+          ? Map<String, dynamic>.from(rawResult)
+          : <String, dynamic>{};
       if (mounted) {
+        final officialId = (adminResult['official_admin_id'] ?? '').toString();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Admin $action completed for ZOONL ID $id.')),
+          SnackBar(content: Text(
+            action == 'revoke'
+                ? 'Admin access revoked for ZOONL ID $id.'
+                : 'Admin $action completed • ${officialId.isEmpty ? 'Official ID unavailable' : 'Official Admin ID: $officialId'}',
+          )),
         );
         await _loadRecords();
       }
@@ -309,6 +336,136 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       zoonlId.dispose();
       maxCoins.dispose();
       dailyLimit.dispose();
+    }
+  }
+
+  Future<void> _setUserRestriction(
+    Map<String, dynamic> user,
+    bool blocked,
+  ) async {
+    final zoonlId = (user['zoonl_id'] ?? '').toString();
+    if (zoonlId.isEmpty) return;
+    final reason = TextEditingController(
+      text: blocked ? (user['block_reason'] ?? '').toString() : '',
+    );
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text(blocked ? 'Permanently restrict account' : 'Lift account restriction'),
+        content: blocked
+            ? TextField(
+                controller: reason,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'Reason (shown to the account owner)',
+                ),
+              )
+            : const Text('This will restore access subject to all other account rules.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(blocked ? 'BLOCK ACCOUNT' : 'LIFT BLOCK'),
+          ),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      final raw = await Backend.client.rpc(
+        'owner_set_user_restriction',
+        params: {
+          'p_zoonl_id': zoonlId,
+          'p_blocked': blocked,
+          'p_reason': blocked ? reason.text.trim() : null,
+        },
+      );
+      final result = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      if (result['success'] != true) {
+        throw StateError('The server did not confirm the moderation change.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(
+            blocked
+                ? 'ZOONL ID $zoonlId is now restricted.'
+                : 'Restriction lifted for ZOONL ID $zoonlId.',
+          )),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Account moderation failed: $error')),
+        );
+      }
+    } finally {
+      reason.dispose();
+    }
+  }
+
+  Future<void> _reviewUserReport(
+    Map<String, dynamic> report,
+    String status,
+  ) async {
+    final reportId = (report['id'] ?? '').toString();
+    if (reportId.isEmpty) return;
+    final note = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('Mark report ${status.toUpperCase()}'),
+        content: TextField(
+          controller: note,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Review note for the reporter (optional)',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('CANCEL'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(status.toUpperCase()),
+          ),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      await Backend.client.rpc(
+        'admin_review_user_report',
+        params: {
+          'p_report_id': reportId,
+          'p_status': status,
+          'p_review_note': note.text.trim().isEmpty ? null : note.text.trim(),
+        },
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Report marked ${status.toUpperCase()}.')),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Report review failed: $error')),
+        );
+      }
+    } finally {
+      note.dispose();
     }
   }
 
@@ -495,6 +652,256 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _editTopupChannel([Map<String, dynamic>? existing]) async {
+    if (existing != null && existing['agency_id'] != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Agency payment accounts are managed in the agency portal.')),
+      );
+      return;
+    }
+    final label = TextEditingController(text: (existing?['label'] ?? '').toString());
+    final initialCountry = (existing?['country'] ?? 'United Arab Emirates').toString();
+    const countryOptions = <String>[
+      'United Arab Emirates', 'Pakistan', 'India', 'Saudi Arabia',
+      'United Kingdom', 'United States', 'Other',
+    ];
+    var countryChoice = countryOptions.contains(initialCountry) ? initialCountry : 'Other';
+    final customCountry = TextEditingController(text: countryChoice == 'Other' ? initialCountry : '');
+    var paymentMethod = (existing?['payment_method'] ?? 'BANK_TRANSFER').toString().toUpperCase().replaceAll(' ', '_');
+    if (paymentMethod != 'WALLET') paymentMethod = 'BANK_TRANSFER';
+    final accountName = TextEditingController(text: (existing?['account_name'] ?? '').toString());
+    final bankName = TextEditingController(text: (existing?['bank_name'] ?? '').toString());
+    final iban = TextEditingController(text: (existing?['iban'] ?? '').toString());
+    final accountNumber = TextEditingController(text: (existing?['account_number'] ?? '').toString());
+    final walletName = TextEditingController(text: (existing?['wallet_name'] ?? '').toString());
+    final walletNumber = TextEditingController(text: (existing?['wallet_number'] ?? '').toString());
+    final instructions = TextEditingController(text: (existing?['instructions'] ?? '').toString());
+    var active = existing?['is_active'] != false;
+
+    String walletLogo() {
+      final name = walletName.text.toLowerCase().replaceAll(RegExp(r'[^a-z]'), '');
+      if (name.contains('easypaisa')) {
+        return 'https://commons.wikimedia.org/wiki/Special:Redirect/file/Easypaisa_Digital_Bank_logo.png';
+      }
+      if (name.contains('jazzcash')) {
+        return 'https://commons.wikimedia.org/wiki/Special:Redirect/file/JazzCash_logo_(2025).png';
+      }
+      return '';
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _panel,
+          title: Text(existing == null ? 'Add Official Payment Card' : 'Edit Official Payment Card',
+            style: const TextStyle(color: _portalText, fontWeight: FontWeight.w900)),
+          content: SizedBox(
+            width: 460,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Align(alignment: Alignment.centerLeft,
+                  child: Text('ZOONL LIVE • OFFICIAL PAYMENT DESTINATION',
+                    style: TextStyle(color: _muted, fontSize: 10, fontWeight: FontWeight.w800))),
+                const SizedBox(height: 10),
+                TextField(controller: label, decoration: const InputDecoration(labelText: 'Card label (optional)')),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: countryChoice,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'Country'),
+                  items: countryOptions.map((value) => DropdownMenuItem(value: value, child: Text(value))).toList(),
+                  onChanged: (value) => setDialogState(() => countryChoice = value ?? 'Other'),
+                ),
+                if (countryChoice == 'Other')
+                  TextField(controller: customCountry, decoration: const InputDecoration(labelText: 'Enter country name')),
+                const SizedBox(height: 8),
+                DropdownButtonFormField<String>(
+                  value: paymentMethod,
+                  decoration: const InputDecoration(labelText: 'Payment method'),
+                  items: const [
+                    DropdownMenuItem(value: 'BANK_TRANSFER', child: Text('Bank Transfer')),
+                    DropdownMenuItem(value: 'WALLET', child: Text('Wallet')),
+                  ],
+                  onChanged: (value) => setDialogState(() => paymentMethod = value ?? 'BANK_TRANSFER'),
+                ),
+                const SizedBox(height: 8),
+                TextField(controller: accountName,
+                  decoration: const InputDecoration(labelText: 'Account Holder Name')),
+                if (paymentMethod == 'BANK_TRANSFER') ...[
+                  TextField(controller: bankName, decoration: const InputDecoration(labelText: 'Bank Name')),
+                  TextField(controller: iban, decoration: const InputDecoration(labelText: 'IBAN')),
+                  TextField(controller: accountNumber, decoration: const InputDecoration(labelText: 'Account Number')),
+                ] else ...[
+                  TextField(
+                    controller: walletName,
+                    onChanged: (_) => setDialogState(() {}),
+                    decoration: const InputDecoration(labelText: 'Wallet Name (e.g. EasyPaisa, JazzCash, e& money)'),
+                  ),
+                  if (walletLogo().isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Image.network(walletLogo(), height: 38, fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const Icon(Icons.account_balance_wallet, color: _gold, size: 30)),
+                    ),
+                  TextField(controller: walletNumber, keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(labelText: 'Mobile / Wallet Number')),
+                ],
+                TextField(controller: instructions, minLines: 2, maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Payment note (optional)')),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: active,
+                  onChanged: (value) => setDialogState(() => active = value),
+                  title: const Text('Show this card to users'),
+                ),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () {
+              final country = countryChoice == 'Other' ? customCountry.text.trim() : countryChoice;
+              final valid = country.length >= 2 && accountName.text.trim().length >= 2 &&
+                  (paymentMethod == 'BANK_TRANSFER'
+                    ? bankName.text.trim().length >= 2 && iban.text.trim().length >= 8 && accountNumber.text.trim().length >= 3
+                    : walletName.text.trim().length >= 2 && walletNumber.text.trim().length >= 5);
+              if (!valid) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Complete the required bank or wallet details before saving.')),
+                );
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            }, child: const Text('SAVE PAYMENT CARD')),
+          ],
+        ),
+      ),
+    );
+
+    try {
+      if (confirmed != true) return;
+      final country = countryChoice == 'Other' ? customCountry.text.trim() : countryChoice;
+      final providerLogo = paymentMethod == 'WALLET' ? walletLogo() : '';
+      final cardName = paymentMethod == 'WALLET' ? walletName.text.trim() : bankName.text.trim();
+      final cardLabel = label.text.trim().isEmpty ? country + ' • ' + cardName : label.text.trim();
+      final saved = await Backend.client.rpc('owner_upsert_manual_topup_card', params: {
+        'p_id': existing?['id'],
+        'p_label': cardLabel,
+        'p_country': country,
+        'p_payment_method': paymentMethod,
+        'p_account_name': accountName.text.trim(),
+        'p_account_number': paymentMethod == 'BANK_TRANSFER' ? accountNumber.text.trim() : walletNumber.text.trim(),
+        'p_bank_name': paymentMethod == 'BANK_TRANSFER' ? bankName.text.trim() : null,
+        'p_iban': paymentMethod == 'BANK_TRANSFER' ? iban.text.trim() : null,
+        'p_wallet_name': paymentMethod == 'WALLET' ? walletName.text.trim() : null,
+        'p_wallet_number': paymentMethod == 'WALLET' ? walletNumber.text.trim() : null,
+        'p_provider_logo_url': providerLogo.isEmpty ? null : providerLogo,
+        'p_instructions': instructions.text.trim().isEmpty ? null : instructions.text.trim(),
+        'p_is_active': active,
+      });
+      if (saved is! Map || saved['success'] != true || saved['card_id'] == null) {
+        throw StateError('The database did not confirm that the payment card was saved.');
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(existing == null ? 'Official payment card added.' : 'Official payment card updated.')),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      final detail = error.toString();
+      final message = detail.contains('ADULT_OWNER_VERIFICATION_REQUIRED')
+          ? 'Payment card saving is blocked: the verified Owner profile has no date of birth. Add the Owner’s real date of birth and complete adult verification, then try again.'
+          : detail.contains('OWNER_ONLY')
+              ? 'Only the verified ZOONL LIVE Owner account can save platform payment cards.'
+              : 'Payment card could not be saved: $detail';
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), duration: const Duration(seconds: 7)),
+      );
+    } finally {
+      label.dispose();
+      customCountry.dispose();
+      accountName.dispose();
+      bankName.dispose();
+      iban.dispose();
+      accountNumber.dispose();
+      walletName.dispose();
+      walletNumber.dispose();
+      instructions.dispose();
+    }
+  }
+
+  Future<void> _toggleTopupChannel(Map<String, dynamic> row) async {
+    try {
+      await Backend.client.rpc('owner_upsert_manual_topup_card', params: {
+        'p_id': row['id'],
+        'p_label': row['label'],
+        'p_country': row['country'],
+        'p_payment_method': row['payment_method'],
+        'p_account_name': row['account_name'],
+        'p_account_number': row['account_number'],
+        'p_bank_name': row['bank_name'],
+        'p_iban': row['iban'],
+        'p_wallet_name': row['wallet_name'],
+        'p_wallet_number': row['wallet_number'],
+        'p_provider_logo_url': row['provider_logo_url'],
+        'p_instructions': row['instructions'],
+        'p_is_active': row['is_active'] != true,
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(row['is_active'] == true ? 'Payment card hidden from users.' : 'Payment card is now visible.')),
+        );
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment card status could not be changed: $error')),
+      );
+    }
+  }
+
+  Future<void> _previewManualTopupReceipt(Map<String, dynamic> request) async {
+    final path = (request['receipt_path'] ?? '').toString();
+    if (path.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('This request has no uploaded payment slip.')),
+      );
+      return;
+    }
+    try {
+      final signedUrl = await Backend.client.storage
+          .from('topup-receipts-private')
+          .createSignedUrl(path, 900);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Manual Top-up Payment Slip'),
+          content: SizedBox(
+            width: 440,
+            child: InteractiveViewer(
+              child: Image.network(
+                signedUrl,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Text('Uploaded payment slip could not be displayed.'),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE')),
+          ],
+        ),
+      );
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Payment slip could not be opened: $error')),
+      );
+    }
+  }
+
   Future<void> _reviewManualTopup(
     Map<String, dynamic> request,
     String decision,
@@ -507,11 +914,21 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: _panel,
         title: Text('${decision == 'approved' ? 'Approve' : 'Reject'} top-up'),
-        content: TextField(
-          controller: note,
-          minLines: 2,
-          maxLines: 4,
-          decoration: const InputDecoration(labelText: 'Review note (optional)'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('User: ${request['username'] ?? 'ZOONL User'}', style: const TextStyle(fontWeight: FontWeight.w900)),
+              Text('ZOONL ID: ${request['zoonl_id'] ?? '—'}'),
+              Text('Payment amount: USD ${request['amount_usd'] ?? 0}'),
+              Text('Coins after approval: ${request['coins'] ?? 0}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF16845D))),
+              const SizedBox(height: 10),
+              TextField(controller: note, minLines: 2, maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Review note (optional)')),
+            ],
+          ),
         ),
         actions: [
           TextButton(
@@ -634,8 +1051,18 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Requested: ${request['amount'] ?? 0} ${request['currency'] ?? ''} • Method: ${request['payout_method'] ?? ''}',
+                'Gross requested: ${request['amount'] ?? 0} ${request['currency'] ?? ''}',
                 style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+              Text('Withdrawal fee (1%): ${request['fee_amount'] ?? 0} ${request['currency'] ?? ''}'),
+              Text(
+                'Net amount to send: ${request['net_amount'] ?? request['amount'] ?? 0} ${request['currency'] ?? ''}',
+                style: const TextStyle(fontWeight: FontWeight.w900, color: Colors.teal),
+              ),
+              Text('Payout method: ${request['payout_method'] ?? ''}'),
+              Text(
+                'Processing target: within 24 hours • Due: ${request['processing_due_at'] ?? 'Not recorded'}',
+                style: const TextStyle(fontSize: 11, color: _muted),
               ),
               if (payoutSummary.isNotEmpty)
                 Container(
@@ -699,22 +1126,580 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     }
   }
 
+  Future<void> _ownerTopupUserWallet() async {
+    final zoonlId = TextEditingController();
+    final amount = TextEditingController();
+    Map<String, dynamic>? target;
+    var rate = 0.0;
+    try {
+      final rateRaw = await Backend.client.rpc('get_public_zoonl_coin_rate');
+      final rateData = rateRaw is Map ? Map<String, dynamic>.from(rateRaw) : <String, dynamic>{};
+      rate = (rateData['coins_per_usd'] as num?)?.toDouble() ?? 0;
+      final values = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('OWNER DIRECT USER TOP-UP'),
+          content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Owner has no daily or per-transaction top-up limit. Official rate: 1 USD = ' + rate.toStringAsFixed(0) + ' Coins'),
+            TextField(controller: zoonlId, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Recipient ZOONL ID')),
+            TextField(controller: amount, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Coins to credit')),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CANCEL')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, {
+              'id': zoonlId.text.trim(), 'coins': amount.text.trim(),
+            }), child: const Text('SEARCH USER')),
+          ],
+        ),
+      );
+      if (values == null) return;
+      final id = values['id'] ?? '';
+      final coins = int.tryParse(values['coins'] ?? '');
+      if (int.tryParse(id) == null || coins == null || coins <= 0) {
+        throw ArgumentError('Enter a valid ZOONL ID and positive coin amount.');
+      }
+      final row = await Backend.client.from('user_public_profiles')
+          .select('user_id,zoonl_id,display_name,username')
+          .eq('zoonl_id', id).maybeSingle();
+      if (row == null) throw StateError('No user found for ZOONL ID ' + id + '.');
+      target = Map<String, dynamic>.from(row);
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('CONFIRM OWNER TOP-UP'),
+          content: Text(
+            'Recipient: ' + (target?['display_name'] ?? target?['username'] ?? 'ZOONL User').toString() +
+            '\nZOONL ID: ' + id + '\nCoins: ' + coins.toString() +
+            '\nOwner top-up has no daily or per-transaction limit.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('CONFIRM TOP-UP')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      final receiptRef = 'OWNER-' + DateTime.now().toUtc().millisecondsSinceEpoch.toString();
+      final raw = await Backend.client.rpc('add_zoonl_coins', params: {
+        'p_zoonl_id': id,
+        'p_amount': coins,
+        'p_description': 'ZOONL LIVE • Owner Direct Top-up • Ref: ' + receiptRef,
+      });
+      final result = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      if (result['success'] != true) throw StateError('The server did not confirm the wallet credit.');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(
+        'Base: $coins • Bonus: ${result['bonus_percent'] ?? 0}% (+${result['bonus_coins'] ?? 0}) • Total credited: ${result['coins_added'] ?? coins}',
+      )));
+      await showZoonlTopupConfirmation(context,
+        title: 'User wallet credited successfully',
+        transactionNo: (result['transaction_id'] ?? receiptRef).toString(),
+        recipientName: (target?['display_name'] ?? target?['username'] ?? 'ZOONL User').toString(),
+        recipientId: id,
+        coins: (result['coins_added'] ?? coins).toString(),
+        baseCoins: (result['base_coins'] ?? coins).toString(),
+        bonusPercent: (result['bonus_percent'] ?? 0).toString(),
+        bonusCoins: (result['bonus_coins'] ?? 0).toString(),
+        source: 'Owner',
+        balance: (result['new_balance'] ?? 'Updated').toString(),
+        rate: '1 USD = ' + rate.toStringAsFixed(0) + ' Coins',
+      );
+      await _loadRecords();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Owner user top-up failed: ' + error.toString())),
+      );
+    } finally {
+      zoonlId.dispose();
+      amount.dispose();
+    }
+  }
+
+  Future<void> _assignTopupAgent() async {
+    final zoonlId = TextEditingController();
+    List<Map<String, dynamic>> agencies = [];
+    try {
+      final rows = await Backend.client.from('agencies')
+          .select('id,agency_name,agency_code,agency_type')
+          .eq('agency_status', 'approved')
+          .inFilter('agency_type', ['topup', 'both'])
+          .order('agency_name');
+      agencies = List<Map<String, dynamic>>.from(rows);
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up agencies could not load: $error')));
+      zoonlId.dispose();
+      return;
+    }
+    if (agencies.isEmpty) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('No approved Top-up or Combined agency is available.')));
+      zoonlId.dispose();
+      return;
+    }
+    var agencyId = agencies.first['id'].toString();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Assign Official Top-up Agent'),
+          content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            DropdownButtonFormField<String>(
+              value: agencyId, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Approved agency'),
+              items: agencies.map((agency) => DropdownMenuItem(
+                value: agency['id'].toString(),
+                child: Text('${agency['agency_name']} • ${agency['agency_code']}'),
+              )).toList(),
+              onChanged: (value) => setDialogState(() => agencyId = value ?? agencyId),
+            ),
+            TextField(controller: zoonlId, keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Agent ZOONL ID')),
+            const SizedBox(height: 6),
+            const Text('A separate numeric Official Top-up ID is generated. The existing ZOONL / streamer ID stays unchanged.',
+              style: TextStyle(color: _muted, fontSize: 11)),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () {
+              if (zoonlId.text.trim().isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter the agent ZOONL ID.')));
+                return;
+              }
+              Navigator.pop(dialogContext, true);
+            }, child: const Text('ASSIGN AGENT')),
+          ],
+        ),
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      final result = await Backend.client.rpc('owner_assign_topup_agent', params: {
+        'p_agency_id': agencyId,
+        'p_agent_zoonl_id': zoonlId.text.trim(),
+      });
+      final data = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up agent assigned. Official ID: ${data['official_topup_id'] ?? 'created'}')));
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up agent assignment failed: $error')));
+    } finally {
+      zoonlId.dispose();
+    }
+  }
+
+  Future<void> _allocateTopupStock(Map<String, dynamic> agent) async {
+    final amount = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('Allocate coins • ID ${agent['official_topup_id']}'),
+        content: TextField(controller: amount, keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Coins to add to agent stock')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(onPressed: () {
+            final value = int.tryParse(amount.text.trim());
+            if (value == null || value <= 0) {
+              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a valid coin amount.')));
+              return;
+            }
+            Navigator.pop(dialogContext, true);
+          }, child: const Text('ALLOCATE')),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      await Backend.client.rpc('owner_allocate_topup_agent_coins', params: {
+        'p_member_id': agent['member_id'],
+        'p_coins': int.parse(amount.text.trim()),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Top-up stock allocated.')));
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Top-up stock allocation failed: $error')));
+    } finally {
+      amount.dispose();
+    }
+  }
+
+
+
+  Future<void> _setTopupAgentCommission(Map<String, dynamic> agent) async {
+    final controller = TextEditingController(text: (agent['commission_percent'] ?? 0).toString());
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('SET TOP-UP AGENT COMMISSION'),
+          content: TextField(controller: controller, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Commission percentage', suffixText: '%')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () {
+              final value = double.tryParse(controller.text.trim());
+              if (value == null || value < 0 || value > 100) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a percentage from 0 to 100.')));
+                return;
+              }
+              Navigator.pop(ctx, true);
+            }, child: const Text('SAVE')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      await Backend.client.rpc('owner_set_topup_agent_commission', params: {
+        'p_member_id': agent['member_id'],
+        'p_commission_percent': double.parse(controller.text.trim()),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Agent commission updated.')));
+        await _loadRecords();
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Commission update failed: $e')));
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _reviewTopupAgentCreditRequests() async {
+    try {
+      final raw = await Backend.client.rpc('owner_list_topup_agent_credit_requests');
+      var rows = raw is List
+          ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDialogState) => AlertDialog(
+            title: const Text('TOP-UP AGENT CREDIT REQUESTS'),
+            content: SizedBox(
+              width: 520,
+              height: 420,
+              child: rows.isEmpty
+                  ? const Center(child: Text('No agent credit requests yet.'))
+                  : ListView.builder(
+                      itemCount: rows.length,
+                      itemBuilder: (_, i) {
+                        final row = rows[i];
+                        final pending = row['status'] == 'pending';
+                        return Card(child: ListTile(
+                          title: Text('${row['agent_name'] ?? 'Agent'} • ZOONL ID ${row['agent_zoonl_id'] ?? '—'}'),
+                          subtitle: Text('Agency: ${row['agency_name'] ?? '—'}\nRequested: ${row['requested_coins'] ?? 0} coins • Earned commission: \$ ${row['commission_earned_usd'] ?? 0}\nStatus: ${(row['status'] ?? '').toString().toUpperCase()}'),
+                          isThreeLine: true,
+                          trailing: pending ? PopupMenuButton<String>(
+                            onSelected: (decision) async {
+                              final note = TextEditingController();
+                              try {
+                                if (decision == 'rejected') {
+                                  final value = await showDialog<String>(context: ctx, builder: (dctx) => AlertDialog(
+                                    title: const Text('Reject credit request'),
+                                    content: TextField(controller: note, decoration: const InputDecoration(labelText: 'Reason (optional)')),
+                                    actions: [TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('CANCEL')), FilledButton(onPressed: () => Navigator.pop(dctx, note.text.trim()), child: const Text('REJECT'))],
+                                  ));
+                                  if (value == null) return;
+                                }
+                                await Backend.client.rpc('owner_review_topup_agent_credit_request', params: {
+                                  'p_request_id': row['id'],
+                                  'p_decision': decision,
+                                  'p_review_note': note.text.trim(),
+                                });
+                                final refreshed = await Backend.client.rpc('owner_list_topup_agent_credit_requests');
+                                rows = refreshed is List ? refreshed.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+                                setDialogState(() {});
+                                await _loadRecords();
+                              } catch (e) {
+                                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Request review failed: $e')));
+                              } finally {
+                                note.dispose();
+                              }
+                            },
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(value: 'approved', child: Text('Approve and allocate')),
+                              PopupMenuItem(value: 'rejected', child: Text('Reject')),
+                            ],
+                          ) : Text((row['status'] ?? '').toString().toUpperCase()),
+                        ));
+                      },
+                    ),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Could not load credit requests: $e')));
+    }
+  }
+
+  Future<void> _setTopupAgencyWhatsapp(Map<String,dynamic> agent) async {
+    final controller = TextEditingController();
+    try {
+      final row = await Backend.client.from('agencies')
+          .select('official_whatsapp_number')
+          .eq('id', agent['agency_id'])
+          .maybeSingle();
+      controller.text = (row?['official_whatsapp_number'] ?? '').toString();
+      if (!mounted) return;
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          backgroundColor: const Color(0xFFF8F3FC),
+          title: Text('Official WhatsApp • ' + (agent['agency_name'] ?? 'Agency').toString()),
+          content: TextField(
+            controller: controller,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'WhatsApp number with country code', hintText: '+971...'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('SAVE')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      await Backend.client.rpc('owner_set_agency_official_whatsapp', params: {
+        'p_agency_id': agent['agency_id'],
+        'p_number': controller.text.trim(),
+      });
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Official agency WhatsApp saved.')));
+        await _loadRecords();
+      }
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('WhatsApp contact could not be saved: $error')));
+    } finally {
+      controller.dispose();
+    }
+  }
+
+  Future<void> _showTopupAgentHistory(Map<String,dynamic> agent) async {
+    try {
+      final raw=await Backend.client.rpc('owner_list_topup_agent_transactions',params:{
+        'p_member_id':agent['member_id'],'p_limit':200,
+      });
+      final rows=raw is List?raw.whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList():<Map<String,dynamic>>[];
+      if(!mounted)return;
+      await showDialog<void>(context:context,builder:(ctx)=>AlertDialog(
+        backgroundColor:const Color(0xFFF8F3FC),
+        title:Text('Top-up History • Agent #${agent['official_topup_id']}',style:const TextStyle(color:Color(0xFF5A3B7B),fontWeight:FontWeight.w900)),
+        content:SizedBox(width:520,height:460,child:rows.isEmpty?const Center(child:Text('No top-up transactions recorded yet.')):
+          ListView.separated(itemCount:rows.length,separatorBuilder:(_,__)=>const Divider(height:1),itemBuilder:(_,i){
+            final row=rows[i];final dt=DateTime.tryParse((row['created_at']??'').toString())?.toLocal();
+            return ListTile(leading:const Icon(Icons.receipt_long,color:Color(0xFF8C64B4)),
+              title:Text('${row['coins']??0} coins • ${row['receiver_name']??'User'}'),
+              subtitle:Text('To ZOONL ID ${row['receiver_zoonl_id']??'N/A'} • ${dt??''}'));
+          })),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('CLOSE'))],
+      ));
+    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text('Top-up history could not load: $e')));}
+  }
+
+  Future<void> _showUserFinancialDetail(Map<String, dynamic> userRow) async {
+    final zoonlId = (userRow['zoonl_id'] ?? '').toString();
+    if (zoonlId.isEmpty) return;
+    try {
+      final raw = await Backend.client.rpc(
+        'get_owner_user_financial_detail',
+        params: {'p_zoonl_id': zoonlId},
+      );
+      final detail = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      final user = detail['user'] is Map ? Map<String, dynamic>.from(detail['user']) : <String, dynamic>{};
+      final wallet = detail['wallet'] is Map ? Map<String, dynamic>.from(detail['wallet']) : <String, dynamic>{};
+      final transactions = detail['transactions'] is List
+          ? (detail['transactions'] as List).whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: Text('${user['display_name'] ?? 'ZOONL User'} • #$zoonlId',
+              style: const TextStyle(color: _gold, fontWeight: FontWeight.w900)),
+          content: SizedBox(
+            width: 560,
+            height: 560,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                Chip(label: Text('Coins: ${wallet['coins'] ?? 0}')),
+                Chip(label: Text('Diamonds: ${wallet['diamonds'] ?? 0}')),
+                Chip(label: Text(user['is_restricted'] == true ? 'RESTRICTED' : 'ACTIVE')),
+              ]),
+              Text('Country: ${user['country'] ?? '—'} • Created: ${(user['created_at'] ?? '—').toString().split('T').first}',
+                  style: const TextStyle(color: _muted, fontSize: 11)),
+              const Divider(),
+              const Text('WALLET TRANSACTION HISTORY',
+                  style: TextStyle(color: _gold, fontWeight: FontWeight.w900)),
+              const SizedBox(height: 6),
+              Expanded(
+                child: transactions.isEmpty
+                    ? const Center(child: Text('No wallet transactions recorded.', style: TextStyle(color: _muted)))
+                    : ListView.separated(
+                        itemCount: transactions.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1),
+                        itemBuilder: (_, index) {
+                          final tx = transactions[index];
+                          final date = DateTime.tryParse((tx['created_at'] ?? '').toString())?.toLocal();
+                          final agency = (tx['agency_name'] ?? '').toString();
+                          final agent = (tx['agent_zoonl_id'] ?? '').toString();
+                          return ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: Text('${tx['transaction_type'] ?? 'Transaction'} • ${tx['amount'] ?? 0} ${tx['currency'] ?? ''}',
+                                style: const TextStyle(color: _portalText, fontWeight: FontWeight.w800, fontSize: 12)),
+                            subtitle: Text([
+                              (tx['description'] ?? '').toString(),
+                              if (agency.isNotEmpty) 'Agency: $agency',
+                              if (agent.isNotEmpty) 'Agent ZOONL ID: $agent',
+                              if (tx['official_topup_id'] != null) 'Agent number: #${tx['official_topup_id']}',
+                              date?.toString() ?? '',
+                            ].where((value) => value.isNotEmpty).join(' • '),
+                                style: const TextStyle(color: _muted, fontSize: 10)),
+                          );
+                        },
+                      ),
+              ),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+        ),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('User wallet detail could not load: $error')),
+        );
+      }
+    }
+  }
+
+  Future<void> _openAgencyStatement(Map<String, dynamic> row) async {
+    final path = (row['storage_path'] ?? '').toString();
+    final fileName = (row['file_name'] ?? 'ZOONL_Agency_Statement.pdf').toString();
+    if (path.isEmpty) return;
+    try {
+      final bytes = await Backend.client.storage
+          .from('agency-documents-private')
+          .download(path);
+      await Printing.layoutPdf(
+        name: fileName,
+        onLayout: (_) async => bytes,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Agency statement could not be opened: $error')),
+        );
+      }
+    }
+  }
+
   Future<void> _loadRecords() async {
-    if (selected == 0 || selected == 14 || selected == 15 || selected == 17) {
+    if (selected == 0 || selected == 14 || selected == 15 || selected == 17 || selected == 21 || selected == 22) {
       setState(() { loading = false; error = null; records = []; });
       return;
     }
     setState(() { loading = true; error = null; });
     try {
-      final rows = selected == 16
-          ? (await Backend.client
-              .from('host_applications')
-              .select('id,user_id,application_status,registration_source,agency_id,agency_code,created_at,review_note')
-              .order('created_at', ascending: false)
-              .limit(100))
-              .map((row) => Map<String, dynamic>.from(row))
-              .toList()
-          : await Backend.fetchPortalRows(_table);
+      final List<Map<String, dynamic>> rows;
+      if (selected == 3) {
+        final raw = await Backend.client.rpc('get_owner_user_directory');
+        rows = raw is List
+            ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+            : <Map<String, dynamic>>[];
+      } else if (selected == 4) {
+        final raw = await Backend.client.rpc('get_owner_wallet_directory');
+        rows = raw is List
+            ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+            : <Map<String, dynamic>>[];
+      } else if (selected == 1) {
+        final raw = await Backend.client.rpc('get_owner_admin_directory');
+        rows = raw is List
+            ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+            : <Map<String, dynamic>>[];
+      } else if (selected == 19) {
+        rows = (await Backend.client
+            .from('user_reports')
+            .select('*')
+            .order('created_at', ascending: false)
+            .limit(100))
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
+      } else if (selected == 20) {
+        rows = (await Backend.client
+            .from('agency_monthly_statements')
+            .select('id,agency_id,agency_owner_id,month_start,storage_path,file_name,totals,uploaded_at,agencies(agency_name,agency_code)')
+            .order('month_start', ascending: false)
+            .limit(200))
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
+      } else if (selected == 10) {
+        final rawRequests = await Backend.client
+            .from('manual_topup_requests')
+            .select('*')
+            .order('created_at', ascending: false)
+            .limit(100);
+        final requestRows = List<Map<String, dynamic>>.from(rawRequests);
+        final userIds = requestRows
+            .map((row) => (row['user_id'] ?? '').toString())
+            .where((id) => id.isNotEmpty)
+            .toSet()
+            .toList();
+        final publicRows = userIds.isEmpty
+            ? <dynamic>[]
+            : await Backend.client.from('user_public_profiles')
+                .select('user_id,zoonl_id,username,display_name')
+                .inFilter('user_id', userIds);
+        final publicByUser = <String, Map<String, dynamic>>{
+          for (final raw in publicRows)
+            raw['user_id'].toString(): Map<String, dynamic>.from(raw),
+        };
+        rows = requestRows.map((row) {
+          final publicProfile = publicByUser[(row['user_id'] ?? '').toString()] ?? <String, dynamic>{};
+          return <String, dynamic>{
+            ...row,
+            'zoonl_id': publicProfile['zoonl_id'] ?? 'ID pending',
+            'username': publicProfile['username'] ?? publicProfile['display_name'] ?? 'ZOONL User',
+          };
+        }).toList();
+      } else if (selected == 11) {
+        final rawCards = await Backend.client
+            .from('manual_topup_payment_channels')
+            .select('*')
+            .order('created_at', ascending: false)
+            .limit(100);
+        rows = List<Map<String, dynamic>>.from(rawCards).where((row) =>
+          row['agency_id'] == null &&
+          ((row['bank_name'] ?? '').toString().trim().isNotEmpty ||
+           (row['wallet_name'] ?? '').toString().trim().isNotEmpty)
+        ).toList();
+      } else if (selected == 18) {
+        final raw = await Backend.client.rpc('owner_list_topup_agents');
+        rows = raw is List
+            ? raw.whereType<Map>().map((row) => Map<String, dynamic>.from(row)).toList()
+            : <Map<String, dynamic>>[];
+      } else if (selected == 16) {
+        rows = (await Backend.client
+            .from('host_applications')
+            .select('id,user_id,application_status,registration_source,agency_id,agency_code,created_at,review_note')
+            .order('created_at', ascending: false)
+            .limit(100))
+            .map((row) => Map<String, dynamic>.from(row))
+            .toList();
+      } else {
+        rows = await Backend.fetchPortalRows(_table);
+      }
       if (!mounted) return;
       setState(() { records = rows; loading = false; });
     } catch (e) {
@@ -752,23 +1737,24 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           ),
         ),
       ),
-      Expanded(
-        child: selected == 0
-            ? _overview()
-            : selected == 2
-                ? const OwnerAgencyReviewScreen()
-                : selected == 14
-                    ? const ZoonlCosmeticCatalogScreen(
-                        bagOnly: false,
-                        ownerManagement: true,
-                      )
-                    : selected == 15
-                        ? const SvipOwnerControlScreen()
-                        : selected == 17
-                            ? const OwnerEarningSettingsScreen()
-                            : _records(),
-      ),
+      Expanded(child: _ownerSectionContent()),
     ]);
+  }
+
+  Widget _ownerSectionContent() {
+    if (selected == 0) return _overview();
+    if (selected == 2) return const OwnerAgencyReviewScreen();
+    if (selected == 14) {
+      return const ZoonlCosmeticCatalogScreen(
+        bagOnly: false,
+        ownerManagement: true,
+      );
+    }
+    if (selected == 15) return const SvipOwnerControlScreen();
+    if (selected == 17) return const OwnerEarningSettingsScreen();
+    if (selected == 21) return const OwnerTopupOfferManagerScreen();
+    if (selected == 22) return const CurrencyExchangeSettingsScreen();
+    return _records();
   }
 
   Widget _overview() => ListView(
@@ -787,7 +1773,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         ('Security & Audit', 'Administrative history', Icons.security),
         ('Owner Settings', 'Platform settings', Icons.settings),
         ('Manual Top-up Requests', 'Approve or reject receipts', Icons.payments),
-        ('Payment Channels', 'Payment destinations', Icons.account_balance),
+        ('Payment Cards', 'Country-based bank and wallet cards', Icons.account_balance),
         ('Withdrawal Requests', 'Payout records', Icons.request_quote),
         ('SVIP Membership', 'Price, duration and top-up rewards', Icons.diamond),
         ('Host Verification', 'Review adult ID submissions', Icons.verified_user),
@@ -820,6 +1806,11 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
         icon: const Icon(Icons.monetization_on_outlined),
         label: const Text('OPEN EARNING RULES & SALARY SETTINGS'),
       ),
+      OutlinedButton.icon(
+        onPressed: () => _select(20),
+        icon: const Icon(Icons.archive_outlined),
+        label: const Text('OPEN AGENCY MONTHLY STATEMENTS'),
+      ),
     ],
   );
 
@@ -851,7 +1842,53 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
 
   Widget _records() {
     final filtered = records.where((row) => row.toString().toLowerCase().contains(search.text.toLowerCase())).toList();
+    final totalAgentStock = selected == 18
+        ? records.fold<int>(0, (sum, row) => sum + ((row['topup_balance_coins'] as num?)?.toInt() ?? 0))
+        : 0;
+    final totalAgentCount = selected == 18 ? records.length : 0;
     return Column(children: [
+      if (selected == 18)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+          child: Card(
+            color: _panel,
+            child: ListTile(
+              leading: const Icon(Icons.account_balance_wallet_rounded, color: _gold, size: 30),
+              title: const Text('TOTAL TOP-UP AGENT STOCK', style: TextStyle(color: _portalText, fontWeight: FontWeight.w900, fontSize: 12)),
+              subtitle: Text('$totalAgentCount assigned agent(s)', style: const TextStyle(color: _muted, fontSize: 11)),
+              trailing: Text('$totalAgentStock Coins', style: const TextStyle(color: _portalText, fontWeight: FontWeight.w900, fontSize: 15)),
+            ),
+          ),
+        ),
+      if (selected == 5)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: loading ? null : _ownerTopupUserWallet,
+              icon: const Icon(Icons.add_card_rounded),
+              label: const Text('OWNER DIRECT TOP-UP TO ANY USER'),
+            ),
+          ),
+        ),
+      if (selected == 18)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: Wrap(spacing: 8, runSpacing: 8, children: [
+            FilledButton.icon(onPressed: loading ? null : _assignTopupAgent, icon: const Icon(Icons.person_add_alt_1), label: const Text('ASSIGN AGENT')),
+            OutlinedButton.icon(onPressed: loading ? null : _reviewTopupAgentCreditRequests, icon: const Icon(Icons.request_quote_outlined), label: const Text('CREDIT REQUESTS')),
+          ]),
+        ),
+      if (selected == 11)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+          child: FilledButton.icon(
+            onPressed: loading ? null : () => _editTopupChannel(),
+            icon: const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 24),
+            label: const Text('ADD OFFICIAL PAYMENT CARD'),
+          ),
+        ),
       if (selected == 1)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -879,14 +1916,103 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                 itemCount: filtered.length,
                 itemBuilder: (_, i) {
                   final row = filtered[i];
-                  final title = row['display_name'] ?? row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Database record';
+                  final title = selected == 10
+                      ? 'Top-up • USD ${row['amount_usd'] ?? 0} • ZOONL ID ${row['zoonl_id'] ?? '—'}'
+                      : selected == 11
+                          ? '${row['country'] ?? ''} • ${row['payment_method'] ?? ''} • ${row['label'] ?? ''}'
+                      : selected == 12
+                      ? 'Withdrawal • ${row['amount'] ?? 0} ${row['currency'] ?? ''}'
+                      : selected == 20
+                      ? '${(row['agencies'] is Map ? row['agencies']['agency_name'] : 'Agency')} • ${(row['month_start'] ?? '').toString().substring(0, 7)}'
+                      : selected == 18 || selected == 1 || selected == 3 || selected == 4
+                      ? (row['display_name'] ?? row['zoonl_id'] ?? 'ZOONL User')
+                      : selected == 19
+                          ? '${row['report_type'] ?? 'User report'} • ${row['status'] ?? 'pending'}'
+                          : row['display_name'] ?? row['agency_name'] ?? row['name'] ?? row['id'] ?? 'Database record';
+                  final statementTotals = row['totals'] is Map
+                      ? Map<String, dynamic>.from(row['totals'])
+                      : <String, dynamic>{};
+                  final rowSubtitle = selected == 20
+                      ? 'Agency ID: ${row['agencies'] is Map ? row['agencies']['agency_code'] ?? '—' : '—'} • Gross: ${statementTotals['gross_diamonds'] ?? 0} • Agency: ${statementTotals['agency_commission_diamonds'] ?? 0} • Host: ${statementTotals['host_earning_diamonds'] ?? 0} Diamonds'
+                      : selected == 18
+                      ? 'Official Top-up ID: ${row['official_topup_id']} • ZOONL ID: ${row['zoonl_id']} • Stock: ${row['topup_balance_coins']} coins • Commission: ${row['commission_percent'] ?? 0}% • Earned: \$ ${row['commission_earned_usd'] ?? 0} • PIN: ${row['pin_is_set'] == true ? 'SET' : 'NOT SET'} • ${row['agency_name']}'
+                      : selected == 1
+                          ? 'Admin ID: ${row['official_admin_id'] ?? 'Not assigned'} • ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['admin_role'] ?? 'Admin'} • ${row['is_active'] == true ? 'ACTIVE' : 'REVOKED'}'
+                          : selected == 4
+                              ? 'ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • Coins: ${row['coins'] ?? 0} • Diamonds: ${row['diamonds'] ?? 0} • ${row['country'] ?? ''}'
+                      : selected == 3
+                              ? 'ZOONL ID: ${row['zoonl_id'] ?? 'N/A'} • ${row['country'] ?? ''} • ${row['is_blocked'] == true ? 'PERMANENTLY RESTRICTED' : 'ACTIVE'}${(row['block_reason'] ?? '').toString().isEmpty ? '' : ' • Reason: ${row['block_reason']}'}'
+                              : selected == 19
+                                  ? 'Reported user: ${row['reported_user_id'] ?? 'N/A'} • Reporter: ${row['reporter_id'] ?? 'N/A'} • ${row['description'] ?? ''}'
+                                  : selected == 12
+                                      ? 'Status: ${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Payout: ${row['payout_method'] ?? '—'} • 24h due: ${row['processing_due_at'] ?? 'Not recorded'}'
+                                      : selected == 10
+                                          ? 'User: ${row['username'] ?? 'ZOONL User'} • ZOONL ID: ${row['zoonl_id'] ?? '—'} • Status: ${(row['request_status'] ?? 'pending').toString().toUpperCase()} • Base: ${row['base_coins'] ?? row['coins'] ?? 0} • Bonus: ${row['bonus_percent'] ?? 0}% (+${row['bonus_coins'] ?? 0}) • Total: ${row['coins'] ?? 0} Coins • Ref: ${row['payment_reference'] ?? '—'}'
+                                          : row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • ');
                   return Card(
                     color: _panel,
                     child: ListTile(
-                      leading: const Icon(Icons.storage_outlined, color: _gold),
+                      leading: Icon(
+                        selected == 1 ? Icons.admin_panel_settings_rounded : Icons.storage_outlined,
+                        color: _gold,
+                      ),
                       title: Text(title.toString(), style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
-                      subtitle: Text(row.entries.take(5).map((e) => '${e.key}: ${e.value}').join(' • '), maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
-                      trailing: selected == 6
+                      subtitle: Text(rowSubtitle, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: _muted, fontSize: 10)),
+                      trailing: selected == 20
+                          ? IconButton(
+                              tooltip: 'Open / save PDF statement',
+                              icon: const Icon(Icons.download_rounded, color: _gold),
+                              onPressed: () => _openAgencyStatement(row),
+                            )
+                          : selected == 3
+                          ? PopupMenuButton<String>(
+                              onSelected: (action) => _setUserRestriction(row, action == 'block'),
+                              itemBuilder: (_) => [
+                                PopupMenuItem(
+                                  value: row['is_blocked'] == true ? 'unblock' : 'block',
+                                  child: Text(row['is_blocked'] == true ? 'Lift permanent block' : 'Permanently block user'),
+                                ),
+                              ],
+                            )
+                          : selected == 19 && (row['status'] ?? 'pending') == 'pending'
+                          ? PopupMenuButton<String>(
+                              onSelected: (status) => _reviewUserReport(row, status),
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'reviewed', child: Text('Mark Reviewed')),
+                                PopupMenuItem(value: 'resolved', child: Text('Resolve Report')),
+                                PopupMenuItem(value: 'rejected', child: Text('Reject Report')),
+                              ],
+                            )
+                          : selected == 18
+                          ? PopupMenuButton<String>(
+                              onSelected: (action) {
+                                if (action == 'allocate') _allocateTopupStock(row);
+                                if (action == 'history') _showTopupAgentHistory(row);
+                                if (action == 'whatsapp') _setTopupAgencyWhatsapp(row);
+                                if (action == 'commission') _setTopupAgentCommission(row);
+                              },
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'allocate', child: Text('Allocate coins')),
+                                PopupMenuItem(value: 'history', child: Text('View top-up history')),
+                                PopupMenuItem(value: 'whatsapp', child: Text('Set official WhatsApp')),
+                                PopupMenuItem(value: 'commission', child: Text('Set agent commission %')),
+                              ],
+                            )
+                          : selected == 11
+                           ? PopupMenuButton<String>(
+                               onSelected: (action) {
+                                 if (action == 'edit') _editTopupChannel(row);
+                                 if (action == 'toggle') _toggleTopupChannel(row);
+                               },
+                               itemBuilder: (_) => [
+                                 const PopupMenuItem(value: 'edit', child: Text('Edit payment card')),
+                                 PopupMenuItem(
+                                   value: 'toggle',
+                                   child: Text(row['is_active'] == true ? 'Disable channel' : 'Enable channel'),
+                                 ),
+                               ],
+                             )
+                           : selected == 6
                           ? IconButton(
                               tooltip: 'Edit gift coin price',
                               icon: const Icon(Icons.edit, color: _gold),
@@ -910,7 +2036,9 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   (selected == 16 && (row['application_status'] ?? '') == 'pending')
                               ? PopupMenuButton<String>(
                                   onSelected: (decision) {
-                                    if (selected == 10) {
+                                    if (selected == 10 && decision == 'preview') {
+                                      _previewManualTopupReceipt(row);
+                                    } else if (selected == 10) {
                                       _reviewManualTopup(row, decision);
                                     } else if (selected == 13 && decision == 'preview') {
                                       _previewHostVerification(row);
@@ -921,6 +2049,8 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                     }
                                   },
                                   itemBuilder: (_) => [
+                                    if (selected == 10)
+                                      const PopupMenuItem(value: 'preview', child: Text('Preview payment slip')),
                                     if (selected == 13)
                                       const PopupMenuItem(value: 'preview', child: Text('Preview private ID files')),
                                     if (selected != 13 || (row['verification_status'] ?? '') == 'pending')
@@ -930,7 +2060,10 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
                                   ],
                                 )
                               : const Icon(Icons.chevron_right, color: _gold),
-                      onTap: selected == 6 || selected == 13 ||
+                      onTap: selected == 3 || selected == 4
+                          ? () => _showUserFinancialDetail(row)
+                          : selected == 20 || selected == 18 || selected == 6 || selected == 11 || selected == 13 ||
+                              (selected == 19 && (row['status'] ?? 'pending') == 'pending') ||
                               (selected == 10 && (row['request_status'] ?? '') == 'pending') ||
                               (selected == 12 && ['pending', 'under_review', 'approved'].contains((row['request_status'] ?? '').toString())) ||
                               (selected == 16 && (row['application_status'] ?? '') == 'pending')

@@ -22,6 +22,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _avatarController = TextEditingController();
   final _backgroundController = TextEditingController();
   final _userIdController = TextEditingController();
+  String? _dateOfBirth;
 
   final SupabaseClient supabase = Supabase.instance.client;
 
@@ -60,7 +61,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       final profile = await supabase
           .from('profiles')
           .select(
-            'username, display_name, bio, country, avatar_url, profile_background_url',
+            'username, display_name, bio, country, avatar_url, profile_background_url, date_of_birth',
           )
           .eq('id', user.id)
           .maybeSingle();
@@ -77,6 +78,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
       _userId = (publicProfile?['zoonl_id'] ?? '').toString();
       _userIdController.text = _userId;
+      _dateOfBirth = profile['date_of_birth']?.toString().split('T').first;
 
       _nameController.text =
           profile['display_name']?.toString() ?? '';
@@ -204,17 +206,20 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         throw Exception('Login session उपलब्ध नहीं है।');
       }
 
+      final profileChanges = <String, dynamic>{
+        'display_name': _nameController.text.trim(),
+        'bio': _bioController.text.trim(),
+        'avatar_url': _avatarController.text.trim(),
+        'profile_background_url': _backgroundController.text.trim().isEmpty ? null : _backgroundController.text.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      };
+      if (_dateOfBirth != null) {
+        profileChanges['date_of_birth'] = _dateOfBirth;
+      }
+
       final updatedProfile = await supabase
           .from('profiles')
-          .update({
-            'display_name': _nameController.text.trim(),
-            'bio': _bioController.text.trim(),
-            'country': _countryController.text.trim(),
-            'avatar_url': _avatarController.text.trim(),
-            'profile_background_url': _backgroundController.text.trim().isEmpty ? null : _backgroundController.text.trim(),
-            'updated_at':
-                DateTime.now().toUtc().toIso8601String(),
-          })
+          .update(profileChanges)
           .eq('id', user.id)
           .select('id')
           .maybeSingle();
@@ -252,6 +257,66 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         setState(() => _saving = false);
       }
     }
+  }
+
+  String _formatDateOfBirth(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}/${value.month.toString().padLeft(2, '0')}/${value.year}';
+
+  Future<void> _pickDateOfBirth() async {
+    if (_dateOfBirth != null || _saving) return;
+    final now = DateTime.now();
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: DateTime(2000, 1, 1),
+      firstDate: DateTime(1900, 1, 1),
+      lastDate: DateTime(now.year, now.month, now.day),
+      helpText: 'Choose your date of birth',
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _dateOfBirth = '${selected.year.toString().padLeft(4, '0')}-${selected.month.toString().padLeft(2, '0')}-${selected.day.toString().padLeft(2, '0')}';
+    });
+  }
+
+  Widget _buildDateOfBirthField() {
+    final date = DateTime.tryParse(_dateOfBirth ?? '');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('Date of Birth', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 7),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(children: [
+            const Icon(Icons.calendar_month_rounded),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                date == null ? 'Not added yet' : _formatDateOfBirth(date),
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
+            if (date == null)
+              TextButton.icon(
+                onPressed: _saving ? null : _pickDateOfBirth,
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('Add once'),
+              )
+            else
+              const Tooltip(message: 'Saved once. Date of birth cannot be changed.', child: Icon(Icons.lock_outline_rounded)),
+          ]),
+        ),
+        const SizedBox(height: 5),
+        const Text(
+          'Private information. Once saved, your date of birth cannot be changed.',
+          style: TextStyle(fontSize: 11, color: Colors.grey),
+        ),
+      ],
+    );
   }
 
   Widget _buildProfilePhoto() {
@@ -474,6 +539,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                 controller: _countryController,
                 hint: 'अपना देश लिखें',
                 maxLength: 80,
+                readOnly: true,
                 validator: (value) {
                   if (value == null ||
                       value.trim().isEmpty) {
@@ -483,6 +549,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                   return null;
                 },
               ),
+
+              const SizedBox(height: 12),
+
+              _buildDateOfBirthField(),
 
               const SizedBox(height: 12),
 

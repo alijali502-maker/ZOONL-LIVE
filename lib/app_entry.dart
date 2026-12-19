@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'login_screen.dart';
 import 'registration_completion_screen.dart';
+import 'private_inbox_screen.dart';
 import 'main.dart' as zoonl;
 
 Future<void> main() async {
@@ -34,12 +36,7 @@ class ZoonlEntryApp extends StatelessWidget {
       builder: (context, child) => Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/file_00000000fe5081f8b538f52cf31bbadb.png',
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) =>
-                const ColoredBox(color: Color(0xFFFFF7FC)),
-          ),
+          const ColoredBox(color: Color(0xFFFFF7FC)),
           child ?? const SizedBox.shrink(),
         ],
       ),
@@ -56,6 +53,64 @@ class ZoonlAuthGate extends StatefulWidget {
 }
 
 class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
+  late final StreamSubscription<AuthState> _singleDeviceAuthSubscription;
+  final Map<String, Future<Map<String, dynamic>?>> _profileLoads = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _singleDeviceAuthSubscription = Backend.authChanges.listen((state) {
+      if (state.event == AuthChangeEvent.signedOut) {
+        // Drop user-scoped futures so the next login always reloads fresh data.
+        _profileLoads.clear();
+        _ownerLoads.clear();
+        _homeLoads.clear();
+        if (mounted) setState(() {});
+      } else if (state.event == AuthChangeEvent.signedIn && state.session != null) {
+        // Revoke refresh tokens for every other device while preserving this session.
+        Backend.client.auth.signOut(scope: SignOutScope.others).catchError((_) {});
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _singleDeviceAuthSubscription.cancel();
+    super.dispose();
+  }
+
+  final Map<String, Future<bool>> _ownerLoads = {};
+  final Map<String, Future<_HomeData>> _homeLoads = {};
+
+  Future<Map<String, dynamic>?> _profileFuture(String uid) =>
+      _profileLoads.putIfAbsent(uid, () => _loadProfile(uid));
+
+  Future<bool> _ownerFuture(String uid) =>
+      _ownerLoads.putIfAbsent(uid, () => _loadOwnerStatus());
+
+  Future<_HomeData> _homeFuture(String uid) =>
+      _homeLoads.putIfAbsent(uid, () => _loadHomeData(uid));
+
+  Widget _bootLoading() => const Scaffold(
+    backgroundColor: Colors.transparent,
+    body: Center(
+      child: SizedBox(
+        width: 190,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text('ZOONL LIVE', style: TextStyle(
+              color: Color(0xFF8058A8), fontSize: 20,
+              fontWeight: FontWeight.w900, letterSpacing: 2,
+            )),
+            SizedBox(height: 14),
+            LinearProgressIndicator(minHeight: 2, color: Color(0xFF9A76C2)),
+          ],
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<AuthState>(
@@ -70,15 +125,11 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
         }
 
         return FutureBuilder<Map<String, dynamic>?>(
-          future: _loadProfile(user.id),
+          future: _profileFuture(user.id),
           builder: (context, profileSnapshot) {
             if (profileSnapshot.connectionState ==
                 ConnectionState.waiting) {
-              return const Scaffold(
-                body: Center(
-                  child: CircularProgressIndicator(),
-                ),
-              );
+              return _bootLoading();
             }
 
             if (profileSnapshot.hasError ||
@@ -115,6 +166,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                 user: user,
                 initialProfile: profile,
                 onComplete: () {
+                  _profileLoads.remove(user.id);
                   if (mounted) setState(() {});
                 },
               );
@@ -123,12 +175,10 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
             // Owner status is checked asynchronously by the trusted
             // Supabase function. Never grant Owner from a client-editable ID.
             return FutureBuilder<bool>(
-              future: _loadOwnerStatus(),
+              future: _ownerFuture(user.id),
               builder: (context, ownerSnapshot) {
                 if (ownerSnapshot.connectionState == ConnectionState.waiting) {
-                  return const Scaffold(
-                    body: Center(child: CircularProgressIndicator()),
-                  );
+                  return _bootLoading();
                 }
 
                 final bool isOwner = ownerSnapshot.data == true;
@@ -161,12 +211,10 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                 }
 
                 return FutureBuilder<_HomeData>(
-                  future: _loadHomeData(user.id),
+                  future: _homeFuture(user.id),
                   builder: (context, homeSnapshot) {
                     if (homeSnapshot.connectionState == ConnectionState.waiting) {
-                      return const Scaffold(
-                        body: Center(child: CircularProgressIndicator()),
-                      );
+                      return _bootLoading();
                     }
 
                     final home = homeSnapshot.data ?? _HomeData.empty();
@@ -185,7 +233,9 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                       'isNewId': false,
                       'trialExpiresAt': null,
                       'friendListPublic': true,
-                      'linkedAccounts': ['Email Auth'],
+                      'linkedAccounts': (user.identities ?? const <UserIdentity>[])
+                          .map((identity) => identity.provider ?? 'Email')
+                          .toList(),
                       'payoutLocked': true,
                       'payoutMethod': '',
                       'payoutAccount': '',
@@ -209,6 +259,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                         'mode': (room['room_type'] ?? 'VIDEO').toString().toUpperCase(),
                         'isLive': room['is_live'] == true,
                         'viewerCount': room['viewer_count'] ?? 0,
+                        'posterUrl': room['poster_url'],
                         'receivedCoins': 0,
                         'giftersHistory': <dynamic>[],
                         'videoCallOpen': false,
@@ -216,7 +267,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
                         'isLocked': room['is_locked'] == true,
                       }));
 
-                    return const zoonl.ZoonlMainShell();
+                    return const PrivateCallListener(child: zoonl.ZoonlMainShell());
                   },
                 );
 
@@ -244,34 +295,21 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   }
 
   Future<_HomeData> _loadHomeData(String authUserId) async {
-    Map<String, dynamic> wallet = <String, dynamic>{};
-    List<Map<String, dynamic>> rooms = <Map<String, dynamic>>[];
-
-    try {
-      wallet = await Backend.client
-          .from('wallets')
-          .select('coins, diamonds')
-          .eq('user_id', authUserId)
-          .maybeSingle() ?? <String, dynamic>{};
-    } catch (_) {
-      // Never invent balances when the wallet cannot be read.
-    }
-
-    try {
-      final result = await Backend.client
-          .from('live_rooms')
-          .select('id, owner_id, room_name, room_type, is_live, is_private, is_locked, viewer_count')
-          .eq('is_live', true)
-          .eq('is_private', false)
-          .eq('is_locked', false)
-          .order('created_at', ascending: false);
-      rooms = (result as List)
-          .map((row) => Map<String, dynamic>.from(row as Map))
-          .toList();
-    } catch (_) {
-      rooms = <Map<String, dynamic>>[];
-    }
-
+    final results = await Future.wait<dynamic>([
+      Backend.client.from('wallets').select('coins, diamonds')
+          .eq('user_id', authUserId).maybeSingle().then<dynamic>((row) => row ?? <String, dynamic>{})
+          .catchError((_) => <String, dynamic>{}),
+      Backend.client.from('live_rooms')
+          .select('id, owner_id, room_name, room_type, is_live, is_private, is_locked, viewer_count, poster_url')
+          .eq('is_live', true).eq('is_private', false).eq('is_locked', false)
+          .order('created_at', ascending: false)
+          .then<dynamic>((rows) => rows)
+          .catchError((_) => <Map<String, dynamic>>[]),
+    ]);
+    final wallet = Map<String, dynamic>.from(results[0] as Map);
+    final rooms = (results[1] as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
     return _HomeData(wallet: wallet, rooms: rooms);
   }
 
@@ -287,8 +325,8 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   }
 
   static const String _profileColumns =
-      'id, username, display_name, avatar_url, country, '
-      'language, bio, is_verified, wealth_level, wealth_exp, talent_level, talent_exp, gender, date_of_birth, calling_code, registration_completed';
+      'id, username, display_name, first_name, last_name, avatar_url, country, '
+      'language, bio, is_verified, wealth_level, wealth_exp, talent_level, talent_exp, gender, date_of_birth, country_code, calling_code, registration_completed';
 
   String _newZoonlId() {
     // Numeric public ID only. This value never grants Owner/Admin access.
@@ -300,18 +338,15 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
   ) async {
     final client = Backend.client;
 
-    var trustedOwner = false;
-    try {
-      trustedOwner = await client.rpc('is_zoonl_owner') == true;
-    } catch (_) {
-      // Fail closed. A public ID never substitutes for the Owner RPC.
-    }
-
-    Map<String, dynamic>? profile = await client
-        .from('profiles')
-        .select(_profileColumns)
-        .eq('id', authUserId)
-        .maybeSingle();
+    final initial = await Future.wait<dynamic>([
+      _ownerFuture(authUserId),
+      client.from('profiles').select(_profileColumns)
+          .eq('id', authUserId).maybeSingle(),
+    ]);
+    final trustedOwner = initial[0] == true;
+    Map<String, dynamic>? profile = initial[1] == null
+        ? null
+        : Map<String, dynamic>.from(initial[1] as Map);
 
     // A profile trigger may not have created the row. Try creating only
     // this authenticated user's own profile, without changing DB policies.
@@ -320,9 +355,12 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
         throw StateError('Owner profile row is missing.');
       }
       final String candidateId = _newZoonlId();
+      final metadata = Backend.currentUser?.userMetadata ?? <String, dynamic>{};
+      final metadataFirstName = metadata['first_name']?.toString().trim() ?? '';
+      final metadataLastName = metadata['last_name']?.toString().trim() ?? '';
       final metadataName =
-          Backend.currentUser?.userMetadata?['display_name']?.toString() ??
-              '';
+          (metadata['display_name'] ?? metadata['full_name'])?.toString() ??
+              '$metadataFirstName $metadataLastName'.trim();
       final authCreatedAt =
           DateTime.tryParse(Backend.currentUser?.createdAt ?? '');
       final accountAgeMinutes = authCreatedAt == null
@@ -342,6 +380,8 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
               'id': authUserId,
               'username': candidateId,
               'display_name': metadataName,
+              'first_name': metadataFirstName.isEmpty ? null : metadataFirstName,
+              'last_name': metadataLastName.isEmpty ? null : metadataLastName,
               'registration_completed': !isNewAccount,
             })
             .select(_profileColumns)

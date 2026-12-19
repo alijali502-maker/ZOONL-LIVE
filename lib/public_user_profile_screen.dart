@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'features/live_screen.dart';
 import 'private_inbox_screen.dart';
+import 'widgets/zoonl_official_role_badge.dart';
 
 class PublicUserProfileScreen extends StatefulWidget {
   const PublicUserProfileScreen({super.key, required this.person, required this.membership});
@@ -14,15 +16,152 @@ class PublicUserProfileScreen extends StatefulWidget {
 
 class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool _openingLive = false;
+  bool _isOwner = false;
+  bool _targetRestricted = false;
   bool _following = false;
   bool _followBusy = false;
+  bool _liveNow = false;
+  bool _livePulse = true;
+  Timer? _liveRefreshTimer;
+  Map<String, dynamic>? _topupBadge;
+  Map<String, dynamic> _officialRoleBadges = <String, dynamic>{};
 
   String get _myId => Backend.currentUserId ?? '';
 
   @override
   void initState() {
     super.initState();
+    _liveNow = widget.person['is_live'] == true;
     _loadFollowState();
+    _loadTopupAgentBadge();
+    _loadOfficialRoleBadges();
+    _loadOwnerModerationAccess();
+    _refreshLiveStatus();
+    _liveRefreshTimer = Timer.periodic(const Duration(seconds: 8), (_) {
+      _refreshLiveStatus();
+      if (mounted) setState(() => _livePulse = !_livePulse);
+    });
+  }
+
+  Future<void> _refreshLiveStatus() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty) return;
+    try {
+      final room = await Backend.client.from('live_rooms')
+          .select('id')
+          .eq('owner_id', target)
+          .eq('is_live', true)
+          .eq('is_private', false)
+          .eq('is_locked', false)
+          .order('created_at', ascending: false)
+          .limit(1);
+      if (mounted) setState(() => _liveNow = room is List && room.isNotEmpty);
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    _liveRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _loadTopupAgentBadge() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty) return;
+    try {
+      final result = await Backend.client.rpc('get_public_topup_agent_badge', params: {
+        'p_user_id': target,
+      });
+      if (!mounted) return;
+      setState(() {
+        _topupBadge = result is Map ? Map<String, dynamic>.from(result) : null;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _loadOfficialRoleBadges() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty) return;
+    try {
+      final result = await Backend.client.rpc('get_public_profile_official_badges', params: {
+        'p_user_id': target,
+      });
+      if (!mounted) return;
+      setState(() => _officialRoleBadges = result is Map
+          ? Map<String, dynamic>.from(result)
+          : <String, dynamic>{});
+    } catch (_) {}
+  }
+
+  Future<void> _loadOwnerModerationAccess() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty || target == _myId) return;
+    try {
+      final owner = await Backend.client.rpc('is_zoonl_owner');
+      if (owner != true) return;
+      final row = await Backend.client
+          .from('zoonl_user_restrictions')
+          .select('is_active')
+          .eq('user_id', target)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _isOwner = true;
+        _targetRestricted = row?['is_active'] == true;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _setOwnerRestriction(bool blocked) async {
+    final zoonlId = (widget.person['zoonl_id'] ?? '').toString();
+    if (!_isOwner || zoonlId.isEmpty || zoonlId == '10001') return;
+    final reason = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(blocked ? 'Permanently restrict account' : 'Lift account restriction'),
+        content: blocked
+            ? TextField(
+                controller: reason,
+                minLines: 2,
+                maxLines: 4,
+                decoration: const InputDecoration(labelText: 'Reason (shown to the user)'),
+              )
+            : const Text('Restore this user account access?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(blocked ? 'RESTRICT ACCOUNT' : 'LIFT RESTRICTION'),
+          ),
+        ],
+      ),
+    );
+    try {
+      if (confirmed != true) return;
+      final raw = await Backend.client.rpc('owner_set_user_restriction', params: {
+        'p_zoonl_id': zoonlId,
+        'p_blocked': blocked,
+        'p_reason': blocked ? reason.text.trim() : null,
+      });
+      if (raw is Map && raw['success'] != true) {
+        throw StateError('The server did not confirm the moderation change.');
+      }
+      if (mounted) {
+        setState(() => _targetRestricted = blocked);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(blocked ? 'Account restricted.' : 'Account restriction lifted.'),
+        ));
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Moderation change failed: $error')),
+        );
+      }
+    } finally {
+      reason.dispose();
+    }
   }
 
   Future<void> _loadFollowState() async {
@@ -108,33 +247,121 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final p = widget.person;
     final name = (p['display_name'] ?? p['username'] ?? 'ZOONL User').toString();
     final avatar = (p['avatar_url'] ?? '').toString();
-    final live = p['is_live'] == true;
+    final live = _liveNow;
     final membership = widget.membership;
     final membershipCodes = (p['membership_codes'] is List ? (p['membership_codes'] as List).map((e) => e.toString()).toList() : <String>[membership]);
     final memberColor = membershipCodes.contains('VVIP') ? const Color(0xFF9BCBFF) : membershipCodes.contains('SVIP') ? const Color(0xFFFF3154) : const Color(0xFFE5A83D);
     return Scaffold(
       backgroundColor: const Color(0xFFF6F2FA),
-      appBar: AppBar(title: const Text('User Profile'), backgroundColor: const Color(0xFFF0EAF8), foregroundColor: const Color(0xFF30264A), elevation: 0),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      appBar: AppBar(
+        title: const Text('User Profile'),
+        backgroundColor: const Color(0xFFF0EAF8),
+        foregroundColor: const Color(0xFF30264A),
+        elevation: 0,
+        actions: _isOwner &&
+                (p['zoonl_id'] ?? '').toString() != '10001' &&
+                (p['user_id'] ?? '').toString() != _myId
+            ? [
+                PopupMenuButton<String>(
+                  tooltip: 'Owner moderation',
+                  onSelected: (_) => _setOwnerRestriction(!_targetRestricted),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'toggle',
+                      child: Text(_targetRestricted
+                          ? 'Lift account restriction'
+                          : 'Permanently restrict account'),
+                    ),
+                  ],
+                ),
+              ]
+            : const [],
+      ),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFF7F0FF), Color(0xFFE8F8FF), Color(0xFFFFF0F5)],
+          ),
+        ),
+        child: ListView(padding: const EdgeInsets.all(16), children: [
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [Color(0xFF332348), Color(0xFF62477E), Color(0xFF35264C)]),
             borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFCDB5EA))),
           child: Column(children: [
-            CircleAvatar(radius: 48, backgroundColor: const Color(0xFFEDE5F7),
-              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-              child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 45, color: Color(0xFF8057B8))),
+            Stack(clipBehavior: Clip.none, children: [
+              CircleAvatar(radius: 48, backgroundColor: const Color(0xFFEDE5F7),
+                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 45, color: Color(0xFF8057B8))),
+              if (live)
+                Positioned(left: -5, top: -3, child: AnimatedOpacity(
+                  opacity: _livePulse ? 1 : .48,
+                  duration: const Duration(milliseconds: 500),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE9234F),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: Colors.white, width: 1.5),
+                      boxShadow: const [BoxShadow(color: Color(0x99FF3154), blurRadius: 9)],
+                    ),
+                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(Icons.circle, color: Colors.white, size: 6),
+                      SizedBox(width: 4),
+                      Text('LIVE', style: TextStyle(color: Colors.white,
+                        fontSize: 9, fontWeight: FontWeight.w900)),
+                    ]),
+                  ),
+                )),
+              if (_topupBadge != null)
+                Positioned(right: -3, bottom: -2, child: Container(
+                  width: 30, height: 30,
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFFFFE1A8), Color(0xFFB88AE8), Color(0xFF8BD9E8)]),
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                    boxShadow: const [BoxShadow(color: Color(0x887B55A8), blurRadius: 8)],
+                  ),
+                  child: const Icon(Icons.verified_rounded, color: Color(0xFF50366F), size: 19),
+                )),
+            ]),
             const SizedBox(height: 10),
             Text(name, textAlign: TextAlign.center, style: TextStyle(color: memberColor, fontSize: 21, fontWeight: FontWeight.w900, shadows: [Shadow(color: memberColor.withOpacity(.65), blurRadius: 12), Shadow(color: memberColor.withOpacity(.25), blurRadius: 22)])),
             const SizedBox(height: 4),
-            Text('ZOONL ID  ${p['zoonl_id'] ?? 'N/A'}', style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
+            Builder(builder: (context) {
+              final admin = _officialRoleBadges['admin'] is Map
+                  ? Map<String, dynamic>.from(_officialRoleBadges['admin']) : <String, dynamic>{};
+              final agency = _officialRoleBadges['agency'] is Map
+                  ? Map<String, dynamic>.from(_officialRoleBadges['agency']) : <String, dynamic>{};
+              final publicId = _topupBadge?['official_topup_id']?.toString()
+                  ?? admin['public_id']?.toString()
+                  ?? agency['public_id']?.toString();
+              final roleLabel = _topupBadge != null
+                  ? 'ZOONL LIVE • OFFICIAL TOP-UP AGENT'
+                  : admin.isNotEmpty ? (admin['label'] ?? 'ZOONL LIVE • OFFICIAL ADMIN').toString()
+                  : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
+                  : '';
+              return Column(children: [
+                Text(publicId != null
+                    ? 'ID: $publicId  •  ${p['country'] ?? 'Country not set'}'
+                    : 'ZOONL ID  ${p['zoonl_id'] ?? 'N/A'}',
+                  style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
+                if (roleLabel.isNotEmpty)
+                  ZoonlOfficialRoleBadge(label: roleLabel, publicId: publicId),
+              ]);
+            }),
             if (membershipCodes.any((code) => code != 'NONE')) Padding(
               padding: const EdgeInsets.only(top: 9),
               child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (membershipCodes.contains('VVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 48, height: 48, fit: BoxFit.contain),
-                if (membershipCodes.contains('SVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 44, height: 44, fit: BoxFit.contain),
-                if (membershipCodes.contains('VIP')) const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5A83D), size: 38),
+                if (membershipCodes.contains('VVIP'))
+                  Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 50, height: 50, fit: BoxFit.contain)
+                else if (membershipCodes.contains('SVIP'))
+                  Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 48, height: 48, fit: BoxFit.contain)
+                else if (membershipCodes.contains('VIP'))
+                  const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5A83D), size: 38),
                 Text('${membershipCodes.where((code) => code != 'NONE').join(' + ')} MEMBER', style: TextStyle(color: memberColor, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1)),
               ]),
             ),
@@ -184,6 +411,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         Card(color: Colors.white, child: Padding(padding: const EdgeInsets.symmetric(vertical: 15), child: Row(children: [
           _stat('Bags', p['bag_count']), _stat('Badges', p['badge_count'])]))),
       ]),
+      ),
     );
   }
 

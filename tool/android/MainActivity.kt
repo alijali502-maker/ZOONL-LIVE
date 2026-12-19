@@ -1,0 +1,90 @@
+package com.zoonllive.zoonl_live
+
+import com.cloudwebrtc.webrtc.FlutterWebRTCPlugin
+import com.cloudwebrtc.webrtc.video.LocalVideoTrack
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.ConcurrentHashMap
+
+class MainActivity : FlutterActivity() {
+    private data class AttachedProcessor(
+        val track: LocalVideoTrack,
+        val processor: ZoonlBeautyFrameProcessor,
+    )
+
+    private val processors = ConcurrentHashMap<String, AttachedProcessor>()
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "zoonl_beauty_native",
+        ).setMethodCallHandler { call, result ->
+            try {
+                when (call.method) {
+                    "attach" -> {
+                        val trackId = call.argument<String>("trackId")
+                            ?: throw IllegalArgumentException("trackId is required.")
+                        val config = call.argument<Map<String, Double>>("settings") ?: emptyMap()
+                        processors.remove(trackId)?.let { previous ->
+                            previous.track.removeProcessor(previous.processor)
+                            previous.processor.close()
+                        }
+                        val plugin = FlutterWebRTCPlugin.sharedSingleton
+                            ?: throw IllegalStateException("flutter_webrtc is not initialized.")
+                        val track = plugin.getLocalTrack(trackId) as? LocalVideoTrack
+                            ?: throw IllegalStateException("The local camera track was not found: $trackId")
+                        val processor = ZoonlBeautyFrameProcessor(applicationContext, config)
+                        track.addProcessor(processor)
+                        processors[trackId] = AttachedProcessor(track, processor)
+                        result.success(true)
+                    }
+
+                    "update" -> {
+                        val trackId = call.argument<String>("trackId")
+                            ?: throw IllegalArgumentException("trackId is required.")
+                        val config = call.argument<Map<String, Double>>("settings") ?: emptyMap()
+                        val attached = processors[trackId]
+                            ?: throw IllegalStateException("ZOONL processor is not attached to $trackId")
+                        attached.processor.updateSettings(config)
+                        result.success(true)
+                    }
+
+                    "detach" -> {
+                        val trackId = call.argument<String>("trackId")
+                            ?: throw IllegalArgumentException("trackId is required.")
+                        processors.remove(trackId)?.let { attached ->
+                            attached.track.removeProcessor(attached.processor)
+                            attached.processor.close()
+                        }
+                        result.success(true)
+                    }
+
+                    else -> result.notImplemented()
+                }
+            } catch (error: Throwable) {
+                val details = generateSequence(error) { it.cause }
+                    .take(8)
+                    .map { cause ->
+                        "${cause.javaClass.name}: ${cause.message ?: "(no message)"}"
+                    }
+                    .joinToString(" <- ")
+                android.util.Log.e("ZOONL_BEAUTY", "Native beauty operation ${call.method} failed: $details", error)
+                result.error("ZOONL_BEAUTY", details, null)
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        processors.values.forEach { attached ->
+            try {
+                attached.track.removeProcessor(attached.processor)
+                attached.processor.close()
+            } catch (_: Throwable) {
+            }
+        }
+        processors.clear()
+        super.onDestroy()
+    }
+}
