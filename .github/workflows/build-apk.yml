@@ -118,9 +118,12 @@ jobs:
             fi
           done < <(find "$sdk_root" -type f -name '*.so' -print)
           while IFS= read -r archive; do
-            abi="$(basename "$(dirname "$archive")")"
+            abi="$(basename "$archive" .zip)"
             case "$abi" in arm64-v8a|armeabi-v7a|x86_64|x86) ;;
-              *) continue ;;
+              *) abi="$(basename "$(dirname "$archive")")" ;;
+            esac
+            case "$abi" in arm64-v8a|armeabi-v7a|x86_64|x86) ;;
+              *) echo "Skipping unrecognized Tencent native library archive: $archive"; continue ;;
             esac
             mkdir -p "$app_jni/$abi"
             unzip -oq "$archive" -d "$app_jni/$abi"
@@ -133,6 +136,10 @@ jobs:
           find_dir() {
             find "$sdk_root" -type d -name "$1" -print -quit
           }
+          sdk_assets="$(find_dir assets)"
+          if [ -n "$sdk_assets" ]; then
+            cp -a "$sdk_assets/." "$assets/"
+          fi
           lut_dir="$(find_dir lut)"
           motion_dir="$(find_dir MotionRes)"
           if [ -z "$lut_dir" ] || [ -z "$motion_dir" ]; then
