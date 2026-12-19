@@ -125,12 +125,13 @@ jobs:
           cat > "$HOME/.gradle/init.d/zoonl-maven-mirrors.gradle" <<'EOF'
           beforeSettings { settings ->
               settings.pluginManagement.repositories {
+                  gradlePluginPortal()
                   maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
                   maven { url = uri("https://repo.huaweicloud.com/repository/maven/") }
               }
           }
           EOF
-          echo "Added fallback Maven mirrors before plugin repositories for the Android build and Flutter included Gradle build."
+          echo "Configured Gradle Plugin Portal plus Maven mirrors for the Android build and Flutter included Gradle build."
 
       - name: Install the supplied ZOONL LIVE launcher logo
         run: |
