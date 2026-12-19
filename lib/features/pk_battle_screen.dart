@@ -296,6 +296,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
   List<Map<String,dynamic>> _pkChatMessages = [];
   Map<String,Map<String,dynamic>> _profiles = {};
   Map<int, List<Map<String, dynamic>>> _pkSupportersByTeam = <int, List<Map<String, dynamic>>>{};
+  int _pkWins = 0;
+  int _pkLosses = 0;
   String? _error;
   Room? _pkRoom;
   int? _pkRoomBattleId;
@@ -413,6 +415,38 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
               .order('joined_at');
           participants = participantRaw.map((e) => Map<String,dynamic>.from(e)).toList();
         }
+      }
+
+      var wins = 0;
+      var losses = 0;
+      try {
+        final historyRows = await _db.from('pk_participants')
+            .select('battle_id,team_number')
+            .eq('user_id', uid)
+            .order('joined_at', ascending: false)
+            .limit(60);
+        final history = historyRows.map((e) => Map<String, dynamic>.from(e)).toList();
+        final ids = history.map((e) => (e['battle_id'] as num?)?.toInt()).whereType<int>().toSet().toList();
+        if (ids.isNotEmpty) {
+          final results = await _db.from('pk_battles').select('id,settings')
+              .inFilter('id', ids).eq('battle_status', 'completed');
+          final byId = <int, Map<String, dynamic>>{
+            for (final row in results) (row['id'] as num).toInt(): Map<String, dynamic>.from(row),
+          };
+          final counted = <int>{};
+          for (final row in history) {
+            final id = (row['battle_id'] as num?)?.toInt();
+            if (id == null || !counted.add(id)) continue;
+            final result = byId[id];
+            if (result == null) continue;
+            final settings = result['settings'] is Map ? Map<String, dynamic>.from(result['settings']) : <String, dynamic>{};
+            final winner = (settings['winner_team_number'] as num?)?.toInt();
+            if (winner == null) continue;
+            if ((row['team_number'] as num?)?.toInt() == winner) { wins++; } else { losses++; }
+          }
+        }
+      } catch (historyError) {
+        debugPrint('ZOONL_PK: history unavailable: $historyError');
       }
 
       final inviteRaw = await _db.from('pk_invitations')
@@ -544,6 +578,8 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         _pkChatMessages = chatMessages;
         _profiles = profiles;
         _pkSupportersByTeam = supportersByTeam;
+        _pkWins = wins;
+        _pkLosses = losses;
         _loading = false;
         _error = null;
       });
@@ -1681,6 +1717,44 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
     return 'TEAM ' + team.toString();
   }
 
+  Widget _pkIdentityHeader() {
+    final left = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 1).toList();
+    final right = _participants.where((p) => (p['team_number'] as num?)?.toInt() == 2).toList();
+    Widget identity(Map<String, dynamic>? row, Color color) {
+      final uid = (row?['user_id'] ?? '').toString();
+      final profile = _profiles[uid] ?? const <String, dynamic>{};
+      final avatar = (profile['avatar_url'] ?? '').toString();
+      return Expanded(child: Row(children: [
+        CircleAvatar(radius: 15, backgroundColor: color.withOpacity(.2),
+          backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+          child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white70, size: 16)),
+        const SizedBox(width: 5),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Text(uid.isEmpty ? 'WAITING FOR PLAYER' : _displayName(uid), maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+          Text(uid == _uid ? 'YOU' : (uid.isEmpty ? 'OPEN SLOT' : 'LIVE HOST'),
+            style: TextStyle(color: color, fontSize: 8, fontWeight: FontWeight.w800)),
+        ])),
+      ]));
+    }
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
+      decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xEE291A3D), Color(0xEE153B4A)]),
+        borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0x88E9D18B))),
+      child: Row(children: [
+        identity(left.isEmpty ? null : left.first, const Color(0xFFFF82A8)),
+        Container(width: 1, height: 30, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 8)),
+        identity(right.isEmpty ? null : right.first, const Color(0xFF83E5DF)),
+        const SizedBox(width: 7),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          const Text('PK RECORD', style: TextStyle(color: Color(0xFFFFD978), fontSize: 7, fontWeight: FontWeight.w900)),
+          Text('$_pkWins W • $_pkLosses L', style: const TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
+        ]),
+      ]),
+    );
+  }
+
   Widget _buildEmbeddedBattleArena(List<Widget> tiles, bool active, int teamOneScore, int teamTwoScore) {
     final waiting = (_battle?['battle_status'] ?? '') == 'waiting';
     final isParticipant = _participants.any((p) => p['user_id']?.toString() == _uid);
@@ -1699,6 +1773,17 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
         return Stack(children: [
           const Positioned(left: 0, right: 0, top: 0, bottom: 82,
             child: ColoredBox(color: Color(0xFF100D18))),
+          Positioned(
+            top: 0, left: 0, right: 0,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(height: 32, alignment: Alignment.center,
+                decoration: const BoxDecoration(gradient: LinearGradient(colors: [Color(0xFF8E49E8), Color(0xFFFF4E9B), Color(0xFF21B9C7)])),
+                child: const Text('✦  ZOONL  PK  ✦', style: TextStyle(color: Colors.white, fontSize: 16,
+                  fontWeight: FontWeight.w900, letterSpacing: 2, shadows: [Shadow(color: Color(0xAA24123D), blurRadius: 8, offset: Offset(0, 2))]))),
+              const SizedBox(height: 5),
+              _pkIdentityHeader(),
+            ]),
+          ),
           Positioned(
             top: videoTop, left: 8, right: 8,
             height: videoHeight,
@@ -1788,10 +1873,19 @@ class _PkBattleScreenState extends State<PkBattleScreen> {
                     ? Column(mainAxisSize: MainAxisSize.min, children: [
                         Row(children: [
                           Expanded(child: _pkScoreSide('', teamOneScore, const Color(0xFFFF82A8))),
+                          Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFFC857), Color(0xFFFF6C8D), Color(0xFF8D5BEE)]),
+                              borderRadius: BorderRadius.circular(12), boxShadow: const [BoxShadow(color: Color(0x88A65CE0), blurRadius: 8)]),
+                            child: const Text('PK', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1.5))),
                           Expanded(child: _pkScoreSide('', teamTwoScore, const Color(0xFF83E5DF), alignRight: true)),
                         ]),
-                        const SizedBox(height: 5),
-                        _pkMovingScoreBar(teamOneScore, teamTwoScore),
+                        const SizedBox(height: 4),
+                        Row(children: [
+                          Expanded(child: Text(_countdown, style: const TextStyle(color: Color(0xFFFFE0A0), fontSize: 13, fontWeight: FontWeight.w900))),
+                          Expanded(child: _pkMovingScoreBar(teamOneScore, teamTwoScore)),
+                          Expanded(child: Text('$_pkWins W / $_pkLosses L', textAlign: TextAlign.end,
+                            style: const TextStyle(color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800))),
+                        ]),
                         const SizedBox(height: 6),
                         Row(children: [
                           _pkSupporterTeamPanel(1),
