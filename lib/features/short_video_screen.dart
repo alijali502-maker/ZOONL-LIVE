@@ -2423,6 +2423,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       final response = await Backend.client.functions.invoke(
         'livekit-token', body: <String, dynamic>{'room_id': roomId});
       final data = Map<String, dynamic>.from(response.data as Map);
+      if (!mounted || !widget.active) return;
       final room = livekit.Room();
       _livePreviewRoom = room;
       room.addListener(_onLivePreviewChanged);
