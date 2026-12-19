@@ -255,12 +255,21 @@ jobs:
               # fields such as platform_for used by the FaceLandmarker graph.
               "-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }",
               "-keep class * extends com.google.protobuf.GeneratedMessageV3 { *; }",
+              # MediaPipe Graph uses Flogger stack-based caller discovery.
+              # Preserve it so R8 cannot obfuscate the caller class (M2.c).
+              "-keep class com.google.common.flogger.** { *; }",
+              # Preserve MediaPipe/protobuf reflective metadata in release APKs.
+              "-keep class com.google.mediapipe.** { *; }",
+              "-dontwarn com.google.mediapipe.**",
+              "-keep class com.google.protobuf.** { *; }",
+              "-dontwarn com.google.protobuf.**",
+              "-keepattributes SourceFile,LineNumberTable,EnclosingMethod,InnerClasses",
           ]
           for rule in additions:
               if rule not in existing.splitlines():
                   existing += rule + "\n"
           rules.write_text(existing)
-          print("Added narrowly scoped R8 rules for optional MediaPipe profiler/template proto classes.")
+          print("Added MediaPipe, protobuf, and Flogger R8 keep rules for release Graph initialization.")
           PY
 
       - name: Configure MediaPipe Vision Android minimum SDK
