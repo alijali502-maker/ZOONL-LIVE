@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:livekit_client/livekit_client.dart' as livekit;
 
 import 'app_entry.dart' as entry;
 import 'core/app_config.dart';
@@ -1609,6 +1610,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
   String selectedVideoFilter = 'VIP Velvet Glow';
   bool recordingShort = false;
+  int _activePkFeedIndex = 0;
 
   final TextEditingController shortCaptionCtrl =
       TextEditingController();
@@ -1905,9 +1907,12 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         }
         return RefreshIndicator(
           onRefresh: () async { if (mounted) setState(() {}); },
-          child: ListView(
-            padding: const EdgeInsets.all(12),
-            children: battles.map((battle) {
+          child: PageView.builder(
+            scrollDirection: Axis.vertical,
+            itemCount: battles.length,
+            onPageChanged: (index) => setState(() => _activePkFeedIndex = index),
+            itemBuilder: (context, index) {
+              final battle = battles[index];
               final type = (battle['battle_type'] ?? 'PK').toString();
               final duration = (battle['duration_minutes'] as num?)?.toInt() ?? 0;
               final participants = (battle['participants'] as List? ?? const [])
@@ -1948,6 +1953,14 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                 child: _luxuryCard(
                   title: 'LIVE PK BATTLE • $type',
                   child: Column(children: [
+                    _PkBattleLivePreview(
+                      battleId: (battle['id'] as num).toInt(),
+                      roomId: room['id'].toString(),
+                      participants: participants,
+                      profiles: profiles,
+                      active: index == _activePkFeedIndex,
+                    ),
+                    const SizedBox(height: 10),
                     Row(children: [
                       if (teamOne.isNotEmpty) playerFace(teamOne.first),
                       const Padding(
@@ -1983,7 +1996,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                   ]),
                 ),
               );
-            }).toList(),
+            },
           ),
         );
       },
@@ -2249,5 +2262,209 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         ],
       ),
     );
+  }
+}
+
+class _PkBattleLivePreview extends StatefulWidget {
+  const _PkBattleLivePreview({
+    required this.battleId,
+    required this.roomId,
+    required this.participants,
+    required this.profiles,
+    required this.active,
+  });
+
+  final int battleId;
+  final String roomId;
+  final List<Map<String, dynamic>> participants;
+  final Map<String, Map<String, dynamic>> profiles;
+  final bool active;
+
+  @override
+  State<_PkBattleLivePreview> createState() => _PkBattleLivePreviewState();
+}
+
+class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
+  livekit.Room? _room;
+  final Map<String, livekit.VideoTrack> _tracks = <String, livekit.VideoTrack>{};
+  bool _connecting = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) unawaited(_connect());
+  }
+
+  @override
+  void didUpdateWidget(covariant _PkBattleLivePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    if (widget.active) {
+      unawaited(_connect());
+    } else {
+      unawaited(_disconnect());
+    }
+  }
+
+  void _onRoomChanged() {
+    final room = _room;
+    if (room == null) return;
+    for (final participant in room.remoteParticipants.values) {
+      for (final publication in participant.videoTrackPublications) {
+        if (!publication.subscribed) unawaited(publication.subscribe());
+      }
+      for (final publication in participant.audioTrackPublications) {
+        if (!publication.subscribed) unawaited(publication.subscribe());
+      }
+    }
+    final next = <String, livekit.VideoTrack>{};
+    for (final participant in room.remoteParticipants.values) {
+      for (final publication in participant.videoTrackPublications) {
+        final track = publication.track;
+        if (publication.subscribed && track is livekit.VideoTrack) {
+          next[participant.identity] = track;
+        }
+      }
+    }
+    if (mounted) setState(() {
+      _tracks
+        ..clear()
+        ..addAll(next);
+    });
+  }
+
+  Future<void> _connect() async {
+    if (!widget.active || _room != null || _connecting || !mounted) return;
+    _connecting = true;
+    try {
+      final response = await Backend.client.functions.invoke(
+        'livekit-token',
+        body: <String, dynamic>{
+          'pk_battle_id': widget.battleId,
+          'watch_room_id': widget.roomId,
+        },
+      );
+      if (!mounted || !widget.active) return;
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final room = livekit.Room();
+      _room = room;
+      room.addListener(_onRoomChanged);
+      await room.connect(
+        data['url'] as String,
+        data['token'] as String,
+        roomOptions: const livekit.RoomOptions(adaptiveStream: true, dynacast: true),
+      );
+      _onRoomChanged();
+      if (mounted) setState(() => _error = null);
+    } catch (error) {
+      debugPrint('ZOONL_PK_PREVIEW: $error');
+      await _disconnect();
+      if (mounted) setState(() => _error = 'Live preview reconnecting');
+    } finally {
+      _connecting = false;
+    }
+  }
+
+  Future<void> _disconnect() async {
+    final room = _room;
+    _room = null;
+    _tracks.clear();
+    if (room != null) {
+      room.removeListener(_onRoomChanged);
+      try { await room.disconnect(); } catch (_) {}
+      room.dispose();
+    }
+    if (mounted) setState(() {});
+  }
+
+  livekit.VideoTrack? _trackFor(String userId) => _tracks[userId];
+
+  Widget _playerTile(Map<String, dynamic> participant) {
+    final userId = (participant['user_id'] ?? '').toString();
+    final profile = widget.profiles[userId] ?? const <String, dynamic>{};
+    final avatar = (profile['avatar_url'] ?? '').toString();
+    final name = (profile['display_name'] ?? profile['username'] ?? 'ZOONL Player').toString();
+    final track = _trackFor(userId);
+    return Expanded(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(fit: StackFit.expand, children: [
+          if (track != null)
+            livekit.VideoTrackRenderer(track)
+          else
+            ColoredBox(
+              color: const Color(0xFF21172F),
+              child: Stack(fit: StackFit.expand, children: [
+                if (avatar.startsWith('http'))
+                  Image.network(avatar, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                Center(child: _connecting
+                    ? const CircularProgressIndicator(color: Color(0xFFFFD98A))
+                    : const Icon(Icons.videocam_off_rounded, color: Colors.white60, size: 30)),
+              ]),
+            ),
+          Positioned(left: 6, right: 6, bottom: 6, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            decoration: BoxDecoration(color: const Color(0xBB140F20), borderRadius: BorderRadius.circular(10)),
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+          )),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    final room = _room;
+    _room = null;
+    if (room != null) {
+      room.removeListener(_onRoomChanged);
+      unawaited(room.disconnect());
+      room.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final teamOne = widget.participants.where((p) => (p['team_number'] as num?)?.toInt() == 1).toList();
+    final teamTwo = widget.participants.where((p) => (p['team_number'] as num?)?.toInt() == 2).toList();
+    final left = teamOne.isNotEmpty ? teamOne.first : (widget.participants.isNotEmpty ? widget.participants.first : null);
+    final right = teamTwo.isNotEmpty ? teamTwo.first : (widget.participants.length > 1 ? widget.participants[1] : null);
+    final scoreOne = teamOne.fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
+    final scoreTwo = teamTwo.fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
+    return Column(children: [
+      AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Row(children: [
+          if (left != null) _playerTile(left) else const Expanded(child: ColoredBox(color: Color(0xFF21172F))),
+          const SizedBox(width: 3),
+          if (right != null) _playerTile(right) else const Expanded(child: ColoredBox(color: Color(0xFF21172F))),
+        ]),
+      ),
+      const SizedBox(height: 5),
+      Row(children: [
+        Text(scoreOne.toString(), style: const TextStyle(color: Color(0xFF8CDBFF), fontWeight: FontWeight.w900, fontSize: 12)),
+        const SizedBox(width: 8),
+        Expanded(child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: LinearProgressIndicator(
+            minHeight: 7,
+            value: (scoreOne + scoreTwo) == 0 ? .5 : scoreOne / (scoreOne + scoreTwo),
+            backgroundColor: const Color(0xFFFF7196),
+            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF65C9FF)),
+          ),
+        )),
+        const SizedBox(width: 8),
+        Text(scoreTwo.toString(), style: const TextStyle(color: Color(0xFFFF9BB3), fontWeight: FontWeight.w900, fontSize: 12)),
+        const SizedBox(width: 8),
+        const Text('LIVE PK', style: TextStyle(color: Color(0xFFE9234F), fontWeight: FontWeight.w900, fontSize: 9)),
+      ]),
+      if (_error != null)
+        Align(alignment: Alignment.centerLeft, child: Text(_error!,
+          style: const TextStyle(color: Colors.white54, fontSize: 9))),
+    ]);
   }
 }
