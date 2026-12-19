@@ -2396,7 +2396,7 @@ class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
         borderRadius: BorderRadius.circular(12),
         child: Stack(fit: StackFit.expand, children: [
           if (track != null)
-            livekit.VideoTrackRenderer(track)
+            livekit.VideoTrackRenderer(track, fit: livekit.VideoViewFit.cover)
           else
             ColoredBox(
               color: const Color(0xFF21172F),
