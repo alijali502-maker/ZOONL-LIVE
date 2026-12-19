@@ -421,44 +421,100 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
                   ),
                   const SizedBox(height: 14),
-                  Wrap(
-                    spacing: 7,
-                    runSpacing: 7,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('Original'),
-                        selected: !_beautyEnabled && selectedId == 'natural',
-                        onSelected: (_) {
-                          const next = ZoonlBeautySettings();
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: ZoonlBeautyLooks.all.length + 1,
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 3,
+                      crossAxisSpacing: 9,
+                      mainAxisSpacing: 9,
+                      childAspectRatio: 1.18,
+                    ),
+                    itemBuilder: (context, index) {
+                      final isOriginal = index == 0;
+                      final look = isOriginal ? null : ZoonlBeautyLooks.all[index - 1];
+                      final id = look?.id ?? 'natural';
+                      final name = look?.name ?? 'Original';
+                      final selected = selectedId == id &&
+                          (isOriginal ? !_beautyEnabled : true);
+                      final colors = switch (look?.family) {
+                        ZoonlEffectFamily.warm => const [Color(0xFFFFA36C), Color(0xFF8E4A52)],
+                        ZoonlEffectFamily.cool => const [Color(0xFF55C9D9), Color(0xFF4655A8)],
+                        ZoonlEffectFamily.cinematic => const [Color(0xFF9A77B8), Color(0xFF34283F)],
+                        ZoonlEffectFamily.monochrome => const [Color(0xFFBFC5D1), Color(0xFF50545E)],
+                        ZoonlEffectFamily.vivid => const [Color(0xFFFF4F9A), Color(0xFF6D4CE8)],
+                        _ => const [Color(0xFF4ED6C7), Color(0xFF3D6EB7)],
+                      };
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(13),
+                        onTap: () {
+                          final next = isOriginal
+                              ? const ZoonlBeautySettings()
+                              : draft.copyWith(
+                                  filterId: look!.id,
+                                  filterIntensity: 1,
+                                  saturation: 1,
+                                  contrast: 1,
+                                  warmth: 0,
+                                  brightness: 0,
+                                  tint: 0,
+                                );
                           updateSheet(() {
-                            selectedId = 'natural';
+                            selectedId = id;
                             draft = next;
                           });
                           unawaited(_previewShortBeautySettings(next));
                         },
-                      ),
-                      for (final look in ZoonlBeautyLooks.all)
-                        ChoiceChip(
-                          label: Text(look.name),
-                          selected: selectedId == look.id,
-                          onSelected: (_) {
-                            final next = draft.copyWith(
-                              filterId: look.id,
-                              filterIntensity: 1,
-                              saturation: 1,
-                              contrast: 1,
-                              warmth: 0,
-                              brightness: 0,
-                              tint: 0,
-                            );
-                            updateSheet(() {
-                              selectedId = look.id;
-                              draft = next;
-                            });
-                            unawaited(_previewShortBeautySettings(next));
-                          },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 160),
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: isOriginal
+                                  ? const [Color(0xFF3B3545), Color(0xFF17131F)]
+                                  : colors,
+                            ),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(
+                              color: selected ? const Color(0xFFFFD58A) : Colors.white24,
+                              width: selected ? 2 : 1,
+                            ),
+                            boxShadow: selected
+                                ? const [BoxShadow(color: Color(0x55DDA6FF), blurRadius: 10)]
+                                : const [],
+                          ),
+                          child: Stack(children: [
+                            Positioned(
+                              right: 8, top: 7,
+                              child: Icon(
+                                selected ? Icons.check_circle : Icons.auto_awesome,
+                                color: Colors.white.withOpacity(selected ? 1 : .72),
+                                size: 17,
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.bottomLeft,
+                              child: Padding(
+                                padding: const EdgeInsets.fromLTRB(9, 8, 8, 9),
+                                child: Text(
+                                  name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    shadows: [Shadow(color: Colors.black54, blurRadius: 5)],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ]),
                         ),
-                    ],
+                      );
+                    },
                   ),
                   const SizedBox(height: 14),
                   _exportSlider('Filter strength', draft.filterIntensity, 0, 1,
