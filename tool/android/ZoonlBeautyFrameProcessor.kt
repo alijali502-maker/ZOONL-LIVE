@@ -369,24 +369,44 @@ class ZoonlBeautyFrameProcessor(
         val uPlane = output.dataU
         val vPlane = output.dataV
         for (y in 0 until chromaHeight) for (x in 0 until chromaWidth) {
-            val px = min(width - 1, x * 2)
-            val py = min(height - 1, y * 2)
-            val pixel = py * width + px
+            val px = x * 2
+            val py = y * 2
             val ui = y * output.strideU + x
             val vi = y * output.strideV + x
             var u = (uPlane.get(ui).toInt() and 0xff) - 128
             var v = (vPlane.get(vi).toInt() and 0xff) - 128
-            if (lips?.getOrNull(pixel) == true && lipstick > 0.001) {
-                u += (lipstick * 8).roundToInt()
-                v += (lipstick * 24).roundToInt()
+
+            // Chroma is half-resolution. Blend makeup by the actual coverage
+            // of all available pixels in this 2x2 block instead of sampling
+            // only its top-left pixel, which caused coloured fringes outside lips.
+            var samples = 0
+            var lipCoverage = 0
+            var eyeCoverage = 0
+            var cheekCoverage = 0
+            for (dy in 0..1) for (dx in 0..1) {
+                val sx = px + dx
+                val sy = py + dy
+                if (sx >= width || sy >= height) continue
+                val pixel = sy * width + sx
+                samples++
+                if (lips?.getOrNull(pixel) == true) lipCoverage++
+                if (eyes?.getOrNull(pixel) == true) eyeCoverage++
+                if (cheeks?.getOrNull(pixel) == true) cheekCoverage++
             }
-            if (eyes?.getOrNull(pixel) == true && eyeshadow > 0.001) {
-                u += (eyeshadow * 7).roundToInt()
-                v -= (eyeshadow * 5).roundToInt()
+            val lipWeight = if (samples == 0) 0.0 else lipCoverage.toDouble() / samples
+            val eyeWeight = if (samples == 0) 0.0 else eyeCoverage.toDouble() / samples
+            val cheekWeight = if (samples == 0) 0.0 else cheekCoverage.toDouble() / samples
+            if (lipWeight > 0.0 && lipstick > 0.001) {
+                u += (lipstick * 8.0 * lipWeight).roundToInt()
+                v += (lipstick * 24.0 * lipWeight).roundToInt()
             }
-            if (cheeks?.getOrNull(pixel) == true && blush > 0.001) {
-                u += (blush * 5).roundToInt()
-                v += (blush * 13).roundToInt()
+            if (eyeWeight > 0.0 && eyeshadow > 0.001) {
+                u += (eyeshadow * 7.0 * eyeWeight).roundToInt()
+                v -= (eyeshadow * 5.0 * eyeWeight).roundToInt()
+            }
+            if (cheekWeight > 0.0 && blush > 0.001) {
+                u += (blush * 5.0 * cheekWeight).roundToInt()
+                v += (blush * 13.0 * cheekWeight).roundToInt()
             }
             uPlane.put(ui, (u + 128).coerceIn(0, 255).toByte())
             vPlane.put(vi, (v + 128).coerceIn(0, 255).toByte())
