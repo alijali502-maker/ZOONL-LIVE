@@ -64,7 +64,14 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             } catch (error: Throwable) {
-                result.error("ZOONL_BEAUTY", error.message ?: error.javaClass.simpleName, null)
+                val details = generateSequence(error) { it.cause }
+                    .take(8)
+                    .map { cause ->
+                        "${cause.javaClass.name}: ${cause.message ?: "(no message)"}"
+                    }
+                    .joinToString(" <- ")
+                android.util.Log.e("ZOONL_BEAUTY", "Native beauty operation ${call.method} failed: $details", error)
+                result.error("ZOONL_BEAUTY", details, null)
             }
         }
     }
