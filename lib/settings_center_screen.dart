@@ -230,8 +230,15 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
       ],
     ));
     if (confirmed != true) return;
-    try { await Backend.logout(); }
-    catch (e) { _notice('Logout failed: $e'); }
+    try {
+      await Backend.logout();
+      if (!mounted) return;
+      // Settings is pushed above the auth gate. Pop back to the root after
+      // sign-out so the Login screen appears immediately, without a second Back.
+      Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    } catch (e) {
+      _notice('Logout failed: $e');
+    }
   }
 
   Widget _section(String title, List<Widget> children) => Container(
