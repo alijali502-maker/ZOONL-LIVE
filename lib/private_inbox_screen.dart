@@ -12,11 +12,12 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:video_player/video_player.dart';
-import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, LocalVideoTrack, LocalVideoTrackExt, CameraPosition, Hardware;
+import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, LocalVideoTrack, LocalVideoTrackExt, CameraPosition, CameraCaptureOptions, Hardware;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'agency_host_portals_screen.dart';
 import 'features/live_screen.dart';
+import 'camera_studio/zoonl_beauty_track_processor.dart';
 import 'core/zoonl_theme.dart';
 import 'host_verification_screen.dart';
 
@@ -1742,6 +1743,7 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   bool _speakerOn = true;
   bool _cameraOn = true;
   bool _frontCamera = true;
+  ZoonlBeautyTrackProcessor? _callBeautyProcessor;
   DateTime? _callStartedAt;
   Timer? _callTicker;
   Duration _elapsed = Duration.zero;
@@ -1813,7 +1815,22 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
       if (widget.callType == 'video') {
         final permission = await Permission.camera.request();
         if (!permission.isGranted) throw Exception('Camera permission is required for video calls');
-        await room.localParticipant?.setCameraEnabled(true);
+        final processor = ZoonlBeautyTrackProcessor(
+          look: 'natural', intensity: 1.0, smoothing: 0.55,
+          whitening: 0.45, glow: 0.15, warmth: 0.0,
+        );
+        _callBeautyProcessor = processor;
+        await room.localParticipant?.setCameraEnabled(
+          true,
+          cameraCaptureOptions: CameraCaptureOptions(
+            cameraPosition: CameraPosition.front,
+            maxFrameRate: 24,
+            processor: processor,
+          ),
+        );
+        if (!processor.hasActiveProcessedTrack) {
+          throw StateError(processor.diagnostic ?? 'Tencent beauty processor did not attach to the video-call camera.');
+        }
       }
       if (mounted) {
         setState(() { _connecting = false; _error = null; });
@@ -1920,6 +1937,9 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
     _callTicker?.cancel();
     _room?.removeListener(_changed);
     _room?.disconnect();
+    final processor = _callBeautyProcessor;
+    _callBeautyProcessor = null;
+    if (processor != null) unawaited(processor.dispose());
     final channel = _callStateChannel;
     if (channel != null) unawaited(_db.removeChannel(channel));
     super.dispose();
