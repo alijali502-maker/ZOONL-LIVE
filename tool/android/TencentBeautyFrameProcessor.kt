@@ -210,7 +210,7 @@ class TencentBeautyFrameProcessor private constructor(
             .filter { it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg") }
             .map { file ->
                 val id = file.relativeTo(root).invariantSeparatorsPath.substringBeforeLast('.')
-                val name = file.nameWithoutExtension.replace(Regex("([a-z])([A-Z])"), "\\$1 \\$2")
+                val name = file.nameWithoutExtension.replace(Regex("([a-z])([A-Z])"), "\$1 \$2")
                     .replace('_', ' ').replace('-', ' ').trim()
                 mapOf("id" to id, "name" to name)
             }
