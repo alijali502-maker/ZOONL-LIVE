@@ -673,7 +673,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           _trimStart = 0;
           _trimEnd = info.duration.inMilliseconds / 1000.0;
           _speed = 1;
-          _preparedDurationSeconds = (info.duration.inSeconds).clamp(1, 60);
+          _preparedDurationSeconds = info.duration.inSeconds.clamp(1, 60).toInt();
           _editorPreviewError =
               'Video preview is unavailable on this device. The video file is readable and can still be published.';
         } catch (metadataError) {
