@@ -334,7 +334,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       } catch (_) {
         // Cosmetic loading must never block the main profile.
       }
-      profileFrameUrl = loadedFrameUrl.isNotEmpty ? loadedFrameUrl : _defaultProfileDpFrameUrl;
+      profileFrameUrl = loadedFrameUrl;
       profile = Map<String, dynamic>.from(profileRow ?? {});
       final uploadedBackground = (profile['profile_background_url'] ?? '').toString();
       if (uploadedBackground.isEmpty && equippedBackgroundUrl.startsWith('http')) {
@@ -1496,9 +1496,19 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  CircleAvatar(radius: 43, backgroundColor: const Color(0xFFBBA6F5),
+                  if (profileFrameUrl.startsWith('http'))
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: Image.network(profileFrameUrl, fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                      ),
+                    ),
+                  CircleAvatar(
+                    radius: profileFrameUrl.startsWith('http') ? 42 : 48,
+                    backgroundColor: const Color(0xFFBBA6F5),
                     backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                    child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
+                    child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white),
+                  ),
                 ],
               ),
             ),
