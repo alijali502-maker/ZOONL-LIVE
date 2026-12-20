@@ -1672,7 +1672,7 @@ class _LiveScreenState extends State<LiveScreen> {
         processor: nextProcessor,
       ));
       final sdkFilters = nextProcessor.hasActiveProcessedTrack
-          ? await ZoonlBeautyTrackProcessor.loadTencentFilters(nextTrack.id)
+          ? await nextProcessor.loadAvailableFilters()
           : const <Map<String, String>>[];
       final filterNames = <String>['Natural', ...sdkFilters.map((item) => item['name']!).where((name) => name.isNotEmpty)];
       final filterIds = <String, String>{
