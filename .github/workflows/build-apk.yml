@@ -545,13 +545,16 @@ jobs:
           git clone --filter=blob:none https://github.com/Tencent-RTC/TencentEffect_Flutter.git "$panel_repo"
           git -C "$panel_repo" checkout d229e275f05404d12bd8e3d56a94d9b44e15d334
           source_dir="$panel_repo/demo/assets/beauty_panel"
-          test -f "$source_dir/index.json"
+          test -s "$source_dir/index.json"
           test -d "$source_dir/panel_json"
           test -d "$source_dir/panel_icon"
+          for json in beauty.json beauty_image.json shape.json beauty_body.json lut.json beauty_makeup.json beauty_template.json motions.json; do
+            test -s "$source_dir/panel_json/$json" || { echo "Missing Tencent S1-07 panel JSON: $json"; exit 1; }
+          done
           mkdir -p assets
           rm -rf assets/beauty_panel
           cp -a "$source_dir" assets/beauty_panel
-          echo "Staged Tencent's official S1-07 panel JSON and icon catalogue."
+          echo "Staged full Tencent S1-07 panel JSON and all nested panel icons."
 
       - name: Clean project
         run: flutter clean
@@ -661,6 +664,35 @@ jobs:
           done
           echo "APK build failed after the controlled retry."
           exit 1
+
+      - name: Verify full Tencent S1-07 panel is packaged in APK
+        if: "!contains(github.event.head_commit.message, '[skip-apk]')"
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          apk_path = "build/app/outputs/flutter-apk/app-release.apk"
+          required = [
+              "assets/flutter_assets/assets/beauty_panel/index.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty_image.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/shape.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty_body.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/lut.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty_makeup.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty_template.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/motions.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_icon/beauty/beauty_smooth/beauty_smooth_1.png",
+          ]
+          with zipfile.ZipFile(apk_path) as apk:
+              names = set(apk.namelist())
+              missing = [item for item in required if item not in names]
+              if missing:
+                  raise SystemExit("Tencent S1-07 panel resources missing from APK: " + ", ".join(missing))
+              count = sum(1 for name in names if name.startswith("assets/flutter_assets/assets/beauty_panel/"))
+              if count < 200:
+                  raise SystemExit(f"Only {count} Tencent panel assets packaged; expected full panel JSON and icons.")
+              print(f"Verified {count} Tencent S1-07 panel assets in release APK.")
+          PY
 
       - name: Give APK an explicit versioned filename
         if: "!contains(github.event.head_commit.message, '[skip-apk]')"

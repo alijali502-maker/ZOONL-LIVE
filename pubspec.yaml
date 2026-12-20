@@ -57,3 +57,16 @@ flutter:
   uses-material-design: true
   assets:
     - assets/beauty_panel/
+    - assets/beauty_panel/panel_json/
+    - assets/beauty_panel/panel_icon/beauty/
+    - assets/beauty_panel/panel_icon/beauty/beauty_smooth/
+    - assets/beauty_panel/panel_icon/beauty/eyes_makeup/
+    - assets/beauty_panel/panel_icon/beauty/kouhong/
+    - assets/beauty_panel/panel_icon/beauty/liti/
+    - assets/beauty_panel/panel_icon/beauty/saihong/
+    - assets/beauty_panel/panel_icon/beauty_body/
+    - assets/beauty_panel/panel_icon/beauty_template/
+    - assets/beauty_panel/panel_icon/light_makeup_icon/
+    - assets/beauty_panel/panel_icon/lut_icon/
+    - assets/beauty_panel/panel_icon/makeup_icon/
+    - assets/beauty_panel/panel_icon/motions_icon/
