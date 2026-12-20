@@ -1908,7 +1908,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
           decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Search records'),
         ),
       ),
-      if (loading) const LinearProgressIndicator(color: _gold),
+      if (loading) const Center(child: ZoonlBrandLoader(size: 28)),
       if (error != null) Padding(padding: const EdgeInsets.all(16), child: Text('Could not load $_table: $error', style: const TextStyle(color: Color(0xFFE47777)))),
       Expanded(
         child: filtered.isEmpty && !loading && error == null
