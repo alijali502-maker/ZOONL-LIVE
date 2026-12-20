@@ -13,6 +13,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:native_video_editor/native_video_editor.dart';
 import 'package:flutter/services.dart';
+import 'package:gal/gal.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -819,14 +820,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     final duration = effectiveEnd - _trimStart;
     if (duration < 1) throw StateError('Select at least one second of video.');
     final outputSeconds = duration / _speed;
-    if (outputSeconds > 58.0) {
-      throw StateError('The selected clip must be 58 seconds or shorter to leave room for the 2-second ZOONL outro. Shorten the clip or adjust its speed.');
+    if (outputSeconds > 60.0) {
+      throw StateError('The selected clip must be 60 seconds or shorter. Shorten the clip or adjust its speed.');
     }
     final source = File(inputPath);
     if (!await source.exists() || await source.length() < 1024) {
       throw StateError('The recorded video file is missing or incomplete.');
     }
-    _preparedDurationSeconds = outputSeconds.round().clamp(1, 58).toInt();
+    _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
     const nativeExportControls = <String>{
       'saturation', 'contrast', 'warmth', 'brightness', 'tint', 'whitening',
     };
@@ -845,11 +846,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         effectiveEnd >= sourceDuration / 1000.0 - 0.08;
     final inputExtension = inputPath.split('.').last.toLowerCase();
     const storageVideoExtensions = <String>{'mp4', 'm4v', 'mov', 'webm'};
-    // Every published video is composed once so the branded end card is
-    // physically part of the exported MP4, including untouched camera clips.
+    // Publishing keeps the actual Short clean. ZOONL branding is added only
+    // when the viewer explicitly chooses Export / Save Video.
     if (isFullLength && _speed == 1 && _musicPath == null &&
         beautyParameters.isEmpty && !hasVideoOverlays &&
-        storageVideoExtensions.contains(inputExtension) && _isPhoto) {
+        storageVideoExtensions.contains(inputExtension)) {
       return inputPath;
     }
 
@@ -915,30 +916,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           },
         );
       }
-    }
-
-    if (!_isPhoto) {
-      final outroPath = await _createZoonlShortOutro(directory);
-      final brandedPath = '${directory.path}/zoonl_short_branded_${DateTime.now().microsecondsSinceEpoch}.mp4';
-      if (mounted) setState(() => _exportProgress = 0);
-      editedPath = await NativeVideoEditor.composeVideo(
-        VideoCompositionRequest(
-          clips: <VideoClip>[
-            VideoClip.video(editedPath, fit: VideoFit.contain),
-            VideoClip.image(outroPath, duration: const Duration(seconds: 2), fit: VideoFit.cover),
-          ],
-          outputPath: brandedPath,
-          settings: const VideoExportSettings(width: 720, height: 1280, frameRate: 30),
-        ),
-        onProgress: (progress) {
-          if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
-        },
-      );
-      final brandedFile = File(editedPath);
-      if (!await brandedFile.exists() || await brandedFile.length() < 1024) {
-        throw StateError('ZOONL branded video export is missing or incomplete.');
-      }
-      _preparedDurationSeconds = (_preparedDurationSeconds + 2).clamp(1, 60).toInt();
     }
 
     if (_musicPath == null) return editedPath;
@@ -1459,6 +1436,75 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
   }
 
+  Future<void> _exportShortVideo(Map<String, dynamic> video) async {
+    final url = video['video_url']?.toString() ?? '';
+    if (url.isEmpty || video['feed_type'] == 'live' || video['media_type'] == 'photo') {
+      _message('Only uploaded Short videos can be exported.');
+      return;
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
+    try {
+      setState(() { _uploading = true; _exportProgress = 0; });
+      final uri = Uri.tryParse(url);
+      if (uri == null || !uri.hasScheme ||
+          !<String>{'https', 'http'}.contains(uri.scheme)) {
+        throw StateError('This Short has an invalid video URL.');
+      }
+      final client = HttpClient();
+      late Uint8List bytes;
+      try {
+        final request = await client.getUrl(uri);
+        final response = await request.close();
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw StateError('Video download failed (HTTP ${response.statusCode}).');
+        }
+        final builder = BytesBuilder(copy: false);
+        await for (final chunk in response) {
+          builder.add(chunk);
+          if (builder.length > 300 * 1024 * 1024) {
+            throw StateError('This video is too large to export.');
+          }
+        }
+        bytes = builder.takeBytes();
+      } finally {
+        client.close(force: true);
+      }
+      if (bytes.length < 1024) throw StateError('Downloaded Short is empty or incomplete.');
+      final directory = await getTemporaryDirectory();
+      final stamp = DateTime.now().microsecondsSinceEpoch;
+      final sourcePath = '${directory.path}/zoonl_short_export_source_$stamp.mp4';
+      final sourceFile = File(sourcePath);
+      await sourceFile.writeAsBytes(bytes, flush: true);
+      final outroPath = await _createZoonlShortOutro(directory);
+      final outputPath = '${directory.path}/zoonl_short_export_branded_$stamp.mp4';
+      final exportedPath = await NativeVideoEditor.composeVideo(
+        VideoCompositionRequest(
+          clips: <VideoClip>[
+            VideoClip.video(sourcePath, fit: VideoFit.contain),
+            VideoClip.image(outroPath,
+              duration: const Duration(seconds: 2), fit: VideoFit.cover),
+          ],
+          outputPath: outputPath,
+          settings: const VideoExportSettings(width: 720, height: 1280, frameRate: 30),
+        ),
+        onProgress: (progress) {
+          if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
+        },
+      );
+      final exportedFile = File(exportedPath);
+      if (!await exportedFile.exists() || await exportedFile.length() < 1024) {
+        throw StateError('The exported ZOONL video could not be verified.');
+      }
+      await Gal.putVideo(exportedPath, album: 'ZOONL LIVE');
+      if (mounted) _message('Export complete. The branded video was saved to your gallery.');
+    } catch (error) {
+      if (mounted) _message('Video export failed: $error');
+    } finally {
+      if (mounted) setState(() { _uploading = false; _exportProgress = 0; });
+    }
+  }
+
   Future<void> _shareShortVideo(Map<String, dynamic> video) async {
     final url = video['video_url']?.toString() ?? '';
     if (url.isEmpty) return;
@@ -1476,9 +1522,17 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(18, 16, 18, 8),
-              child: Text('SHARE SHORT',
+              child: Text('SHORT VIDEO OPTIONS',
                 style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
             ),
+            if (video['media_type'] != 'photo' && video['feed_type'] != 'live')
+              ListTile(
+                leading: const Icon(Icons.download_rounded, color: Color(0xFF8FEAFF)),
+                title: const Text('Export / Save Video', style: TextStyle(color: Colors.white)),
+                subtitle: const Text('Save a copy with the ZOONL ending card to your phone',
+                  style: TextStyle(color: Colors.white60, fontSize: 11)),
+                onTap: () => unawaited(_exportShortVideo(video)),
+              ),
             ListTile(
               leading: const Icon(Icons.chat_bubble_outline, color: Colors.white),
               title: const Text('WhatsApp', style: TextStyle(color: Colors.white)),
@@ -1514,6 +1568,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 _message('Short link copied.');
               },
             ),
+            if (video['user_id']?.toString() == _userId)
+              ListTile(
+                leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF7894)),
+                title: const Text('Delete Short', style: TextStyle(color: Colors.white)),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  unawaited(_deleteVideo(video));
+                },
+              ),
             const SizedBox(height: 8),
           ],
         ),
@@ -2975,12 +3038,6 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
           InkWell(onTap: widget.onMessage, borderRadius: BorderRadius.circular(30),
             child: const CircleAvatar(radius: 23, backgroundColor: Color(0xAA21152F),
               child: Icon(Icons.send_rounded, color: Colors.white, size: 20))),
-          if (widget.canDelete && !_isLiveFeed) ...[
-            const SizedBox(height: 16),
-            InkWell(onTap: widget.onDelete, borderRadius: BorderRadius.circular(30),
-              child: const CircleAvatar(radius: 23, backgroundColor: Color(0xCC8D2948),
-                child: Icon(Icons.delete_outline_rounded, color: Colors.white, size: 22))),
-          ],
         ])),
         if (!_isPhoto && _controller?.value.isPlaying == false && !_loading && !_failed)
           const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 56)),
