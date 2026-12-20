@@ -1,3 +1,4 @@
+import '../core/zoonl_brand_loader.dart';
 
 import 'dart:async';
 
@@ -351,7 +352,7 @@ class _VideoCallScreenState extends State<VideoCallScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircularProgressIndicator(
+                          ZoonlBrandLoader(
                             color: Color(0xFFE5BD70),
                           ),
                           SizedBox(height: 16),
