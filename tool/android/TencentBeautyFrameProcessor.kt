@@ -33,8 +33,10 @@ import kotlin.math.roundToInt
 class TencentBeautyFrameProcessor private constructor(
     private val context: Context,
     initialSettings: Map<String, Double>,
+    initialFilterId: String,
 ) : LocalVideoTrack.ExternalVideoFrameProcessing {
     private val settings = AtomicReference(initialSettings.toMap())
+    private val filterId = AtomicReference(initialFilterId)
     private val busy = AtomicBoolean(false)
     private val worker = HandlerThread("zoonl-tencent-xmagic-gl").apply { start() }
     private val handler = Handler(worker.looper)
@@ -66,7 +68,7 @@ class TencentBeautyFrameProcessor private constructor(
             }
             instance.setXmagicLogLevel(android.util.Log.WARN)
             api = instance
-            applySettings(settings.get())
+            applySettings(settings.get(), filterId.get())
         }
     }
 
@@ -187,11 +189,12 @@ class TencentBeautyFrameProcessor private constructor(
         }
     }
 
-    fun updateSettings(next: Map<String, Double>) {
+    fun updateSettings(next: Map<String, Double>, nextFilterId: String) {
         settings.set(next.toMap())
+        filterId.set(nextFilterId)
         handler.post {
             try {
-                applySettings(settings.get())
+                applySettings(settings.get(), filterId.get())
                 lastError = null
             } catch (error: Throwable) {
                 lastError = "Tencent effect update failed: ${error.message}"
@@ -200,7 +203,22 @@ class TencentBeautyFrameProcessor private constructor(
         }
     }
 
-    private fun applySettings(values: Map<String, Double>) {
+    fun availableFilters(): List<Map<String, String>> {
+        val root = File(context.filesDir, "xmagic/lut")
+        if (!root.exists()) return emptyList()
+        return root.walkTopDown()
+            .filter { it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg") }
+            .map { file ->
+                val id = file.relativeTo(root).invariantSeparatorsPath.substringBeforeLast('.')
+                val name = file.nameWithoutExtension.replace(Regex("([a-z])([A-Z])"), "$1 $2")
+                    .replace('_', ' ').replace('-', ' ').trim()
+                mapOf("id" to id, "name" to name)
+            }
+            .sortedBy { it["name"]?.lowercase() ?: "" }
+            .toList()
+    }
+
+    private fun applySettings(values: Map<String, Double>, selectedFilterId: String) {
         val engine = api ?: return
         fun level(key: String, default: Double = 0.0) =
             ((values[key] ?: default).coerceIn(0.0, 1.0) * 100.0).roundToInt()
@@ -215,7 +233,7 @@ class TencentBeautyFrameProcessor private constructor(
             (((values["contrast"] ?: 1.0) - 1.0).coerceIn(-1.0, 1.0) * 100).roundToInt(), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_SATURATION,
             (((values["saturation"] ?: 1.0) - 1.0).coerceIn(-1.0, 1.0) * 100).roundToInt(), null, null)
-        val filterPath = findLut(values["filterId"]?.toString() ?: values["look"]?.toString())
+        val filterPath = findLut(selectedFilterId)
         if (filterPath != null && level("filterIntensity") > 0) {
             engine.setEffect(XmagicConstant.EffectName.EFFECT_LUT, level("filterIntensity"),
                 filterPath, null)
@@ -225,13 +243,17 @@ class TencentBeautyFrameProcessor private constructor(
     }
 
     private fun findLut(filter: String?): String? {
-        if (filter.isNullOrBlank() || filter == "natural") return null
+        if (filter.isNullOrBlank() || filter.equals("natural", true) || filter.equals("original", true)) return null
         val root = File(context.filesDir, "xmagic/lut")
-        val token = filter.lowercase().replace("_", "")
-        return root.walkTopDown().firstOrNull {
+        if (!root.exists()) return null
+        val exact = root.walkTopDown().firstOrNull {
             it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg") &&
-                it.nameWithoutExtension.lowercase().replace("_", "").contains(token)
-        }?.absolutePath
+                it.relativeTo(root).invariantSeparatorsPath.substringBeforeLast('.') == filter
+        }
+        return (exact ?: root.walkTopDown().firstOrNull {
+            it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg") &&
+                it.nameWithoutExtension.equals(filter, ignoreCase = true)
+        })?.absolutePath
     }
 
     private fun copyAssetTree(assetPath: String, destination: File) {
@@ -332,9 +354,9 @@ class TencentBeautyFrameProcessor private constructor(
             return true
         }
 
-        fun create(context: Context, settings: Map<String, Double>): TencentBeautyFrameProcessor {
+        fun create(context: Context, settings: Map<String, Double>, filterId: String): TencentBeautyFrameProcessor {
             authorize(context)
-            return TencentBeautyFrameProcessor(context.applicationContext, settings)
+            return TencentBeautyFrameProcessor(context.applicationContext, settings, filterId)
         }
     }
 }
