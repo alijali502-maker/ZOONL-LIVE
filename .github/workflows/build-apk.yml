@@ -281,16 +281,6 @@ jobs:
               raise SystemExit('No Tencent license or effect API classes found in AAR files.')
           PY
 
-      - name: Download the pinned MediaPipe face landmark model
-        run: |
-          set -euo pipefail
-          mkdir -p android/app/src/main/assets
-          curl --fail --location --retry 3 \
-            'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' \
-            --output android/app/src/main/assets/face_landmarker.task
-          test -s android/app/src/main/assets/face_landmarker.task
-          echo "Installed the Face Landmarker model required by the ZOONL camera processor."
-
       - name: Add Maven Central mirror for transient rate limits
         run: |
           python3 - <<'PY'
