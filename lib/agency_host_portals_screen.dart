@@ -525,13 +525,35 @@ class _OfficialAgencyPortalScreenState
 
   Widget _pickAgencyFile(String label, XFile? file, ValueChanged<XFile?> onPicked) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
-    child: OutlinedButton.icon(
-      onPressed: () async {
-        final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
-        if (picked != null) onPicked(picked);
-      },
-      icon: const Icon(Icons.upload_file),
-      label: Text(file == null ? 'Upload $label' : '$label selected'),
+    child: Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: file == null ? const Color(0xFFF6F1FA) : const Color(0xFFEAF7EF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: file == null ? const Color(0xFFD8CBE5) : const Color(0xFF6EBB89),
+          width: 1,
+        ),
+      ),
+      child: Row(children: [
+        Icon(file == null ? Icons.cloud_upload_outlined : Icons.check_circle_rounded,
+          color: file == null ? const Color(0xFF806C98) : const Color(0xFF21844A), size: 20),
+        const SizedBox(width: 8),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+          Text(file == null ? 'Not selected yet' : 'Selected • ${file.name}',
+            maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 10, color: file == null ? const Color(0xFF8B7B9B) : const Color(0xFF21844A))),
+        ])),
+        TextButton(
+          onPressed: () async {
+            final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85);
+            if (picked != null) onPicked(picked);
+          },
+          child: Text(file == null ? 'CHOOSE' : 'CHANGE', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+        ),
+      ]),
     ),
   );
 
