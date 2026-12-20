@@ -801,8 +801,8 @@ class _LiveScreenState extends State<LiveScreen> {
   XFile? _roomPosterFile;
   String? _roomPosterUrl;
   bool _posterUploading = false;
-  List<String> get _previewFilters =>
-      ZoonlBeautyLooks.all.map((look) => look.name).toList(growable: false);
+  List<String> _previewFilters = <String>['Natural'];
+  Map<String, String> _previewFilterIdsByName = <String, String>{'Natural': ''};
 
   String? _roomId;
   String? _roomOwnerId;
@@ -1671,6 +1671,14 @@ class _LiveScreenState extends State<LiveScreen> {
         maxFrameRate: 24,
         processor: nextProcessor,
       ));
+      final sdkFilters = nextProcessor.hasActiveProcessedTrack
+          ? await ZoonlBeautyTrackProcessor.loadTencentFilters(nextTrack.id)
+          : const <Map<String, String>>[];
+      final filterNames = <String>['Natural', ...sdkFilters.map((item) => item['name']!).where((name) => name.isNotEmpty)];
+      final filterIds = <String, String>{
+        'Natural': '',
+        for (final item in sdkFilters) if (item['name']!.isNotEmpty) item['name']!: item['id']!,
+      };
       // The camera preview must not depend on the optional beauty processor.
       if (!nextProcessor.hasActiveProcessedTrack) {
         debugPrint('ZOONL_BEAUTY: Live preview started without effects: ${nextProcessor.diagnostic ?? "processor unavailable"}');
@@ -1685,6 +1693,12 @@ class _LiveScreenState extends State<LiveScreen> {
       final oldProcessor = _previewBeautyProcessor;
       _previewVideoTrack = nextTrack;
       _previewBeautyProcessor = nextProcessor;
+      _previewFilters = filterNames;
+      _previewFilterIdsByName = filterIds;
+      if (!_previewFilters.contains(_previewFilter)) {
+        _previewFilter = 'Natural';
+        _preliveFilterEnabled = false;
+      }
       nextTrack = null;
       nextProcessor = null;
       if (oldTrack != null) {
@@ -2109,7 +2123,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final look = _preliveFilterEnabled ? _previewFilter : 'Natural';
     final strength = _preliveFilterEnabled ? _filterStrength : 0.0;
     return ZoonlBeautyTrackProcessor(
-      look: look,
+      look: look == 'Natural' ? 'natural' : (_previewFilterIdsByName[look] ?? ''),
       intensity: strength,
       smoothing: _beautySmoothing,
       whitening: _beautyWhitening,
@@ -2130,7 +2144,7 @@ class _LiveScreenState extends State<LiveScreen> {
     final processor = _activeBeautyProcessor;
     if (processor == null) return;
     await processor.update(
-      look: look,
+      look: look == 'Natural' ? 'natural' : (_previewFilterIdsByName[look] ?? ''),
       intensity: strength,
       smoothing: _beautySmoothing,
       whitening: _beautyWhitening,
@@ -5876,7 +5890,7 @@ Future<void> _disconnectLiveKit() async {
                   ? Column(children: [
                       const Align(
                         alignment: Alignment.centerLeft,
-                        child: Text('24 ZOONL BUILT-IN LOOKS • SELECT ONE TO APPLY',
+                        child: Text('TENCENT XMAGIC S1-07 FILTERS • FROM INSTALLED SDK ASSETS',
                           style: TextStyle(color: Colors.white54, fontSize: 10, fontWeight: FontWeight.w800)),
                       ),
                       const SizedBox(height: 8),
@@ -5886,7 +5900,7 @@ Future<void> _disconnectLiveKit() async {
                       itemBuilder: (context, index) {
                         final filter = _previewFilters[index];
                         final previewTrack = _previewVideoTrack;
-                        final tint = switch (filter) {
+                        final tint = switch (filter.toLowerCase()) {
                           'Warm' => const Color(0xFFFFA45C), 'Sunset' => const Color(0xFFFF806B),
                           'Cool' => const Color(0xFF70BFFF), 'Rose' => const Color(0xFFFF78B7),
                           'Peach' => const Color(0xFFFFB58D), 'Mint' => const Color(0xFF78D9B2),
@@ -5925,7 +5939,7 @@ Future<void> _disconnectLiveKit() async {
                         _beautySliderRow('Skin Glow', glow, (v) => setSheetState(() => glow=v), Icons.water_drop),
                         _beautySliderRow('Warm / Cool', (warmth+1)/2, (v) => setSheetState(() => warmth=v*2-1), Icons.thermostat),
                         _beautySliderRow('Filter Intensity', strength, (v) => setSheetState(() => strength=v), Icons.palette),
-                        const Text('Face-aware smoothing, tracked skin whitening, glow, warmth and the 24 ZOONL colour looks are processed on the outgoing camera frames.',
+                        const Text('Skin smoothing, whitening, glow, warmth and the selected Tencent Xmagic LUT are processed by the native camera engine.',
                           style: TextStyle(color: Colors.white54, fontSize: 11)),
                       ])
                     : tab == 'Makeup'
@@ -5978,7 +5992,7 @@ Future<void> _disconnectLiveKit() async {
                           final previewProcessor = _previewBeautyProcessor;
                           if (previewProcessor != null && previewProcessor.hasActiveProcessedTrack) {
                             await previewProcessor.update(
-                              look: selected, intensity: strength, smoothing: smoothing,
+                              look: selected == 'Natural' ? 'natural' : (_previewFilterIdsByName[selected] ?? ''), intensity: strength, smoothing: smoothing,
                               whitening: whitening, glow: glow, warmth: warmth,
                               lipstick: lipstick, blush: blush, eyeshadow: eyeshadow,
                               eyeliner: eyeliner, eyeBrightness: eyeBrightness,
