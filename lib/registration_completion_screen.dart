@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -497,7 +498,7 @@ class _RegistrationCompletionScreenState
                             const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
+                              child: ZoonlBrandLoader(strokeWidth: 2),
                             )
                           else
                             const Icon(
@@ -574,7 +575,7 @@ class _RegistrationCompletionScreenState
                         foregroundColor: Colors.white,
                       ),
                       child: _saving
-                          ? const CircularProgressIndicator(color: Colors.white)
+                          ? const ZoonlBrandLoader(color: Colors.white)
                           : const Text(
                               'SAVE PROFILE & CONTINUE',
                               style: TextStyle(fontWeight: FontWeight.w800),
