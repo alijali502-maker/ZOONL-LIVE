@@ -741,6 +741,75 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     });
   }
 
+  Future<String> _createZoonlShortOutro(Directory directory) async {
+    const width = 720;
+    const height = 1280;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+    final background = Paint()
+      ..shader = const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF100D20), Color(0xFF211337), Color(0xFF0C1226)],
+      ).createShader(const Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+    canvas.drawRect(const Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()), background);
+
+    final center = const Offset(width / 2, height * .43);
+    final ringRect = Rect.fromCircle(center: center, radius: 94);
+    final ring = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 12
+      ..strokeCap = StrokeCap.round
+      ..shader = const SweepGradient(
+        colors: [Color(0xFF43E8FF), Color(0xFF4778FF), Color(0xFFB45CFF),
+          Color(0xFFFF4E9B), Color(0xFFFFB44C), Color(0xFF43E8FF)],
+      ).createShader(ringRect);
+    canvas.drawArc(ringRect, -.35, math.pi * 1.82, false, ring);
+
+    final logo = TextPainter(
+      text: const TextSpan(text: 'Z', style: TextStyle(
+        color: Colors.white, fontSize: 104, fontWeight: FontWeight.w900,
+        fontStyle: FontStyle.italic, letterSpacing: -5,
+      )),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    logo.paint(canvas, Offset(center.dx - logo.width / 2, center.dy - logo.height / 2 - 4));
+
+    final brand = TextPainter(
+      text: const TextSpan(text: 'ZOONL', style: TextStyle(
+        color: Colors.white, fontSize: 58, fontWeight: FontWeight.w900,
+        letterSpacing: 5,
+      )),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: 640);
+    brand.paint(canvas, Offset((width - brand.width) / 2, height * .61));
+
+    final subtitle = TextPainter(
+      text: const TextSpan(text: 'SHORT VIDEO', style: TextStyle(
+        color: Color(0xFF8FEAFF), fontSize: 25, fontWeight: FontWeight.w800,
+        letterSpacing: 7,
+      )),
+      textDirection: TextDirection.ltr,
+    )..layout(maxWidth: 640);
+    subtitle.paint(canvas, Offset((width - subtitle.width) / 2, height * .61 + 88));
+
+    final picture = recorder.endRecording();
+    try {
+      final image = await picture.toImage(width, height);
+      try {
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (bytes == null) throw StateError('ZOONL outro image could not be encoded.');
+        final path = '${directory.path}/zoonl_short_outro_${DateTime.now().microsecondsSinceEpoch}.png';
+        await File(path).writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+        return path;
+      } finally {
+        image.dispose();
+      }
+    } finally {
+      picture.dispose();
+    }
+  }
+
   Future<String> _exportVideoForPublish(String inputPath) async {
     final sourceDuration = _editorPlayer?.value.duration.inMilliseconds ?? _sourceDurationMs;
     final effectiveEnd = sourceDuration > 0
@@ -775,9 +844,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         effectiveEnd >= sourceDuration / 1000.0 - 0.08;
     final inputExtension = inputPath.split('.').last.toLowerCase();
     const storageVideoExtensions = <String>{'mp4', 'm4v', 'mov', 'webm'};
+    // Every published video is composed once so the branded end card is
+    // physically part of the exported MP4, including untouched camera clips.
     if (isFullLength && _speed == 1 && _musicPath == null &&
         beautyParameters.isEmpty && !hasVideoOverlays &&
-        storageVideoExtensions.contains(inputExtension)) {
+        storageVideoExtensions.contains(inputExtension) && _isPhoto) {
       return inputPath;
     }
 
@@ -842,6 +913,29 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
           },
         );
+      }
+    }
+
+    if (!_isPhoto) {
+      final outroPath = await _createZoonlShortOutro(directory);
+      final brandedPath = '${directory.path}/zoonl_short_branded_${DateTime.now().microsecondsSinceEpoch}.mp4';
+      if (mounted) setState(() => _exportProgress = 0);
+      editedPath = await NativeVideoEditor.composeVideo(
+        VideoCompositionRequest(
+          clips: <VideoClip>[
+            VideoClip.video(editedPath, fit: VideoFit.contain),
+            VideoClip.image(outroPath, duration: const Duration(seconds: 2), fit: VideoFit.cover),
+          ],
+          outputPath: brandedPath,
+          settings: const VideoExportSettings(width: 720, height: 1280, frameRate: 30),
+        ),
+        onProgress: (progress) {
+          if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
+        },
+      );
+      final brandedFile = File(editedPath);
+      if (!await brandedFile.exists() || await brandedFile.length() < 1024) {
+        throw StateError('ZOONL branded video export is missing or incomplete.');
       }
     }
 
