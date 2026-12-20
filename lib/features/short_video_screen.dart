@@ -124,6 +124,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     super.initState();
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     if (widget.startInStudio) {
+      unawaited(const MethodChannel('zoonl_beauty_native').invokeMethod<void>(
+        'keepScreenOn', <String, Object?>{'enabled': true},
+      ).catchError((_) {}));
       _tab = 0;
       ShortVideoScreen.studioAudioSuppressed.value = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -135,6 +138,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   @override
   void dispose() {
+    unawaited(const MethodChannel('zoonl_beauty_native').invokeMethod<void>(
+      'keepScreenOn', <String, Object?>{'enabled': false},
+    ).catchError((_) {}));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     _recordTimer?.cancel();
     _countdownTimer?.cancel();
@@ -166,6 +172,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   Future<void> _openCamera() async {
     if (_cameraLoading || _cameraMounted || !mounted || _showEditor || _tab != 0) return;
+    unawaited(const MethodChannel('zoonl_beauty_native').invokeMethod<void>(
+      'keepScreenOn', <String, Object?>{'enabled': true},
+    ).catchError((_) {}));
     setState(() {
       _cameraLoading = true;
       _cameraPreviewReady = false;

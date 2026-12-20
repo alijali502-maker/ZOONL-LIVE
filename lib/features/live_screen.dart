@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import '../camera_studio/zoonl_beauty_track_processor.dart';
@@ -919,6 +920,9 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(const MethodChannel('zoonl_beauty_native').invokeMethod<void>(
+      'keepScreenOn', <String, Object?>{'enabled': true},
+    ).catchError((_) {}));
     _chatSvipRefreshTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshChatSvipBadges());
     unawaited(_loadChatModerationAccess());
     unawaited(_subscribePkInvitations());
@@ -6130,6 +6134,9 @@ Future<void> _disconnectLiveKit() async {
 
   @override
   void dispose() {
+    unawaited(const MethodChannel('zoonl_beauty_native').invokeMethod<void>(
+      'keepScreenOn', <String, Object?>{'enabled': false},
+    ).catchError((_) {}));
     _liveSessionHeartbeatTimer?.cancel();
     _liveSessionHeartbeatTimer = null;
     final roomId = _roomId;

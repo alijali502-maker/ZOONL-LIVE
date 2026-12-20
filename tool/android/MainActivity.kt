@@ -98,6 +98,18 @@ class MainActivity : FlutterActivity() {
                         result.success(attached.processor.availableFilters())
                     }
 
+                    "keepScreenOn" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: false
+                        runOnUiThread {
+                            if (enabled) {
+                                window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            } else {
+                                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            }
+                        }
+                        result.success(true)
+                    }
+
                     "detach" -> {
                         val trackId = call.argument<String>("trackId")
                             ?: throw IllegalArgumentException("trackId is required.")
@@ -123,7 +135,18 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        processors.values.forEach { attached -> attached.processor.onHostResume() }
+    }
+
+    override fun onPause() {
+        processors.values.forEach { attached -> attached.processor.onHostPause() }
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         processors.values.forEach { attached ->
             try {
                 attached.track.removeProcessor(attached.processor)

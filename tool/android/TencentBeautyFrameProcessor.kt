@@ -85,6 +85,7 @@ class TencentBeautyFrameProcessor private constructor(
                 "Tencent Xmagic beauty requires OpenGL ES 3.0 support on the active camera device."
             }
             instance.setXmagicLogLevel(android.util.Log.WARN)
+            instance.onResume()
             api = instance
             applySettings(settings.get(), filterId.get())
         }
@@ -135,7 +136,7 @@ class TencentBeautyFrameProcessor private constructor(
                     latch.countDown()
                 }
             }
-            if (!latch.await(65, TimeUnit.MILLISECONDS)) {
+            if (!latch.await(120, TimeUnit.MILLISECONDS)) {
                 deferredFrameCleanup = true
                 handler.post {
                     outputRef.get()?.let { if (it !== inputBitmap && !it.isRecycled) it.recycle() }
@@ -208,16 +209,14 @@ class TencentBeautyFrameProcessor private constructor(
     }
 
     fun updateSettings(next: Map<String, Double>, nextFilterId: String) {
-        settings.set(next.toMap())
-        filterId.set(nextFilterId)
-        handler.post {
-            try {
-                applySettings(settings.get(), filterId.get())
-                lastError = null
-            } catch (error: Throwable) {
-                lastError = "Tencent effect update failed: ${error.message}"
-                Log.e(TAG, lastError ?: "Tencent effect update failed", error)
-            }
+        runOnWorker(5_000) {
+            settings.set(next.toMap())
+            filterId.set(nextFilterId)
+            applySettings(settings.get(), filterId.get())
+            // Tencent requires a reset on the first frame after makeup,
+            // partition, and animated-effect changes.
+            firstFrame = true
+            lastError = null
         }
     }
 
@@ -229,20 +228,26 @@ class TencentBeautyFrameProcessor private constructor(
         materialHint: String?,
     ) {
         require(effectName.isNotBlank()) { "Tencent effect name is empty." }
-        handler.post {
-            try {
-                val resolvedPath = resourcePath ?: materialHint?.let { findMaterial(it)?.absolutePath }
-                if (materialHint != null && resolvedPath == null && effectValue > 0) {
-                    throw IllegalStateException("Tencent makeup material was not found: $materialHint")
-                }
-                val engine = api ?: throw IllegalStateException("Tencent Xmagic API is unavailable.")
-                engine.setEffect(effectName, effectValue, resolvedPath, extraInfo)
-                lastError = null
-            } catch (error: Throwable) {
-                lastError = "Tencent effect $effectName failed: ${error.message}"
-                Log.e(TAG, lastError ?: "Tencent effect update failed", error)
+        runOnWorker(5_000) {
+            val resolvedPath = resourcePath ?: materialHint?.let { findMaterial(it)?.absolutePath }
+            if (materialHint != null && resolvedPath == null && effectValue > 0) {
+                throw IllegalStateException("Tencent makeup material was not found: $materialHint")
             }
+            val engine = api ?: throw IllegalStateException("Tencent Xmagic API is unavailable.")
+            engine.setEffect(effectName, effectValue, resolvedPath, extraInfo)
+            // Force Tencent to initialize newly selected makeup/lens/motion
+            // materials on the next frame instead of reusing the old pass.
+            firstFrame = true
+            lastError = null
         }
+    }
+
+    fun onHostResume() {
+        handler.post { api?.onResume() }
+    }
+
+    fun onHostPause() {
+        handler.post { api?.onPause() }
     }
 
     private fun findMaterial(hint: String): File? {
