@@ -387,6 +387,10 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         callback: (_) => _load(silent: true))
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'user_presence',
         callback: (_) => _loadPresence())
+      ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_call_requests',
+        callback: (_) {
+          if (mounted) setState(() => _callHistoryFuture = _loadCallHistory());
+        })
       ..subscribe();
   }
 
