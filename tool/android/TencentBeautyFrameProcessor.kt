@@ -38,6 +38,8 @@ class TencentBeautyFrameProcessor private constructor(
     private val settings = AtomicReference(initialSettings.toMap())
     private val filterId = AtomicReference(initialFilterId)
     private val busy = AtomicBoolean(false)
+    private val lastFrameLock = Any()
+    private var lastProcessedBuffer: VideoFrame.I420Buffer? = null
     private val worker = HandlerThread("zoonl-tencent-xmagic-gl").apply { start() }
     private val handler = Handler(worker.looper)
     @Volatile private var closed = false
@@ -92,7 +94,8 @@ class TencentBeautyFrameProcessor private constructor(
     }
 
     override fun onFrame(frame: VideoFrame): VideoFrame {
-        if (closed || api == null || !busy.compareAndSet(false, true)) return frame
+        if (closed || api == null) return frame
+        if (!busy.compareAndSet(false, true)) return reuseLastProcessedFrame(frame) ?: frame
         var source: VideoFrame.I420Buffer? = null
         var bitmap: Bitmap? = null
         var deferredFrameCleanup = false
@@ -146,7 +149,7 @@ class TencentBeautyFrameProcessor private constructor(
                 }
                 bitmap = null
                 lastError = "Tencent frame processing exceeded the real-time frame budget."
-                return frame
+                return reuseLastProcessedFrame(frame) ?: frame
             }
             errorRef.get()?.let { throw it }
             val outputBitmap = outputRef.get() ?: return frame
@@ -191,6 +194,7 @@ class TencentBeautyFrameProcessor private constructor(
                     }
                 }
                 lastError = null
+                cacheProcessedBuffer(output)
                 return VideoFrame(output, frame.rotation, frame.timestampNs)
             } catch (error: Throwable) {
                 output.release()
@@ -201,7 +205,7 @@ class TencentBeautyFrameProcessor private constructor(
         } catch (error: Throwable) {
             lastError = "Tencent Xmagic frame failed: ${error.javaClass.simpleName}: ${error.message}"
             Log.e(TAG, lastError ?: "Tencent Xmagic frame error", error)
-            return frame
+            return reuseLastProcessedFrame(frame) ?: frame
         } finally {
             source?.release()
             bitmap?.let { if (!it.isRecycled) it.recycle() }
@@ -235,6 +239,23 @@ class TencentBeautyFrameProcessor private constructor(
         }
         method.invoke(instance, enumValue)
         lastAppliedRotation = rotation
+    }
+
+    private fun reuseLastProcessedFrame(frame: VideoFrame): VideoFrame? {
+        synchronized(lastFrameLock) {
+            val cached = lastProcessedBuffer ?: return null
+            cached.retain()
+            return VideoFrame(cached, frame.rotation, frame.timestampNs)
+        }
+    }
+
+    private fun cacheProcessedBuffer(buffer: VideoFrame.I420Buffer) {
+        synchronized(lastFrameLock) {
+            buffer.retain()
+            val previous = lastProcessedBuffer
+            lastProcessedBuffer = buffer
+            previous?.release()
+        }
     }
 
     fun updateSettings(next: Map<String, Double>, nextFilterId: String) {
@@ -453,6 +474,10 @@ class TencentBeautyFrameProcessor private constructor(
                 api?.onPause()
                 api?.onDestroy()
                 api = null
+                synchronized(lastFrameLock) {
+                    lastProcessedBuffer?.release()
+                    lastProcessedBuffer = null
+                }
                 if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
                     EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                     if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, eglSurface)
