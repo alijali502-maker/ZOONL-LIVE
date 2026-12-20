@@ -5619,69 +5619,58 @@ Future<void> _disconnectLiveKit() async {
 
   Widget _liveGiftBanner() {
     final gift = _giftBanner ?? <String, dynamic>{};
-    final image = (gift['image_url'] ?? '').toString().trim();
-    final path = Uri.tryParse(image)?.path.toLowerCase() ?? image.toLowerCase();
-    final imageIsVideo = path.endsWith('.mp4') || path.endsWith('.webm') ||
-        path.endsWith('.mov') || path.endsWith('.m4v');
+    final image = (gift['image_url'] ?? gift['media_url'] ?? '').toString().trim();
     final sender = (gift['sender_name'] ?? 'Viewer').toString();
     final receiver = (gift['receiver_name'] ?? 'Host').toString();
+    final giftName = (gift['gift_name'] ?? 'ZOONL LIVE Gift').toString();
+    final quantity = gift['quantity'] ?? 1;
+    final coins = (gift['total_coins'] as num?)?.toInt() ?? 0;
     return IgnorePointer(
-      child: Align(
-        alignment: const Alignment(0, -0.02),
-        child: Container(
-          width: double.infinity,
-          constraints: const BoxConstraints(minHeight: 78, maxHeight: 88),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xF02D2148), Color(0xF06C4C91), Color(0xF02D2148)],
-              begin: Alignment.centerLeft, end: Alignment.centerRight,
-            ),
-            border: const Border.symmetric(
-              horizontal: BorderSide(color: Color(0xFFFFD98A), width: 1.2),
-            ),
-            boxShadow: const [
-              BoxShadow(color: Color(0x88000000), blurRadius: 16, offset: Offset(0, 4)),
-            ],
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 58, height: 58,
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: const Color(0x33FFFFFF),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFFFFE3A0), width: 1),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const ColoredBox(color: Color(0x33000000)),
+          Center(
+            child: Container(
+              width: MediaQuery.of(context).size.width * .88,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xF0201538), Color(0xF07842A7), Color(0xF0201538)],
                 ),
-                child: image.isNotEmpty && !imageIsVideo
-                    ? Image.network(image, fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Color(0xFFFFE39A), size: 32))
-                    : const Icon(Icons.card_giftcard, color: Color(0xFFFFE39A), size: 32),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: const Color(0xFFFFE39A), width: 2),
+                boxShadow: const [
+                  BoxShadow(color: Color(0xAA000000), blurRadius: 28, spreadRadius: 5),
+                  BoxShadow(color: Color(0x887D4BFF), blurRadius: 34, spreadRadius: 3),
+                ],
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${gift['gift_name'] ?? 'ZOONL LIVE Gift'}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 3),
-                    Text('$sender  →  $receiver  •  ×${gift['quantity'] ?? 1}  •  ${gift['total_coins'] ?? 0} coins',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Color(0xFFECE2FF), fontSize: 11, fontWeight: FontWeight.w700)),
-                  ],
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('$sender sent a gift to $receiver',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: MediaQuery.of(context).size.width * .70,
+                    height: MediaQuery.of(context).size.height * .48,
+                    child: image.startsWith('http')
+                        ? _LiveGiftMedia(url: image, size: MediaQuery.of(context).size.width * .70)
+                        : const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFE39A), size: 150),
+                  ),
+                  const SizedBox(height: 10),
+                  Text('$giftName  ×$quantity',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 20, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 5),
+                  Text('${_formatCompactGiftCoins(coins)} COINS',
+                    style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+                ],
               ),
-              const SizedBox(width: 8),
-              Text('${_formatCompactGiftCoins((gift['total_coins'] as num?)?.toInt() ?? 0)}\nCOINS',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 10, height: 1.2, fontWeight: FontWeight.w900)),
-            ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
