@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:country_picker/country_picker.dart';
@@ -86,7 +87,7 @@ class _RolePortalGateScreenState extends State<RolePortalGateScreen> {
       backgroundColor: Colors.transparent,
       appBar: AppBar(title: const Text('Official Control Portals')),
       body: loading
-          ? const Center(child: CircularProgressIndicator(color: _gold))
+          ? const Center(child: ZoonlBrandLoader(color: _gold))
           : error != null
               ? _message('Verification unavailable', error!)
               : owner
@@ -2163,7 +2164,7 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
       const SizedBox(height: 8),
       FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const OfficialAgencyPortalScreen())), icon: const Icon(Icons.add_business), label: const Text('START OFFICIAL AGENCY REQUEST')),
       const SizedBox(height: 14),
-      if (loading) const Center(child: CircularProgressIndicator(color: _gold)),
+      if (loading) const Center(child: ZoonlBrandLoader(color: _gold)),
       if (error != null) Text('Agency records could not be loaded: $error', style: const TextStyle(color: Color(0xFFE47777))),
       if (!loading && error == null && rows.isEmpty)
         const Padding(padding: EdgeInsets.all(20), child: Text('No agency application records returned.', textAlign: TextAlign.center, style: TextStyle(color: _muted))),
