@@ -74,6 +74,7 @@ class TencentBeautyFrameProcessor private constructor(
         if (closed || api == null || !busy.compareAndSet(false, true)) return frame
         var source: VideoFrame.I420Buffer? = null
         var bitmap: Bitmap? = null
+        var deferredFrameCleanup = false
         try {
             source = frame.buffer.toI420() ?: return frame
             val width = source.width
@@ -113,6 +114,13 @@ class TencentBeautyFrameProcessor private constructor(
                 }
             }
             if (!latch.await(65, TimeUnit.MILLISECONDS)) {
+                deferredFrameCleanup = true
+                handler.post {
+                    outputRef.get()?.let { if (it !== inputBitmap && !it.isRecycled) it.recycle() }
+                    if (!inputBitmap.isRecycled) inputBitmap.recycle()
+                    busy.set(false)
+                }
+                bitmap = null
                 lastError = "Tencent frame processing exceeded the real-time frame budget."
                 return frame
             }
@@ -159,7 +167,7 @@ class TencentBeautyFrameProcessor private constructor(
                     }
                 }
                 lastError = null
-                return VideoFrame(output, frame.rotation, frame.timestampNs).also { output.release() }
+                return VideoFrame(output, frame.rotation, frame.timestampNs)
             } catch (error: Throwable) {
                 output.release()
                 throw error
@@ -173,7 +181,7 @@ class TencentBeautyFrameProcessor private constructor(
         } finally {
             source?.release()
             bitmap?.let { if (!it.isRecycled) it.recycle() }
-            busy.set(false)
+            if (!deferredFrameCleanup) busy.set(false)
         }
     }
 
