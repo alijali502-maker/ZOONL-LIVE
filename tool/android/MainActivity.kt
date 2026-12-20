@@ -10,7 +10,7 @@ import java.util.concurrent.ConcurrentHashMap
 class MainActivity : FlutterActivity() {
     private data class AttachedProcessor(
         val track: LocalVideoTrack,
-        val processor: ZoonlBeautyFrameProcessor,
+        val processor: TencentBeautyFrameProcessor,
     )
 
     private val processors = ConcurrentHashMap<String, AttachedProcessor>()
@@ -35,7 +35,7 @@ class MainActivity : FlutterActivity() {
                             ?: throw IllegalStateException("flutter_webrtc is not initialized.")
                         val track = plugin.getLocalTrack(trackId) as? LocalVideoTrack
                             ?: throw IllegalStateException("The local camera track was not found: $trackId")
-                        val processor = ZoonlBeautyFrameProcessor(applicationContext, config)
+                        val processor = TencentBeautyFrameProcessor.create(applicationContext, config)
                         track.addProcessor(processor)
                         processors[trackId] = AttachedProcessor(track, processor)
                         result.success(true)
@@ -46,7 +46,7 @@ class MainActivity : FlutterActivity() {
                             ?: throw IllegalArgumentException("trackId is required.")
                         val config = call.argument<Map<String, Double>>("settings") ?: emptyMap()
                         val attached = processors[trackId]
-                            ?: throw IllegalStateException("ZOONL processor is not attached to $trackId")
+                            ?: throw IllegalStateException("Tencent Xmagic processor is not attached to $trackId")
                         attached.processor.updateSettings(config)
                         result.success(true)
                     }
@@ -70,7 +70,7 @@ class MainActivity : FlutterActivity() {
                         "${cause.javaClass.name}: ${cause.message ?: "(no message)"}"
                     }
                     .joinToString(" <- ")
-                android.util.Log.e("ZOONL_BEAUTY", "Native beauty operation ${call.method} failed: $details", error)
+                android.util.Log.e("ZOONL_TENCENT_BEAUTY", "Tencent beauty operation ${call.method} failed: $details", error)
                 result.error("ZOONL_BEAUTY", details, null)
             }
         }
