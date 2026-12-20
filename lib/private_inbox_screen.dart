@@ -37,6 +37,7 @@ class _InboxScreenState extends State<InboxScreen> {
   String? _error;
   bool _showNotifications = false;
   RealtimeChannel? _channel;
+  Future<List<dynamic>>? _callHistoryFuture;
 
   @override
   void initState() {
@@ -379,6 +380,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     _loadPresence();
     _loadFriendStatus();
     _loadMyAvatar();
+    _callHistoryFuture = _loadCallHistory();
     final myId = _db.auth.currentUser?.id;
     _channel = _db.channel('chat-$myId-${widget.peerId}')
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_messages',
@@ -396,6 +398,31 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     _recorder.dispose();
     if (_channel != null) _db.removeChannel(_channel!);
     super.dispose();
+  }
+
+  Future<List<dynamic>> _loadCallHistory() async {
+    final uid = _db.auth.currentUser?.id;
+    if (uid == null) return <dynamic>[];
+    try {
+      final rows = await _db.from('private_call_requests')
+        .select('id,caller_id,callee_id,call_status,call_type,created_at,answered_at,ended_at,duration_seconds')
+        .or('and(caller_id.eq.$uid,callee_id.eq.${widget.peerId}),and(caller_id.eq.${widget.peerId},callee_id.eq.$uid)')
+        .order('created_at', ascending: false)
+        .limit(8);
+      return rows;
+    } catch (_) {
+      return <dynamic>[];
+    }
+  }
+
+  String _callHistoryDuration(Map<String, dynamic> call) {
+    final seconds = (call['duration_seconds'] as num?)?.toInt();
+    if (seconds == null) return (call['call_status'] ?? '') == 'missed' ? 'Missed' : 'Not connected';
+    final duration = Duration(seconds: seconds);
+    final hours = duration.inHours;
+    final minutes = (duration.inMinutes % 60).toString().padLeft(2, '0');
+    final secs = (duration.inSeconds % 60).toString().padLeft(2, '0');
+    return hours > 0 ? '${hours.toString().padLeft(2, '0')}:$minutes:$secs' : '$minutes:$secs';
   }
 
   Future<void> _loadMyAvatar() async {
@@ -999,6 +1026,47 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         ),
         child: Column(
         children: [
+          FutureBuilder<List<dynamic>>(
+            future: _callHistoryFuture,
+            builder: (context, snapshot) {
+              final calls = snapshot.data ?? const <dynamic>[];
+              if (calls.isEmpty) return const SizedBox.shrink();
+              return Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xDDFBFAFF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFDCCDEB)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('CALL HISTORY', style: TextStyle(color: Color(0xFF674A87), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                    for (final raw in calls.take(4))
+                      Builder(builder: (context) {
+                        final call = Map<String, dynamic>.from(raw as Map);
+                        final outgoing = call['caller_id'] == uid;
+                        final status = (call['call_status'] ?? 'unknown').toString();
+                        final kind = (call['call_type'] ?? 'audio').toString();
+                        final created = DateTime.tryParse((call['created_at'] ?? '').toString());
+                        final stamp = created == null ? '' : '${created.toLocal().hour.toString().padLeft(2, '0')}:${created.toLocal().minute.toString().padLeft(2, '0')}';
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Row(children: [
+                            Icon(kind == 'video' ? Icons.videocam_rounded : Icons.call_rounded, size: 15, color: const Color(0xFF73538F)),
+                            const SizedBox(width: 6),
+                            Expanded(child: Text(outgoing ? 'Outgoing $kind call' : 'Incoming $kind call', style: const TextStyle(color: Color(0xFF59466D), fontSize: 11, fontWeight: FontWeight.w700))),
+                            Text('$stamp  •  ${_callHistoryDuration(call)}  •  $status', style: const TextStyle(color: Color(0xFF7C6C8C), fontSize: 10)),
+                          ]),
+                        );
+                      }),
+                  ],
+                ),
+              );
+            },
+          ),
           Expanded(
             child: ListView.builder(
               reverse: false,
