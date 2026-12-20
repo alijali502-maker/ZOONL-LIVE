@@ -1504,7 +1504,7 @@ class _LiveScreenState extends State<LiveScreen> {
       if (hostOfficialRoleLabel.isEmpty) {
         try {
           final membership = await _supabase.from('agency_members')
-              .select('agency_id,member_role,official_topup_id')
+              .select('agency_id,member_role,official_topup_id,is_topup_agent')
               .eq('user_id', userId)
               .eq('member_status', 'active')
               .limit(1)
