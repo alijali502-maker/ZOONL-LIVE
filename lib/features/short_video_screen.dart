@@ -84,6 +84,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   String? _beautyError;
   String _selectedFilter = 'Original';
   ZoonlBeautySettings _shortBeautySettings = const ZoonlBeautySettings();
+  List<Map<String, String>> _tencentFilters = <Map<String, String>>[];
+
+  String _tencentFilterName(String id) {
+    if (id.isEmpty || id == 'natural') return 'Original';
+    for (final filter in _tencentFilters) {
+      if (filter['id'] == id) return filter['name'] ?? id;
+    }
+    return id;
+  }
   String? _mediaPath;
   Uint8List? _photoBytes;
   int _recordSeconds = 0;
@@ -189,33 +198,23 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         eyeliner: _eyeliner,
         eyeBrightness: _eyeBrightness,
       );
-      try {
-        track = await livekit.LocalVideoTrack.createCameraTrack(
-          livekit.CameraCaptureOptions(
-            cameraPosition: _frontCamera
-                ? livekit.CameraPosition.front
-                : livekit.CameraPosition.back,
-            maxFrameRate: 24,
-            processor: processor,
-          ),
-        );
-      } catch (beautyStartError) {
-        // MediaPipe/FaceLandmarker is an optional effects layer. If its graph
-        // cannot initialize, release it and retry the camera without a
-        // processor so recording remains available instead of a blank studio.
-        _beautyError = beautyStartError.toString();
-        debugPrint('ZOONL_BEAUTY: effects engine failed; retrying plain camera: $beautyStartError');
-        try { await processor.dispose(); } catch (_) {}
-        processor = null;
-        track = await livekit.LocalVideoTrack.createCameraTrack(
-          livekit.CameraCaptureOptions(
-            cameraPosition: _frontCamera
-                ? livekit.CameraPosition.front
-                : livekit.CameraPosition.back,
-            maxFrameRate: 24,
-          ),
-        );
+      track = await livekit.LocalVideoTrack.createCameraTrack(
+        livekit.CameraCaptureOptions(
+          cameraPosition: _frontCamera
+              ? livekit.CameraPosition.front
+              : livekit.CameraPosition.back,
+          maxFrameRate: 24,
+          processor: processor,
+        ),
+      );
+      if (!processor.hasActiveProcessedTrack) {
+        throw StateError(processor.diagnostic ?? 'Tencent Xmagic did not attach to the Short Video camera.');
       }
+      final sdkFilters = await ZoonlBeautyTrackProcessor.loadTencentFilters(track.id);
+      if (sdkFilters.isEmpty) {
+        throw StateError('Tencent Xmagic initialized, but no S1-07 LUT filter assets were found in the installed SDK.');
+      }
+      _tencentFilters = sdkFilters;
       if (processor != null && !processor.hasActiveProcessedTrack) {
         _beautyError = processor.diagnostic;
         debugPrint('ZOONL_BEAUTY: camera started without live effects: ${processor.diagnostic ?? "processor unavailable"}');
@@ -229,8 +228,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _cameraTrack = track;
       _beautyProcessor = processor;
       _selectedFilter = _beautyEnabled
-          ? ZoonlBeautyLooks.byId(_shortBeautySettings.filterId).name
-          : 'Natural';
+          ? _tencentFilterName(_shortBeautySettings.filterId)
+          : 'Original';
       _recordingUsedBeauty = processor?.hasActiveProcessedTrack == true;
       setState(() {
         _cameraMounted = true;
@@ -371,7 +370,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             settings.filterIntensity > 0 ||
             settings.whitening > 0 ||
             settings.smoothing > 0;
-        _selectedFilter = ZoonlBeautyLooks.byId(settings.filterId).name;
+        _selectedFilter = _tencentFilterName(settings.filterId);
       });
     } catch (error) {
       _message('ZOONL filter could not be applied to the live camera: $error');
@@ -419,18 +418,18 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('ZOONL SHORT COLOR ENGINE',
+                  const Text('TENCENT XMAGIC S1-07 FILTERS',
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .7)),
                   const SizedBox(height: 6),
                   const Text(
-                    'Choose a look and tune its color recipe. The camera preview and new recordings receive effects live. Gallery media receives supported color grading during export.',
+                    'Choose a filter supplied by the installed Tencent S1-07 SDK. The selected LUT is applied by the native camera processor.',
                     style: TextStyle(color: Colors.white70, fontSize: 11, height: 1.4),
                   ),
                   const SizedBox(height: 14),
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: ZoonlBeautyLooks.all.length + 1,
+                    itemCount: _tencentFilters.length + 1,
                     gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 3,
                       crossAxisSpacing: 9,
@@ -439,36 +438,20 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     ),
                     itemBuilder: (context, index) {
                       final isOriginal = index == 0;
-                      final look = isOriginal ? null : ZoonlBeautyLooks.all[index - 1];
-                      final id = look?.id ?? 'natural';
-                      final name = look?.name ?? 'Original';
+                      final filter = isOriginal ? null : _tencentFilters[index - 1];
+                      final id = filter?['id'] ?? '';
+                      final name = filter?['name'] ?? 'Original';
                       final selected = selectedId == id &&
                           (isOriginal ? !_beautyEnabled : true);
-                      final colors = switch (look?.family) {
-                        ZoonlEffectFamily.warm => const [Color(0xFFFFA36C), Color(0xFF8E4A52)],
-                        ZoonlEffectFamily.cool => const [Color(0xFF55C9D9), Color(0xFF4655A8)],
-                        ZoonlEffectFamily.cinematic => const [Color(0xFF9A77B8), Color(0xFF34283F)],
-                        ZoonlEffectFamily.monochrome => const [Color(0xFFBFC5D1), Color(0xFF50545E)],
-                        ZoonlEffectFamily.vivid => const [Color(0xFFFF4F9A), Color(0xFF6D4CE8)],
-                        _ => const [Color(0xFF4ED6C7), Color(0xFF3D6EB7)],
-                      };
+                      final colors = isOriginal
+                          ? const [Color(0xFF3B3545), Color(0xFF17131F)]
+                          : const [Color(0xFF6F54C9), Color(0xFF2D9FAE)];
                       return InkWell(
                         borderRadius: BorderRadius.circular(60),
                         onTap: () {
                           final next = isOriginal
                               ? const ZoonlBeautySettings()
-                              : draft.copyWith(
-                                  filterId: look!.id,
-                                  filterIntensity: 1,
-                                  smoothing: look.smoothing,
-                                  whitening: look.whitening,
-                                  glow: look.glow,
-                                  saturation: look.saturation,
-                                  contrast: look.contrast,
-                                  warmth: look.warmth,
-                                  brightness: look.brightness,
-                                  tint: look.tint,
-                                );
+                              : draft.copyWith(filterId: id, filterIntensity: 1);
                           updateSheet(() {
                             selectedId = id;
                             draft = next;
@@ -591,10 +574,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     const SizedBox(width: 10),
                     Expanded(child: FilledButton(
                       onPressed: () {
-                        final look = ZoonlBeautyLooks.byId(selectedId);
                         setState(() {
                           _shortBeautySettings = draft.copyWith(filterId: selectedId);
-                          _selectedFilter = look.name;
+                          _selectedFilter = _tencentFilterName(selectedId);
                           _lipstick = draftLipstick;
                           _blush = draftBlush;
                           _eyeshadow = draftEyeshadow;
@@ -1642,25 +1624,17 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     );
   }
 
-  Future<void> _selectStudioFilter(ZoonlBeautyLook look) async {
-    final settings = ZoonlBeautySettings(
-      filterId: look.id,
-      filterIntensity: look.id == 'natural' ? 0 : 1,
-      smoothing: look.smoothing,
-      whitening: look.whitening,
-      glow: look.glow,
-      warmth: look.warmth,
-      saturation: look.saturation,
-      contrast: look.contrast,
-      brightness: look.brightness,
-      tint: look.tint,
+  Future<void> _selectStudioFilter(String filterId) async {
+    final settings = _shortBeautySettings.copyWith(
+      filterId: filterId,
+      filterIntensity: filterId.isEmpty ? 0 : 1,
     );
     await _previewShortBeautySettings(settings);
   }
 
   Widget _buildQuickFilterRail() {
     final selectedId = _beautyEnabled ? _shortBeautySettings.filterId : 'natural';
-    final quickLooks = ZoonlBeautyLooks.all.take(7).toList();
+    final quickLooks = _tencentFilters.take(7).toList();
     return SizedBox(
       height: 86,
       child: ListView(
@@ -1670,7 +1644,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           for (final look in quickLooks)
             GestureDetector(
               onTap: (_recording || _countingDown || !_cameraPreviewReady)
-                  ? null : () => unawaited(_selectStudioFilter(look)),
+                  ? null : () => unawaited(_selectStudioFilter(look['id'] ?? '')),
               child: SizedBox(
                 width: 66,
                 child: Column(
@@ -1684,31 +1658,24 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                         gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: switch (look.family) {
-                            ZoonlEffectFamily.warm => const [Color(0xFFFFB36D), Color(0xFFB64E72)],
-                            ZoonlEffectFamily.cool => const [Color(0xFF7DE7E0), Color(0xFF5367C9)],
-                            ZoonlEffectFamily.cinematic => const [Color(0xFFB68BD8), Color(0xFF30233F)],
-                            ZoonlEffectFamily.monochrome => const [Color(0xFFE0E2E8), Color(0xFF555B68)],
-                            ZoonlEffectFamily.vivid => const [Color(0xFFFF579B), Color(0xFF7654E8)],
-                            _ => const [Color(0xFF65D9C7), Color(0xFF387BAA)],
-                          },
+                          colors: const [Color(0xFF6F54C9), Color(0xFF2D9FAE)],
                         ),
                         border: Border.all(
-                          color: selectedId == look.id ? const Color(0xFFFFD58A) : Colors.white54,
-                          width: selectedId == look.id ? 3 : 1,
+                          color: selectedId == (look['id'] ?? '') ? const Color(0xFFFFD58A) : Colors.white54,
+                          width: selectedId == (look['id'] ?? '') ? 3 : 1,
                         ),
-                        boxShadow: selectedId == look.id
+                        boxShadow: selectedId == (look['id'] ?? '')
                             ? const [BoxShadow(color: Color(0x88B98AFF), blurRadius: 10)]
                             : const [],
                       ),
                       child: Icon(
-                        look.id == 'natural' ? Icons.face_rounded : Icons.auto_awesome_rounded,
+                        Icons.auto_awesome_rounded,
                         color: Colors.white,
                         size: 23,
                       ),
                     ),
                     const SizedBox(height: 4),
-                    Text(look.name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    Text(look['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
                   ],
                 ),
