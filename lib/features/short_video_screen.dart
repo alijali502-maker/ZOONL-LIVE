@@ -1255,6 +1255,58 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
   }
 
+  Future<void> _useVideoSound(Map<String, dynamic> video) async {
+    final audioUrl = video['sound_track_url']?.toString() ?? '';
+    if (audioUrl.isEmpty) return;
+    try {
+      final uri = Uri.tryParse(audioUrl);
+      if (uri == null || !uri.hasScheme || !<String>{'https','http'}.contains(uri.scheme)) {
+        throw StateError('Invalid sound link.');
+      }
+      final client = HttpClient();
+      try {
+        final request = await client.getUrl(uri);
+        final response = await request.close();
+        if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw StateError('Sound download failed (${response.statusCode}).');
+        }
+        final builder = BytesBuilder(copy: false);
+        await for (final chunk in response) {
+          builder.add(chunk);
+          if (builder.length > 40 * 1024 * 1024) throw StateError('Sound track exceeds 40 MB.');
+        }
+        final bytes = builder.takeBytes();
+        if (bytes.length < 256) throw StateError('Sound track is empty.');
+        final directory = await getTemporaryDirectory();
+        final extension = _mediaFileExtension(uri.path).isEmpty ? 'm4a' : _mediaFileExtension(uri.path);
+        final localPath = '${directory.path}/zoonl_sound_${DateTime.now().microsecondsSinceEpoch}.$extension';
+        await File(localPath).writeAsBytes(bytes, flush: true);
+        await _musicPlayer.stop();
+        await _musicPlayer.setFilePath(localPath);
+        await _musicPlayer.setLoopMode(LoopMode.one);
+        if (!mounted) return;
+        setState(() {
+          _musicPath = localPath;
+          _musicName = video['sound_track_title']?.toString() ?? video['author_name']?.toString() ?? 'ZOONL Sound';
+          _soundSourceVideoId = video['id']?.toString();
+          _soundSourceUserId = video['user_id']?.toString();
+          _tab = 0;
+          _showEditor = false;
+        });
+        ShortVideoScreen.studioAudioSuppressed.value = true;
+        await _musicPlayer.play();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _tab == 0) unawaited(_openCamera());
+        });
+        _message('Sound added to Studio. Record your own Short.');
+      } finally {
+        client.close(force: true);
+      }
+    } catch (error) {
+      _message('Could not use this sound: $error');
+    }
+  }
+
   Future<void> _onFeedPageChanged(int index) async {
     if (!mounted || index < 0 || index >= _feed.length) return;
     setState(() => _activeFeedIndex = index);
@@ -2219,6 +2271,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 onFollow: () => _toggleCreatorFollow(video),
                 onMessage: () => _openCreatorMessage(video),
                 onOpenLive: () => _openCreatorLive(video),
+                onUseSound: () => _useVideoSound(video),
               );
             },
           ),
@@ -2324,6 +2377,7 @@ class _ShortFeedTile extends StatefulWidget {
     required this.onFollow,
     required this.onMessage,
     required this.onOpenLive,
+    required this.onUseSound,
   });
   final Map<String, dynamic> video;
   final bool active;
@@ -2337,6 +2391,7 @@ class _ShortFeedTile extends StatefulWidget {
   final VoidCallback onFollow;
   final VoidCallback onMessage;
   final Future<void> Function() onOpenLive;
+  final Future<void> Function() onUseSound;
 
   @override
   State<_ShortFeedTile> createState() => _ShortFeedTileState();
@@ -2666,6 +2721,27 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             const SizedBox(height: 9),
             Text(widget.video['caption']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
+            if ((widget.video['sound_track_url']?.toString() ?? '').isNotEmpty) ...[
+              const SizedBox(height: 6),
+              GestureDetector(
+                onTap: widget.onUseSound,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xAA21172E),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xCCFFFFFF), width: .8),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const Icon(Icons.music_note_rounded, color: Colors.white, size: 14),
+                    const SizedBox(width: 5),
+                    Flexible(child: Text('Use sound • ${widget.video['sound_track_title'] ?? 'Original audio'}',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+                  ]),
+                ),
+              ),
+            ],
             const SizedBox(height: 5),
             if (_isLiveFeed)
               Text('${(widget.video['viewer_count'] as num?)?.toInt() ?? 0} watching now',
