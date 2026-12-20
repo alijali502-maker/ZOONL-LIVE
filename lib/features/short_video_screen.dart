@@ -2641,10 +2641,39 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             const SizedBox(height: 18),
             InkWell(
               onTap: widget.onComments,
-              borderRadius: BorderRadius.circular(30),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(Icons.mode_comment_outlined, color: Colors.white, size: 29),
+              borderRadius: BorderRadius.circular(15),
+              child: Container(
+                width: 43,
+                height: 39,
+                decoration: BoxDecoration(
+                  color: const Color(0x1FFFFFFF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xCCFFFFFF), width: 1.15),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x448B9BCB), blurRadius: 9, offset: Offset(0, 3)),
+                  ],
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    const Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 25),
+                    Positioned(
+                      top: 15,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (int i = 0; i < 3; i++)
+                            Container(
+                              width: 2.7,
+                              height: 2.7,
+                              margin: const EdgeInsets.symmetric(horizontal: 1.1),
+                              decoration: const BoxDecoration(color: Color(0xFFF4F0FF), shape: BoxShape.circle),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             const SizedBox(height: 18),
@@ -2653,7 +2682,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               borderRadius: BorderRadius.circular(30),
               child: const Padding(
                 padding: EdgeInsets.all(5),
-                child: Icon(Icons.share, color: Colors.white, size: 29),
+                child: Icon(Icons.ios_share_rounded, color: Colors.white, size: 30),
               ),
             ),
           ],
