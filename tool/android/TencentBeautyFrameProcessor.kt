@@ -239,9 +239,9 @@ class TencentBeautyFrameProcessor private constructor(
             level("lipstick"), listOf("lips_", "lipstick"))
         applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_FACE_RED_CHEEK,
             level("blush"), listOf("saihong_", "blush", "red_cheek"))
-        applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_FACE_EYE_SHADOW,
+        applyMakeupMaterial(engine, "beauty.faceFeatureEyesMakeup.eyeShadow",
             level("eyeshadow"), listOf("eyes_makeup_eye_shadow_", "eyeshadow"))
-        applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_FACE_EYE_LINER,
+        applyMakeupMaterial(engine, "beauty.faceFeatureEyesMakeup.eyeLiner",
             level("eyeliner"), listOf("eyes_makeup_eye_liner_", "eyeliner"))
 
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_CONTRAST,
