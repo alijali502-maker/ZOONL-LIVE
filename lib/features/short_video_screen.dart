@@ -1,3 +1,4 @@
+import '../core/zoonl_brand_loader.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -1877,7 +1878,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               child: Center(child: Icon(Icons.camera_alt_rounded, color: Colors.white54, size: 58)),
             ),
           if (_cameraLoading)
-            const Center(child: CircularProgressIndicator(color: Color(0xFF8DE7E0))),
+            const Center(child: ZoonlBrandLoader(color: Color(0xFF8DE7E0))),
           if (!_cameraMounted && !_cameraLoading)
             Center(child: FilledButton.icon(
               onPressed: _openCamera,
@@ -1908,7 +1909,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               IconButton.filledTonal(
                 onPressed: (_recording || _countingDown || _switchingCamera || !_cameraPreviewReady) ? null : _flipCamera,
                 icon: _switchingCamera
-                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(width: 18, height: 18, child: ZoonlBrandLoader(strokeWidth: 2))
                     : const Icon(Icons.flip_camera_android_rounded),
                 tooltip: 'Flip camera',
               ),
@@ -2003,7 +2004,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                         ),
                         child: _stoppingRecording
                             ? const SizedBox.square(dimension: 25,
-                                child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white))
+                                child: ZoonlBrandLoader(strokeWidth: 2.5, color: Colors.white))
                             : Icon(_recording ? Icons.stop_rounded : Icons.fiber_manual_record_rounded,
                                 size: 38),
                       ),
@@ -2309,7 +2310,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       fit: StackFit.expand,
       children: [
         if (_feedLoading)
-          const Center(child: CircularProgressIndicator(color: Color(0xFF8DE7E0)))
+          const Center(child: ZoonlBrandLoader(color: Color(0xFF8DE7E0)))
         else if (_feedError != null)
           Center(child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -2743,7 +2744,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                       if (avatar.startsWith('http')) Image.network(avatar, fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => const SizedBox.shrink()),
                       if (_livePreviewConnecting || (!_livePreviewFailed && _livePreviewTrack == null))
-                        const Center(child: CircularProgressIndicator(color: Color(0xFFFFD58A))),
+                        const Center(child: ZoonlBrandLoader(color: Color(0xFFFFD58A))),
                       if (_livePreviewFailed)
                         const Center(child: Icon(Icons.wifi_off_rounded, color: Colors.white70, size: 42)),
                     ]),
@@ -2755,7 +2756,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
         else if (_failed)
           const Center(child: Icon(Icons.error_outline, color: Colors.white54, size: 42))
         else if (_loading)
-          const Center(child: CircularProgressIndicator(color: Color(0xFFFFD58A)))
+          const Center(child: ZoonlBrandLoader(color: Color(0xFFFFD58A)))
         else if (_controller != null)
           GestureDetector(
             onTap: () {
