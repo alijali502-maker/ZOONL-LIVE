@@ -14,7 +14,7 @@ class ZoonlOfficialRoleBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(top: 7),
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
           begin: Alignment.centerLeft,
@@ -22,15 +22,15 @@ class ZoonlOfficialRoleBadge extends StatelessWidget {
           colors: [Color(0xFFE84FC2), Color(0xFF7955E8), Color(0xFF28B9E8)],
         ),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFFFE6FF), width: 1.25),
+        border: Border.all(color: const Color(0xFFFFE6FF), width: 1.0),
         boxShadow: const [
-          BoxShadow(color: Color(0x557B55E8), blurRadius: 10, offset: Offset(0, 3)),
+          BoxShadow(color: Color(0x557B55E8), blurRadius: 7, offset: Offset(0, 2)),
         ],
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Container(
-          width: 25,
-          height: 25,
+          width: 22,
+          height: 22,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
@@ -39,7 +39,7 @@ class ZoonlOfficialRoleBadge extends StatelessWidget {
               end: Alignment.bottomRight,
               colors: [Color(0xFFFFF2B8), Color(0xFFFF83D5), Color(0xFF7DEBFF)],
             ),
-            border: Border.all(color: Colors.white, width: 1.4),
+            border: Border.all(color: Colors.white, width: 1.1),
             boxShadow: const [BoxShadow(color: Color(0x66512D9A), blurRadius: 5)],
           ),
           child: const Text('ZA', style: TextStyle(
@@ -52,14 +52,14 @@ class ZoonlOfficialRoleBadge extends StatelessWidget {
           label,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900),
+          style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900),
         )),
         if (publicId != null && publicId!.trim().isNotEmpty) ...[
           const SizedBox(width: 5),
           Container(width: 1, height: 15, color: Colors.white70),
           const SizedBox(width: 5),
           Text('#${publicId!.trim()}', style: const TextStyle(
-            color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900,
+            color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900,
           )),
         ],
       ]),
