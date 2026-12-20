@@ -819,14 +819,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     final duration = effectiveEnd - _trimStart;
     if (duration < 1) throw StateError('Select at least one second of video.');
     final outputSeconds = duration / _speed;
-    if (outputSeconds > 60.0) {
-      throw StateError('At this speed, the edited Short would exceed the 60-second limit. Shorten the selected clip.');
+    if (outputSeconds > 58.0) {
+      throw StateError('The selected clip must be 58 seconds or shorter to leave room for the 2-second ZOONL outro. Shorten the clip or adjust its speed.');
     }
     final source = File(inputPath);
     if (!await source.exists() || await source.length() < 1024) {
       throw StateError('The recorded video file is missing or incomplete.');
     }
-    _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
+    _preparedDurationSeconds = outputSeconds.round().clamp(1, 58).toInt();
     const nativeExportControls = <String>{
       'saturation', 'contrast', 'warmth', 'brightness', 'tint', 'whitening',
     };
@@ -938,7 +938,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (!await brandedFile.exists() || await brandedFile.length() < 1024) {
         throw StateError('ZOONL branded video export is missing or incomplete.');
       }
-      _preparedDurationSeconds = (_preparedDurationSeconds + 2).clamp(1, 62).toInt();
+      _preparedDurationSeconds = (_preparedDurationSeconds + 2).clamp(1, 60).toInt();
     }
 
     if (_musicPath == null) return editedPath;
