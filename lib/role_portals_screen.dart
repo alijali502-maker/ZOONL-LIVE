@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:country_picker/country_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:printing/printing.dart';
 import 'core/backend.dart';
@@ -2340,6 +2341,8 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
     final depositReference = TextEditingController();
     XFile? receipt;
     var agencyType = 'streamer';
+    var selectedCountryName = 'United Arab Emirates';
+    var callingCode = '+971';
 
     final values = await showDialog<Map<String, String>>(
       context: context,
@@ -2365,9 +2368,30 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
                     ],
                     onChanged: (value) => setDialogState(() => agencyType = value ?? 'streamer'),
                   ),
-                  TextField(controller: country, decoration: const InputDecoration(labelText: 'Country')),
-                  TextField(controller: phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Contact phone')),
-                  TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'WhatsApp number')),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => showCountryPicker(
+                      context: dialogContext,
+                      showPhoneCode: true,
+                      onSelect: (selected) => setDialogState(() {
+                        selectedCountryName = selected.name;
+                        callingCode = '+${selected.phoneCode}';
+                        country.text = selectedCountryName;
+                      }),
+                      countryListTheme: CountryListThemeData(
+                        backgroundColor: _panel,
+                        textStyle: const TextStyle(color: _portalText),
+                        searchTextStyle: const TextStyle(color: _portalText),
+                        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+                      ),
+                    ),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(labelText: 'Country and calling code', suffixIcon: Icon(Icons.arrow_drop_down)),
+                      child: Text('$selectedCountryName  $callingCode', style: const TextStyle(color: _portalText, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                  TextField(controller: phone, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'Contact phone', prefixText: '$callingCode  ')),
+                  TextField(controller: whatsapp, keyboardType: TextInputType.phone, decoration: InputDecoration(labelText: 'WhatsApp number', prefixText: '$callingCode  ')),
                   TextField(controller: depositReference, decoration: const InputDecoration(labelText: 'USD 300 deposit reference')),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
@@ -2376,7 +2400,7 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
                       if (picked != null) setDialogState(() => receipt = picked);
                     },
                     icon: const Icon(Icons.receipt_long),
-                    label: Text(receipt == null ? 'UPLOAD DEPOSIT RECEIPT' : receipt!.name),
+                    label: Text(receipt == null ? 'UPLOAD DEPOSIT RECEIPT' : 'SELECTED • ${receipt!.name}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   ),
                 ],
               ),
@@ -2404,6 +2428,7 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
                   'name': name.text.trim(),
                   'type': agencyType,
                   'country': country.text.trim(),
+                  'callingCode': callingCode,
                   'phone': phone.text.trim(),
                   'whatsapp': whatsapp.text.trim(),
                   'reference': depositReference.text.trim(),
@@ -2441,8 +2466,8 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
           'p_agency_type': values['type'],
           'p_contact_details': {
             'country': values['country'],
-            'phone': values['phone'],
-            'whatsapp': values['whatsapp'],
+            'phone': '${values['callingCode']} ${values['phone']}',
+            'whatsapp': '${values['callingCode']} ${values['whatsapp']}',
           },
           'p_deposit_reference': values['reference'],
           'p_deposit_receipt_path': path,
