@@ -938,6 +938,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (!await brandedFile.exists() || await brandedFile.length() < 1024) {
         throw StateError('ZOONL branded video export is missing or incomplete.');
       }
+      _preparedDurationSeconds = (_preparedDurationSeconds + 2).clamp(1, 62).toInt();
     }
 
     if (_musicPath == null) return editedPath;
