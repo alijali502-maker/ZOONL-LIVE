@@ -79,27 +79,23 @@ class ZoonlBeautyTrackProcessor
   MediaStreamTrack? get processedTrack =>
       hasActiveProcessedTrack ? _sourceTrack : null;
 
-  String _lookId() {
-    final normalized = _look.trim().toLowerCase().replaceAll(' ', '_');
-    for (final item in ZoonlBeautyLooks.all) {
-      if (item.id == normalized || item.name.toLowerCase() == _look.trim().toLowerCase()) {
-        return item.id;
-      }
-    }
-    const aliases = <String, String>{
-      'soft_glow': 'clean_glow',
-      'sunset': 'golden_hour',
-      'mono': 'noir',
-      'black_white': 'noir',
-      'blue': 'blue_mist',
-      'warm': 'peach',
-      'cool': 'ice',
-    };
-    return aliases[normalized] ?? 'natural';
+  String _filterId() {
+    final value = _look.trim();
+    if (value.isEmpty || value.toLowerCase() == 'natural' || value.toLowerCase() == 'original') return '';
+    return value;
+  }
+
+  static Future<List<Map<String, String>>> loadTencentFilters(String trackId) async {
+    if (kIsWeb || !Platform.isAndroid) return const <Map<String, String>>[];
+    final raw = await _channel.invokeMethod<List<dynamic>>('filters', <String, Object?>{'trackId': trackId});
+    return (raw ?? const <dynamic>[]).whereType<Map>().map((item) => <String, String>{
+      'id': (item['id'] ?? '').toString(),
+      'name': (item['name'] ?? item['id'] ?? '').toString(),
+    }).where((item) => item['id']!.isNotEmpty).toList(growable: false);
   }
 
   Map<String, double> _settingsMap() {
-    final look = ZoonlBeautyLooks.byId(_lookId());
+    final look = ZoonlBeautyLooks.byId('natural');
     final amount = _intensity.clamp(0.0, 1.0).toDouble();
     final settings = ZoonlBeautySettings(
       filterId: _lookId(),
@@ -137,6 +133,7 @@ class ZoonlBeautyTrackProcessor
     }
     final attached = await _channel.invokeMethod<bool>('attach', <String, Object?>{
       'trackId': track.id,
+      'filterId': _filterId(),
       'settings': _settingsMap(),
     });
     if (attached != true) {
@@ -237,6 +234,7 @@ class ZoonlBeautyTrackProcessor
     try {
       await _channel.invokeMethod<void>('update', <String, Object?>{
         'trackId': track.id,
+        'filterId': _filterId(),
         'settings': _settingsMap(),
       });
       _lastError = null;
