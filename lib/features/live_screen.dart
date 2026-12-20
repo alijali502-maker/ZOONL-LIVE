@@ -1679,9 +1679,11 @@ class _LiveScreenState extends State<LiveScreen> {
         'Natural': '',
         for (final item in sdkFilters) if (item['name']!.isNotEmpty) item['name']!: item['id']!,
       };
-      // The camera preview must not depend on the optional beauty processor.
       if (!nextProcessor.hasActiveProcessedTrack) {
-        debugPrint('ZOONL_BEAUTY: Live preview started without effects: ${nextProcessor.diagnostic ?? "processor unavailable"}');
+        throw StateError(nextProcessor.diagnostic ?? 'Tencent Xmagic did not attach to the Live camera preview.');
+      }
+      if (sdkFilters.isEmpty) {
+        throw StateError('Tencent Xmagic is active, but its installed S1-07 LUT filter catalog is empty.');
       }
       if (!mounted || _busy || _isLive || _selectedRoomType != 'video') {
         await nextTrack.stop();
@@ -2269,10 +2271,8 @@ Future<void> _disconnectLiveKit() async {
         );
         if (_guestVideoAllowed && _cameraEnabled &&
             !beautyProcessor.hasActiveProcessedTrack) {
-          final reason = beautyProcessor.diagnostic ??
-              'The native processor returned no processed camera track.';
-          debugPrint('ZOONL_BEAUTY: $reason');
-          _showMessage('Beauty processing is not active: $reason');
+          throw StateError(beautyProcessor.diagnostic ??
+              'Tencent Xmagic did not attach to the outgoing Live camera track.');
         }
       }    }  }
 
