@@ -117,8 +117,26 @@ jobs:
               cp "$so" "$app_jni/$abi/"
             fi
           done < <(find "$sdk_root" -type f -name '*.so' -print)
-          # The current Tencent S1-07 archive nests ABI libraries inside
-          # SDK/*.zip, not under a jniLibs directory. Inspect every nested ZIP,
+          # Android AAR files are ZIP containers and may themselves contain
+          # jni/<abi>/*.so. Extract those native libraries before scanning the
+          # optional SDK resource ZIPs.
+          aar_unpack=/tmp/tencent-xmagic-aar-unpack
+          rm -rf "$aar_unpack"
+          mkdir -p "$aar_unpack"
+          for aar in "${aar_files[@]}"; do
+            rm -rf "$aar_unpack"/*
+            unzip -oq "$aar" -d "$aar_unpack"
+            while IFS= read -r so; do
+              rel="${so#"$aar_unpack"/}"
+              abi="$(printf '%s' "$rel" | grep -oE 'arm64-v8a|armeabi-v7a|x86_64|x86' | head -1 || true)"
+              if [ -n "$abi" ]; then
+                mkdir -p "$app_jni/$abi"
+                cp "$so" "$app_jni/$abi/"
+              fi
+            done < <(find "$aar_unpack" -type f -name '*.so' -print)
+          done
+          # The current Tencent S1-07 archive nests additional ABI libraries inside
+          # SDK/*.zip. Inspect every nested ZIP,
           # extract only native .so files, and place them under Android ABI dirs.
           native_unpack=/tmp/tencent-xmagic-native-unpack
           rm -rf "$native_unpack"
