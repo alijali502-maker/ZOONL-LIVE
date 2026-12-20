@@ -17,6 +17,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../core/backend.dart';
 import '../camera_studio/zoonl_beauty_engine.dart';
@@ -1221,6 +1222,68 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
   }
 
+  Future<void> _shareShortVideo(Map<String, dynamic> video) async {
+    final url = video['video_url']?.toString() ?? '';
+    if (url.isEmpty) return;
+    final caption = (video['caption'] ?? 'Watch this Short on ZOONL LIVE').toString();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF21172E),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(18, 16, 18, 8),
+              child: Text('SHARE SHORT',
+                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+            ),
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline, color: Colors.white),
+              title: const Text('WhatsApp', style: TextStyle(color: Colors.white)),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                final target = Uri.parse('https://wa.me/?text=${Uri.encodeComponent('$caption\n$url')}');
+                try {
+                  if (!await launchUrl(target, mode: LaunchMode.externalApplication)) {
+                    _message('WhatsApp could not be opened.');
+                  }
+                } catch (error) {
+                  _message('WhatsApp share failed: $error');
+                }
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.send_rounded, color: Colors.white),
+              title: const Text('ZOONL Share', style: TextStyle(color: Colors.white)),
+              subtitle: const Text('Copy the Short link to share in ZOONL Inbox',
+                style: TextStyle(color: Colors.white60, fontSize: 11)),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                await Clipboard.setData(ClipboardData(text: url));
+                _message('Short link copied. Paste it into a ZOONL chat.');
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.link_rounded, color: Colors.white),
+              title: const Text('Copy link', style: TextStyle(color: Colors.white)),
+              onTap: () async {
+                Navigator.pop(sheetContext);
+                await Clipboard.setData(ClipboardData(text: url));
+                _message('Short link copied.');
+              },
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _toggleCreatorFollow(Map<String, dynamic> video) async {
     final current = _userId;
     final target = video['user_id']?.toString() ?? '';
@@ -2061,12 +2124,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 canDelete: video['user_id']?.toString() == _userId,
                 onLike: () => _toggleLike(video),
                 onComments: () => _openComments(video),
-                onShare: () async {
-                  await Clipboard.setData(
-                    ClipboardData(text: video['video_url'].toString()),
-                  );
-                  _message('Short link copied.');
-                },
+                onShare: () => _shareShortVideo(video),
                 onDelete: () => _deleteVideo(video),
                 onOpenProfile: () => _openCreatorProfile(video),
                 onFollow: () => _toggleCreatorFollow(video),
