@@ -1531,13 +1531,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               )
             : null,        borderRadius: BorderRadius.circular(26),
         border: Border.all(color: const Color(0xFFD8C6EB))),
-        foregroundDecoration: BoxDecoration(
-          image: DecorationImage(
-            image: NetworkImage(_defaultProfileOuterFrameUrl),
-            fit: BoxFit.fill,
-            onError: (_, __) {},
-          ),
-        ),
         child: Column(children: [
           Row(mainAxisAlignment: MainAxisAlignment.center, children: [
             const SizedBox(width: 44),
@@ -1550,27 +1543,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   CircleAvatar(radius: 43, backgroundColor: const Color(0xFFBBA6F5),
                     backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
                     child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 52, color: Colors.white)),
-                  if (profileFrameUrl.startsWith('http'))
-                    IgnorePointer(
-                      child: Image.network(
-                        profileFrameUrl,
-                        width: 124,
-                        height: 124,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                      ),
-                    ),
-                  if (topupBadge.isNotEmpty)
-                    Positioned(right: 2, bottom: 4, child: Container(
-                      width: 30, height: 30,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Color(0xFFFFE1A8), Color(0xFFB88AE8), Color(0xFF8BD9E8)]),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2),
-                        boxShadow: const [BoxShadow(color: Color(0x887B55A8), blurRadius: 8)],
-                      ),
-                      child: const Icon(Icons.verified_rounded, color: Color(0xFF50366F), size: 19),
-                    )),
                 ],
               ),
             ),
