@@ -32,7 +32,7 @@ class _ZoonlBrandLoaderState extends State<ZoonlBrandLoader>
     return LayoutBuilder(builder: (context, constraints) {
       final maxWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : widget.size;
       final maxHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : widget.size;
-      final ringSize = math.min(widget.size, math.min(maxWidth, maxHeight)).clamp(8.0, widget.size);
+      final ringSize = math.min(widget.size, math.min(maxWidth, maxHeight)).clamp(8.0, widget.size).toDouble();
       return Semantics(
         label: widget.label ?? 'ZOONL LIVE loading',
         child: Column(
