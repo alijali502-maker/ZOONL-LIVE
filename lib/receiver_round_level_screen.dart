@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 import 'package:flutter/material.dart';
 
 import 'core/backend.dart';
@@ -409,7 +410,7 @@ Widget _filterChip(String label) {
                     if (_loading)
                       const Padding(
                         padding: EdgeInsets.all(36),
-                        child: Center(child: CircularProgressIndicator(color: Colors.white)),
+                        child: Center(child: ZoonlBrandLoader(color: Colors.white)),
                       )
                     else if (_error != null)
                       Padding(
