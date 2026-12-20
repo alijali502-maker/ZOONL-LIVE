@@ -73,7 +73,7 @@ class ZoonlBeautyTrackProcessor
   String? get diagnostic => _lastError;
 
   @override
-  String get name => 'zoonl-native-beauty';
+  String get name => 'tencent-xmagic-s1-07';
 
   @override
   MediaStreamTrack? get processedTrack =>
