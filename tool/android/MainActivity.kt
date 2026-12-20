@@ -35,10 +35,32 @@ class MainActivity : FlutterActivity() {
                             ?: throw IllegalStateException("flutter_webrtc is not initialized.")
                         val track = plugin.getLocalTrack(trackId) as? LocalVideoTrack
                             ?: throw IllegalStateException("The local camera track was not found: $trackId")
-                        val processor = TencentBeautyFrameProcessor.create(applicationContext, config)
-                        track.addProcessor(processor)
-                        processors[trackId] = AttachedProcessor(track, processor)
-                        result.success(true)
+                        // License verification and Xmagic/EGL initialization run off the UI thread.
+                        Thread({
+                            var processor: TencentBeautyFrameProcessor? = null
+                            try {
+                                processor = TencentBeautyFrameProcessor.create(applicationContext, config)
+                                val readyProcessor = processor
+                                runOnUiThread {
+                                    try {
+                                        track.addProcessor(readyProcessor)
+                                        processors[trackId] = AttachedProcessor(track, readyProcessor)
+                                        result.success(true)
+                                    } catch (error: Throwable) {
+                                        readyProcessor.close()
+                                        result.error("ZOONL_TENCENT_BEAUTY", error.message, null)
+                                    }
+                                }
+                            } catch (error: Throwable) {
+                                processor?.close()
+                                val details = generateSequence(error) { it.cause }
+                                    .take(8)
+                                    .map { cause -> "${cause.javaClass.name}: ${cause.message ?: "(no message)"}" }
+                                    .joinToString(" <- ")
+                                android.util.Log.e("ZOONL_TENCENT_BEAUTY", "Tencent camera initialization failed: $details", error)
+                                runOnUiThread { result.error("ZOONL_TENCENT_BEAUTY", details, null) }
+                            }
+                        }, "zoonl-tencent-license-init").start()
                     }
 
                     "update" -> {
