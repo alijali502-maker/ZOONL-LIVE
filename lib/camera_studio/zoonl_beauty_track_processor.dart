@@ -98,7 +98,7 @@ class ZoonlBeautyTrackProcessor
     final look = ZoonlBeautyLooks.byId('natural');
     final amount = _intensity.clamp(0.0, 1.0).toDouble();
     final settings = ZoonlBeautySettings(
-      filterId: _lookId(),
+      filterId: 'natural',
       filterIntensity: amount,
       smoothing: math.max(_smoothing, look.smoothing * amount).clamp(0.0, 1.0).toDouble(),
       whitening: math.max(_whitening, look.whitening * amount).clamp(0.0, 1.0).toDouble(),
