@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 import 'package:flutter/material.dart';
 
 import 'core/backend.dart';
@@ -602,7 +603,7 @@ class _OwnerAgencyReviewScreenState extends State<OwnerAgencyReviewScreen> {
             ],
           ),
         ),
-        if (_loading) const LinearProgressIndicator(color: _gold),
+        if (_loading) const Center(child: ZoonlBrandLoader(size: 28)),
         if (_error != null)
           Padding(
             padding: const EdgeInsets.all(16),
