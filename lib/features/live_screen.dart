@@ -1540,7 +1540,7 @@ class _LiveScreenState extends State<LiveScreen> {
         _hostDisplayName = (profile?['display_name'] ?? widget.userName).toString();
         _hostAvatarUrl = profile?['avatar_url']?.toString();
         _hostZoonlId = (publicProfile?['zoonl_id'] ?? widget.userId).toString();
-        _hostFrameUrl = hostFrameUrl.isNotEmpty ? hostFrameUrl : _liveBroadcasterDefaultFrameUrl;
+        _hostFrameUrl = hostFrameUrl;
         _hostIsOwner = hostIsOwner;
         _hostOfficialRoleLabel = hostOfficialRoleLabel;
         _hostOfficialRoleId = hostOfficialRoleId;
@@ -1556,7 +1556,7 @@ class _LiveScreenState extends State<LiveScreen> {
       setState(() {
         _hostDisplayName = widget.userName;
         _hostZoonlId = widget.userId;
-        _hostFrameUrl = _liveBroadcasterDefaultFrameUrl;
+        _hostFrameUrl = '';
         _hostIsOwner = false;
         _hostOfficialRoleLabel = '';
         _hostOfficialRoleId = '';
@@ -1568,9 +1568,8 @@ class _LiveScreenState extends State<LiveScreen> {
     final name = _hostDisplayName.isEmpty ? widget.userName : _hostDisplayName;
     final zoonlId = _hostZoonlId.isEmpty ? widget.userId : _hostZoonlId;
     final ownerId = _roomOwnerId ?? '';
-    // Use the owner's supplied permanent broadcaster frame in both Video
-    // Live Broad and Audio Broad. Optional profile themes remain separate.
-    final identityFrameUrl = _liveBroadcasterDefaultFrameUrl;
+    // Only render a frame when this host has explicitly equipped one.
+    final identityFrameUrl = _hostFrameUrl;
     return ClipRRect(
       borderRadius: BorderRadius.circular(11),
       child: BackdropFilter(
