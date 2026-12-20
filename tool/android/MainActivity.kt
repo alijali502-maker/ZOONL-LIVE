@@ -39,8 +39,8 @@ class MainActivity : FlutterActivity() {
                         Thread({
                             var processor: TencentBeautyFrameProcessor? = null
                             try {
-                                processor = TencentBeautyFrameProcessor.create(applicationContext, config)
-                                val readyProcessor = processor
+                                val readyProcessor = TencentBeautyFrameProcessor.create(applicationContext, config)
+                                processor = readyProcessor
                                 runOnUiThread {
                                     try {
                                         track.addProcessor(readyProcessor)
