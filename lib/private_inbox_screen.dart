@@ -12,7 +12,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:record/record.dart';
 import 'package:video_player/video_player.dart';
-import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, LocalVideoTrack, LocalVideoTrackExt, CameraPosition;
+import 'package:livekit_client/livekit_client.dart' show Room, RoomOptions, VideoTrack, VideoTrackRenderer, LocalVideoTrack, LocalVideoTrackExt, CameraPosition, Hardware;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'agency_host_portals_screen.dart';
@@ -1739,6 +1739,7 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   bool _ending = false;
   String? _error;
   bool _muted = false;
+  bool _speakerOn = true;
   bool _cameraOn = true;
   bool _frontCamera = true;
   DateTime? _callStartedAt;
@@ -1860,9 +1861,27 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   }
 
   Future<void> _toggleMute() async {
-    _muted = !_muted;
-    await _room?.localParticipant?.setMicrophoneEnabled(!_muted);
-    if (mounted) setState(() {});
+    final nextMuted = !_muted;
+    try {
+      await _room?.localParticipant?.setMicrophoneEnabled(!nextMuted);
+      if (mounted) setState(() => _muted = nextMuted);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Microphone setting could not be changed.')),
+      );
+    }
+  }
+
+  Future<void> _toggleSpeaker() async {
+    final nextSpeaker = !_speakerOn;
+    try {
+      await Hardware.instance.setSpeakerphoneOn(nextSpeaker);
+      if (mounted) setState(() => _speakerOn = nextSpeaker);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Speaker setting is not available on this device.')),
+      );
+    }
   }
 
   Future<void> _toggleCamera() async {
@@ -1910,9 +1929,18 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   Widget build(BuildContext context) {
     final remote = _remoteVideo();
     final local = _localVideo();
-    return Scaffold(
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Call is still active. Use the red button to end it.')),
+          );
+        }
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFEFE5FA),
-      appBar: AppBar(title: Text(widget.callType == 'video' ? 'Video call • $_elapsedLabel' : 'Audio call • $_elapsedLabel')),
+      appBar: AppBar(automaticallyImplyLeading: false, title: Text(widget.callType == 'video' ? 'Video call • $_elapsedLabel' : 'Audio call • $_elapsedLabel')),
       body: Stack(children: [
         Positioned.fill(child: Container(
           color: const Color(0xFF8B72AA),
@@ -1957,8 +1985,21 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
           )),
         if (_error != null)
           Positioned(left: 18,right: 18,bottom: 110,child: Text(_error!,textAlign:TextAlign.center,style:const TextStyle(color:Colors.white))),
-        Positioned(left:0,right:0,bottom:24,child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
-          IconButton.filled(onPressed:_toggleMute,icon:Icon(_muted?Icons.mic_off:Icons.mic)),
+        Positioned(left:0,right:0,bottom:24,child:Column(mainAxisSize:MainAxisSize.min,children:[
+          if (_muted) Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(color: const Color(0xDD8D2538), borderRadius: BorderRadius.circular(18)),
+            child: const Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.mic_off_rounded, color: Colors.white, size: 14),
+              SizedBox(width: 5),
+              Text('MICROPHONE MUTED', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+            ]),
+          ),
+          Row(mainAxisAlignment:MainAxisAlignment.center,children:[
+          IconButton.filled(onPressed:_toggleMute,tooltip:_muted?'Unmute microphone':'Mute microphone',icon:Icon(_muted?Icons.mic_off:Icons.mic)),
+          const SizedBox(width:18),
+          IconButton.filled(onPressed:_toggleSpeaker,tooltip:_speakerOn?'Turn speaker off':'Turn speaker on',icon:Icon(_speakerOn?Icons.volume_up_rounded:Icons.hearing_rounded)),
           if(widget.callType=='video') ...[
             const SizedBox(width:18),
             IconButton.filled(onPressed:_toggleCamera,icon:Icon(_cameraOn?Icons.videocam:Icons.videocam_off)),
@@ -1967,8 +2008,9 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
           ],
           const SizedBox(width:18),
           IconButton.filled(onPressed:_end,style:IconButton.styleFrom(backgroundColor:Colors.red),icon:const Icon(Icons.call_end)),
+        ])
         ])),
       ]),
-    );
+    ));
   }
 }
