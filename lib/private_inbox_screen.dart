@@ -37,7 +37,6 @@ class _InboxScreenState extends State<InboxScreen> {
   String? _error;
   bool _showNotifications = false;
   RealtimeChannel? _channel;
-  Future<List<dynamic>>? _callHistoryFuture;
 
   @override
   void initState() {
@@ -372,6 +371,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   final ImagePicker _picker = ImagePicker();
   final Map<String, String> _mediaUrls = {};
   RealtimeChannel? _channel;
+  Future<List<dynamic>>? _callHistoryFuture;
 
   @override
   void initState() {
