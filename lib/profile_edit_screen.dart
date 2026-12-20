@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -352,7 +353,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           OutlinedButton.icon(
             onPressed: _uploadingAvatar ? null : () => _pickAndUploadImage(background: false),
             icon: _uploadingAvatar
-                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(width: 16, height: 16, child: ZoonlBrandLoader(strokeWidth: 2))
                 : const Icon(Icons.upload_rounded),
             label: Text(_uploadingAvatar ? 'Uploading…' : 'Upload Photo'),
           ),
@@ -398,7 +399,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               child: OutlinedButton.icon(
                 onPressed: _uploadingBackground ? null : () => _pickAndUploadImage(background: true),
                 icon: _uploadingBackground
-                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                    ? const SizedBox(width: 16, height: 16, child: ZoonlBrandLoader(strokeWidth: 2))
                     : const Icon(Icons.wallpaper_rounded),
                 label: Text(_uploadingBackground ? 'Uploading…' : 'Upload Background'),
               ),
@@ -476,7 +477,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     if (_loading) {
       return const Scaffold(
         body: Center(
-          child: CircularProgressIndicator(),
+          child: ZoonlBrandLoader(),
         ),
       );
     }
@@ -610,7 +611,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
                       ? const SizedBox(
                           height: 23,
                           width: 23,
-                          child: CircularProgressIndicator(
+                          child: ZoonlBrandLoader(
                             strokeWidth: 2,
                           ),
                         )
