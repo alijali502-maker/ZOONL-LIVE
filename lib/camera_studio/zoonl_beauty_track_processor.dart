@@ -93,6 +93,12 @@ class ZoonlBeautyTrackProcessor
     }).where((item) => item['id']!.isNotEmpty).toList(growable: false);
   }
 
+  Future<List<Map<String, String>>> loadAvailableFilters() async {
+    final track = _sourceTrack;
+    if (!_attached || track == null) return const <Map<String, String>>[];
+    return loadTencentFilters(track.id);
+  }
+
   Map<String, double> _settingsMap() {
     final look = ZoonlBeautyLooks.byId('natural');
     final amount = _intensity.clamp(0.0, 1.0).toDouble();
