@@ -1069,8 +1069,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                       maxLines: 1,
                       style: TextStyle(
                         color: active
-                            ? const Color(0xFFFFD36E)
-                            : const Color(0xFFE8D8B4),
+                            ? const Color(0xFF68458C)
+                            : const Color(0xFF594C70),
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                       ),
@@ -1119,8 +1119,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: active
-                          ? const Color(0xFFFFD36E)
-                          : const Color(0xFFE8EEF2),
+                          ? const Color(0xFF68458C)
+                          : const Color(0xFF594C70),
                       fontSize: 10,
                       fontWeight: active ? FontWeight.w900 : FontWeight.w600,
                     ),
@@ -1131,7 +1131,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                       width: 25,
                       height: 2,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4BC2B0),
+                        color: const Color(0xFF72BFC0),
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -1317,7 +1317,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 ? const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: <Color>[Color(0xFF7899A9), Color(0xFF4A687A)],
+                    colors: <Color>[Color(0xFFEBDDF7), Color(0xFFD8EAF0)],
                   )
                 : null,
             border: selected
@@ -1326,7 +1326,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             boxShadow: selected
                 ? const <BoxShadow>[
                     BoxShadow(
-                      color: Color(0x4476D9CA),
+                      color: Color(0x557D64A8),
                       blurRadius: 7,
                       offset: Offset(0, 2),
                     ),
