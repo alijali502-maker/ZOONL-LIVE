@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 
 /// Small, transparent ZOONL brand loader. It never paints a page background.
 class ZoonlBrandLoader extends StatefulWidget {
-  const ZoonlBrandLoader({super.key, this.size = 42, this.label});
+  const ZoonlBrandLoader({super.key, this.size = 24, this.label, this.color, this.strokeWidth, this.value});
   final double size;
   final String? label;
+  final Color? color;
+  final double? strokeWidth;
+  final double? value;
 
   @override
   State<ZoonlBrandLoader> createState() => _ZoonlBrandLoaderState();
