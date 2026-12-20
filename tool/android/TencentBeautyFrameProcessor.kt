@@ -96,9 +96,10 @@ class TencentBeautyFrameProcessor private constructor(
                     pixels[y * width + x] = -0x1000000 or (r shl 16) or (g shl 8) or b
                 }
             }
-            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
-            val inputBitmap = bitmap ?: return frame
+            val frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            frameBitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+            bitmap = frameBitmap
+            val inputBitmap = frameBitmap
             val latch = CountDownLatch(1)
             val outputRef = AtomicReference<Bitmap?>()
             val errorRef = AtomicReference<Throwable?>()
