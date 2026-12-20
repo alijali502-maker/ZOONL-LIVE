@@ -388,7 +388,10 @@ class TencentBeautyFrameProcessor private constructor(
             lastAppliedRotation = rotation
             return
         }
-        val expected = "ROTATION_${rotation}"
+        // WebRTC rotation is clockwise; Tencent's orientation API expects
+        // the counter-clockwise correction required to make the face upright.
+        val normalized = ((rotation % 360) + 360) % 360
+        val expected = "ROTATION_${(360 - normalized) % 360}"
         val enumValue = method.parameterTypes[0].enumConstants?.firstOrNull {
             (it as? Enum<*>)?.name == expected
         }
@@ -399,25 +402,6 @@ class TencentBeautyFrameProcessor private constructor(
         method.invoke(instance, enumValue)
         lastAppliedRotation = rotation
     }
-              lastError = null
-                return VideoFrame(output, frame.rotation, frame.timestampNs)
-            } catch (error: Throwable) {
-                output.release()
-                throw error
-            } finally {
-                if (outputBitmap !== bitmap && !outputBitmap.isRecycled) outputBitmap.recycle()
-            }
-        } catch (error: Throwable) {
-            lastError = "Tencent Xmagic frame failed: ${error.javaClass.simpleName}: ${error.message}"
-            Log.e(TAG, lastError ?: "Tencent Xmagic frame error", error)
-            return frame
-        } finally {
-            source?.release()
-            bitmap?.let { if (!it.isRecycled) it.recycle() }
-            if (!deferredFrameCleanup) busy.set(false)
-        }
-    }
-
     fun updateSettings(next: Map<String, Double>, nextFilterId: String) {
         runOnWorker(5_000) {
             val filterChanged = filterId.get() != nextFilterId
