@@ -229,6 +229,18 @@ class TencentBeautyFrameProcessor private constructor(
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_IMAGE_BRIGHTNESS, (((values["brightness"] ?: 0.0).coerceIn(-0.5, 0.5)) * 100).roundToInt(), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_IMAGE_TINT, (((values["tint"] ?: 0.0).coerceIn(-1.0, 1.0)) * 100).roundToInt(), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_EYE_LIGHTEN, level("eyeBrightness"), null, null)
+
+        // Flutter already sends these makeup controls, but the previous
+        // adapter never forwarded them to Tencent Xmagic.
+        applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_MOUTH_LIPSTICK,
+            level("lipstick"), listOf("lips_", "lipstick"))
+        applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_FACE_RED_CHEEK,
+            level("blush"), listOf("saihong_", "blush", "red_cheek"))
+        applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_FACE_EYE_SHADOW,
+            level("eyeshadow"), listOf("eyes_makeup_eye_shadow_", "eyeshadow"))
+        applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_FACE_EYE_LINER,
+            level("eyeliner"), listOf("eyes_makeup_eye_liner_", "eyeliner"))
+
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_CONTRAST,
             (((values["contrast"] ?: 1.0) - 1.0).coerceIn(-1.0, 1.0) * 100).roundToInt(), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_SATURATION,
@@ -240,6 +252,38 @@ class TencentBeautyFrameProcessor private constructor(
         } else {
             engine.setEffect(XmagicConstant.EffectName.EFFECT_LUT, 0, null, null)
         }
+    }
+
+    private fun applyMakeupMaterial(
+        engine: XmagicApi,
+        effectName: String,
+        intensity: Int,
+        filenameHints: List<String>,
+    ) {
+        if (intensity <= 0) {
+            engine.setEffect(effectName, 0, null, null)
+            return
+        }
+        val material = findBeautyMaterial(filenameHints)
+        if (material == null) {
+            Log.w(TAG, "Tencent makeup material not installed for " + effectName +
+                "; checked " + filenameHints.joinToString() + ".")
+            engine.setEffect(effectName, 0, null, null)
+            return
+        }
+        engine.setEffect(effectName, intensity, material.absolutePath, null)
+    }
+
+    private fun findBeautyMaterial(filenameHints: List<String>): File? {
+        val root = File(context.filesDir, "xmagic")
+        if (!root.exists()) return null
+        val hints = filenameHints.map { it.lowercase() }
+        return root.walkTopDown()
+            .filter { it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg") }
+            .firstOrNull { file ->
+                val name = file.nameWithoutExtension.lowercase()
+                hints.any { hint -> name.startsWith(hint) || name.contains(hint) }
+            }
     }
 
     private fun findLut(filter: String?): String? {
