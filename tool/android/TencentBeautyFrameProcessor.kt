@@ -76,18 +76,19 @@ class TencentBeautyFrameProcessor private constructor(
         var bitmap: Bitmap? = null
         var deferredFrameCleanup = false
         try {
-            source = frame.buffer.toI420() ?: return frame
-            val width = source.width
-            val height = source.height
+            val inputI420 = frame.buffer.toI420() ?: return frame
+            source = inputI420
+            val width = inputI420.width
+            val height = inputI420.height
             val pixels = IntArray(width * height)
-            val yPlane = source.dataY
-            val uPlane = source.dataU
-            val vPlane = source.dataV
+            val yPlane = inputI420.dataY
+            val uPlane = inputI420.dataU
+            val vPlane = inputI420.dataV
             for (y in 0 until height) {
                 for (x in 0 until width) {
-                    val yy = (yPlane.get(y * source.strideY + x).toInt() and 255) - 16
-                    val uu = (uPlane.get((y / 2) * source.strideU + x / 2).toInt() and 255) - 128
-                    val vv = (vPlane.get((y / 2) * source.strideV + x / 2).toInt() and 255) - 128
+                    val yy = (yPlane.get(y * inputI420.strideY + x).toInt() and 255) - 16
+                    val uu = (uPlane.get((y / 2) * inputI420.strideU + x / 2).toInt() and 255) - 128
+                    val vv = (vPlane.get((y / 2) * inputI420.strideV + x / 2).toInt() and 255) - 128
                     val c = yy.coerceAtLeast(0)
                     val r = (1.164 * c + 1.596 * vv).roundToInt().coerceIn(0, 255)
                     val g = (1.164 * c - 0.392 * uu - 0.813 * vv).roundToInt().coerceIn(0, 255)
@@ -97,7 +98,7 @@ class TencentBeautyFrameProcessor private constructor(
             }
             bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
             bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
-            val inputBitmap = bitmap
+            val inputBitmap = bitmap ?: return frame
             val latch = CountDownLatch(1)
             val outputRef = AtomicReference<Bitmap?>()
             val errorRef = AtomicReference<Throwable?>()
@@ -205,7 +206,9 @@ class TencentBeautyFrameProcessor private constructor(
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_SMOOTH, level("smoothing", 0.45), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_WHITEN, level("whitening", 0.18), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_SKIN_HIGHLIGHT, level("glow", 0.2), null, null)
-        engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_ROSY, level("warmth", 0.0), null, null)
+        engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_IMAGE_WARMTH, (((values["warmth"] ?: 0.0).coerceIn(-1.0, 1.0)) * 100).roundToInt(), null, null)
+        engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_IMAGE_BRIGHTNESS, (((values["brightness"] ?: 0.0).coerceIn(-0.5, 0.5)) * 100).roundToInt(), null, null)
+        engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_IMAGE_TINT, (((values["tint"] ?: 0.0).coerceIn(-1.0, 1.0)) * 100).roundToInt(), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_EYE_LIGHTEN, level("eyeBrightness"), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_CONTRAST,
             (((values["contrast"] ?: 1.0) - 1.0).coerceIn(-1.0, 1.0) * 100).roundToInt(), null, null)
@@ -250,7 +253,7 @@ class TencentBeautyFrameProcessor private constructor(
         check(EGL14.eglInitialize(eglDisplay, versions, 0, versions, 1)) { "Unable to initialize EGL." }
         val attributes = intArrayOf(
             EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
-            EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+            EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
             EGL14.EGL_NONE,
         )
         val configs = arrayOfNulls<EGLConfig>(1)
