@@ -215,7 +215,15 @@ jobs:
           done
           test -n "$(find "$assets/lut" -type f -print -quit)"
           test -n "$(find "$assets/MotionRes" -type f -print -quit)"
-          echo "Installed Tencent S1-07 LUT filters and MotionRes lens materials into Android app assets."
+          # Keep all optional S1-07 beauty/makeup/panel resource directories
+          # from the official package. The native processor copies these to
+          # filesDir before initializing Xmagic.
+          for resource in images beauty_panel panel_icon; do
+            if [ -d "$assets/$resource" ]; then
+              echo "Staged Tencent S1-07 resource directory: $resource"
+            fi
+          done
+          echo "Installed Tencent S1-07 LUT, motion, beauty and panel resources into Android app assets."
           
       - name: Verify Tencent Xmagic AAR API and SDK version
         run: |

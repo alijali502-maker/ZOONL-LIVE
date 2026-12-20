@@ -57,6 +57,20 @@ class TencentBeautyFrameProcessor private constructor(
             check(copyResult == 0) { "Tencent AI model resource copy failed: $copyResult" }
             copyAssetTree("lut", File(resourceRoot, "lut"))
             copyAssetTree("MotionRes", File(resourceRoot, "MotionRes"))
+            // Full S1-07 beauty/makeup materials and panel metadata must be
+            // available under filesDir for Xmagic setEffect resource paths.
+            listOf(
+                "images",
+                "beauty_panel",
+                "panel_icon",
+                "Light3DPlugin",
+                "LightBodyPlugin",
+                "LightCore",
+                "LightHandPlugin",
+                "LightSegmentPlugin",
+            ).forEach { folder ->
+                copyAssetTree(folder, File(resourceRoot, folder))
+            }
             val instance = XmagicApi(
                 context.applicationContext,
                 XmagicConstant.EffectMode.NORMAL,
@@ -304,11 +318,17 @@ class TencentBeautyFrameProcessor private constructor(
     }
 
     private fun copyAssetTree(assetPath: String, destination: File) {
-        val children = context.assets.list(assetPath) ?: emptyArray()
+        // Optional SDK resource folders are absent in some S1-07 package layouts.
+        // A missing folder must be skipped rather than treated as a file.
+        val children = context.assets.list(assetPath) ?: return
         if (children.isEmpty()) {
-            destination.parentFile?.mkdirs()
-            context.assets.open(assetPath).use { input ->
-                destination.outputStream().use { output -> input.copyTo(output) }
+            try {
+                destination.parentFile?.mkdirs()
+                context.assets.open(assetPath).use { input ->
+                    destination.outputStream().use { output -> input.copyTo(output) }
+                }
+            } catch (error: Exception) {
+                Log.w(TAG, "Skipping unavailable Tencent resource: $assetPath", error)
             }
             return
         }
