@@ -26,9 +26,9 @@ import kotlin.math.roundToInt
 /**
  * Tencent Xmagic S1-07 frame processor.
  *
- * The WebRTC source is I420. Tencent's Bitmap API is used deliberately rather
- * than passing a WebRTC texture ID into an unrelated EGL context. Xmagic is
- * created, fed and destroyed on one owned EGL worker thread.
+ * The WebRTC source is I420. Frames are converted for Tencent Xmagic on one
+ * owned EGL worker thread. The most recent processed I420 frame is retained
+ * so transient processing overruns do not flash an unfiltered camera frame.
  */
 class TencentBeautyFrameProcessor private constructor(
     private val context: Context,
