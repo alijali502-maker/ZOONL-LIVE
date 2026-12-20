@@ -1,3 +1,4 @@
+import '../core/zoonl_brand_loader.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -369,7 +370,7 @@ class _LiveGiftMediaState extends State<_LiveGiftMedia> {
       );
     }
     return SizedBox(width: widget.size, height: widget.size,
-      child: const Center(child: CircularProgressIndicator(strokeWidth: 2)));
+      child: const Center(child: ZoonlBrandLoader(strokeWidth: 2)));
   }
 }
 
@@ -2507,7 +2508,7 @@ Future<void> _disconnectLiveKit() async {
                     );
                   }))
               : rankingLoading
-                ? const Center(child:CircularProgressIndicator())
+                ? const Center(child:ZoonlBrandLoader())
                 : rankingError != null
                   ? Center(child:Text(rankingError!,style:const TextStyle(color:Colors.redAccent)))
                   : rankingRows.isEmpty
@@ -2734,7 +2735,7 @@ Future<void> _disconnectLiveKit() async {
                   await _chooseRoomMusicFiles();
                 },
                 icon: _roomMusicBusy
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                  ? const SizedBox(width: 16, height: 16, child: ZoonlBrandLoader(strokeWidth: 2))
                   : const Icon(Icons.library_music_rounded),
                 label: Text(_roomMusicBusy ? 'UPLOADING TRACKS' : 'ADD MUSIC FROM PHONE'),
               )),
@@ -4837,7 +4838,7 @@ Future<void> _disconnectLiveKit() async {
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
                 const SizedBox(height: 6),
                 Expanded(child: loadingFriends
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(child: ZoonlBrandLoader())
                   : friendError != null
                     ? Center(child: Text(friendError!, style: const TextStyle(color: Colors.redAccent)))
                     : friends.isEmpty
@@ -4851,7 +4852,7 @@ Future<void> _disconnectLiveKit() async {
                               child: avatar.startsWith('http') ? null : const Icon(Icons.person)),
                             title: Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                             subtitle: Text('ZOONL ID: ${friend['zoonl_id'] ?? 'Not set'}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
-                            trailing: sendingInvite ? const SizedBox(width: 18,height: 18,child: CircularProgressIndicator(strokeWidth: 2))
+                            trailing: sendingInvite ? const SizedBox(width: 18,height: 18,child: ZoonlBrandLoader(strokeWidth: 2))
                               : const Icon(Icons.person_add_alt_1, color: Color(0xFFFFD36A)),
                             onTap: sendingInvite ? null : () => inviteFriend(friend));
                         })),
@@ -5494,7 +5495,7 @@ Future<void> _disconnectLiveKit() async {
                 FilledButton.icon(
                   onPressed: sending || selectedGift == null || giftReceiverId == null || giftReceiverId == _myId ? null : sendSelectedGift,
                   icon: sending
-                      ? const SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2))
+                      ? const SizedBox(width: 14, height: 14, child: ZoonlBrandLoader(strokeWidth: 2))
                       : const Icon(Icons.card_giftcard, size: 16),
                   label: Text(sending ? 'SENDING' : 'SEND'),
                 ),
@@ -6680,7 +6681,7 @@ Future<void> _disconnectLiveKit() async {
                       height: 46,
                       child: ElevatedButton.icon(
                         onPressed: _busy || (_selectedRoomType == 'video' && _previewVideoTrack == null) ? null : _startLive,
-                        icon: _busy ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.wifi_tethering),
+                        icon: _busy ? const SizedBox(width: 16, height: 16, child: ZoonlBrandLoader(strokeWidth: 2)) : const Icon(Icons.wifi_tethering),
                         label: Text(_busy ? 'CONNECTING' : 'GO LIVE'),
                         style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE8D8FF), foregroundColor: const Color(0xFF563D78)),
                       ),
