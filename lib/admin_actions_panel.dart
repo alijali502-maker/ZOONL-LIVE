@@ -540,7 +540,7 @@ class AdminActionsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[];
-    if (permissions['view_reports'] == true) {
+    if (permissions['view_reports'] == true || permissions['manage_users'] == true) {
       actions.add(_actionButton(
         context,
         'view_reports',
