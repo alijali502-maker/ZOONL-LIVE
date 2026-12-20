@@ -30,7 +30,6 @@ import '../widgets/zoonl_official_role_badge.dart';
 
 
 const String _audioSeatChairAssetUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410711566.png';
-const String _liveBroadcasterDefaultFrameUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410918202.png';
 const String _liveStarDisplayAssetUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797446096086.png';
 
 const Map<String, String> _audioThemeImageUrls = <String, String>{
