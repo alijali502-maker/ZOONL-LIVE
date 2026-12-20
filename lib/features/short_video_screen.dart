@@ -752,8 +752,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [Color(0xFF100D20), Color(0xFF211337), Color(0xFF0C1226)],
-      ).createShader(const Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
-    canvas.drawRect(const Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()), background);
+      ).createShader(const Rect.fromLTWH(0, 0, 720, 1280));
+    canvas.drawRect(const Rect.fromLTWH(0, 0, 720, 1280), background);
 
     final center = const Offset(width / 2, height * .43);
     final ringRect = Rect.fromCircle(center: center, radius: 94);
