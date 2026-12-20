@@ -189,6 +189,39 @@ jobs:
           test -n "$(find "$assets/MotionRes" -type f -print -quit)"
           echo "Installed Tencent S1-07 LUT filters and MotionRes lens materials into Android app assets."
           
+      - name: Verify Tencent Xmagic AAR API and SDK version
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, os, subprocess, zipfile
+          aars = glob.glob('android/app/libs/*.aar')
+          if not aars:
+              raise SystemExit('Tencent AAR missing after SDK staging.')
+          found = False
+          for aar in aars:
+              with zipfile.ZipFile(aar) as bundle:
+                  nested = [name for name in bundle.namelist() if name.endswith('classes.jar')]
+                  for name in nested:
+                      jar_path = '/tmp/tencent-xmagic-classes.jar'
+                      with open(jar_path, 'wb') as out:
+                          out.write(bundle.read(name))
+                      listing = subprocess.check_output(['jar', 'tf', jar_path], text=True)
+                      candidates = [line.replace('/', '.')[:-6] for line in listing.splitlines()
+                                    if line.endswith('/XmagicApi.class') or line == 'XmagicApi.class']
+                      for class_name in candidates:
+                          found = True
+                          print('Tencent AAR:', os.path.basename(aar))
+                          print('Xmagic API class:', class_name)
+                          output = subprocess.check_output(['javap', '-classpath', jar_path, class_name], text=True)
+                          required = ['process(', 'setEffect(', 'onDestroy(', 'onResume(', 'onPause(']
+                          missing = [method for method in required if method not in output]
+                          print(output)
+                          if missing:
+                              raise SystemExit('Tencent Xmagic API is missing expected methods: ' + ', '.join(missing))
+          if not found:
+              raise SystemExit('Could not locate XmagicApi.class in Tencent AAR classes.jar files.')
+          PY
+
       - name: Download the pinned MediaPipe face landmark model
         run: |
           set -euo pipefail
