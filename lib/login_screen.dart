@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:country_picker/country_picker.dart';
@@ -869,7 +870,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 ? const SizedBox(
                     height: 22,
                     width: 22,
-                    child: CircularProgressIndicator(
+                    child: ZoonlBrandLoader(
                       strokeWidth: 2.4,
                       color: Colors.white,
                     ),
