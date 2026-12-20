@@ -1679,6 +1679,21 @@ class _LiveScreenState extends State<LiveScreen> {
         'Natural': '',
         for (final item in sdkFilters) if (item['name']!.isNotEmpty) item['name']!: item['id']!,
       };
+      if (_preliveFilterEnabled && filterIds.containsKey(_previewFilter)) {
+        await nextProcessor.update(
+          look: filterIds[_previewFilter]!,
+          intensity: _filterStrength,
+          smoothing: _beautySmoothing,
+          whitening: _beautyWhitening,
+          glow: _beautyGlow,
+          warmth: _beautyWarmth,
+          lipstick: _beautyLipstick,
+          blush: _beautyBlush,
+          eyeshadow: _beautyEyeshadow,
+          eyeliner: _beautyEyeliner,
+          eyeBrightness: _beautyEyeBrightness,
+        );
+      }
       if (!nextProcessor.hasActiveProcessedTrack) {
         throw StateError(nextProcessor.diagnostic ?? 'Tencent Xmagic did not attach to the Live camera preview.');
       }
