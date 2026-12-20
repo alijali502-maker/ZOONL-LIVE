@@ -222,6 +222,395 @@ jobs:
               raise SystemExit('Could not locate XmagicApi.class in Tencent AAR classes.jar files.')
           PY
 
+      - name: Inspect Tencent license, effects and resource API signatures
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, os, subprocess, zipfile
+          keywords = ('TELicenseCheck', 'XmagicConstant', 'XmagicResParser', 'XmagicApi
+        run: |
+          set -euo pipefail
+          mkdir -p android/app/src/main/assets
+          curl --fail --location --retry 3 \
+            'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task' \
+            --output android/app/src/main/assets/face_landmarker.task
+          test -s android/app/src/main/assets/face_landmarker.task
+          echo "Installed the Face Landmarker model required by the ZOONL camera processor."
+
+      - name: Add Maven Central mirror for transient rate limits
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          for name in ("android/settings.gradle.kts", "android/build.gradle.kts"):
+              path = Path(name)
+              if not path.exists():
+                  continue
+              source = path.read_text()
+              matches = list(re.finditer(r"repositories\s*\{", source))
+              for match in reversed(matches):
+                  insert_at = match.end()
+                  close_at = source.find("}", insert_at)
+                  if close_at < 0:
+                      continue
+                  if mirror not in source[insert_at:close_at]:
+                      source = source[:insert_at] + "\n        " + mirror + source[insert_at:]
+              if "mavenCentral()" in source and mirror not in source:
+                  source = source.replace("mavenCentral()", mirror + "\n        mavenCentral()")
+              path.write_text(source)
+          print("Configured the Maven Central mirror in Gradle plugin and dependency repositories.")
+          PY
+
+      - name: Apply Maven mirrors to every Gradle build, including Flutter's included build
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/zoonl-maven-mirrors.gradle" <<'EOF'
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  gradlePluginPortal()
+                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
+                  maven { url = uri("https://repo.huaweicloud.com/repository/maven/") }
+              }
+          }
+          EOF
+          echo "Configured Gradle Plugin Portal plus Maven mirrors for the Android build and Flutter included Gradle build."
+
+      - name: Install the supplied ZOONL LIVE launcher logo
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pillow
+          curl --fail --location --retry 3 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg' --output /tmp/zoonl-live-logo.png
+          python3 - <<'PY'
+          from pathlib import Path
+          from PIL import Image
+
+          source = Image.open('/tmp/zoonl-live-logo.png').convert('RGBA')
+          if source.width < 64 or source.height < 64:
+              raise SystemExit('Downloaded ZOONL logo is unexpectedly small.')
+          res = Path('android/app/src/main/res')
+          foreground = Image.new('RGBA', (432, 432), (0, 0, 0, 0))
+          logo = source.copy()
+          logo.thumbnail((288, 288), Image.Resampling.LANCZOS)
+          foreground.alpha_composite(logo, ((432-logo.width)//2, (432-logo.height)//2))
+          (res / 'drawable-nodpi').mkdir(parents=True, exist_ok=True)
+          foreground.save(res / 'drawable-nodpi/zoonl_live_launcher_foreground.png')
+          for density, size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
+              folder = res / f'mipmap-{density}'
+              folder.mkdir(parents=True, exist_ok=True)
+              canvas = Image.new('RGBA', (size, size), (7, 21, 34, 255))
+              mark = source.copy()
+              mark.thumbnail((int(size*.78), int(size*.78)), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(mark, ((size-mark.width)//2, (size-mark.height)//2))
+              canvas.save(folder / 'ic_launcher.png')
+              canvas.save(folder / 'ic_launcher_round.png')
+          adaptive = res / 'mipmap-anydpi-v26'
+          adaptive.mkdir(parents=True, exist_ok=True)
+          xml = '''<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@android:color/black" />\n    <foreground android:drawable="@drawable/zoonl_live_launcher_foreground" />\n</adaptive-icon>\n'''
+          (adaptive / 'ic_launcher.xml').write_text(xml)
+          (adaptive / 'ic_launcher_round.xml').write_text(xml)
+          print(f'Installed supplied ZOONL logo ({source.width}x{source.height}) as Android launcher icon.')
+          PY
+
+      - name: Add Android Internet Permission
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          s = s.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+          permissions = [
+              '<uses-permission android:name="android.permission.INTERNET"/>',
+              '<uses-permission android:name="android.permission.CAMERA"/>',
+              '<uses-permission android:name="android.permission.RECORD_AUDIO"/>',
+              '<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>',
+          ]
+
+          for permission in permissions:
+              if permission not in s:
+                  s = s.replace('<application', permission + '\n    <application', 1)
+
+          deep_link = """        <intent-filter>
+                      <action android:name="android.intent.action.VIEW"/>
+                      <category android:name="android.intent.category.DEFAULT"/>
+                      <category android:name="android.intent.category.BROWSABLE"/>
+                      <data android:scheme="zoonllive" android:host="login-callback"/>
+                  </intent-filter>
+          """
+
+          if 'android:scheme="zoonllive"' not in s:
+              activity_end = s.find('</activity>')
+              if activity_end < 0:
+                  raise SystemExit("Main Android activity was not found.")
+              s = s[:activity_end] + deep_link + s[activity_end:]
+
+          p.write_text(s)
+          print("Internet, Camera, Microphone, audio permissions, and Supabase OAuth deep link configured.")
+          PY
+
+      - name: Verify Android OAuth return link
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml").read_text()
+          required = [
+              'android:scheme="zoonllive"',
+              'android:host="login-callback"',
+              'android:launchMode="singleTop"',
+          ]
+          missing = [item for item in required if item not in manifest]
+          if missing:
+              raise SystemExit("Android OAuth return configuration is incomplete: " + ", ".join(missing))
+          print("Verified the Supabase OAuth deep link and singleTop activity mode.")
+          PY
+
+      - name: Add MediaPipe optional proto R8 rules
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          app_gradle = Path("android/app/build.gradle.kts")
+          if app_gradle.exists():
+              source = app_gradle.read_text()
+              marker = 'proguardFiles("proguard-rules.pro")'
+              if marker not in source:
+                  if "buildTypes {" not in source or "release {" not in source:
+                      raise SystemExit("Release build type was not found.")
+                  source = source.replace(
+                      "release {",
+                      'release {\n            proguardFiles("proguard-rules.pro")',
+                      1,
+                  )
+                  app_gradle.write_text(source)
+
+          rules = Path("android/app/proguard-rules.pro")
+          existing = rules.read_text() if rules.exists() else ""
+          additions = [
+              "-dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile",
+              "-dontwarn com.google.mediapipe.proto.GraphTemplateProto$CalculatorGraphTemplate",
+              "-dontwarn javax.xml.stream.**",
+              "-keep class com.google.mediapipe.tasks.vision.facelandmarker.** { *; }",
+              "-keep class com.google.mediapipe.framework.image.** { *; }",
+              # MediaPipe loads generated protobuf descriptors reflectively. R8 must
+              # preserve generated message class names and field names, including
+              # fields such as platform_for used by the FaceLandmarker graph.
+              "-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }",
+              "-keep class * extends com.google.protobuf.GeneratedMessageV3 { *; }",
+              # MediaPipe Graph uses Flogger stack-based caller discovery.
+              # Preserve it so R8 cannot obfuscate the caller class (M2.c).
+              "-keep class com.google.common.flogger.** { *; }",
+              # Preserve MediaPipe/protobuf reflective metadata in release APKs.
+              "-keep class com.google.mediapipe.** { *; }",
+              "-dontwarn com.google.mediapipe.**",
+              "-keep class com.google.protobuf.** { *; }",
+              "-dontwarn com.google.protobuf.**",
+              # Tencent Effect JNI entry points are resolved reflectively.
+              "-keep class com.tencent.xmagic.** { *; }",
+              "-keep class org.light.** { *; }",
+              "-keep class org.libpag.** { *; }",
+              "-keep class org.extra.** { *; }",
+              "-keep class com.gyailib.** { *; }",
+              "-keep class com.tencent.cloud.iai.lib.** { *; }",
+              "-keep class com.tencent.beacon.** { *; }",
+              "-keep class com.tencent.qimei.** { *; }",
+              "-keep class androidx.exifinterface.** { *; }",
+              "-keepattributes SourceFile,LineNumberTable,EnclosingMethod,InnerClasses",
+          ]
+          for rule in additions:
+              if rule not in existing.splitlines():
+                  existing += rule + "\n"
+          rules.write_text(existing)
+          print("Added MediaPipe, protobuf, and Flogger R8 keep rules for release Graph initialization.")
+          PY
+
+      - name: Configure MediaPipe Vision Android minimum SDK
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/build.gradle.kts")
+          if p.exists():
+              s = p.read_text()
+              s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 28")
+              p.write_text(s)
+          else:
+              p = Path("android/app/build.gradle")
+              if p.exists():
+                  s = p.read_text()
+                  s = s.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 28")
+                  p.write_text(s)
+          print("MediaPipe Vision Android minSdk configured to API 28.")
+          PY
+
+      - name: Preserve LiveKit audio noise dependency
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          p = Path("android/app/build.gradle.kts")
+          source = p.read_text()
+          exclusion = 'exclude(group = "io.livekit", module = "noise")'
+          if exclusion in source:
+              source = source.replace(exclusion, "")
+              source = source.replace(
+                  "configurations.configureEach {\\n    \\n}\\n",
+                  "",
+              )
+              p.write_text(source)
+          print("Preserved LiveKit's required io.livekit:noise:2.0.0 audio analyzer dependency.")
+          PY
+
+      - name: Resolve duplicate LiteRT native GPU library
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          if "libtensorflowlite_gpu_jni.so" not in source:
+              block = """
+          packaging {
+              jniLibs {
+                  pickFirsts += "**/libtensorflowlite_gpu_jni.so"
+              }
+          }
+          """
+              anchor = "\nandroid {"
+              if anchor not in source:
+                  raise SystemExit("Android Gradle configuration block was not found.")
+              source = source.replace(anchor, anchor + block, 1)
+              path.write_text(source)
+          print("Configured Gradle to package one copy of the shared LiteRT GPU JNI library.")
+          PY
+
+      - name: Clean project
+        run: flutter clean
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Ensure native video editor Kotlin Android plugin is applied
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.parse import unquote, urlparse
+
+          config_path = Path(".dart_tool/package_config.json")
+          if not config_path.is_file():
+              raise SystemExit("Flutter package configuration was not generated.")
+          packages = json.loads(config_path.read_text())["packages"]
+          package = next((item for item in packages if item["name"] == "native_video_editor"), None)
+          if package is None:
+              raise SystemExit("native_video_editor is missing from Flutter package configuration.")
+          root_uri = package["rootUri"]
+          parsed = urlparse(root_uri)
+          if parsed.scheme == "file":
+              package_root = Path(unquote(parsed.path))
+          else:
+              package_root = (config_path.parent / unquote(root_uri)).resolve()
+          target = package_root / "android" / "build.gradle.kts"
+          if not target.is_file():
+              raise SystemExit(f"native_video_editor Android Gradle file is missing: {target}")
+          content = target.read_text()
+          marker = 'id("org.jetbrains.kotlin.android")'
+          if marker not in content:
+              if "plugins {" not in content:
+                  raise SystemExit("native_video_editor Gradle plugins block was not found.")
+              content = content.replace("plugins {", 'plugins {\n    ' + marker, 1)
+              target.write_text(content)
+          print(f"Applied Kotlin Android plugin to {target}")
+          PY
+
+      - name: Install ZOONL native Short-video export shader
+        run: python3 tool/patch_native_video_editor_beauty.py
+
+      - name: Analyze Flutter sources
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+
+      - name: Run Flutter tests
+        run: flutter test --no-pub
+
+      - name: Configure Gradle lint
+        run: |
+          mkdir -p "$HOME/.gradle/init.d"
+          cat > "$HOME/.gradle/init.d/disable-release-lint.gradle" <<'EOF'
+          allprojects {
+              tasks.configureEach { task ->
+                  if (task.name == 'lintVitalAnalyzeRelease') {
+                      task.enabled = false
+                  }
+              }
+          }
+          EOF
+
+      - name: Build release APK
+        if: "!contains(github.event.head_commit.message, '[skip-apk]')"
+        run: |
+          set -euo pipefail
+          export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000"
+          BUILD_COMMAND=(flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }} --target-platform android-arm,android-arm64)
+          for attempt in 1 2; do
+            echo "APK build attempt $attempt of 2"
+            if "${BUILD_COMMAND[@]}"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 1 ]; then
+              echo "Gradle dependency download failed; waiting 60 seconds before one controlled retry."
+              sleep 60
+            fi
+          done
+          echo "APK build failed after the controlled retry."
+          exit 1
+
+      - name: Give APK an explicit versioned filename
+        if: "!contains(github.event.head_commit.message, '[skip-apk]')"
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/ZOONL-LIVE-v1.0.7-${{ github.run_number }}.apk
+
+      - name: Upload APK
+        if: "!contains(github.event.head_commit.message, '[skip-apk]')"
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZOONL-LIVE-v1.0.7-${{ github.run_number }}
+          path: dist/ZOONL-LIVE-v1.0.7-${{ github.run_number }}.apk
+          if-no-files-found: error
+          retention-days: 7
+)
+          inspected = set()
+          for aar in glob.glob('android/app/libs/*.aar'):
+              with zipfile.ZipFile(aar) as bundle:
+                  for name in bundle.namelist():
+                      if not name.endswith('classes.jar'):
+                          continue
+                      jar_path = '/tmp/tencent-api-inspect.jar'
+                      with open(jar_path, 'wb') as out:
+                          out.write(bundle.read(name))
+                      listing = subprocess.check_output(['jar', 'tf', jar_path], text=True)
+                      classes = [line[:-6].replace('/', '.') for line in listing.splitlines()
+                                 if line.endswith('.class')]
+                      matches = [c for c in classes if any(k in c for k in keywords)]
+                      if matches:
+                          print('API archive:', os.path.basename(aar))
+                      for class_name in matches:
+                          if class_name in inspected:
+                              continue
+                          inspected.add(class_name)
+                          print('---', class_name, '---')
+                          try:
+                              print(subprocess.check_output(
+                                  ['javap', '-classpath', jar_path, '-p', class_name],
+                                  text=True, stderr=subprocess.STDOUT))
+                          except subprocess.CalledProcessError as error:
+                              print(error.output)
+          if not any('TELicenseCheck' in name for name in inspected):
+              print('TELicenseCheck class not present in inspected AAR classes.jar files; inspect other SDK jars.')
+          PY
+
       - name: Download the pinned MediaPipe face landmark model
         run: |
           set -euo pipefail
