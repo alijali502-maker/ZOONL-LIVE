@@ -876,6 +876,8 @@ class _LiveScreenState extends State<LiveScreen> {
   String? _hostAvatarUrl;
   String _hostFrameUrl = '';
   bool _hostIsOwner = false;
+  String _hostOfficialRoleLabel = '';
+  String _hostOfficialRoleId = '';
   String? _myAvatarUrl;
   String _myFrameUrl = '';
   bool _isTrustedOwner = false;
@@ -1471,6 +1473,56 @@ class _LiveScreenState extends State<LiveScreen> {
       } catch (_) {
         // If the trusted role lookup is unavailable, do not show an Owner badge.
       }
+      var hostOfficialRoleLabel = '';
+      var hostOfficialRoleId = '';
+      try {
+        final admin = await _supabase.from('admin_roles')
+            .select('admin_role,official_admin_id')
+            .eq('user_id', userId)
+            .eq('is_active', true)
+            .limit(1)
+            .maybeSingle();
+        if (admin != null) {
+          hostOfficialRoleLabel = 'OFFICIAL ADMIN';
+          hostOfficialRoleId = (admin['official_admin_id'] ?? '').toString();
+        }
+      } catch (_) {}
+      if (hostOfficialRoleLabel.isEmpty) {
+        try {
+          final agency = await _supabase.from('agencies')
+              .select('agency_name,agency_code')
+              .eq('owner_id', userId)
+              .eq('agency_status', 'approved')
+              .limit(1)
+              .maybeSingle();
+          if (agency != null) {
+            hostOfficialRoleLabel = 'OFFICIAL AGENCY • ${agency['agency_name'] ?? 'AGENCY'}';
+            hostOfficialRoleId = (agency['agency_code'] ?? '').toString();
+          }
+        } catch (_) {}
+      }
+      if (hostOfficialRoleLabel.isEmpty) {
+        try {
+          final membership = await _supabase.from('agency_members')
+              .select('agency_id,member_role,official_topup_id')
+              .eq('user_id', userId)
+              .eq('member_status', 'active')
+              .limit(1)
+              .maybeSingle();
+          if (membership != null) {
+            final agency = await _supabase.from('agencies')
+                .select('agency_name,agency_code')
+                .eq('id', membership['agency_id'].toString())
+                .maybeSingle();
+            if (agency != null) {
+              hostOfficialRoleLabel = (membership['is_topup_agent'] == true)
+                  ? 'TOP-UP AGENT • ${agency['agency_name'] ?? 'AGENCY'}'
+                  : 'AGENCY MEMBER • ${agency['agency_name'] ?? 'AGENCY'}';
+              hostOfficialRoleId = (membership['official_topup_id'] ?? agency['agency_code'] ?? '').toString();
+            }
+          }
+        } catch (_) {}
+      }
       var hostAlreadyFollows = false;
       try {
         if (_myId != null && _myId != userId) {
@@ -1508,6 +1560,8 @@ class _LiveScreenState extends State<LiveScreen> {
         _hostZoonlId = (publicProfile?['zoonl_id'] ?? widget.userId).toString();
         _hostFrameUrl = hostFrameUrl.isNotEmpty ? hostFrameUrl : _liveBroadcasterDefaultFrameUrl;
         _hostIsOwner = hostIsOwner;
+        _hostOfficialRoleLabel = hostOfficialRoleLabel;
+        _hostOfficialRoleId = hostOfficialRoleId;
         if (hostAlreadyFollows) {
           _chatFollowing.add(userId);
         } else {
@@ -1522,6 +1576,8 @@ class _LiveScreenState extends State<LiveScreen> {
         _hostZoonlId = widget.userId;
         _hostFrameUrl = _liveBroadcasterDefaultFrameUrl;
         _hostIsOwner = false;
+        _hostOfficialRoleLabel = '';
+        _hostOfficialRoleId = '';
       });
     }
   }
@@ -1601,6 +1657,8 @@ class _LiveScreenState extends State<LiveScreen> {
                               ? Colors.white54 : const Color(0xFFFF405D), size: 15),
                       ),
                     ]),
+                    if (_hostOfficialRoleLabel.isNotEmpty)
+                      ZoonlOfficialRoleBadge(label: _hostOfficialRoleLabel, publicId: _hostOfficialRoleId),
                     if (_hostIsOwner)
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
