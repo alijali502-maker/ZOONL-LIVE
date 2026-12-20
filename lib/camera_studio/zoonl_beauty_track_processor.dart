@@ -8,11 +8,10 @@ import 'package:livekit_client/livekit_client.dart' as livekit;
 
 import 'zoonl_beauty_engine.dart';
 
-/// Connects LiveKit's camera track to ZOONL's own Android frame processor.
+/// Connects LiveKit camera tracks to Tencent Xmagic S1-07 on Android.
 ///
-/// The native processor is attached to the source track before LiveKit
-/// publishes it. The same source track is then returned as the processed track;
-/// frames are transformed inside flutter_webrtc's LocalVideoTrack pipeline.
+/// This is a method-channel adapter only. Video frames are processed by the
+/// native Tencent Xmagic processor, not by the legacy Dart ZOONL pixel engine.
 class ZoonlBeautyTrackProcessor
     extends livekit.TrackProcessor<livekit.VideoProcessorOptions> {
   ZoonlBeautyTrackProcessor({
