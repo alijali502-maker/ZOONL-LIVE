@@ -54,13 +54,41 @@ jobs:
           flutter create --platforms=android --project-name zoonl_live --org com.zoonllive /tmp/zoonl-live-scaffold
           cp -R /tmp/zoonl-live-scaffold/android "$GITHUB_WORKSPACE/android"
 
+      - name: Configure Tencent Beauty license for Android BuildConfig
+        env:
+          TENCENT_BEAUTY_LICENSE_KEY: ${{ secrets.TENCENT_BEAUTY_LICENSE_KEY }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          key = os.environ.get("TENCENT_BEAUTY_LICENSE_KEY", "")
+          if not key.strip():
+              raise SystemExit("TENCENT_BEAUTY_LICENSE_KEY GitHub Actions secret is missing.")
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          if "buildFeatures {" not in source:
+              source = source.replace("android {", "android {\\n    buildFeatures { buildConfig = true }", 1)
+          if "TENCENT_BEAUTY_LICENSE_URL" not in source:
+              block = """
+          defaultConfig {
+              buildConfigField("String", "TENCENT_BEAUTY_LICENSE_URL", "\\"https://1567101158.sdk-license.com/license/v2/1567101158_1/v_cube.license\\"")
+              buildConfigField("String", "TENCENT_BEAUTY_LICENSE_KEY", """ + json.dumps('"' + key + '"') + """)
+          }
+          """
+              source = source.replace("defaultConfig {", block + "\\n        defaultConfig {", 1)
+          path.write_text(source)
+          print("Configured Tencent Beauty license URL and secret BuildConfig field without logging the secret.")
+          PY
+
       - name: Install ZOONL native Android camera pipeline
         run: |
           set -euo pipefail
           native_dir="android/app/src/main/kotlin/com/zoonllive/zoonl_live"
           mkdir -p "$native_dir"
           cp tool/android/MainActivity.kt "$native_dir/MainActivity.kt"
-          cp tool/android/ZoonlBeautyFrameProcessor.kt "$native_dir/ZoonlBeautyFrameProcessor.kt"
+          cp tool/android/TencentBeautyFrameProcessor.kt "$native_dir/TencentBeautyFrameProcessor.kt"
           python3 - <<'PY'
           from pathlib import Path
           path = Path("android/app/build.gradle.kts")
