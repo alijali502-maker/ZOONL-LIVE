@@ -329,7 +329,7 @@ class AdminActionsPanel extends StatelessWidget {
     try {
       final rows = await Backend.client.from('user_reports')
         .select('id,reporter_id,reported_user_id,report_type,description,status,created_at')
-        .inFilter('status', ['pending','open'])
+        .eq('status', 'pending')
         .order('created_at')
         .limit(100);
       if (!context.mounted) return;
@@ -371,12 +371,12 @@ class AdminActionsPanel extends StatelessWidget {
                         OutlinedButton(onPressed: () async {
                           await Backend.client.rpc('admin_review_user_report', params: {
                             'p_report_id': row['id'],
-                            'p_status': 'dismissed',
+                            'p_status': 'rejected',
                             'p_review_note': 'Reviewed and dismissed by authorized ZOONL LIVE admin.',
                           });
                           if (dialogContext.mounted) Navigator.pop(dialogContext);
                           if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Report dismissed.')),
+                            const SnackBar(content: Text('Report rejected.')),
                           );
                         }, child: const Text('DISMISS')),
                       ]),
