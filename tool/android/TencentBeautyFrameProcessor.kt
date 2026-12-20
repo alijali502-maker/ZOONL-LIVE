@@ -279,6 +279,17 @@ class TencentBeautyFrameProcessor private constructor(
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
         }
+        // A texture name alone has no storage. Attaching inputTexture before
+        // allocating even a 1x1 image leaves the FBO incomplete on Android
+        // GLES drivers and aborts camera startup before the first frame.
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTexture)
+        GLES30.glTexImage2D(
+            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8,
+            1, 1, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null,
+        )
+        check(GLES30.glGetError() == GLES30.GL_NO_ERROR) {
+            "Unable to allocate Tencent input texture storage."
+        }
         GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, frameBuffer)
         GLES30.glFramebufferTexture2D(
             GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
