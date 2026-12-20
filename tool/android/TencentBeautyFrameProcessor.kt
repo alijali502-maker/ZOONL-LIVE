@@ -47,6 +47,9 @@ class TencentBeautyFrameProcessor private constructor(
     private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT
     private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var firstFrame = true
+    // Track material identity so intensity drags do not reset Xmagic on
+    // every slider tick. Reset only when a new material is first activated.
+    private val activeEffectResources = mutableMapOf<String, String>()
 
     init {
         runOnWorker(20_000) {
@@ -210,12 +213,11 @@ class TencentBeautyFrameProcessor private constructor(
 
     fun updateSettings(next: Map<String, Double>, nextFilterId: String) {
         runOnWorker(5_000) {
+            val filterChanged = filterId.get() != nextFilterId
             settings.set(next.toMap())
             filterId.set(nextFilterId)
             applySettings(settings.get(), filterId.get())
-            // Tencent requires a reset on the first frame after makeup,
-            // partition, and animated-effect changes.
-            firstFrame = true
+            if (filterChanged) firstFrame = true
             lastError = null
         }
     }
@@ -235,9 +237,14 @@ class TencentBeautyFrameProcessor private constructor(
             }
             val engine = api ?: throw IllegalStateException("Tencent Xmagic API is unavailable.")
             engine.setEffect(effectName, effectValue, resolvedPath, extraInfo)
-            // Force Tencent to initialize newly selected makeup/lens/motion
-            // materials on the next frame instead of reusing the old pass.
-            firstFrame = true
+            val materialKey = resolvedPath ?: materialHint
+            if (effectValue <= 0) {
+                activeEffectResources.remove(effectName)
+            } else if (!materialKey.isNullOrBlank()) {
+                val previousKey = activeEffectResources[effectName]
+                if (previousKey != materialKey) firstFrame = true
+                activeEffectResources[effectName] = materialKey
+            }
             lastError = null
         }
     }
