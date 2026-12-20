@@ -439,7 +439,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     itemBuilder: (context, index) {
                       final isOriginal = index == 0;
                       final filter = isOriginal ? null : _tencentFilters[index - 1];
-                      final id = filter?['id'] ?? '';
+                      final id = filter?['id'] ?? 'natural';
                       final name = filter?['name'] ?? 'Original';
                       final selected = selectedId == id &&
                           (isOriginal ? !_beautyEnabled : true);
