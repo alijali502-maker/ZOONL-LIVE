@@ -42,6 +42,13 @@ class TencentBeautyFrameProcessor private constructor(
     private val settings = AtomicReference(initialSettings.toMap())
     private val filterId = AtomicReference(initialFilterId)
     private val busy = AtomicBoolean(false)
+    // Keep the most recent processed frame as a continuity frame. The previous
+    // implementation returned the untouched camera frame whenever Xmagic was
+    // busy or exceeded its 120 ms budget, making beauty visibly flash on/off.
+    private val processedFrameLock = Any()
+    private var lastProcessedBuffer: VideoFrame.Buffer? = null
+    private var lastProcessedWidth = 0
+    private var lastProcessedHeight = 0
     private val worker = HandlerThread("zoonl-tencent-xmagic-gl").apply { start() }
     private val handler = Handler(worker.looper)
     @Volatile private var closed = false
@@ -116,8 +123,32 @@ class TencentBeautyFrameProcessor private constructor(
         }
     }
 
+    private fun continuityFrame(frame: VideoFrame): VideoFrame? =
+        synchronized(processedFrameLock) {
+            val buffer = lastProcessedBuffer ?: return@synchronized null
+            if (buffer.width != frame.buffer.width || buffer.height != frame.buffer.height) {
+                return@synchronized null
+            }
+            buffer.retain()
+            VideoFrame(buffer, frame.rotation, frame.timestampNs)
+        }
+
+    private fun rememberProcessedFrame(frame: VideoFrame) {
+        val retained = frame.buffer
+        retained.retain()
+        val previous = synchronized(processedFrameLock) {
+            val old = lastProcessedBuffer
+            lastProcessedBuffer = retained
+            lastProcessedWidth = retained.width
+            lastProcessedHeight = retained.height
+            old
+        }
+        previous?.release()
+    }
+
     override fun onFrame(frame: VideoFrame): VideoFrame {
-        if (closed || api == null || !busy.compareAndSet(false, true)) return frame
+        if (closed || api == null) return continuityFrame(frame) ?: frame
+        if (!busy.compareAndSet(false, true)) return continuityFrame(frame) ?: frame
         var source: VideoFrame.I420Buffer? = null
         var deferredFrameCleanup = false
         try {
@@ -188,16 +219,17 @@ class TencentBeautyFrameProcessor private constructor(
                 deferredFrameCleanup = true
                 handler.post { busy.set(false) }
                 lastError = "Tencent texture processing exceeded the real-time frame budget."
-                return frame
+                return continuityFrame(frame) ?: frame
             }
             errorRef.get()?.let { throw it }
-            val output = outputRef.get() ?: return frame
+            val output = outputRef.get() ?: return continuityFrame(frame) ?: frame
+            rememberProcessedFrame(output)
             lastError = null
             return output
         } catch (error: Throwable) {
             lastError = "Tencent Xmagic frame failed: ${error.javaClass.simpleName}: ${error.message}"
             Log.e(TAG, lastError ?: "Tencent Xmagic frame error", error)
-            return frame
+            return continuityFrame(frame) ?: frame
         } finally {
             source?.release()
             if (!deferredFrameCleanup) busy.set(false)
@@ -665,6 +697,12 @@ class TencentBeautyFrameProcessor private constructor(
         closed = true
         try {
             runOnWorker(5_000) {
+                synchronized(processedFrameLock) {
+                    lastProcessedBuffer?.release()
+                    lastProcessedBuffer = null
+                    lastProcessedWidth = 0
+                    lastProcessedHeight = 0
+                }
                 api?.onPause()
                 api?.onDestroy()
                 api = null
