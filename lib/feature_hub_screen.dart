@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -459,7 +460,7 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 54),
-                  child: Center(child: CircularProgressIndicator(color: Color(0xFF8A58D6))),
+                  child: Center(child: ZoonlBrandLoader(color: Color(0xFF8A58D6))),
                 )
               else if (_error != null)
                 Container(
