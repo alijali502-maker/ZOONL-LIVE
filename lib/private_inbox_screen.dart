@@ -1669,6 +1669,30 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   bool _muted = false;
   bool _cameraOn = true;
   bool _frontCamera = true;
+  DateTime? _callStartedAt;
+  Timer? _callTicker;
+  Duration _elapsed = Duration.zero;
+
+  String get _elapsedLabel {
+    final minutes = _elapsed.inMinutes.toString().padLeft(2, '0');
+    final seconds = (_elapsed.inSeconds % 60).toString().padLeft(2, '0');
+    final hours = _elapsed.inHours;
+    return hours > 0 ? '${hours.toString().padLeft(2, '0')}:$minutes:$seconds' : '$minutes:$seconds';
+  }
+
+  void _startCallClock() {
+    if (_callStartedAt != null) return;
+    _callStartedAt = DateTime.now();
+    _elapsed = Duration.zero;
+    _callTicker?.cancel();
+    _callTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _callStartedAt == null) return;
+      setState(() => _elapsed = DateTime.now().difference(_callStartedAt!));
+    });
+    unawaited(_db.from('private_call_requests').update({
+      'answered_at': _callStartedAt!.toUtc().toIso8601String(),
+    }).eq('id', widget.callId).isFilter('answered_at', null));
+  }
 
   @override
   void initState() { super.initState(); _watchCallStatus(); _connect(); }
@@ -1697,6 +1721,7 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   Future<void> _closeFromRemote() async {
     if (_ending || !mounted || _error != null) return;
     _ending = true;
+    _callTicker?.cancel();
     await _room?.disconnect();
     if (mounted) Navigator.of(context).pop();
   }
@@ -1717,7 +1742,10 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
         if (!permission.isGranted) throw Exception('Camera permission is required for video calls');
         await room.localParticipant?.setCameraEnabled(true);
       }
-      if (mounted) setState(() { _connecting = false; _error = null; });
+      if (mounted) {
+        setState(() { _connecting = false; _error = null; });
+        _startCallClock();
+      }
     } catch (error) {
       final detail = error.toString().toLowerCase();
       final message = detail.contains('server configuration incomplete')
@@ -1785,6 +1813,7 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
   Future<void> _end() async {
     if (_ending) return;
     _ending = true;
+    _callTicker?.cancel();
     try {
       await _db.from('private_call_requests').update({
         'call_status': 'ended',
@@ -1797,6 +1826,7 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
 
   @override
   void dispose() {
+    _callTicker?.cancel();
     _room?.removeListener(_changed);
     _room?.disconnect();
     final channel = _callStateChannel;
@@ -1810,7 +1840,7 @@ class _PrivateCallScreenState extends State<_PrivateCallScreen> {
     final local = _localVideo();
     return Scaffold(
       backgroundColor: const Color(0xFFEFE5FA),
-      appBar: AppBar(title: Text(widget.callType == 'video' ? 'Video call' : 'Audio call')),
+      appBar: AppBar(title: Text(widget.callType == 'video' ? 'Video call • $_elapsedLabel' : 'Audio call • $_elapsedLabel')),
       body: Stack(children: [
         Positioned.fill(child: Container(
           color: const Color(0xFF8B72AA),
