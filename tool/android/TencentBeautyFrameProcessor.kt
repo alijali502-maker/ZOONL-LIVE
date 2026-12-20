@@ -1,7 +1,7 @@
 package com.zoonllive.zoonl_live
 
 import android.content.Context
-import android.graphics.Bitmap
+import android.opengl.GLES30
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -17,6 +17,9 @@ import com.tencent.xmagic.telicense.TELicenseCheck
 import org.webrtc.JavaI420Buffer
 import org.webrtc.VideoFrame
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.nio.FloatBuffer
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -47,6 +50,23 @@ class TencentBeautyFrameProcessor private constructor(
     private var eglContext: EGLContext = EGL14.EGL_NO_CONTEXT
     private var eglSurface: EGLSurface = EGL14.EGL_NO_SURFACE
     private var firstFrame = true
+    private var lastAppliedRotation = -1
+    private var yuvProgram = 0
+    private var yTexture = 0
+    private var uTexture = 0
+    private var vTexture = 0
+    private var inputTexture = 0
+    private var frameBuffer = 0
+    private var textureWidth = 0
+    private var textureHeight = 0
+    private var chromaWidth = 0
+    private var chromaHeight = 0
+    private lateinit var yUpload: ByteBuffer
+    private lateinit var uUpload: ByteBuffer
+    private lateinit var vUpload: ByteBuffer
+    private lateinit var rgbaReadback: ByteBuffer
+    private lateinit var positions: FloatBuffer
+    private lateinit var textureCoordinates: FloatBuffer
     // Track material identity so intensity drags do not reset Xmagic on
     // every slider tick. Reset only when a new material is first activated.
     private val activeEffectResources = mutableMapOf<String, String>()
@@ -54,6 +74,7 @@ class TencentBeautyFrameProcessor private constructor(
     init {
         runOnWorker(20_000) {
             createEglContext()
+            createYuvTexturePipeline()
             val resourceRoot = File(context.filesDir, "xmagic")
             if (!resourceRoot.exists()) resourceRoot.mkdirs()
             val copyResult = XmagicApi.addAiModeFilesFromAssets(context, resourceRoot.absolutePath)
@@ -73,66 +94,55 @@ class TencentBeautyFrameProcessor private constructor(
                 "LightHandPlugin",
                 "LightSegmentPlugin",
             ).forEach { folder ->
-                copyAssetTree(folder, File(resourceRoot, folder))
-            }
-            val instance = XmagicApi(
-                context.applicationContext,
-                XmagicConstant.EffectMode.NORMAL,
-                resourceRoot.absolutePath,
-            )
-            val initCode = instance.initErrorCode
-            check(initCode == 0 && instance.isInitialized) {
-                "Tencent Xmagic initialization failed: $initCode"
-            }
-            check(instance.isSupportBeauty()) {
-                "Tencent Xmagic beauty requires OpenGL ES 3.0 support on the active camera device."
-            }
-            instance.setXmagicLogLevel(android.util.Log.WARN)
-            instance.onResume()
-            api = instance
-            applySettings(settings.get(), filterId.get())
-        }
-    }
-
-    override fun onFrame(frame: VideoFrame): VideoFrame {
+                copyAssetTree(folder, File(resourceRoo    override fun onFrame(frame: VideoFrame): VideoFrame {
         if (closed || api == null || !busy.compareAndSet(false, true)) return frame
         var source: VideoFrame.I420Buffer? = null
-        var bitmap: Bitmap? = null
         var deferredFrameCleanup = false
         try {
-            val inputI420 = frame.buffer.toI420() ?: return frame
-            source = inputI420
-            val width = inputI420.width
-            val height = inputI420.height
-            val pixels = IntArray(width * height)
-            val yPlane = inputI420.dataY
-            val uPlane = inputI420.dataU
-            val vPlane = inputI420.dataV
-            for (y in 0 until height) {
-                for (x in 0 until width) {
-                    val yy = (yPlane.get(y * inputI420.strideY + x).toInt() and 255) - 16
-                    val uu = (uPlane.get((y / 2) * inputI420.strideU + x / 2).toInt() and 255) - 128
-                    val vv = (vPlane.get((y / 2) * inputI420.strideV + x / 2).toInt() and 255) - 128
-                    val c = yy.coerceAtLeast(0)
-                    val r = (1.164 * c + 1.596 * vv).roundToInt().coerceIn(0, 255)
-                    val g = (1.164 * c - 0.392 * uu - 0.813 * vv).roundToInt().coerceIn(0, 255)
-                    val b = (1.164 * c + 2.017 * uu).roundToInt().coerceIn(0, 255)
-                    pixels[y * width + x] = -0x1000000 or (r shl 16) or (g shl 8) or b
+            val input = frame.buffer.toI420() ?: return frame
+            source = input
+            val width = input.width
+            val height = input.height
+            val yWidth = width
+            val yHeight = height
+            val cWidth = (width + 1) / 2
+            val cHeight = (height + 1) / 2
+
+            val yBytes = ByteArray(yWidth * yHeight)
+            val uBytes = ByteArray(cWidth * cHeight)
+            val vBytes = ByteArray(cWidth * cHeight)
+            val yPlane = input.dataY
+            val uPlane = input.dataU
+            val vPlane = input.dataV
+            for (row in 0 until yHeight) {
+                val sourceOffset = row * input.strideY
+                val targetOffset = row * yWidth
+                for (column in 0 until yWidth) {
+                    yBytes[targetOffset + column] = yPlane.get(sourceOffset + column)
                 }
             }
-            val frameBitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            frameBitmap.setPixels(pixels, 0, width, 0, 0, width, height)
-            bitmap = frameBitmap
-            val inputBitmap = frameBitmap
+            for (row in 0 until cHeight) {
+                val sourceOffsetU = row * input.strideU
+                val sourceOffsetV = row * input.strideV
+                val targetOffset = row * cWidth
+                for (column in 0 until cWidth) {
+                    uBytes[targetOffset + column] = uPlane.get(sourceOffsetU + column)
+                    vBytes[targetOffset + column] = vPlane.get(sourceOffsetV + column)
+                }
+            }
+
             val latch = CountDownLatch(1)
-            val outputRef = AtomicReference<Bitmap?>()
+            val outputRef = AtomicReference<VideoFrame?>()
             val errorRef = AtomicReference<Throwable?>()
             handler.post {
                 try {
-                    val output = api?.process(inputBitmap, firstFrame)
-                        ?: throw IllegalStateException("Tencent Xmagic API is unavailable.")
+                    applyInputOrientation(frame.rotation)
+                    uploadAndRenderYuv(yBytes, uBytes, vBytes, width, height)
+                    val processedTexture = api?.process(inputTexture, width, height)
+                        ?: throw IllegalStateException("Tencent Xmagic texture processor is unavailable.")
+                    val result = readTextureToI420(processedTexture, width, height)
                     firstFrame = false
-                    outputRef.set(output)
+                    outputRef.set(VideoFrame(result, frame.rotation, frame.timestampNs))
                 } catch (error: Throwable) {
                     errorRef.set(error)
                 } finally {
@@ -141,58 +151,255 @@ class TencentBeautyFrameProcessor private constructor(
             }
             if (!latch.await(120, TimeUnit.MILLISECONDS)) {
                 deferredFrameCleanup = true
-                handler.post {
-                    outputRef.get()?.let { if (it !== inputBitmap && !it.isRecycled) it.recycle() }
-                    if (!inputBitmap.isRecycled) inputBitmap.recycle()
-                    busy.set(false)
-                }
-                bitmap = null
-                lastError = "Tencent frame processing exceeded the real-time frame budget."
+                handler.post { busy.set(false) }
+                lastError = "Tencent texture processing exceeded the real-time frame budget."
                 return frame
             }
             errorRef.get()?.let { throw it }
-            val outputBitmap = outputRef.get() ?: return frame
-            val outputPixels = IntArray(width * height)
-            outputBitmap.getPixels(outputPixels, 0, width, 0, 0, width, height)
-            val output = JavaI420Buffer.allocate(width, height)
-            try {
-                val outY = output.dataY
-                val outU = output.dataU
-                val outV = output.dataV
-                for (y in 0 until height) {
-                    for (x in 0 until width) {
-                        val color = outputPixels[y * width + x]
-                        val r = (color shr 16) and 255
-                        val g = (color shr 8) and 255
-                        val b = color and 255
-                        val yy = ((66 * r + 129 * g + 25 * b + 128) shr 8) + 16
-                        outY.put(y * output.strideY + x, yy.coerceIn(0, 255).toByte())
-                    }
+            val output = outputRef.get() ?: return frame
+            lastError = null
+            return output
+        } catch (error: Throwable) {
+            lastError = "Tencent Xmagic frame failed: ${error.javaClass.simpleName}: ${error.message}"
+            Log.e(TAG, lastError ?: "Tencent Xmagic frame error", error)
+            return frame
+        } finally {
+            source?.release()
+            if (!deferredFrameCleanup) busy.set(false)
+        }
+    }
+
+    private fun createYuvTexturePipeline() {
+        val vertexShader = """
+            #version 300 es
+            in vec2 aPosition;
+            in vec2 aTexCoord;
+            out vec2 vTexCoord;
+            void main() {
+                gl_Position = vec4(aPosition, 0.0, 1.0);
+                vTexCoord = aTexCoord;
+            }
+        """.trimIndent()
+        val fragmentShader = """
+            #version 300 es
+            precision highp float;
+            in vec2 vTexCoord;
+            uniform sampler2D uY;
+            uniform sampler2D uU;
+            uniform sampler2D uV;
+            out vec4 outColor;
+            void main() {
+                float y = texture(uY, vTexCoord).r * 255.0 - 16.0;
+                float u = texture(uU, vTexCoord).r * 255.0 - 128.0;
+                float v = texture(uV, vTexCoord).r * 255.0 - 128.0;
+                y = max(y, 0.0);
+                vec3 rgb = vec3(
+                    (1.164 * y + 1.596 * v) / 255.0,
+                    (1.164 * y - 0.392 * u - 0.813 * v) / 255.0,
+                    (1.164 * y + 2.017 * u) / 255.0
+                );
+                outColor = vec4(clamp(rgb, 0.0, 1.0), 1.0);
+            }
+        """.trimIndent()
+        fun compile(type: Int, source: String): Int {
+            val shader = GLES30.glCreateShader(type)
+            check(shader != 0) { "Unable to create YUV conversion shader." }
+            GLES30.glShaderSource(shader, source)
+            GLES30.glCompileShader(shader)
+            val status = IntArray(1)
+            GLES30.glGetShaderiv(shader, GLES30.GL_COMPILE_STATUS, status, 0)
+            if (status[0] == 0) {
+                val message = GLES30.glGetShaderInfoLog(shader)
+                GLES30.glDeleteShader(shader)
+                throw IllegalStateException("YUV conversion shader compilation failed: $message")
+            }
+            return shader
+        }
+        val vertex = compile(GLES30.GL_VERTEX_SHADER, vertexShader)
+        val fragment = compile(GLES30.GL_FRAGMENT_SHADER, fragmentShader)
+        yuvProgram = GLES30.glCreateProgram()
+        GLES30.glAttachShader(yuvProgram, vertex)
+        GLES30.glAttachShader(yuvProgram, fragment)
+        GLES30.glLinkProgram(yuvProgram)
+        val linkStatus = IntArray(1)
+        GLES30.glGetProgramiv(yuvProgram, GLES30.GL_LINK_STATUS, linkStatus, 0)
+        GLES30.glDeleteShader(vertex)
+        GLES30.glDeleteShader(fragment)
+        check(linkStatus[0] == 1) {
+            "YUV conversion program link failed: ${GLES30.glGetProgramInfoLog(yuvProgram)}"
+        }
+        val textureIds = IntArray(4)
+        GLES30.glGenTextures(4, textureIds, 0)
+        yTexture = textureIds[0]
+        uTexture = textureIds[1]
+        vTexture = textureIds[2]
+        inputTexture = textureIds[3]
+        val fboIds = IntArray(1)
+        GLES30.glGenFramebuffers(1, fboIds, 0)
+        frameBuffer = fboIds[0]
+        listOf(yTexture, uTexture, vTexture, inputTexture).forEach { texture ->
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, frameBuffer)
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+            GLES30.GL_TEXTURE_2D, inputTexture, 0,
+        )
+        check(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE) {
+            "Unable to create Tencent input texture framebuffer."
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        val positionData = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
+        val textureData = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
+        positions = ByteBuffer.allocateDirect(positionData.size * 4)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(positionData); position(0) }
+        textureCoordinates = ByteBuffer.allocateDirect(textureData.size * 4)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer().apply { put(textureData); position(0) }
+    }
+
+    private fun ensureTextureBuffers(width: Int, height: Int) {
+        val cw = (width + 1) / 2
+        val ch = (height + 1) / 2
+        if (textureWidth == width && textureHeight == height) return
+        textureWidth = width
+        textureHeight = height
+        chromaWidth = cw
+        chromaHeight = ch
+        yUpload = ByteBuffer.allocateDirect(width * height).order(ByteOrder.nativeOrder())
+        uUpload = ByteBuffer.allocateDirect(cw * ch).order(ByteOrder.nativeOrder())
+        vUpload = ByteBuffer.allocateDirect(cw * ch).order(ByteOrder.nativeOrder())
+        rgbaReadback = ByteBuffer.allocateDirect(width * height * 4).order(ByteOrder.nativeOrder())
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, yTexture)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, width, height, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, uTexture)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, cw, ch, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, vTexture)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, cw, ch, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTexture)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, width, height, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+    }
+
+    private fun uploadAndRenderYuv(y: ByteArray, u: ByteArray, v: ByteArray, width: Int, height: Int) {
+        ensureTextureBuffers(width, height)
+        yUpload.clear(); yUpload.put(y); yUpload.position(0)
+        uUpload.clear(); uUpload.put(u); uUpload.position(0)
+        vUpload.clear(); vUpload.put(v); vUpload.position(0)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, yTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, width, height, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, yUpload)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, uTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, chromaWidth, chromaHeight, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, uUpload)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, vTexture)
+        GLES30.glTexSubImage2D(GLES30.GL_TEXTURE_2D, 0, 0, 0, chromaWidth, chromaHeight, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, vUpload)
+
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, frameBuffer)
+        GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, inputTexture, 0)
+        GLES30.glViewport(0, 0, width, height)
+        GLES30.glUseProgram(yuvProgram)
+        val positionLocation = GLES30.glGetAttribLocation(yuvProgram, "aPosition")
+        val textureLocation = GLES30.glGetAttribLocation(yuvProgram, "aTexCoord")
+        positions.position(0)
+        textureCoordinates.position(0)
+        GLES30.glEnableVertexAttribArray(positionLocation)
+        GLES30.glEnableVertexAttribArray(textureLocation)
+        GLES30.glVertexAttribPointer(positionLocation, 2, GLES30.GL_FLOAT, false, 0, positions)
+        GLES30.glVertexAttribPointer(textureLocation, 2, GLES30.GL_FLOAT, false, 0, textureCoordinates)
+        val uniforms = arrayOf("uY" to yTexture, "uU" to uTexture, "uV" to vTexture)
+        uniforms.forEachIndexed { index, pair ->
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0 + index)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, pair.second)
+            GLES30.glUniform1i(GLES30.glGetUniformLocation(yuvProgram, pair.first), index)
+        }
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        GLES30.glDisableVertexAttribArray(positionLocation)
+        GLES30.glDisableVertexAttribArray(textureLocation)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        check(GLES30.glGetError() == GLES30.GL_NO_ERROR) { "YUV camera frame upload failed in OpenGL." }
+    }
+
+    private fun readTextureToI420(textureId: Int, width: Int, height: Int): JavaI420Buffer {
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, frameBuffer)
+        GLES30.glFramebufferTexture2D(
+            GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+            GLES30.GL_TEXTURE_2D, textureId, 0,
+        )
+        check(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE) {
+            "Tencent output texture is not readable in the active EGL context."
+        }
+        GLES30.glPixelStorei(GLES30.GL_PACK_ALIGNMENT, 1)
+        rgbaReadback.clear()
+        GLES30.glReadPixels(0, 0, width, height, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, rgbaReadback)
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        check(GLES30.glGetError() == GLES30.GL_NO_ERROR) { "Tencent output texture readback failed." }
+
+        val output = JavaI420Buffer.allocate(width, height)
+        val outY = output.dataY
+        val outU = output.dataU
+        val outV = output.dataV
+        for (row in 0 until height) {
+            for (column in 0 until width) {
+                val index = (row * width + column) * 4
+                val red = rgbaReadback.get(index).toInt() and 255
+                val green = rgbaReadback.get(index + 1).toInt() and 255
+                val blue = rgbaReadback.get(index + 2).toInt() and 255
+                val yy = ((66 * red + 129 * green + 25 * blue + 128) shr 8) + 16
+                outY.put(row * output.strideY + column, yy.coerceIn(0, 255).toByte())
+            }
+        }
+        val cw = (width + 1) / 2
+        val ch = (height + 1) / 2
+        for (row in 0 until ch) {
+            for (column in 0 until cw) {
+                var sumU = 0
+                var sumV = 0
+                var count = 0
+                for (dy in 0..1) for (dx in 0..1) {
+                    val x = column * 2 + dx
+                    val y = row * 2 + dy
+                    if (x >= width || y >= height) continue
+                    val index = (y * width + x) * 4
+                    val red = rgbaReadback.get(index).toInt() and 255
+                    val green = rgbaReadback.get(index + 1).toInt() and 255
+                    val blue = rgbaReadback.get(index + 2).toInt() and 255
+                    sumU += ((-38 * red - 74 * green + 112 * blue + 128) shr 8) + 128
+                    sumV += ((112 * red - 94 * green - 18 * blue + 128) shr 8) + 128
+                    count++
                 }
-                val cw = (width + 1) / 2
-                val ch = (height + 1) / 2
-                for (y in 0 until ch) {
-                    for (x in 0 until cw) {
-                        var sumU = 0
-                        var sumV = 0
-                        var count = 0
-                        for (dy in 0..1) for (dx in 0..1) {
-                            val px = x * 2 + dx
-                            val py = y * 2 + dy
-                            if (px >= width || py >= height) continue
-                            val color = outputPixels[py * width + px]
-                            val r = (color shr 16) and 255
-                            val g = (color shr 8) and 255
-                            val b = color and 255
-                            sumU += ((-38 * r - 74 * g + 112 * b + 128) shr 8) + 128
-                            sumV += ((112 * r - 94 * g - 18 * b + 128) shr 8) + 128
-                            count++
-                        }
-                        outU.put(y * output.strideU + x, (sumU / count).coerceIn(0, 255).toByte())
-                        outV.put(y * output.strideV + x, (sumV / count).coerceIn(0, 255).toByte())
-                    }
-                }
-                lastError = null
+                outU.put(row * output.strideU + column, (sumU / count).coerceIn(0, 255).toByte())
+                outV.put(row * output.strideV + column, (sumV / count).coerceIn(0, 255).toByte())
+            }
+        }
+        return output
+    }
+
+    private fun applyInputOrientation(rotation: Int) {
+        if (rotation == lastAppliedRotation) return
+        val instance = api ?: return
+        val method = instance.javaClass.methods.firstOrNull {
+            it.name == "setImageOrientation" && it.parameterTypes.size == 1 &&
+                it.parameterTypes[0].isEnum
+        }
+        if (method == null) {
+            Log.w(TAG, "Tencent SDK setImageOrientation API is unavailable; camera rotation=$rotation")
+            lastAppliedRotation = rotation
+            return
+        }
+        val expected = "ROTATION_${rotation}"
+        val enumValue = method.parameterTypes[0].enumConstants?.firstOrNull {
+            (it as? Enum<*>)?.name == expected
+        }
+        if (enumValue == null) {
+            Log.w(TAG, "Tencent SDK has no orientation $expected")
+            return
+        }
+        method.invoke(instance, enumValue)
+        lastAppliedRotation = rotation
+    }
+              lastError = null
                 return VideoFrame(output, frame.rotation, frame.timestampNs)
             } catch (error: Throwable) {
                 output.release()
@@ -432,6 +639,11 @@ class TencentBeautyFrameProcessor private constructor(
                 api?.onDestroy()
                 api = null
                 if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+                    if (yuvProgram != 0) GLES30.glDeleteProgram(yuvProgram)
+                    val textures = intArrayOf(yTexture, uTexture, vTexture, inputTexture).filter { it != 0 }.toIntArray()
+                    if (textures.isNotEmpty()) GLES30.glDeleteTextures(textures.size, textures, 0)
+                    if (frameBuffer != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(frameBuffer), 0)
+                    GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
                     EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                     if (eglSurface != EGL14.EGL_NO_SURFACE) EGL14.eglDestroySurface(eglDisplay, eglSurface)
                     if (eglContext != EGL14.EGL_NO_CONTEXT) EGL14.eglDestroyContext(eglDisplay, eglContext)
