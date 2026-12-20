@@ -64,6 +64,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   Stopwatch? _recordWatch;
   String? _musicPath;
   String? _musicName;
+  final TextEditingController _overlayText = TextEditingController();
+  String? _editorStickerPath;
+  int _sourceDurationMs = 0;
+  String? _editorPreviewError;
   double _trimStart = 0;
   double _trimEnd = 60;
   double _speed = 1;
@@ -148,6 +152,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       ShortVideoScreen.studioAudioSuppressed.value = false;
     }
     _caption.dispose();
+    _overlayText.dispose();
     _feedPager.dispose();
     _editorPlayer?.dispose();
     unawaited(_musicPlayer.dispose());
@@ -588,6 +593,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (file == null) { if (mounted && _tab == 0) unawaited(_openCamera()); return; }
       _mediaPath = file.path;
       _photoBytes = null;
+      _sourceDurationMs = 0;
+      _editorStickerPath = null;
+      _overlayText.clear();
       _isPhoto = false;
       _recordedWithBeauty = false;
       await _openEditor();
@@ -603,6 +611,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       final file = await _picker.pickImage(source: source, imageQuality: 100);
       if (file == null) { if (mounted && _tab == 0) unawaited(_openCamera()); return; }
       _mediaPath = file.path;
+      _sourceDurationMs = 0;
+      _editorStickerPath = null;
+      _overlayText.clear();
       _photoBytes = await file.readAsBytes();
       _isPhoto = true;
       _recordedWithBeauty = false;
@@ -614,26 +625,65 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
   }
 
+  Future<void> _pickEditorSticker() async {
+    try {
+      final file = await _picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 95,
+      );
+      if (file == null || !mounted) return;
+      setState(() => _editorStickerPath = file.path);
+    } catch (error) {
+      _message('Sticker image could not be selected: $error');
+    }
+  }
+
   Future<void> _openEditor() async {
     await _editorPlayer?.dispose();
     _editorPlayer = null;
+    _editorPreviewError = null;
+    _sourceDurationMs = 0;
     if (!_isPhoto && _mediaPath != null) {
-      final player = VideoPlayerController.file(File(_mediaPath!));
-      await player.initialize();
-      if (player.value.duration.inMilliseconds < 1000) {
+      final path = _mediaPath!;
+      final player = VideoPlayerController.file(File(path));
+      try {
+        await player.initialize();
+        final durationMs = player.value.duration.inMilliseconds;
+        if (durationMs < 1000) {
+          throw StateError('A Short must be at least one second long.');
+        }
+        await player.setLooping(true);
+        _sourceDurationMs = durationMs;
+        _trimStart = 0;
+        _trimEnd = durationMs / 1000.0;
+        _speed = 1;
+        await player.setPlaybackSpeed(1);
+        _editorPlayer = player;
+        await player.play();
+      } catch (error) {
         await player.dispose();
-        _message('A Short must be at least one second long.');
-        return;
+        // Some Android codecs can be read by Media3 but not by the preview
+        // widget. Keep the editor open when the native metadata reader works.
+        try {
+          final info = await NativeVideoEditor.getMediaInfo(path);
+          if (info.duration.inMilliseconds < 1000) {
+            throw StateError('A Short must be at least one second long.');
+          }
+          _sourceDurationMs = info.duration.inMilliseconds;
+          _trimStart = 0;
+          _trimEnd = info.duration.inMilliseconds / 1000.0;
+          _speed = 1;
+          _preparedDurationSeconds = (info.duration.inSeconds).clamp(1, 60);
+          _editorPreviewError =
+              'Video preview is unavailable on this device. The video file is readable and can still be published.';
+        } catch (metadataError) {
+          _editorPreviewError =
+              'Video could not be opened: $metadataError';
+        }
       }
-      await player.setLooping(true);
-      _trimStart = 0;
-      _trimEnd = player.value.duration.inMilliseconds / 1000.0;
-      _speed = 1;
-      await player.setPlaybackSpeed(1);
-      _editorPlayer = player;
-      await player.play();
     }
     if (mounted) setState(() => _showEditor = true);
+    if (_editorPreviewError != null) _message(_editorPreviewError!);
   }
 
   Future<void> _pickMusic() async {
@@ -673,7 +723,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<String> _exportVideoForPublish(String inputPath) async {
-    final sourceDuration = _editorPlayer?.value.duration.inMilliseconds ?? 0;
+    final sourceDuration = _editorPlayer?.value.duration.inMilliseconds ?? _sourceDurationMs;
     final effectiveEnd = sourceDuration > 0
         ? math.min(_trimEnd, sourceDuration / 1000.0)
         : _trimEnd;
@@ -688,9 +738,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       throw StateError('The recorded video file is missing or incomplete.');
     }
     _preparedDurationSeconds = outputSeconds.round().clamp(1, 60).toInt();
-    // The native_video_editor export shader currently implements these six
-    // controls. Keep face retouch and unsupported spatial effects out of its
-    // request instead of sending keys that its strict validator rejects.
     const nativeExportControls = <String>{
       'saturation', 'contrast', 'warmth', 'brightness', 'tint', 'whitening',
     };
@@ -701,39 +748,84 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             ),
           )
         : const <String, double>{};
+    final hasVideoOverlays = !_isPhoto &&
+        (_editorStickerPath != null || _overlayText.text.trim().isNotEmpty);
 
-    final isFullLength = _trimStart <= 0.01 &&
-        sourceDuration > 0 &&
+    final isFullLength = sourceDuration > 0 &&
+        _trimStart <= 0.01 &&
         effectiveEnd >= sourceDuration / 1000.0 - 0.08;
     final inputExtension = inputPath.split('.').last.toLowerCase();
     const storageVideoExtensions = <String>{'mp4', 'm4v', 'mov', 'webm'};
     if (isFullLength && _speed == 1 && _musicPath == null &&
-        beautyParameters.isEmpty &&
+        beautyParameters.isEmpty && !hasVideoOverlays &&
         storageVideoExtensions.contains(inputExtension)) {
       return inputPath;
     }
 
     final directory = await getTemporaryDirectory();
-    final outputPath = '${directory.path}/zoonl_short_edit_${DateTime.now().microsecondsSinceEpoch}.mp4';
-    if (mounted) setState(() { _exportProgress = 0; _uploading = true; });
-    final editedPath = await NativeVideoEditor.processVideo(
-      VideoEditRequest(
-        inputPath: inputPath,
-        outputPath: outputPath,
-        trimStart: Duration(milliseconds: (_trimStart * 1000).round()),
-        trimEnd: Duration(milliseconds: (effectiveEnd * 1000).round()),
-        speedMultiplier: _speed,
-        zoonlBeauty: beautyParameters,
-      ),
-      onProgress: (progress) {
-        if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
-      },
-    );
-    final editedFile = File(editedPath);
-    if (!await editedFile.exists() || await editedFile.length() < 1024) {
-      throw StateError('Video editor returned an empty export file.');
+    var editedPath = inputPath;
+    final needsVideoTransform = !isFullLength || _speed != 1 || beautyParameters.isNotEmpty;
+    if (needsVideoTransform) {
+      final outputPath = '${directory.path}/zoonl_short_edit_${DateTime.now().microsecondsSinceEpoch}.mp4';
+      if (mounted) setState(() { _exportProgress = 0; _uploading = true; });
+      editedPath = await NativeVideoEditor.processVideo(
+        VideoEditRequest(
+          inputPath: inputPath,
+          outputPath: outputPath,
+          trimStart: Duration(milliseconds: (_trimStart * 1000).round()),
+          trimEnd: Duration(milliseconds: (effectiveEnd * 1000).round()),
+          speedMultiplier: _speed,
+          zoonlBeauty: beautyParameters,
+        ),
+        onProgress: (progress) {
+          if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
+        },
+      );
+      final editedFile = File(editedPath);
+      if (!await editedFile.exists() || await editedFile.length() < 1024) {
+        throw StateError('Video editor returned an empty export file.');
+      }
+      _recordedWithBeauty = _recordedWithBeauty || beautyParameters.isNotEmpty;
     }
-    _recordedWithBeauty = beautyParameters.isNotEmpty;
+
+    if (hasVideoOverlays) {
+      final overlays = <VideoOverlay>[];
+      final stickerPath = _editorStickerPath;
+      if (stickerPath != null && await File(stickerPath).exists()) {
+        overlays.add(VideoOverlay.image(
+          stickerPath,
+          rect: const VideoCropRect(left: 0.70, top: 0.07, width: 0.23, height: 0.19),
+          opacity: 1,
+          fit: VideoFit.contain,
+        ));
+      }
+      final overlayCaption = _overlayText.text.trim();
+      if (overlayCaption.isNotEmpty) {
+        overlays.add(VideoOverlay.text(
+          overlayCaption,
+          rect: const VideoCropRect(left: 0.07, top: 0.76, width: 0.86, height: 0.16),
+          fontSize: 38,
+          color: 0xFFFFFFFF,
+          backgroundColor: 0x99000000,
+        ));
+      }
+      if (overlays.isNotEmpty) {
+        final overlayOutput = '${directory.path}/zoonl_short_overlay_${DateTime.now().microsecondsSinceEpoch}.mp4';
+        if (mounted) setState(() => _exportProgress = 0);
+        editedPath = await NativeVideoEditor.composeVideo(
+          VideoCompositionRequest(
+            clips: <VideoClip>[VideoClip.video(editedPath, fit: VideoFit.contain)],
+            outputPath: overlayOutput,
+            settings: const VideoExportSettings(width: 720, height: 1280, frameRate: 30),
+            overlays: overlays,
+          ),
+          onProgress: (progress) {
+            if (mounted) setState(() => _exportProgress = progress.clamp(0.0, 1.0).toDouble());
+          },
+        );
+      }
+    }
+
     if (_musicPath == null) return editedPath;
     final mixedPath = '${directory.path}/zoonl_short_mix_${DateTime.now().microsecondsSinceEpoch}.mp4';
     if (mounted) setState(() => _exportProgress = 0);
@@ -847,6 +939,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _message('Sign in and select a valid video or photo first.');
       return;
     }
+    if (!_isPhoto && _sourceDurationMs <= 0 &&
+        _editorPlayer?.value.isInitialized != true) {
+      _message('This video could not be read by the editor. Record it again or choose another video.');
+      return;
+    }
     if (_uploading) return;
     setState(() { _uploading = true; _exportProgress = 0; });
     String? storagePath;
@@ -920,6 +1017,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         _recordedWithBeauty = false;
         _musicPath = null;
         _musicName = null;
+        _editorStickerPath = null;
+        _overlayText.clear();
+        _sourceDurationMs = 0;
+        _editorPreviewError = null;
         _preparedDurationSeconds = 0;
         _recordSeconds = 0;
         _tab = 1;
@@ -1639,7 +1740,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           await player?.dispose();
           if (mounted) setState(() {
             _editorPlayer = null; _showEditor = false; _mediaPath = null; _photoBytes = null;
-            _musicPath = null; _musicName = null;
+            _musicPath = null; _musicName = null; _editorStickerPath = null;
+            _overlayText.clear(); _sourceDurationMs = 0; _editorPreviewError = null;
           });
           if (_tab == 0) unawaited(_openCamera());
         }, icon: const Icon(Icons.arrow_back, color: Colors.white)),
@@ -1650,11 +1752,42 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       Container(height: 420, clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(20),
           border: Border.all(color: _gold.withOpacity(.55))),
-        child: _isPhoto && _photoBytes != null
-            ? Image.memory(_photoBytes!, fit: BoxFit.contain)
-            : player != null && player.value.isInitialized
-                ? AspectRatio(aspectRatio: player.value.aspectRatio, child: VideoPlayer(player))
-                : const Center(child: CircularProgressIndicator(color: _gold))),
+        child: Stack(fit: StackFit.expand, children: [
+          if (_isPhoto && _photoBytes != null)
+            Image.memory(_photoBytes!, fit: BoxFit.contain)
+          else if (player != null && player.value.isInitialized)
+            Center(child: AspectRatio(
+              aspectRatio: player.value.aspectRatio,
+              child: VideoPlayer(player),
+            ))
+          else
+            Center(child: Text(
+              _editorPreviewError ?? 'Loading video preview…',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            )),
+          if (!_isPhoto && _editorStickerPath != null)
+            Positioned(
+              top: 22, right: 18, width: 88, height: 88,
+              child: Image.file(File(_editorStickerPath!), fit: BoxFit.contain),
+            ),
+          if (!_isPhoto && _overlayText.text.trim().isNotEmpty)
+            Positioned(
+              left: 14, right: 14, bottom: 26,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: const Color(0x99000000),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Text(_overlayText.text.trim(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
+                ),
+              ),
+            ),
+        ])),
       const SizedBox(height: 10),
       OutlinedButton.icon(
         onPressed: _uploading ? null : _openRealEffects,
@@ -1665,6 +1798,41 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           side: const BorderSide(color: _gold),
         ),
       ),
+      if (!_isPhoto) ...[
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: OutlinedButton.icon(
+            onPressed: _uploading ? null : _pickEditorSticker,
+            icon: const Icon(Icons.emoji_emotions_outlined, size: 18),
+            label: Text(_editorStickerPath == null ? 'ADD STICKER' : 'CHANGE STICKER'),
+            style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
+              side: const BorderSide(color: Colors.white38)),
+          )),
+          if (_editorStickerPath != null) ...[
+            const SizedBox(width: 7),
+            IconButton(
+              onPressed: _uploading ? null : () => setState(() => _editorStickerPath = null),
+              icon: const Icon(Icons.close, color: Colors.white70),
+              tooltip: 'Remove sticker',
+            ),
+          ],
+        ]),
+        const SizedBox(height: 7),
+        TextField(
+          controller: _overlayText,
+          maxLength: 60,
+          onChanged: (_) => setState(() {}),
+          style: const TextStyle(color: Colors.white),
+          decoration: InputDecoration(
+            labelText: 'Text on video',
+            labelStyle: const TextStyle(color: Colors.white70),
+            hintText: 'Add a short title or caption',
+            hintStyle: const TextStyle(color: Colors.white38),
+            filled: true, fillColor: _panel,
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+      ],
       if (!_isPhoto && player != null && player.value.isInitialized) ...[
         const SizedBox(height: 10),
         Row(children: [
