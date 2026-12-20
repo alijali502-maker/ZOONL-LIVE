@@ -6,6 +6,8 @@ set search_path = 'pg_catalog', 'public'
 as $function$
 begin
   if lower(coalesce(new.message_type, '')) = 'topup' then
+    new.message := 'ZOONL LIVE • OFFICIAL TOP-UP' || E'\n' || coalesce(new.message, 'Wallet top-up completed.');
+    new.message_type := 'text';
     insert into public.user_notifications(
       user_id, title, body, notification_type, related_id, is_read
     ) values (
@@ -16,8 +18,6 @@ begin
       null,
       false
     );
-    -- Preserve the private message as well as the notification.
-    new.message_type := 'text';
     return new;
   end if;
   return new;
