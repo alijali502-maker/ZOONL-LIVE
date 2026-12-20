@@ -26,3 +26,5 @@ drop trigger if exists trg_mirror_official_status_notification_to_inbox on publi
 create trigger trg_mirror_official_status_notification_to_inbox
 after insert on public.user_notifications
 for each row execute function public.mirror_official_status_notification_to_inbox();
+
+revoke all on function public.mirror_official_status_notification_to_inbox() from public, anon, authenticated;
