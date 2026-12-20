@@ -65,6 +65,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   Stopwatch? _recordWatch;
   String? _musicPath;
   String? _musicName;
+  String? _soundSourceVideoId;
+  String? _soundSourceUserId;
   final TextEditingController _overlayText = TextEditingController();
   String? _editorStickerPath;
   int _sourceDurationMs = 0;
@@ -708,10 +710,24 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       setState(() {
         _musicPath = path;
         _musicName = selected.name;
+        _soundSourceVideoId = null;
+        _soundSourceUserId = null;
       });
       await _musicPlayer.play();
     } catch (error) {
       _message('Music could not be selected: $error');
+    }
+  }
+
+  String _audioContentType(String extension) {
+    switch (extension.toLowerCase()) {
+      case 'mp3': return 'audio/mpeg';
+      case 'm4a': return 'audio/mp4';
+      case 'aac': return 'audio/aac';
+      case 'wav': return 'audio/wav';
+      case 'ogg': return 'audio/ogg';
+      case 'flac': return 'audio/flac';
+      default: return 'application/octet-stream';
     }
   }
 
@@ -720,6 +736,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     if (mounted) setState(() {
       _musicPath = null;
       _musicName = null;
+      _soundSourceVideoId = null;
+      _soundSourceUserId = null;
     });
   }
 
@@ -985,6 +1003,28 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           fileOptions: FileOptions(contentType: contentType, cacheControl: '3600', upsert: false));
       }
       final url = storage.getPublicUrl(storagePath);
+      String? soundTrackUrl;
+      if (_musicPath != null) {
+        final soundFile = File(_musicPath!);
+        if (!await soundFile.exists() || await soundFile.length() < 256) {
+          throw StateError('Selected music file is missing or incomplete.');
+        }
+        final soundExt = _mediaFileExtension(_musicPath!);
+        if (!<String>{'mp3', 'm4a', 'aac', 'wav', 'ogg', 'flac'}.contains(soundExt)) {
+          throw StateError('Unsupported music format .$soundExt. Choose MP3, M4A, AAC, WAV, OGG, or FLAC.');
+        }
+        final soundPath = '$userId/sounds/$objectId.$soundExt';
+        storagePath = soundPath;
+        uploadStage = 'uploading music track';
+        await storage.upload(soundPath, soundFile,
+          fileOptions: FileOptions(
+            contentType: _audioContentType(soundExt),
+            cacheControl: '3600',
+            upsert: false,
+          ));
+        soundTrackUrl = storage.getPublicUrl(soundPath);
+        storagePath = '$userId/$objectId.$ext';
+      }
       uploadStage = 'saving Short details';
       final duration = uploadIsPhoto ? 1 : _preparedDurationSeconds.clamp(1, 60).toInt();
       final savedShort = await _db.from('short_videos').insert(<String, dynamic>{
@@ -1000,6 +1040,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         'is_public': true,
         'likes_count': 0,
         'is_filter_baked': _isPhoto || _recordedWithBeauty,
+        'sound_track_url': soundTrackUrl,
+        'sound_track_title': _musicName,
+        'sound_source_video_id': _soundSourceVideoId,
+        'sound_source_user_id': _soundSourceUserId,
       }).select('id').single();
       if (savedShort['id'] == null) {
         throw StateError('Storage upload finished, but the Short record was not confirmed.');
