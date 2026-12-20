@@ -56,7 +56,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   String profileFrameUrl = '';
   static const String _defaultProfileDpFrameUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410918202.png';
   static const String _defaultProfileOuterFrameUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410727033.png';
-  static const String _profileInnerThemeFrameUrl = 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Profile%20frame%20live%20broad/1797410705979.png';
   List<Map<String, dynamic>> followers = [];
   List<Map<String, dynamic>> following = [];
   List<Map<String, dynamic>> friends = [];
