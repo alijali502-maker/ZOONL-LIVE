@@ -249,6 +249,138 @@ class AdminActionsPanel extends StatelessWidget {
     }
   }
 
+  Future<void> _viewHostDocument(BuildContext context, String? path, String title) async {
+    if (path == null || path.trim().isEmpty) return;
+    try {
+      final url = await Backend.client.storage.from('host-kyc-private').createSignedUrl(path, 300);
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => Dialog(
+          backgroundColor: _panel,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text(title, style: const TextStyle(color: _gold, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420, maxHeight: 520),
+                child: InteractiveViewer(child: Image.network(url, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text('Private document could not be opened.', style: TextStyle(color: Colors.white)),
+                  ))),
+              ),
+              Align(alignment: Alignment.centerRight, child: TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('CLOSE'),
+              )),
+            ]),
+          ),
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open private document: $error')),
+      );
+    }
+  }
+
+  Future<void> _decideHostVerification(BuildContext context, Map<String, dynamic> row, String decision) async {
+    final note = TextEditingController();
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: Text(decision == 'approved' ? 'APPROVE HOST VERIFICATION' : 'REJECT HOST VERIFICATION'),
+          content: TextField(
+            controller: note,
+            minLines: 2,
+            maxLines: 4,
+            decoration: const InputDecoration(labelText: 'Review note (optional)'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('CANCEL')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('CONFIRM')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+      final result = await Backend.client.rpc('owner_review_host_verification', params: {
+        'p_submission_id': row['id'],
+        'p_decision': decision,
+        'p_review_note': note.text.trim().isEmpty ? null : note.text.trim(),
+      });
+      if (result is Map && result['success'] != true) throw StateError('The server did not confirm the review.');
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Host verification $decision. User notification sent.')),
+      );
+    } catch (error) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Host verification review failed: $error')),
+      );
+    } finally {
+      note.dispose();
+    }
+  }
+
+  Future<void> _reviewHosts(BuildContext context) async {
+    try {
+      final rows = await Backend.client.from('host_verification_submissions')
+        .select('id,user_id,legal_name,date_of_birth,country,id_front_path,id_back_path,selfie_with_id_path,created_at')
+        .eq('verification_status', 'pending')
+        .order('created_at');
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('PENDING HOST VERIFICATIONS', style: TextStyle(color: _gold)),
+          content: SizedBox(
+            width: 520,
+            height: 560,
+            child: (rows as List).isEmpty
+              ? const Center(child: Text('No pending host verification requests.', style: TextStyle(color: _muted)))
+              : ListView.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(color: Color(0xFF354653)),
+                  itemBuilder: (context, index) {
+                    final row = Map<String, dynamic>.from(rows[index] as Map);
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text((row['legal_name'] ?? 'Host applicant').toString(),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                      Text('DOB: ${row['date_of_birth'] ?? '—'} • Country: ${row['country'] ?? '—'}',
+                        style: const TextStyle(color: _muted, fontSize: 11)),
+                      Wrap(spacing: 5, children: [
+                        TextButton(onPressed: () => _viewHostDocument(context, row['id_front_path']?.toString(), 'ID front'), child: const Text('ID FRONT')),
+                        TextButton(onPressed: () => _viewHostDocument(context, row['id_back_path']?.toString(), 'ID back'), child: const Text('ID BACK')),
+                        TextButton(onPressed: () => _viewHostDocument(context, row['selfie_with_id_path']?.toString(), 'Selfie with ID'), child: const Text('SELFIE')),
+                      ]),
+                      Wrap(spacing: 8, children: [
+                        FilledButton(onPressed: () async {
+                          await _decideHostVerification(context, row, 'approved');
+                          if (dialogContext.mounted) Navigator.pop(dialogContext);
+                        }, child: const Text('APPROVE')),
+                        OutlinedButton(onPressed: () async {
+                          await _decideHostVerification(context, row, 'rejected');
+                          if (dialogContext.mounted) Navigator.pop(dialogContext);
+                        }, child: const Text('REJECT')),
+                      ]),
+                    ]);
+                  },
+                ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load host verification queue: $error')),
+      );
+    }
+  }
+
   Future<void> _allocateTopupStock(BuildContext context) async {
     final amount = TextEditingController();
     try {
@@ -339,6 +471,14 @@ class AdminActionsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[];
+    if (permissions['review_hosts'] == true) {
+      actions.add(_actionButton(
+        context,
+        'review_hosts',
+        Icons.verified_user_outlined,
+        'REVIEW HOST VERIFICATIONS',
+      ));
+    }
     if (permissions['manage_topups'] == true) {
       actions.add(_actionButton(
         context,
@@ -412,7 +552,15 @@ class AdminActionsPanel extends StatelessWidget {
       child: SizedBox(
         width: double.infinity,
         child: OutlinedButton.icon(
-          onPressed: () => action == 'agency_stock' ? _allocateTopupStock(context) : _openAction(context, action),
+          onPressed: () {
+            if (action == 'agency_stock') {
+              _allocateTopupStock(context);
+            } else if (action == 'review_hosts') {
+              _reviewHosts(context);
+            } else {
+              _openAction(context, action);
+            }
+          },
           icon: Icon(icon),
           label: Text(label),
         ),
