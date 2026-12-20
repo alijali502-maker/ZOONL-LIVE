@@ -117,20 +117,30 @@ jobs:
               cp "$so" "$app_jni/$abi/"
             fi
           done < <(find "$sdk_root" -type f -name '*.so' -print)
+          # The current Tencent S1-07 archive nests ABI libraries inside
+          # SDK/*.zip, not under a jniLibs directory. Inspect every nested ZIP,
+          # extract only native .so files, and place them under Android ABI dirs.
+          native_unpack=/tmp/tencent-xmagic-native-unpack
+          rm -rf "$native_unpack"
+          mkdir -p "$native_unpack"
           while IFS= read -r archive; do
-            abi="$(basename "$archive" .zip)"
-            case "$abi" in arm64-v8a|armeabi-v7a|x86_64|x86) ;;
-              *) abi="$(basename "$(dirname "$archive")")" ;;
-            esac
-            case "$abi" in arm64-v8a|armeabi-v7a|x86_64|x86) ;;
-              *) echo "Skipping unrecognized Tencent native library archive: $archive"; continue ;;
-            esac
-            mkdir -p "$app_jni/$abi"
-            unzip -oq "$archive" -d "$app_jni/$abi"
-          done < <(find "$sdk_root" -type f -path '*/jniLibs/*' -name '*.zip' -print)
+            rm -rf "$native_unpack"/*
+            if ! unzip -oq "$archive" -d "$native_unpack" 2>/dev/null; then
+              continue
+            fi
+            while IFS= read -r so; do
+              rel="${so#"$native_unpack"/}"
+              abi="$(printf '%s' "$rel" | grep -oE 'arm64-v8a|armeabi-v7a|x86_64|x86' | head -1 || true)"
+              if [ -z "$abi" ]; then
+                continue
+              fi
+              mkdir -p "$app_jni/$abi"
+              cp "$so" "$app_jni/$abi/"
+            done < <(find "$native_unpack" -type f -name '*.so' -print)
+          done < <(find "$sdk_root" -type f -name '*.zip' -print)
           if ! find "$app_jni" -type f -name '*.so' -print -quit | grep -q .; then
-            echo "Tencent S1-07 archive contains no extracted native .so libraries."
-            find "$sdk_root" -maxdepth 6 -type f | sort | head -200
+            echo "Tencent S1-07 AAR and nested SDK archives contain no usable native .so libraries."
+            find "$sdk_root" -type f \( -name '*.aar' -o -name '*.zip' \) -print
             exit 1
           fi
           find_dir() {
