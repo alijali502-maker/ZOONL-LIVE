@@ -1053,7 +1053,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       List<Map<String, dynamic>> videos = <Map<String, dynamic>>[];
       if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty)) {
         var query = _db.from('short_videos')
-            .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,created_at,is_filter_baked')
+            .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id')
             .eq('is_public', true);
         if (widget.followingOnly) query = query.inFilter('user_id', followedIds);
         final rows = await query.order('created_at', ascending: false).limit(80);
@@ -1204,6 +1204,47 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _message('Short feed could not load. Tap Retry to load it again.');
     } finally {
       if (mounted) setState(() => _feedLoading = false);
+    }
+  }
+
+  Future<void> _onFeedPageChanged(int index) async {
+    if (!mounted || index < 0 || index >= _feed.length) return;
+    setState(() => _activeFeedIndex = index);
+    final video = _feed[index];
+    if (video['feed_type'] == 'live' || video['id'] == null) return;
+    try {
+      final result = await _db.rpc('record_short_video_view',
+        params: <String, dynamic>{'p_video_id': video['id']});
+      final data = Map<String, dynamic>.from(result as Map);
+      if (!mounted) return;
+      setState(() {
+        video['views_count'] = (data['views_count'] as num?)?.toInt() ??
+            (video['views_count'] as num?)?.toInt() ?? 0;
+      });
+      // Viewer identities are private to the creator. Public viewers only
+      // receive the aggregate count from short_videos.views_count.
+      if (video['user_id']?.toString() == _userId) {
+        final rows = await _db.from('short_video_views')
+            .select('viewer_id,viewed_at')
+            .eq('video_id', video['id'])
+            .order('viewed_at', ascending: false)
+            .limit(5);
+        final viewerIds = (rows as List)
+            .map((row) => (row as Map)['viewer_id'].toString()).toList();
+        if (viewerIds.isNotEmpty) {
+          final profiles = await _db.from('user_public_profiles')
+              .select('user_id,display_name,username,avatar_url')
+              .inFilter('user_id', viewerIds);
+          final byId = <String, Map<String, dynamic>>{
+            for (final item in profiles as List)
+              (item as Map)['user_id'].toString(): Map<String, dynamic>.from(item),
+          };
+          final preview = viewerIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
+          if (mounted) setState(() => video['viewer_preview'] = preview);
+        }
+      }
+    } catch (error) {
+      debugPrint('ZOONL Short view tracking failed: $error');
     }
   }
 
@@ -2113,7 +2154,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             scrollDirection: Axis.vertical,
             allowImplicitScrolling: true,
             itemCount: _feed.length,
-            onPageChanged: (index) => setState(() => _activeFeedIndex = index),
+            onPageChanged: _onFeedPageChanged,
             itemBuilder: (context, index) {
               final video = _feed[index];
               return _ShortFeedTile(
@@ -2581,9 +2622,33 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             if (_isLiveFeed)
               Text('${(widget.video['viewer_count'] as num?)?.toInt() ?? 0} watching now',
                 style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))
-            else
-              Text(widget.video['filter_name']?.toString() ?? 'Natural',
-                style: const TextStyle(color: Color(0xFFFFD58A), fontSize: 9, fontWeight: FontWeight.w800)),
+            else ...[
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.visibility_rounded, color: Colors.white, size: 13),
+                const SizedBox(width: 4),
+                Text('${(widget.video['views_count'] as num?)?.toInt() ?? 0} views',
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+              ]),
+              if (widget.video['author_is_me'] == true &&
+                  widget.video['viewer_preview'] is List &&
+                  (widget.video['viewer_preview'] as List).isNotEmpty) ...[
+                const SizedBox(height: 5),
+                Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (final person in (widget.video['viewer_preview'] as List).take(5))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 3),
+                      child: CircleAvatar(
+                        radius: 10,
+                        backgroundColor: const Color(0xFF6B5685),
+                        backgroundImage: (person['avatar_url']?.toString().startsWith('http') ?? false)
+                            ? NetworkImage(person['avatar_url'].toString()) : null,
+                        child: (person['avatar_url']?.toString().startsWith('http') ?? false)
+                            ? null : const Icon(Icons.person, size: 10, color: Colors.white),
+                      ),
+                    ),
+                ]),
+              ],
+            ],
           ])),
         Positioned(right: 10, bottom: 22, child: Column(children: [
           Stack(clipBehavior: Clip.none, children: [
