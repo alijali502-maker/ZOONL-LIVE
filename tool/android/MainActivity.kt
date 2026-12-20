@@ -75,6 +75,19 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
 
+                    "effect" -> {
+                        val trackId = call.argument<String>("trackId")
+                            ?: throw IllegalArgumentException("trackId is required.")
+                        val effectName = call.argument<String>("effectName")
+                            ?: throw IllegalArgumentException("effectName is required.")
+                        val effectValue = call.argument<Int>("effectValue") ?: 0
+                        val materialHint = call.argument<String>("materialHint")
+                        val attached = processors[trackId]
+                            ?: throw IllegalStateException("Tencent Xmagic processor is not attached to $trackId")
+                        attached.processor.applyEffect(effectName, effectValue, materialHint)
+                        result.success(true)
+                    }
+
                     "filters" -> {
                         val trackId = call.argument<String>("trackId")
                             ?: throw IllegalArgumentException("trackId is required.")

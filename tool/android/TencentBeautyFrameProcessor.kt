@@ -220,6 +220,33 @@ class TencentBeautyFrameProcessor private constructor(
         }
     }
 
+    fun applyEffect(effectName: String, effectValue: Int, materialHint: String?) {
+        require(effectName.isNotBlank()) { "Tencent effect name is empty." }
+        handler.post {
+            try {
+                val resourcePath = materialHint?.let { findMaterial(it)?.absolutePath }
+                if (materialHint != null && resourcePath == null && effectValue > 0) {
+                    throw IllegalStateException("Tencent makeup material was not found: $materialHint")
+                }
+                api?.setEffect(effectName, effectValue.coerceIn(-100, 100), resourcePath, null)
+                    ?: throw IllegalStateException("Tencent Xmagic API is unavailable.")
+                lastError = null
+            } catch (error: Throwable) {
+                lastError = "Tencent effect $effectName failed: ${error.message}"
+                Log.e(TAG, lastError ?: "Tencent effect update failed", error)
+            }
+        }
+    }
+
+    private fun findMaterial(hint: String): File? {
+        val root = File(context.filesDir, "xmagic/images")
+        if (!root.exists()) return null
+        return root.walkTopDown().firstOrNull {
+            it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg") &&
+                it.nameWithoutExtension.contains(hint, ignoreCase = true)
+        }
+    }
+
     fun availableFilters(): List<Map<String, String>> {
         val root = File(context.filesDir, "xmagic/lut")
         if (!root.exists()) return emptyList()

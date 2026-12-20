@@ -255,5 +255,22 @@ class ZoonlBeautyTrackProcessor
     }
   }
 
+  Future<void> applyTencentEffect({
+    required String effectName,
+    required int effectValue,
+    String? materialHint,
+  }) async {
+    final track = _sourceTrack;
+    if (!_attached || track == null || kIsWeb || !Platform.isAndroid) {
+      throw StateError('Tencent Xmagic is not attached to the active camera.');
+    }
+    await _channel.invokeMethod<void>('effect', <String, Object?>{
+      'trackId': track.id,
+      'effectName': effectName,
+      'effectValue': effectValue,
+      'materialHint': materialHint,
+    });
+  }
+
   Future<void> dispose() async => destroy();
 }
