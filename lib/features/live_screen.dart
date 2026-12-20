@@ -1476,50 +1476,32 @@ class _LiveScreenState extends State<LiveScreen> {
       var hostOfficialRoleLabel = '';
       var hostOfficialRoleId = '';
       try {
-        final admin = await _supabase.from('admin_roles')
-            .select('admin_role,official_admin_id')
-            .eq('user_id', userId)
-            .eq('is_active', true)
-            .limit(1)
-            .maybeSingle();
-        if (admin != null) {
-          hostOfficialRoleLabel = 'OFFICIAL ADMIN';
-          hostOfficialRoleId = (admin['official_admin_id'] ?? '').toString();
+        final rawBadges = await _supabase.rpc(
+          'get_public_profile_official_badges',
+          params: <String, dynamic>{'p_user_id': userId},
+        );
+        final badges = rawBadges is Map
+            ? Map<String, dynamic>.from(rawBadges)
+            : <String, dynamic>{};
+        final admin = badges['admin'];
+        final agency = badges['agency'];
+        if (admin is Map) {
+          hostOfficialRoleLabel = (admin['label'] ?? 'ZOONL LIVE • OFFICIAL ADMIN').toString();
+          hostOfficialRoleId = (admin['public_id'] ?? '').toString();
+        } else if (agency is Map) {
+          hostOfficialRoleLabel = (agency['label'] ?? 'ZOONL LIVE • OFFICIAL AGENCY').toString();
+          hostOfficialRoleId = (agency['public_id'] ?? '').toString();
         }
       } catch (_) {}
       if (hostOfficialRoleLabel.isEmpty) {
         try {
-          final agency = await _supabase.from('agencies')
-              .select('agency_name,agency_code')
-              .eq('owner_id', userId)
-              .eq('agency_status', 'approved')
-              .limit(1)
-              .maybeSingle();
-          if (agency != null) {
-            hostOfficialRoleLabel = 'OFFICIAL AGENCY • ${agency['agency_name'] ?? 'AGENCY'}';
-            hostOfficialRoleId = (agency['agency_code'] ?? '').toString();
-          }
-        } catch (_) {}
-      }
-      if (hostOfficialRoleLabel.isEmpty) {
-        try {
-          final membership = await _supabase.from('agency_members')
-              .select('agency_id,member_role,official_topup_id,is_topup_agent')
-              .eq('user_id', userId)
-              .eq('member_status', 'active')
-              .limit(1)
-              .maybeSingle();
-          if (membership != null) {
-            final agency = await _supabase.from('agencies')
-                .select('agency_name,agency_code')
-                .eq('id', membership['agency_id'].toString())
-                .maybeSingle();
-            if (agency != null) {
-              hostOfficialRoleLabel = (membership['is_topup_agent'] == true)
-                  ? 'TOP-UP AGENT • ${agency['agency_name'] ?? 'AGENCY'}'
-                  : 'AGENCY MEMBER • ${agency['agency_name'] ?? 'AGENCY'}';
-              hostOfficialRoleId = (membership['official_topup_id'] ?? agency['agency_code'] ?? '').toString();
-            }
+          final rawTopupBadge = await _supabase.rpc(
+            'get_public_topup_agent_badge',
+            params: <String, dynamic>{'p_user_id': userId},
+          );
+          if (rawTopupBadge is Map) {
+            hostOfficialRoleLabel = (rawTopupBadge['badge_label'] ?? 'ZOONL LIVE • OFFICIAL TOP-UP AGENT').toString();
+            hostOfficialRoleId = (rawTopupBadge['official_topup_id'] ?? '').toString();
           }
         } catch (_) {}
       }
