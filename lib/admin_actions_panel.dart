@@ -325,6 +325,75 @@ class AdminActionsPanel extends StatelessWidget {
     }
   }
 
+  Future<void> _reviewReports(BuildContext context) async {
+    try {
+      final rows = await Backend.client.from('user_reports')
+        .select('id,reporter_id,reported_user_id,report_type,description,status,created_at')
+        .inFilter('status', ['pending','open'])
+        .order('created_at')
+        .limit(100);
+      if (!context.mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('USER REPORT QUEUE', style: TextStyle(color: _gold)),
+          content: SizedBox(
+            width: 520,
+            height: 560,
+            child: (rows as List).isEmpty
+              ? const Center(child: Text('No pending user reports.', style: TextStyle(color: _muted)))
+              : ListView.separated(
+                  itemCount: rows.length,
+                  separatorBuilder: (_, __) => const Divider(color: Color(0xFF354653)),
+                  itemBuilder: (context, index) {
+                    final row = Map<String, dynamic>.from(rows[index] as Map);
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text((row['report_type'] ?? 'User report').toString().toUpperCase(),
+                        style: const TextStyle(color: _gold, fontWeight: FontWeight.w900)),
+                      Text('Reported user: ${row['reported_user_id'] ?? '—'}',
+                        style: const TextStyle(color: _muted, fontSize: 10)),
+                      Padding(padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Text((row['description'] ?? 'No description supplied').toString(),
+                          style: const TextStyle(color: Colors.white, fontSize: 12))),
+                      Wrap(spacing: 8, children: [
+                        FilledButton(onPressed: () async {
+                          await Backend.client.rpc('admin_review_user_report', params: {
+                            'p_report_id': row['id'],
+                            'p_status': 'reviewed',
+                            'p_review_note': 'Reviewed by authorized ZOONL LIVE admin.',
+                          });
+                          if (dialogContext.mounted) Navigator.pop(dialogContext);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Report marked as reviewed.')),
+                          );
+                        }, child: const Text('MARK REVIEWED')),
+                        OutlinedButton(onPressed: () async {
+                          await Backend.client.rpc('admin_review_user_report', params: {
+                            'p_report_id': row['id'],
+                            'p_status': 'dismissed',
+                            'p_review_note': 'Reviewed and dismissed by authorized ZOONL LIVE admin.',
+                          });
+                          if (dialogContext.mounted) Navigator.pop(dialogContext);
+                          if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Report dismissed.')),
+                          );
+                        }, child: const Text('DISMISS')),
+                      ]),
+                    ]);
+                  },
+                ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('CLOSE'))],
+        ),
+      );
+    } catch (error) {
+      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load reports: $error')),
+      );
+    }
+  }
+
   Future<void> _reviewHosts(BuildContext context) async {
     try {
       final rows = await Backend.client.from('host_verification_submissions')
@@ -471,6 +540,14 @@ class AdminActionsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final actions = <Widget>[];
+    if (permissions['view_reports'] == true) {
+      actions.add(_actionButton(
+        context,
+        'view_reports',
+        Icons.flag_outlined,
+        'REVIEW USER REPORTS',
+      ));
+    }
     if (permissions['review_hosts'] == true) {
       actions.add(_actionButton(
         context,
@@ -557,6 +634,8 @@ class AdminActionsPanel extends StatelessWidget {
               _allocateTopupStock(context);
             } else if (action == 'review_hosts') {
               _reviewHosts(context);
+            } else if (action == 'view_reports') {
+              _reviewReports(context);
             } else {
               _openAction(context, action);
             }
