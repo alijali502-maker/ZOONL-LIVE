@@ -966,6 +966,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     if (_uploading) return;
     setState(() { _uploading = true; _exportProgress = 0; });
     String? storagePath;
+    String? soundStoragePath;
     var uploadStage = 'preparing media';
     try {
       final sourceBytes = _isPhoto ? (_photoBytes ?? await File(path).readAsBytes()) : null;
@@ -1014,7 +1015,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           throw StateError('Unsupported music format .$soundExt. Choose MP3, M4A, AAC, WAV, OGG, or FLAC.');
         }
         final soundPath = '$userId/sounds/$objectId.$soundExt';
-        storagePath = soundPath;
+        soundStoragePath = soundPath;
         uploadStage = 'uploading music track';
         await storage.upload(soundPath, soundFile,
           fileOptions: FileOptions(
@@ -1023,7 +1024,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             upsert: false,
           ));
         soundTrackUrl = storage.getPublicUrl(soundPath);
-        storagePath = '$userId/$objectId.$ext';
       }
       uploadStage = 'saving Short details';
       final duration = uploadIsPhoto ? 1 : _preparedDurationSeconds.clamp(1, 60).toInt();
@@ -1073,8 +1073,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       await _loadFeed();
       _message('Your Short is published.');
     } catch (error) {
-      if (storagePath != null) {
-        try { await _db.storage.from('zoonl-shorts').remove(<String>[storagePath]); } catch (_) {}
+      final cleanupPaths = <String>[
+        if (storagePath != null) storagePath,
+        if (soundStoragePath != null) soundStoragePath,
+      ];
+      if (cleanupPaths.isNotEmpty) {
+        try { await _db.storage.from('zoonl-shorts').remove(cleanupPaths); } catch (_) {}
       }
       _message('Upload failed while $uploadStage: $error');
     } finally {
