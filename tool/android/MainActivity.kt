@@ -27,6 +27,7 @@ class MainActivity : FlutterActivity() {
                         val trackId = call.argument<String>("trackId")
                             ?: throw IllegalArgumentException("trackId is required.")
                         val config = call.argument<Map<String, Double>>("settings") ?: emptyMap()
+                        val filterId = call.argument<String>("filterId") ?: ""
                         processors.remove(trackId)?.let { previous ->
                             previous.track.removeProcessor(previous.processor)
                             previous.processor.close()
@@ -39,7 +40,7 @@ class MainActivity : FlutterActivity() {
                         Thread({
                             var processor: TencentBeautyFrameProcessor? = null
                             try {
-                                val readyProcessor = TencentBeautyFrameProcessor.create(applicationContext, config)
+                                val readyProcessor = TencentBeautyFrameProcessor.create(applicationContext, config, filterId)
                                 processor = readyProcessor
                                 runOnUiThread {
                                     try {
@@ -67,10 +68,19 @@ class MainActivity : FlutterActivity() {
                         val trackId = call.argument<String>("trackId")
                             ?: throw IllegalArgumentException("trackId is required.")
                         val config = call.argument<Map<String, Double>>("settings") ?: emptyMap()
+                        val filterId = call.argument<String>("filterId") ?: ""
                         val attached = processors[trackId]
                             ?: throw IllegalStateException("Tencent Xmagic processor is not attached to $trackId")
-                        attached.processor.updateSettings(config)
+                        attached.processor.updateSettings(config, filterId)
                         result.success(true)
+                    }
+
+                    "filters" -> {
+                        val trackId = call.argument<String>("trackId")
+                            ?: throw IllegalArgumentException("trackId is required.")
+                        val attached = processors[trackId]
+                            ?: throw IllegalStateException("Tencent Xmagic processor is not attached to $trackId")
+                        result.success(attached.processor.availableFilters())
                     }
 
                     "detach" -> {
