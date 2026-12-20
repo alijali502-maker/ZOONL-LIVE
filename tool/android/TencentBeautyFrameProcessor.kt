@@ -66,6 +66,9 @@ class TencentBeautyFrameProcessor private constructor(
             check(initCode == 0 && instance.isInitialized) {
                 "Tencent Xmagic initialization failed: $initCode"
             }
+            check(instance.isSupportBeauty()) {
+                "Tencent Xmagic beauty requires OpenGL ES 3.0 support on the active camera device."
+            }
             instance.setXmagicLogLevel(android.util.Log.WARN)
             api = instance
             applySettings(settings.get(), filterId.get())
@@ -275,7 +278,7 @@ class TencentBeautyFrameProcessor private constructor(
     }
 
     private fun findBeautyMaterial(filenameHints: List<String>): File? {
-        val root = File(context.filesDir, "xmagic")
+        val root = File(context.filesDir, "xmagic/images/beauty")
         if (!root.exists()) return null
         val hints = filenameHints.map { it.lowercase() }
         return root.walkTopDown()
@@ -320,15 +323,17 @@ class TencentBeautyFrameProcessor private constructor(
         check(EGL14.eglInitialize(eglDisplay, versions, 0, versions, 1)) { "Unable to initialize EGL." }
         val attributes = intArrayOf(
             EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8,
-            EGL14.EGL_ALPHA_SIZE, 8, EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
+            EGL14.EGL_ALPHA_SIZE, 8,
+            // Tencent face beauty/AI retouch requires an OpenGL ES 3.0 context.
+            EGL14.EGL_RENDERABLE_TYPE, 0x0040, EGL14.EGL_SURFACE_TYPE, EGL14.EGL_PBUFFER_BIT,
             EGL14.EGL_NONE,
         )
         val configs = arrayOfNulls<EGLConfig>(1)
         val count = IntArray(1)
         check(EGL14.eglChooseConfig(eglDisplay, attributes, 0, configs, 0, 1, count, 0) && count[0] > 0) {
-            "Unable to choose EGL config."
+            "Unable to choose an OpenGL ES 3.0 EGL config for Tencent Beauty."
         }
-        val contextAttributes = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE)
+        val contextAttributes = intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE)
         eglContext = EGL14.eglCreateContext(eglDisplay, configs[0], EGL14.EGL_NO_CONTEXT, contextAttributes, 0)
         check(eglContext != EGL14.EGL_NO_CONTEXT) { "Unable to create EGL context." }
         val surfaceAttributes = intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE)
