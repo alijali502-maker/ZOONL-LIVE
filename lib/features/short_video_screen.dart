@@ -210,7 +210,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (!processor.hasActiveProcessedTrack) {
         throw StateError(processor.diagnostic ?? 'Tencent Xmagic did not attach to the Short Video camera.');
       }
-      final sdkFilters = await ZoonlBeautyTrackProcessor.loadTencentFilters(track.id);
+      final sdkFilters = await processor.loadAvailableFilters();
       if (sdkFilters.isEmpty) {
         throw StateError('Tencent Xmagic initialized, but no S1-07 LUT filter assets were found in the installed SDK.');
       }
