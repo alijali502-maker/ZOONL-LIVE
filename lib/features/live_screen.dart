@@ -2099,18 +2099,19 @@ class _LiveScreenState extends State<LiveScreen> {
         _showMessage('यह Live खत्म हो चुका है।');
         return;
       }
-      final heartbeatCutoff = DateTime.now().toUtc()
-          .subtract(const Duration(seconds: 90)).toIso8601String();
-      final activeSession = await _supabase
-          .from('room_live_sessions')
-          .select('id')
-          .eq('room_id', roomId)
-          .eq('session_status', 'live')
-          .gte('last_heartbeat_at', heartbeatCutoff)
-          .limit(1);
-      if (activeSession is! List || activeSession.isEmpty) {
-        _showMessage('यह Live खत्म हो चुका है।');
-        return;
+      // live_rooms.is_live is the authoritative public room state. A delayed
+      // session heartbeat during network handover must not eject a valid viewer.
+      // Session rows are diagnostic only and are checked without blocking entry.
+      try {
+        await _supabase
+            .from('room_live_sessions')
+            .select('id')
+            .eq('room_id', roomId)
+            .eq('session_status', 'live')
+            .limit(1);
+      } catch (_) {
+        // A temporary session-table/network failure must not prevent joining
+        // a room that is still marked live.
       }
 
       _roomOwnerId = room['owner_id'] as String?;
@@ -3937,8 +3938,8 @@ Future<void> _disconnectLiveKit() async {
       final publicProfile = profileResults[0] as Map<String, dynamic>?;
       final privateProfile = profileResults[1] as Map<String, dynamic>?;
       final code = member['entry_code']?.toString() ?? '';
-      // No equipped Entry means no arrival animation/banner.
-      if (code.isEmpty) return;
+      // Every arrival is public, even when the member has no paid entry effect.
+      // Equipped entry cosmetics decorate the arrival; they do not control visibility.
       Map<String, dynamic>? effect;
       if (code.isNotEmpty) {
         effect = await _supabase.from('zoonl_live_cosmetics')
@@ -3958,7 +3959,7 @@ Future<void> _disconnectLiveKit() async {
         _entryBannerEffect = effect?['zoonl_item_name']?.toString() ?? 'Standard Entry';
         _entryBannerMedia = (effect?['media_url']?.toString().trim().isNotEmpty == true)
             ? effect!['media_url'].toString()
-            : code;
+            : (code.isNotEmpty ? code : null);
       });
       _entryBannerTimer = Timer(const Duration(seconds: 4), () {
         if (!mounted) return;
