@@ -1425,67 +1425,25 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Widget _buildQuickFilterRail() {
-    final selectedId = _beautyEnabled ? _shortBeautySettings.filterId : 'natural';
-    final quickLooks = _tencentFilters.take(7).toList();
-    return SizedBox(
-      height: 86,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        children: [
-          for (final look in quickLooks)
-            GestureDetector(
-              onTap: (_recording || _countingDown || !_cameraPreviewReady)
-                  ? null : () => unawaited(_selectStudioFilter(look['id'] ?? '')),
-              child: SizedBox(
-                width: 66,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: const [Color(0xFF6F54C9), Color(0xFF2D9FAE)],
-                        ),
-                        border: Border.all(
-                          color: selectedId == (look['id'] ?? '') ? const Color(0xFFFFD58A) : Colors.white54,
-                          width: selectedId == (look['id'] ?? '') ? 3 : 1,
-                        ),
-                        boxShadow: selectedId == (look['id'] ?? '')
-                            ? const [BoxShadow(color: Color(0x88B98AFF), blurRadius: 10)]
-                            : const [],
-                      ),
-                      child: Icon(
-                        Icons.auto_awesome_rounded,
-                        color: Colors.white,
-                        size: 23,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(look['name'] ?? '', maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800)),
-                  ],
-                ),
-              ),
-            ),
-          GestureDetector(
-            onTap: (_recording || _countingDown) ? null : _openRealEffects,
-            child: const SizedBox(
-              width: 66,
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                CircleAvatar(radius: 27, backgroundColor: Color(0xFF7658D6),
-                  child: Icon(Icons.more_horiz_rounded, color: Colors.white, size: 28)),
-                SizedBox(height: 4),
-                Text('More', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
-              ]),
-            ),
+    final processor = _beautyProcessor;
+    if (!_cameraPreviewReady || processor == null || !processor.hasActiveProcessedTrack) {
+      return const SizedBox(
+        height: 64,
+        child: Center(
+          child: Text(
+            'Start camera to load Tencent Beauty controls',
+            style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
           ),
-        ],
+        ),
+      );
+    }
+    // Render Tencent's complete S1-07 panel directly in Short Video instead
+    // of showing the old four-item LUT-only quick-filter strip.
+    return SizedBox(
+      height: 238,
+      child: ZoonlTencentBeautyPanel(
+        key: const ValueKey<String>('zoonl-short-tencent-s1-07-panel'),
+        processor: processor,
       ),
     );
   }
