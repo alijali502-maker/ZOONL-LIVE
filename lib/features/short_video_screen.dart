@@ -2257,6 +2257,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   VideoPlayerController? _controller;
   livekit.Room? _livePreviewRoom;
   livekit.RemoteVideoTrack? _livePreviewTrack;
+  livekit.RemoteVideoTrack? _livePreviewSecondTrack;
   bool _livePreviewConnecting = false;
   bool _livePreviewFailed = false;
   bool _loading = true;
@@ -2364,19 +2365,25 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
         if (!publication.subscribed) unawaited(publication.subscribe());
       }
     }
-    livekit.RemoteVideoTrack? nextTrack;
+    final nextTracks = <livekit.RemoteVideoTrack>[];
     for (final participant in room.remoteParticipants.values) {
       for (final publication in participant.videoTrackPublications) {
         final track = publication.track;
         if (publication.subscribed && track != null) {
-          nextTrack = track;
-          break;
+          nextTracks.add(track);
+          if (nextTracks.length == 2) break;
         }
       }
-      if (nextTrack != null) break;
+      if (nextTracks.length == 2) break;
     }
-    if (mounted && !identical(nextTrack, _livePreviewTrack)) {
-      setState(() => _livePreviewTrack = nextTrack);
+    final first = nextTracks.isNotEmpty ? nextTracks.first : null;
+    final second = nextTracks.length > 1 ? nextTracks[1] : null;
+    if (mounted && (!identical(first, _livePreviewTrack) ||
+        !identical(second, _livePreviewSecondTrack))) {
+      setState(() {
+        _livePreviewTrack = first;
+        _livePreviewSecondTrack = second;
+      });
     }
   }
 
@@ -2413,6 +2420,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     final room = _livePreviewRoom;
     _livePreviewRoom = null;
     _livePreviewTrack = null;
+    _livePreviewSecondTrack = null;
     if (room != null) {
       room.removeListener(_onLivePreviewChanged);
       try { await room.disconnect(); } catch (_) {}
@@ -2480,7 +2488,17 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
           GestureDetector(
             onTap: _enterLive,
             child: _livePreviewTrack != null
-                ? livekit.VideoTrackRenderer(_livePreviewTrack!, fit: livekit.VideoViewFit.cover)
+                ? (_livePreviewSecondTrack != null
+                    ? Row(
+                        children: [
+                          Expanded(child: livekit.VideoTrackRenderer(
+                            _livePreviewTrack!, fit: livekit.VideoViewFit.cover)),
+                          const SizedBox(width: 2),
+                          Expanded(child: livekit.VideoTrackRenderer(
+                            _livePreviewSecondTrack!, fit: livekit.VideoViewFit.cover)),
+                        ],
+                      )
+                    : livekit.VideoTrackRenderer(_livePreviewTrack!, fit: livekit.VideoViewFit.cover))
                 : ColoredBox(
                     color: const Color(0xFF171323),
                     child: Stack(fit: StackFit.expand, children: [
