@@ -746,7 +746,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     const width = 720;
     const height = 1280;
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, width.toDouble(), height.toDouble()));
+    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, 720, 1280));
     final background = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topLeft,
