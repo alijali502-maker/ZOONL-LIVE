@@ -1011,14 +1011,15 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
       margin: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF17243A), Color(0xFF302347), Color(0xFF183A45)],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
+          colors: [Color(0xFFF4EAFB), Color(0xFFE5F5F6), Color(0xFFF8EAF1)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(19),
-        border: Border.all(color: const Color(0x668BD6D1), width: 1),
+        border: Border.all(color: const Color(0xFFD6C6E8), width: 1.1),
         boxShadow: const [
-          BoxShadow(color: Color(0x22101B2A), blurRadius: 10, offset: Offset(0, 3)),
+          BoxShadow(color: Color(0x332D1B49), blurRadius: 15, offset: Offset(0, 5)),
+          BoxShadow(color: Color(0x88FFFFFF), blurRadius: 5, offset: Offset(0, -2)),
         ],
       ),
       child: ListView.separated(
@@ -1388,9 +1389,9 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: <Color>[
-                    Color(0xFF607D8B),
-                    Color(0xFF405B6D),
-                    Color(0xFF2B4051),
+                    Color(0xFFF5EAF8),
+                    Color(0xFFE5F0F5),
+                    Color(0xFFE8E4F3),
                   ],
                 ),
                 borderRadius: const BorderRadius.vertical(
@@ -1401,12 +1402,12 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 ),
                 boxShadow: const <BoxShadow>[
                   BoxShadow(
-                    color: Color(0x44000000),
-                    blurRadius: 13,
-                    offset: Offset(0, -3),
+                    color: Color(0x332D1B49),
+                    blurRadius: 15,
+                    offset: Offset(0, -4),
                   ),
                   BoxShadow(
-                    color: Color(0x337CE2D4),
+                    color: Color(0x66FFFFFF),
                     blurRadius: 12,
                     spreadRadius: -2,
                   ),
