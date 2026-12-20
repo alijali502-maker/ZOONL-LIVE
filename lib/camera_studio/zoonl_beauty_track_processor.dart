@@ -96,7 +96,11 @@ class ZoonlBeautyTrackProcessor
   Future<List<Map<String, String>>> loadAvailableFilters() async {
     final track = _sourceTrack;
     if (!_attached || track == null) return const <Map<String, String>>[];
-    return loadTencentFilters(track.id);
+    final trackId = track.id;
+    if (trackId == null || trackId.isEmpty) {
+      return const <Map<String, String>>[];
+    }
+    return loadTencentFilters(trackId);
   }
 
   Map<String, double> _settingsMap() {
