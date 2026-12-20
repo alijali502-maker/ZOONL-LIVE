@@ -316,17 +316,6 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                     ]),
                   ),
                 )),
-              if (_topupBadge != null)
-                Positioned(right: -3, bottom: -2, child: Container(
-                  width: 30, height: 30,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFFFFE1A8), Color(0xFFB88AE8), Color(0xFF8BD9E8)]),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
-                    boxShadow: const [BoxShadow(color: Color(0x887B55A8), blurRadius: 8)],
-                  ),
-                  child: const Icon(Icons.verified_rounded, color: Color(0xFF50366F), size: 19),
-                )),
             ]),
             const SizedBox(height: 10),
             Text(name, textAlign: TextAlign.center, style: TextStyle(color: memberColor, fontSize: 21, fontWeight: FontWeight.w900, shadows: [Shadow(color: memberColor.withOpacity(.65), blurRadius: 12), Shadow(color: memberColor.withOpacity(.25), blurRadius: 22)])),
