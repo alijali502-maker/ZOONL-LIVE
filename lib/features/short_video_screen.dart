@@ -491,8 +491,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           {'label':'Eye sequins','name':'beauty.faceFeatureEyesMakeup.eyeSequins','min':0.0,'max':100.0,'material':'eyes_makeup_eye_sequins_0'},
         ],
       },
+      {'title': 'Filters', 'items': <Map<String, Object>>[]},
     ];
 
+    var selectedFilterId = _beautyEnabled ? _shortBeautySettings.filterId : 'natural';
     final values = <String, double>{};
     for (final group in groups) {
       for (final item in group['items'] as List<Map<String, Object>>) {
@@ -530,6 +532,53 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                   Expanded(
                     child: TabBarView(
                       children: groups.map((group) {
+                        if (group['title'] == 'Filters') {
+                          return GridView.builder(
+                            padding: const EdgeInsets.all(14),
+                            itemCount: _tencentFilters.length + 1,
+                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 3,
+                              crossAxisSpacing: 10,
+                              mainAxisSpacing: 10,
+                              childAspectRatio: 1,
+                            ),
+                            itemBuilder: (context, index) {
+                              final original = index == 0;
+                              final filter = original ? null : _tencentFilters[index - 1];
+                              final id = filter?['id'] ?? 'natural';
+                              final name = filter?['name'] ?? 'Original';
+                              final selected = selectedFilterId == id;
+                              return InkWell(
+                                borderRadius: BorderRadius.circular(16),
+                                onTap: () {
+                                  final next = original
+                                      ? const ZoonlBeautySettings()
+                                      : _shortBeautySettings.copyWith(filterId: id, filterIntensity: 1);
+                                  updateSheet(() => selectedFilterId = id);
+                                  unawaited(_previewShortBeautySettings(next));
+                                },
+                                child: Container(
+                                  alignment: Alignment.bottomLeft,
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(16),
+                                    gradient: LinearGradient(
+                                      colors: original
+                                          ? const [Color(0xFF48404F), Color(0xFF17131F)]
+                                          : const [Color(0xFF7654C8), Color(0xFF2D9FAE)],
+                                    ),
+                                    border: Border.all(
+                                      color: selected ? const Color(0xFFFFD58A) : Colors.white24,
+                                      width: selected ? 2 : 1,
+                                    ),
+                                  ),
+                                  child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                                ),
+                              );
+                            },
+                          );
+                        }
                         final items = group['items'] as List<Map<String, Object>>;
                         return ListView.builder(
                           padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
