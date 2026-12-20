@@ -82,9 +82,11 @@ class MainActivity : FlutterActivity() {
                             ?: throw IllegalArgumentException("effectName is required.")
                         val effectValue = call.argument<Int>("effectValue") ?: 0
                         val materialHint = call.argument<String>("materialHint")
+                        val resourcePath = call.argument<String>("resourcePath")
+                        val extraInfo = call.argument<Map<String, String>>("extraInfo")
                         val attached = processors[trackId]
                             ?: throw IllegalStateException("Tencent Xmagic processor is not attached to $trackId")
-                        attached.processor.applyEffect(effectName, effectValue, materialHint)
+                        attached.processor.applyEffect(effectName, effectValue, resourcePath, extraInfo, materialHint)
                         result.success(true)
                     }
 

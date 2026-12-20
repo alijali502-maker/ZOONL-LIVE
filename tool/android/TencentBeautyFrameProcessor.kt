@@ -57,6 +57,7 @@ class TencentBeautyFrameProcessor private constructor(
             check(copyResult == 0) { "Tencent AI model resource copy failed: $copyResult" }
             copyAssetTree("lut", File(resourceRoot, "lut"))
             copyAssetTree("MotionRes", File(resourceRoot, "MotionRes"))
+            copyAssetTree("light_material", File(resourceRoot, "light_material"))
             // Full S1-07 beauty/makeup materials and panel metadata must be
             // available under filesDir for Xmagic setEffect resource paths.
             listOf(
@@ -220,16 +221,22 @@ class TencentBeautyFrameProcessor private constructor(
         }
     }
 
-    fun applyEffect(effectName: String, effectValue: Int, materialHint: String?) {
+    fun applyEffect(
+        effectName: String,
+        effectValue: Int,
+        resourcePath: String?,
+        extraInfo: Map<String, String>?,
+        materialHint: String?,
+    ) {
         require(effectName.isNotBlank()) { "Tencent effect name is empty." }
         handler.post {
             try {
-                val resourcePath = materialHint?.let { findMaterial(it)?.absolutePath }
-                if (materialHint != null && resourcePath == null && effectValue > 0) {
+                val resolvedPath = resourcePath ?: materialHint?.let { findMaterial(it)?.absolutePath }
+                if (materialHint != null && resolvedPath == null && effectValue > 0) {
                     throw IllegalStateException("Tencent makeup material was not found: $materialHint")
                 }
-                api?.setEffect(effectName, effectValue.coerceIn(-100, 100), resourcePath, null)
-                    ?: throw IllegalStateException("Tencent Xmagic API is unavailable.")
+                val engine = api ?: throw IllegalStateException("Tencent Xmagic API is unavailable.")
+                engine.setEffect(effectName, effectValue, resolvedPath, extraInfo)
                 lastError = null
             } catch (error: Throwable) {
                 lastError = "Tencent effect $effectName failed: ${error.message}"

@@ -21,6 +21,7 @@ import 'package:video_player/video_player.dart';
 import '../core/backend.dart';
 import '../camera_studio/zoonl_beauty_engine.dart';
 import '../camera_studio/zoonl_beauty_track_processor.dart';
+import '../camera_studio/zoonl_tencent_beauty_panel.dart';
 import '../public_user_profile_screen.dart';
 import '../private_inbox_screen.dart';
 import 'live_screen.dart';
@@ -391,265 +392,23 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<void> _openRealEffects() async {
-    if (!_cameraPreviewReady || _beautyProcessor == null) {
-      _message('Start the camera with Tencent Beauty active before opening effects.');
+    final processor = _beautyProcessor;
+    if (!_cameraPreviewReady || processor == null || !processor.hasActiveProcessedTrack) {
+      _message(processor?.diagnostic ?? 'Start the camera with Tencent Xmagic active first.');
       return;
     }
     if (_recording) return;
-
-    // Official Tencent Xmagic effectName values from the S1-07 parameter table.
-    // Every slider below is sent to the same XmagicApi instance that processes
-    // the LiveKit camera frames.
-    final groups = <Map<String, Object>>[
-      {
-        'title': 'Skin',
-        'items': <Map<String, Object>>[
-          {'label':'Brighten','name':'beauty.lutFoundationAlpha','min':0.0,'max':100.0},
-          {'label':'Smooth skin','name':'smooth.smooth','min':0.0,'max':100.0},
-          {'label':'Texture smooth','name':'smooth.smooth2','min':0.0,'max':100.0},
-          {'label':'Realistic smooth','name':'smooth.smooth3','min':0.0,'max':100.0},
-          {'label':'Classic smooth','name':'smooth.smooth4','min':0.0,'max':100.0},
-          {'label':'Soft focus','name':'smooth.smooth5','min':0.0,'max':100.0},
-          {'label':'AI skin retouch','name':'beauty.skinRetouchAI','min':0.0,'max':100.0},
-          {'label':'Skin highlight','name':'beauty.skinHighlight','min':0.0,'max':100.0},
-          {'label':'Rosy skin','name':'smooth.rosy','min':0.0,'max':100.0},
-        ],
-      },
-      {
-        'title': 'Image',
-        'items': <Map<String, Object>>[
-          {'label':'Contrast','name':'beauty.imageContrastAlpha','min':-100.0,'max':100.0},
-          {'label':'Saturation','name':'smooth.saturation','min':-100.0,'max':100.0},
-          {'label':'Sharpness','name':'beauty.lutClearAlpha','min':0.0,'max':100.0},
-          {'label':'Sharpen','name':'smooth.sharpen','min':0.0,'max':100.0},
-          {'label':'Brightness','name':'beauty.imageBrightness','min':-100.0,'max':100.0},
-          {'label':'Denoise','name':'postEffect.denoise','min':0.0,'max':100.0},
-          {'label':'Warmth','name':'beauty.imageWarmth','min':-100.0,'max':100.0},
-          {'label':'Tint','name':'beauty.imageTint','min':-100.0,'max':100.0},
-        ],
-      },
-      {
-        'title': 'Eyes',
-        'items': <Map<String, Object>>[
-          {'label':'Big eyes','name':'basicV7.enlargeEye','min':0.0,'max':100.0},
-          {'label':'Bright eyes','name':'beauty.eyeLighten','min':0.0,'max':100.0},
-          {'label':'Eye distance','name':'basicV7.eyeDistance','min':-100.0,'max':100.0},
-          {'label':'Eye corners','name':'basicV7.eyeAngle','min':-100.0,'max':100.0},
-          {'label':'Eye width','name':'basicV7.eyeWidth','min':-100.0,'max':100.0},
-          {'label':'Eye height','name':'basicV7.eyeHeight','min':-100.0,'max':100.0},
-          {'label':'Eye position','name':'basicV7.eyePosition','min':-100.0,'max':100.0},
-          {'label':'Outer eye corner','name':'basicV7.eyeOutCorner','min':-100.0,'max':100.0},
-          {'label':'Eye bags','name':'beauty.removeEyeBags','min':0.0,'max':100.0},
-          {'label':'Eyebrow angle','name':'basicV7.eyebrowAngle','min':-100.0,'max':100.0},
-          {'label':'Eyebrow distance','name':'basicV7.eyebrowDistance','min':-100.0,'max':100.0},
-          {'label':'Eyebrow height','name':'basicV7.eyebrowHeight','min':-100.0,'max':100.0},
-          {'label':'Eyebrow length','name':'basicV7.eyebrowLength','min':-100.0,'max':100.0},
-          {'label':'Eyebrow thickness','name':'basicV7.eyebrowThickness','min':-100.0,'max':100.0},
-          {'label':'Eyebrow ridge','name':'basicV7.eyebrowRidge','min':-100.0,'max':100.0},
-        ],
-      },
-      {
-        'title': 'Face',
-        'items': <Map<String, Object>>[
-          {'label':'Face width','name':'basicV7.thinFace','min':0.0,'max':100.0},
-          {'label':'Natural face','name':'basicV7.natureFace','min':0.0,'max':100.0},
-          {'label':'V face','name':'basicV7.vFace','min':0.0,'max':100.0},
-          {'label':'Jaw line','name':'basicV7.faceJaw','min':0.0,'max':100.0},
-          {'label':'Face length','name':'basicV7.shortFace','min':0.0,'max':100.0},
-          {'label':'Face shape','name':'liquefaction.basic3','min':0.0,'max':100.0},
-          {'label':'Chin','name':'basicV7.chin','min':-100.0,'max':100.0},
-          {'label':'Forehead','name':'basicV7.forehead','min':-100.0,'max':100.0},
-          {'label':'Forehead 2','name':'basicV7.forehead2','min':-100.0,'max':100.0},
-          {'label':'Nose size','name':'basicV7.thinNose','min':0.0,'max':100.0},
-          {'label':'Nose wings','name':'basicV7.noseWing','min':-100.0,'max':100.0},
-          {'label':'Nose position','name':'basicV7.noseHeight','min':-100.0,'max':100.0},
-          {'label':'Nose bridge','name':'basicV7.noseBridgeWidth','min':-100.0,'max':100.0},
-          {'label':'Nasion','name':'basicV7.nasion','min':-100.0,'max':100.0},
-          {'label':'White teeth','name':'beauty.toothWhiten','min':0.0,'max':100.0},
-          {'label':'Lip shape','name':'basicV7.mouthSize','min':-100.0,'max':100.0},
-          {'label':'Lip height','name':'basicV7.mouthHeight','min':-100.0,'max':100.0},
-          {'label':'Lip width','name':'basicV7.mouthWidth','min':-100.0,'max':100.0},
-          {'label':'Lip position','name':'basicV7.mouthPosition','min':-100.0,'max':100.0},
-          {'label':'Smile','name':'basicV7.smileFace','min':-100.0,'max':100.0},
-          {'label':'Wrinkle softening','name':'beauty.removeWrinkle','min':0.0,'max':100.0},
-          {'label':'Smile line softening','name':'beauty.removeLawLine','min':0.0,'max':100.0},
-          {'label':'Cheekbone','name':'basicV7.cheekboneThin','min':0.0,'max':100.0},
-        ],
-      },
-      {
-        'title': 'Makeup',
-        'items': <Map<String, Object>>[
-          {'label':'Lipstick','name':'beauty.faceFeatureLipsLut','min':0.0,'max':100.0,'material':'lips_fuguhong'},
-          {'label':'Blush','name':'beauty.faceFeatureRedCheek','min':0.0,'max':100.0,'material':'saihong_jianyue'},
-          {'label':'Contour','name':'beauty.faceFeatureSoftlight','min':0.0,'max':100.0,'material':'liti_ziran'},
-          {'label':'Eyeshadow','name':'beauty.faceFeatureEyesMakeup.eyeShadow','min':0.0,'max':100.0,'material':'eyes_makeup_eye_shadow_0'},
-          {'label':'Eyeliner','name':'beauty.faceFeatureEyesMakeup.eyeLiner','min':0.0,'max':100.0,'material':'eyes_makeup_eye_liner_0'},
-          {'label':'Eyelashes','name':'beauty.faceFeatureEyesMakeup.eyelash','min':0.0,'max':100.0,'material':'eyes_makeup_eyelash_0'},
-          {'label':'Eyebrows','name':'beauty.faceFeatureEyesMakeup.eyebrow','min':0.0,'max':100.0,'material':'eyes_makeup_eyebrow_0'},
-          {'label':'Eyeball','name':'beauty.faceFeatureEyesMakeup.eyeball','min':0.0,'max':100.0,'material':'eyes_makeup_eyeball_0'},
-          {'label':'Eyelids','name':'beauty.faceFeatureEyesMakeup.eyelids','min':0.0,'max':100.0,'material':'eyes_makeup_eyelids_kaishan'},
-          {'label':'Eye sequins','name':'beauty.faceFeatureEyesMakeup.eyeSequins','min':0.0,'max':100.0,'material':'eyes_makeup_eye_sequins_0'},
-        ],
-      },
-      {'title': 'Filters', 'items': <Map<String, Object>>[]},
-    ];
-
-    var selectedFilterId = _beautyEnabled ? _shortBeautySettings.filterId : 'natural';
-    final values = <String, double>{};
-    for (final group in groups) {
-      for (final item in group['items'] as List<Map<String, Object>>) {
-        values[item['name'] as String] = 0;
-      }
-    }
-    final processor = _beautyProcessor!;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF21172E),
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .88),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (sheetContext, updateSheet) => DefaultTabController(
-          length: groups.length,
-          child: SafeArea(
-            child: SizedBox(
-              height: MediaQuery.of(sheetContext).size.height * .82,
-              child: Column(
-                children: [
-                  const SizedBox(height: 14),
-                  const Text('TENCENT XMAGIC BEAUTY STUDIO',
-                    style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: .6)),
-                  const SizedBox(height: 4),
-                  const Text('Live S1-07 controls connected to the camera',
-                    style: TextStyle(color: Colors.white60, fontSize: 10)),
-                  const SizedBox(height: 12),
-                  TabBar(
-                    isScrollable: true,
-                    indicatorColor: const Color(0xFFFFD58A),
-                    labelColor: const Color(0xFFFFD58A),
-                    unselectedLabelColor: Colors.white60,
-                    tabs: groups.map((group) => Tab(text: group['title'] as String)).toList(),
-                  ),
-                  Expanded(
-                    child: TabBarView(
-                      children: groups.map((group) {
-                        if (group['title'] == 'Filters') {
-                          return GridView.builder(
-                            padding: const EdgeInsets.all(14),
-                            itemCount: _tencentFilters.length + 1,
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 3,
-                              crossAxisSpacing: 10,
-                              mainAxisSpacing: 10,
-                              childAspectRatio: 1,
-                            ),
-                            itemBuilder: (context, index) {
-                              final original = index == 0;
-                              final filter = original ? null : _tencentFilters[index - 1];
-                              final id = filter?['id'] ?? 'natural';
-                              final name = filter?['name'] ?? 'Original';
-                              final selected = selectedFilterId == id;
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(16),
-                                onTap: () {
-                                  final next = original
-                                      ? const ZoonlBeautySettings()
-                                      : _shortBeautySettings.copyWith(filterId: id, filterIntensity: 1);
-                                  updateSheet(() => selectedFilterId = id);
-                                  unawaited(_previewShortBeautySettings(next));
-                                },
-                                child: Container(
-                                  alignment: Alignment.bottomLeft,
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(16),
-                                    gradient: LinearGradient(
-                                      colors: original
-                                          ? const [Color(0xFF48404F), Color(0xFF17131F)]
-                                          : const [Color(0xFF7654C8), Color(0xFF2D9FAE)],
-                                    ),
-                                    border: Border.all(
-                                      color: selected ? const Color(0xFFFFD58A) : Colors.white24,
-                                      width: selected ? 2 : 1,
-                                    ),
-                                  ),
-                                  child: Text(name, maxLines: 2, overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
-                                ),
-                              );
-                            },
-                          );
-                        }
-                        final items = group['items'] as List<Map<String, Object>>;
-                        return ListView.builder(
-                          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
-                          itemCount: items.length,
-                          itemBuilder: (context, index) {
-                            final item = items[index];
-                            final name = item['name'] as String;
-                            final min = item['min'] as double;
-                            final max = item['max'] as double;
-                            final value = values[name] ?? 0;
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 5),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(children: [
-                                    Expanded(child: Text(item['label'] as String,
-                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600))),
-                                    Text(value.round().toString(),
-                                      style: const TextStyle(color: Color(0xFFFFD58A), fontSize: 11, fontWeight: FontWeight.w800)),
-                                  ]),
-                                  Slider(
-                                    value: value.clamp(min, max).toDouble(),
-                                    min: min,
-                                    max: max,
-                                    activeColor: const Color(0xFFCE9BFF),
-                                    inactiveColor: Colors.white12,
-                                    onChanged: (next) {
-                                      updateSheet(() => values[name] = next);
-                                      final material = item['material'] as String?;
-                                      unawaited(processor.applyTencentEffect(
-                                        effectName: name,
-                                        effectValue: next.round(),
-                                        materialHint: material,
-                                      ));
-                                    },
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    child: Row(children: [
-                      Expanded(child: OutlinedButton(
-                        onPressed: () {
-                          for (final group in groups) {
-                            for (final item in group['items'] as List<Map<String, Object>>) {
-                              final name = item['name'] as String;
-                              values[name] = 0;
-                              unawaited(processor.applyTencentEffect(effectName: name, effectValue: 0));
-                            }
-                          }
-                          updateSheet(() {});
-                        },
-                        child: const Text('RESET ALL'),
-                      )),
-                      const SizedBox(width: 10),
-                      Expanded(child: FilledButton(
-                        onPressed: () => Navigator.pop(sheetContext),
-                        child: const Text('DONE'),
-                      )),
-                    ]),
-                  ),
-                ],
-              ),
-            ),
+      builder: (sheetContext) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .84,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: ZoonlTencentBeautyPanel(processor: processor),
           ),
         ),
       ),

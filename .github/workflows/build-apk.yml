@@ -538,6 +538,21 @@ jobs:
           print("Configured Gradle to package one copy of the shared LiteRT GPU JNI library.")
           PY
 
+      - name: Install official Tencent S1-07 beauty panel resources
+        run: |
+          set -euo pipefail
+          panel_repo=/tmp/tencent-effect-flutter-panel
+          git clone --filter=blob:none https://github.com/Tencent-RTC/TencentEffect_Flutter.git "$panel_repo"
+          git -C "$panel_repo" checkout d229e275f05404d12bd8e3d56a94d9b44e15d334
+          source_dir="$panel_repo/demo/assets/beauty_panel"
+          test -f "$source_dir/index.json"
+          test -d "$source_dir/panel_json"
+          test -d "$source_dir/panel_icon"
+          mkdir -p assets
+          rm -rf assets/beauty_panel
+          cp -a "$source_dir" assets/beauty_panel
+          echo "Staged Tencent's official S1-07 panel JSON and icon catalogue."
+
       - name: Clean project
         run: flutter clean
 
@@ -579,6 +594,35 @@ jobs:
 
       - name: Install ZOONL native Short-video export shader
         run: python3 tool/patch_native_video_editor_beauty.py
+
+      - name: Keep Tencent Flutter panel UI on the app's single S1-07 native SDK
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.parse import unquote, urlparse
+
+          config_path = Path(".dart_tool/package_config.json")
+          packages = json.loads(config_path.read_text())["packages"]
+          package = next((item for item in packages if item["name"] == "tencent_effect_flutter"), None)
+          if package is None:
+              raise SystemExit("tencent_effect_flutter package was not resolved.")
+          root_uri = package["rootUri"]
+          parsed = urlparse(root_uri)
+          if parsed.scheme == "file":
+              package_root = Path(unquote(parsed.path))
+          else:
+              package_root = (config_path.parent / unquote(root_uri)).resolve()
+          gradle = package_root / "android" / "build.gradle"
+          source = gradle.read_text()
+          dependency = next((line for line in source.splitlines() if line.strip().startswith('implementation "com.tencent.mediacloud:TencentEffect_')), None)
+          if dependency:
+              source = source.replace(dependency, dependency.replace("implementation ", "compileOnly ", 1), 1)
+              gradle.write_text(source)
+          elif not any(line.strip().startswith('compileOnly "com.tencent.mediacloud:TencentEffect_') for line in source.splitlines()):
+              raise SystemExit("Tencent Flutter panel SDK dependency declaration changed unexpectedly.")
+          print("Tencent panel UI will use the app's staged S1-07 AAR, avoiding a second Xmagic engine.")
+          PY
 
       - name: Analyze Flutter sources
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings

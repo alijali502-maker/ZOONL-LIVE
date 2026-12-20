@@ -27,6 +27,10 @@ dependencies:
   country_picker: ^2.0.28
   record: ^6.0.0
   path_provider: ^2.1.5
+  tencent_effect_flutter:
+    git:
+      url: https://github.com/Tencent-RTC/TencentEffect_Flutter.git
+      ref: d229e275f05404d12bd8e3d56a94d9b44e15d334
   native_video_editor:
     git:
       url: https://github.com/MuhammadFahad0/native_video_editor.git
@@ -46,5 +50,10 @@ dev_dependencies:
     sdk: flutter
   flutter_lints: ^5.0.0
 
+TencentEffect:
+  te_sub_spec: 'S1-07'
+
 flutter:
   uses-material-design: true
+  assets:
+    - assets/beauty_panel/

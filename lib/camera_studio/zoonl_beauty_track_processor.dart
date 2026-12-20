@@ -259,6 +259,8 @@ class ZoonlBeautyTrackProcessor
     required String effectName,
     required int effectValue,
     String? materialHint,
+    String? resourcePath,
+    Map<String, String>? extraInfo,
   }) async {
     final track = _sourceTrack;
     if (!_attached || track == null || kIsWeb || !Platform.isAndroid) {
@@ -269,6 +271,8 @@ class ZoonlBeautyTrackProcessor
       'effectName': effectName,
       'effectValue': effectValue,
       'materialHint': materialHint,
+      'resourcePath': resourcePath,
+      'extraInfo': extraInfo,
     });
   }
 
