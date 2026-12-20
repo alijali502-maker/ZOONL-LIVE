@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/app_config.dart';
 import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
+import 'core/zoonl_brand_loader.dart';
 import 'login_screen.dart';
 import 'registration_completion_screen.dart';
 import 'private_inbox_screen.dart';
@@ -93,22 +94,7 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
 
   Widget _bootLoading() => const Scaffold(
     backgroundColor: Colors.transparent,
-    body: Center(
-      child: SizedBox(
-        width: 190,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('ZOONL LIVE', style: TextStyle(
-              color: Color(0xFF8058A8), fontSize: 20,
-              fontWeight: FontWeight.w900, letterSpacing: 2,
-            )),
-            SizedBox(height: 14),
-            LinearProgressIndicator(minHeight: 2, color: Color(0xFF9A76C2)),
-          ],
-        ),
-      ),
-    ),
+    body: Center(child: ZoonlBrandLoader(size: 48, label: 'PLEASE WAIT')),
   );
 
   @override
