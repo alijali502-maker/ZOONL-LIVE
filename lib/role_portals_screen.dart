@@ -2459,6 +2459,11 @@ class _AgencyPortalScreenState extends State<AgencyPortalScreen> {
           upsert: false,
         ),
       );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Deposit receipt uploaded successfully. Submitting application...')),
+        );
+      }
       await Backend.client.rpc(
         'submit_agency_application',
         params: {
