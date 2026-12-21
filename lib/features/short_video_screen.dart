@@ -91,6 +91,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   String? _feedError;
   bool _frontCamera = true;
   bool _showEditor = false;
+  bool _showPublishComposer = false;
+  String _publishVisibility = 'public';
+  final TextEditingController _publishLocation = TextEditingController();
+  bool _commentsEnabled = true;
+  bool _downloadsEnabled = true;
+  bool _duetEnabled = true;
+  bool _stitchEnabled = true;
   bool _isPhoto = false;
   bool _recordedWithBeauty = false;
   bool _recordingUsedBeauty = false;
@@ -162,6 +169,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       ShortVideoScreen.studioAudioSuppressed.value = false;
     }
     _caption.dispose();
+    _publishLocation.dispose();
     _overlayText.dispose();
     _feedPager.dispose();
     _editorPlayer?.dispose();
@@ -1121,7 +1129,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             : (_recordedWithBeauty ? _selectedFilter : (_musicPath != null ? 'Original + Music' : 'Original')),
         'duration_seconds': duration,
         'media_type': uploadIsPhoto ? 'photo' : 'video',
-        'is_public': true,
+        'is_public': _publishVisibility == 'public',
+        'visibility': _publishVisibility,
+        'location_name': _publishLocation.text.trim().isEmpty ? null : _publishLocation.text.trim(),
+        'comments_enabled': _commentsEnabled,
+        'downloads_enabled': _downloadsEnabled,
+        'duet_enabled': _duetEnabled,
+        'stitch_enabled': _stitchEnabled,
         'likes_count': 0,
         'is_filter_baked': _isPhoto || _recordedWithBeauty,
         'sound_track_url': soundTrackUrl,
@@ -1140,6 +1154,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       await _disposeCamera();
       if (mounted) setState(() {
         _showEditor = false;
+        _showPublishComposer = false;
+        _publishLocation.clear();
+        _publishVisibility = 'public';
         _mediaPath = null;
         _photoBytes = null;
         _recordWatch = null;
@@ -2169,6 +2186,178 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     });
   }
 
+
+  Future<void> _choosePublishVisibility() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Who can view this post',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 14),
+            for (final item in const [
+              ('public', 'Everyone', Icons.public_rounded, 'Anyone can discover and watch this Short'),
+              ('friends', 'Friends', Icons.people_alt_outlined, 'Followers you follow back'),
+              ('private', 'Only you', Icons.lock_outline_rounded, 'Private to your account'),
+            ])
+              ListTile(
+                leading: Icon(item.$3, color: const Color(0xFF21172E)),
+                title: Text(item.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                subtitle: Text(item.$4),
+                trailing: Radio<String>(
+                  value: item.$1,
+                  groupValue: _publishVisibility,
+                  activeColor: const Color(0xFFFF2458),
+                  onChanged: (value) => Navigator.pop(sheetContext, value),
+                ),
+                onTap: () => Navigator.pop(sheetContext, item.$1),
+              ),
+          ]),
+        ),
+      ),
+    );
+    if (choice != null && mounted) setState(() => _publishVisibility = choice);
+  }
+
+  Widget _buildPublishComposer() {
+    final player = _editorPlayer;
+    final visibilityLabel = _publishVisibility == 'public'
+        ? 'Everyone can view this post'
+        : (_publishVisibility == 'friends' ? 'Friends can view this post' : 'Only you can view this post');
+    return ColoredBox(
+      color: Colors.white,
+      child: SafeArea(
+        child: Column(children: [
+          Expanded(child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+            children: [
+              Row(children: [
+                IconButton(
+                  onPressed: _uploading ? null : () => setState(() => _showPublishComposer = false),
+                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.black),
+                ),
+                const Spacer(),
+                const Text('POST', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                const Spacer(),
+                const SizedBox(width: 44),
+              ]),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Expanded(child: TextField(
+                  controller: _caption,
+                  maxLength: 180,
+                  maxLines: 5,
+                  minLines: 3,
+                  style: const TextStyle(color: Colors.black, fontSize: 16),
+                  decoration: const InputDecoration(
+                    hintText: 'Write a caption… Add #hashtags or @mentions',
+                    border: InputBorder.none,
+                    counterStyle: TextStyle(color: Colors.black45),
+                  ),
+                )),
+                const SizedBox(width: 12),
+                Container(
+                  width: 104,
+                  height: 142,
+                  clipBehavior: Clip.antiAlias,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECECF0),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: _isPhoto && _photoBytes != null
+                      ? Image.memory(_photoBytes!, fit: BoxFit.cover)
+                      : (player != null && player.value.isInitialized
+                          ? VideoPlayer(player)
+                          : const Icon(Icons.video_library_outlined, size: 36, color: Colors.black45)),
+                ),
+              ]),
+              const Divider(height: 22),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.location_on_outlined, color: Colors.black),
+                title: const Text('Location', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
+                subtitle: TextField(
+                  controller: _publishLocation,
+                  style: const TextStyle(color: Colors.black, fontSize: 13),
+                  decoration: const InputDecoration(
+                    hintText: 'Add a place (optional)',
+                    border: InputBorder.none,
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const Divider(height: 12),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.public_rounded, color: Colors.black),
+                title: Text(visibilityLabel, style: const TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
+                trailing: const Icon(Icons.chevron_right_rounded, color: Colors.black54),
+                onTap: _choosePublishVisibility,
+              ),
+              const Divider(height: 12),
+              const Padding(
+                padding: EdgeInsets.only(top: 8, bottom: 4),
+                child: Text('More options', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w900)),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Allow comments', style: TextStyle(color: Colors.black)),
+                value: _commentsEnabled,
+                activeColor: const Color(0xFFFF2458),
+                onChanged: (v) => setState(() => _commentsEnabled = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Allow downloads', style: TextStyle(color: Colors.black)),
+                value: _downloadsEnabled,
+                activeColor: const Color(0xFFFF2458),
+                onChanged: (v) => setState(() => _downloadsEnabled = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Allow Duet', style: TextStyle(color: Colors.black)),
+                value: _duetEnabled,
+                activeColor: const Color(0xFFFF2458),
+                onChanged: (v) => setState(() => _duetEnabled = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Allow Stitch', style: TextStyle(color: Colors.black)),
+                value: _stitchEnabled,
+                activeColor: const Color(0xFFFF2458),
+                onChanged: (v) => setState(() => _stitchEnabled = v),
+              ),
+            ],
+          )),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+            child: SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: FilledButton.icon(
+                onPressed: _uploading ? null : _publishMedia,
+                icon: _uploading
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.publish_rounded),
+                label: Text(_uploading ? 'PUBLISHING…' : 'POST SHORT'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFFFF2458),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   Widget _buildEditor() {
     final player = _editorPlayer;
     return ListView(padding: const EdgeInsets.all(14), children: [
@@ -2368,9 +2557,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         Text('Preparing media  ${(_exportProgress * 100).round()}%',
           style: const TextStyle(color: Colors.white54, fontSize: 10)),
       ],
-      _actionButton(icon: Icons.cloud_upload_rounded,
-        label: _uploading ? 'PREPARING / UPLOADING…' : 'PUBLISH SHORT',
-        color: const Color(0xFF8E61D8), onTap: _uploading ? null : _publishMedia, height: 54),
+      _actionButton(icon: Icons.arrow_forward_rounded,
+        label: 'NEXT • POST SETTINGS',
+        color: const Color(0xFFFF2458), onTap: _uploading ? null : () async {
+          await player?.pause();
+          if (mounted) setState(() => _showPublishComposer = true);
+        }, height: 54),
       const SizedBox(height: 8),
       const Text('Publish only media you own or have permission to share. Use audio you created or are licensed to use.',
         style: TextStyle(color: Colors.white38, fontSize: 10, height: 1.4)),
@@ -2594,9 +2786,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _ink,
-      body: _showEditor
+      body: _showPublishComposer
+          ? _buildPublishComposer()
+          : (_showEditor
           ? SafeArea(child: _buildEditor())
-          : (_tab == 0 ? _buildStudio() : _buildFeed()),
+          : (_tab == 0 ? _buildStudio() : _buildFeed())),
     );
   }
 }
