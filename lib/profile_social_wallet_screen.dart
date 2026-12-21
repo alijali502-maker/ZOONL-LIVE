@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'profile_edit_screen.dart';
 import 'svip_store_screen.dart';
 import 'social_screens.dart';
+import 'features/short_video_screen.dart';
 import 'core/zoonl_theme.dart';
 import 'agency_host_portals_screen.dart';
 import 'official_agency_directory_screen.dart';
@@ -62,6 +63,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   List<Map<String, dynamic>> channels = [];
   List<Map<String, dynamic>> requests = [];
   List<Map<String, dynamic>> requestSenders = [];
+  int totalShortLikes = 0;
   Set<String> followingIds = <String>{};
   String selectedList = 'Followers';
 
@@ -219,6 +221,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           try { return await db.rpc('get_public_zoonl_topup_offer'); }
           catch (_) { return null; }
         })(),
+        (() async {
+          try { return await db.rpc('get_my_short_video_likes_count'); }
+          catch (_) { return 0; }
+        })(),
       ]);
       final profileRow = initialRows[0] as Map<String, dynamic>?;
       final publicRow = initialRows[1] as Map<String, dynamic>?;
@@ -235,6 +241,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       final loadedOffer = initialRows[12] is Map
           ? Map<String, dynamic>.from(initialRows[12] as Map)
           : <String, dynamic>{};
+      final loadedShortLikes = (initialRows[13] as num?)?.toInt() ?? 0;
       double loadedCoinRate = coinsPerUsd;
       if (rateRaw is Map) {
         loadedCoinRate = (rateRaw['coins_per_usd'] as num?)?.toDouble() ?? loadedCoinRate;
@@ -347,6 +354,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
        isOwner = loadedOwner;
        coinsPerUsd = loadedCoinRate;
        _topupOffer = loadedOffer;
+       totalShortLikes = loadedShortLikes;
       dailyStar = loadedDailyStar;
       dailyStarRecords = loadedDailyStarRecords;
       svipMembership = Map<String, dynamic>.from(svipRow ?? {});
@@ -1600,10 +1608,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 18),
-          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-            _stat('Friends', friends.length, () => _showConnections('Friends', friends)), _stat('Followers', followers.length, () => _showConnections('Followers', followers)), _stat('Following', following.length, () => _showConnections('Following', following)),
-          ]),
           const SizedBox(height: 14),
           Wrap(
             alignment: WrapAlignment.center,
@@ -1681,6 +1685,13 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                 style: const TextStyle(color: Colors.white70, fontSize: 11),
               ),
             ),
+          const SizedBox(height: 18),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+            _stat('Friends', friends.length, () => _showConnections('Friends', friends)),
+            _stat('Followers', followers.length, () => _showConnections('Followers', followers)),
+            _stat('Following', following.length, () => _showConnections('Following', following)),
+            _stat('Likes', totalShortLikes, () => _openShortCollection('my')),
+          ]),
         ]),
       ),
       if (isOwner) ...[
@@ -1798,6 +1809,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         crossAxisSpacing: 9,
         childAspectRatio: 1.18,
         children: [
+          _profileFolder(Icons.video_library_rounded, 'My Videos', const Color(0xFF5C9FE8),
+            () => _openShortCollection('my')),
+          _profileFolder(Icons.bookmarks_rounded, 'Saved', const Color(0xFFB477D8),
+            () => _openShortCollection('saved')),
           _profileFolder(Icons.account_balance_wallet_rounded, 'Top Up', const Color(0xFFFFB84D),
             _openTopUpOptions,
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822709231.png'),
@@ -1855,6 +1870,12 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
 
 
     ])));
+  }
+
+  void _openShortCollection(String collection) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => ShortVideoScreen(profileCollection: collection),
+    ));
   }
 
   Widget _profileFolder(
