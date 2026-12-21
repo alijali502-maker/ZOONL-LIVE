@@ -93,7 +93,7 @@ class _ShortVideoStudioScreenState extends State<ShortVideoStudioScreen> {
                       const Text('Your videos. Your growth.',
                         style: TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w900)),
                       const SizedBox(height: 5),
-                      Text('${_number('post_count')} published posts • ${_shortNumber(_number('followers'))} followers',
+                      Text('${_number('post_count')} published posts • ${_shortNumber(_number('followers'))} followers • +${_number('followers_gained')} in this period',
                         style: const TextStyle(color: Colors.white, fontSize: 12)),
                       const SizedBox(height: 15),
                       Wrap(spacing: 7, children: [
@@ -120,6 +120,8 @@ class _ShortVideoStudioScreenState extends State<ShortVideoStudioScreen> {
                       _metric('Likes', _shortNumber(_number('likes')), Icons.favorite_rounded, const Color(0xFFED557A)),
                       _metric('Comments', _shortNumber(_number('comments')), Icons.chat_bubble_rounded, const Color(0xFF9B67CE)),
                       _metric('Shares', _shortNumber(_number('shares')), Icons.reply_rounded, const Color(0xFF28A99A)),
+                      _metric('New followers', _shortNumber(_number('followers_gained')), Icons.person_add_alt_1_rounded, const Color(0xFF36A58C)),
+                      _metric('Published posts', _shortNumber(_number('post_count')), Icons.video_library_rounded, const Color(0xFF8B6ACD)),
                     ],
                   ),
                   const SizedBox(height: 18),
