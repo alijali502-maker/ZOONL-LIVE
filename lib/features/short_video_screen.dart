@@ -1338,12 +1338,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         mergedFeed.add(liveItems[nextLive++]);
       }
       if (videos.isEmpty) mergedFeed.addAll(liveItems.skip(nextLive).take(8));
+      final startIndex = widget.collectionGrid || mergedFeed.isEmpty
+          ? 0
+          : widget.initialVideoIndex.clamp(0, mergedFeed.length - 1).toInt();
       if (mounted) setState(() {
         _feed = mergedFeed;
         _followingLive = followingLive;
-        _activeFeedIndex = 0;
+        _activeFeedIndex = startIndex;
       });
-      if (_feedPager.hasClients) _feedPager.jumpToPage(0);
+      if (_feedPager.hasClients) _feedPager.jumpToPage(startIndex);
     } catch (error) {
       // Never leave an old creator/video visible when a refresh fails.
       if (mounted) setState(() {
