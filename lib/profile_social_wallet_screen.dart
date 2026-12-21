@@ -1810,10 +1810,6 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         crossAxisSpacing: 9,
         childAspectRatio: 1.18,
         children: [
-          _profileFolder(Icons.video_library_rounded, 'My Videos', const Color(0xFF5C9FE8),
-            () => _openShortCollection('my')),
-          _profileFolder(Icons.bookmarks_rounded, 'Saved Videos', const Color(0xFFB477D8),
-            () => _openShortCollection('saved')),
           _profileFolder(Icons.analytics_rounded, 'Video Studio', const Color(0xFF37AFA6),
             () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => const ShortVideoStudioScreen(),
@@ -1872,7 +1868,9 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796823181835.png'),
         ],
       ),
-
+      const SizedBox(height: 16),
+      const Text('MY VIDEOS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
+      ShortVideoProfileGrid(creatorUserId: uid),
 
     ])));
   }
