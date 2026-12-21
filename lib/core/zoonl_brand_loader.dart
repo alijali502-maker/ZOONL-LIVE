@@ -29,6 +29,7 @@ class _ZoonlBrandLoaderState extends State<ZoonlBrandLoader>
 
   @override
   Widget build(BuildContext context) {
+    final displayLabel = widget.label ?? 'ZOONL LIVE';
     return LayoutBuilder(builder: (context, constraints) {
       final maxWidth = constraints.maxWidth.isFinite ? constraints.maxWidth : widget.size;
       final maxHeight = constraints.maxHeight.isFinite ? constraints.maxHeight : widget.size;
@@ -83,13 +84,12 @@ class _ZoonlBrandLoaderState extends State<ZoonlBrandLoader>
                 ],
               ),
             ),
-            if (widget.label != null) ...[
-              const SizedBox(height: 7),
-              Text(widget.label!, style: const TextStyle(
-                color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700,
-                letterSpacing: .45,
+            const SizedBox(height: 4),
+            Text(displayLabel, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Colors.white70, fontSize: 8, fontWeight: FontWeight.w800,
+                letterSpacing: .65,
               )),
-            ],
           ],
         ),
       );
