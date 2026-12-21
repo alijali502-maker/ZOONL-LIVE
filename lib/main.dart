@@ -1345,8 +1345,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                   fallbackIcon,
                   size: 22,
                   color: selected
-                      ? const Color(0xFFFFE6A6)
-                      : const Color(0xFFF0F6F8),
+                      ? const Color(0xFF55377B)
+                      : const Color(0xFF526477),
                 ),
               ),
               const SizedBox(height: 1),
@@ -1357,10 +1357,13 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 style: TextStyle(
                   fontSize: 9.0,
                   height: 1.05,
-                  color: selected
-                      ? const Color(0xFFFFE6A6)
-                      : const Color(0xFFF2F7F9),
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  foreground: Paint()..shader = const LinearGradient(
+                    colors: <Color>[
+                      Color(0xFF563A80),
+                      Color(0xFF287C83),
+                    ],
+                  ).createShader(const Rect.fromLTWH(0, 0, 70, 14)),
+                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
                 ),
               ),
             ],
