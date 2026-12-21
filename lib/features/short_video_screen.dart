@@ -3175,3 +3175,122 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     );
   }
 }
+
+
+class _ShortCollectionGridCard extends StatefulWidget {
+  const _ShortCollectionGridCard({
+    super.key,
+    required this.video,
+    required this.onTap,
+  });
+
+  final Map<String, dynamic> video;
+  final VoidCallback onTap;
+
+  @override
+  State<_ShortCollectionGridCard> createState() => _ShortCollectionGridCardState();
+}
+
+class _ShortCollectionGridCardState extends State<_ShortCollectionGridCard> {
+  VideoPlayerController? _controller;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final url = (widget.video['video_url'] ?? '').toString();
+    if (url.startsWith('http')) {
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+      _controller = controller;
+      controller.initialize().then((_) async {
+        if (!mounted) return;
+        await controller.setVolume(0);
+        await controller.setLooping(false);
+        await controller.seekTo(const Duration(milliseconds: 300));
+        await controller.pause();
+        if (mounted) setState(() => _ready = true);
+      }).catchError((_) {});
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final caption = (widget.video['caption'] ?? 'ZOONL Short Video').toString();
+    final views = (widget.video['views_count'] as num?)?.toInt() ?? 0;
+    return InkWell(
+      onTap: widget.onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              color: const Color(0xFF30233F),
+              child: _ready && _controller != null
+                  ? FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: _controller!.value.size.width,
+                        height: _controller!.value.size.height,
+                        child: VideoPlayer(_controller!),
+                      ),
+                    )
+                  : const Center(
+                      child: Icon(Icons.play_circle_outline_rounded,
+                          color: Colors.white70, size: 42),
+                    ),
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xCC100B19)],
+                ),
+              ),
+            ),
+            Positioned(
+              left: 9,
+              right: 9,
+              bottom: 9,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    caption,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(Icons.play_arrow_rounded,
+                          color: Colors.white, size: 14),
+                      Text(
+                        '$views',
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 10),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
