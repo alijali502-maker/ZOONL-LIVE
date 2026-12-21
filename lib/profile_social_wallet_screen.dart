@@ -12,6 +12,7 @@ import 'core/zoonl_theme.dart';
 import 'agency_host_portals_screen.dart';
 import 'official_agency_directory_screen.dart';
 import 'earnings_screen.dart';
+import 'creator_monetization_screen.dart';
 import 'short_video_studio_screen.dart';
 import 'receiver_round_level_screen.dart';
 import 'user_level_design_screen.dart';
@@ -1881,6 +1882,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               builder: (_) => const EarningsScreen(),
             )),
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796823181835.png'),
+          _profileFolder(Icons.query_stats_rounded, 'Creator Monetization', const Color(0xFF8B5CF6),
+            () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const CreatorMonetizationScreen(),
+            ))),
         ],
       ),
       const SizedBox(height: 16),
