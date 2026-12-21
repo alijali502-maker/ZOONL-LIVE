@@ -12,6 +12,7 @@ import 'core/zoonl_theme.dart';
 import 'agency_host_portals_screen.dart';
 import 'official_agency_directory_screen.dart';
 import 'earnings_screen.dart';
+import 'short_video_studio_screen.dart';
 import 'receiver_round_level_screen.dart';
 import 'user_level_design_screen.dart';
 import 'role_portals_screen.dart';
@@ -1813,6 +1814,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             () => _openShortCollection('my')),
           _profileFolder(Icons.bookmarks_rounded, 'Saved Videos', const Color(0xFFB477D8),
             () => _openShortCollection('saved')),
+          _profileFolder(Icons.analytics_rounded, 'Video Studio', const Color(0xFF37AFA6),
+            () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const ShortVideoStudioScreen(),
+            ))),
           _profileFolder(Icons.account_balance_wallet_rounded, 'Top Up', const Color(0xFFFFB84D),
             _openTopUpOptions,
             imageUrl: 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796822709231.png'),
