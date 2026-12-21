@@ -34,11 +34,12 @@ class ShortVideoScreen extends StatefulWidget {
   // a separate Create/Record route is open.
   static final ValueNotifier<bool> studioAudioSuppressed = ValueNotifier<bool>(false);
 
-  const ShortVideoScreen({super.key, this.followingOnly = false, this.liveOnly = false, this.onExitFullScreen, this.startInStudio = false});
+  const ShortVideoScreen({super.key, this.followingOnly = false, this.liveOnly = false, this.onExitFullScreen, this.startInStudio = false, this.profileCollection});
   final bool followingOnly;
   final bool liveOnly;
   final VoidCallback? onExitFullScreen;
   final bool startInStudio;
+  final String? profileCollection;
 
   @override
   State<ShortVideoScreen> createState() => _ShortVideoScreenState();
@@ -1172,18 +1173,30 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             .map((row) => row['following_id'].toString()).toList();
       }
       List<Map<String, dynamic>> videos = <Map<String, dynamic>>[];
-      if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty)) {
+      if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty || widget.profileCollection != null)) {
         var query = _db.from('short_videos')
-            .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id')
-            .eq('is_public', true);
-        if (widget.followingOnly) query = query.inFilter('user_id', followedIds);
+            .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id');
+        if (widget.profileCollection == 'my' && current != null) {
+          query = query.eq('user_id', current);
+        } else if (widget.profileCollection == 'saved' && current != null) {
+          final savedRows = await _db.from('short_video_saves').select('video_id').eq('user_id', current);
+          final savedVideoIds = (savedRows as List).map((row) => row['video_id'].toString()).toList();
+          if (savedVideoIds.isEmpty) {
+            query = query.eq('is_public', true).inFilter('id', <String>['00000000-0000-0000-0000-000000000000']);
+          } else {
+            query = query.eq('is_public', true).inFilter('id', savedVideoIds);
+          }
+        } else {
+          query = query.eq('is_public', true);
+          if (widget.followingOnly) query = query.inFilter('user_id', followedIds);
+        }
         final rows = await query.order('created_at', ascending: false).limit(80);
         videos = List<Map<String, dynamic>>.from(rows);
       }
       // Enforce Following membership again on the client. This prevents any
       // unrelated public Short from leaking into the Following tab if a
       // backend query/policy ever returns a broader result set.
-      if (widget.followingOnly) {
+      if (widget.followingOnly && widget.profileCollection == null) {
         final allowedCreators = followedIds.toSet();
         videos.removeWhere((video) =>
             !allowedCreators.contains(video['user_id']?.toString() ?? ''));
@@ -1215,9 +1228,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       }
       final heartbeatCutoff = DateTime.now().toUtc()
           .subtract(const Duration(seconds: 90)).toIso8601String();
-      final sessionRows = await _db.from('room_live_sessions')
-          .select('room_id').eq('session_status', 'live')
-          .gte('last_heartbeat_at', heartbeatCutoff);
+      final sessionRows = widget.profileCollection == null
+          ? await _db.from('room_live_sessions')
+              .select('room_id').eq('session_status', 'live')
+              .gte('last_heartbeat_at', heartbeatCutoff)
+          : <Map<String, dynamic>>[];
       final activeRoomIds = (sessionRows as List)
           .map((row) => (row as Map)['room_id']?.toString() ?? '')
           .where((id) => id.isNotEmpty).toSet().toList();
@@ -2443,10 +2458,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
             const Icon(Icons.video_library_outlined, color: Color(0xFF8DE7E0), size: 54),
             const SizedBox(height: 12),
-            Text(widget.liveOnly ? 'No LIVE broadcasts right now' : (widget.followingOnly ? 'No Following videos yet' : 'No Shorts yet'),
+            Text(widget.profileCollection == 'my' ? 'No videos uploaded yet' : widget.profileCollection == 'saved' ? 'No saved videos yet' : (widget.liveOnly ? 'No LIVE broadcasts right now' : (widget.followingOnly ? 'No Following videos yet' : 'No Shorts yet')),
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
             const SizedBox(height: 6),
-            Text(widget.liveOnly ? 'Public video broadcasts will appear here while they are live.' : 'Create or discover short videos.',
+            Text(widget.profileCollection == 'my' ? 'Your uploaded Shorts will appear here.' : widget.profileCollection == 'saved' ? 'Videos you bookmark will appear in this private collection.' : (widget.liveOnly ? 'Public video broadcasts will appear here while they are live.' : 'Create or discover short videos.'),
               style: const TextStyle(color: Colors.white70, fontSize: 11), textAlign: TextAlign.center),
             const SizedBox(height: 14),
             FilledButton.icon(
