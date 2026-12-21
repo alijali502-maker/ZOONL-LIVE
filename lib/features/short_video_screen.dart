@@ -1058,6 +1058,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     if (_uploading) return;
     setState(() { _uploading = true; _exportProgress = 0; });
     String? storagePath;
+    String? storageBucket;
     String? soundStoragePath;
     var uploadStage = 'preparing media';
     try {
@@ -1076,6 +1077,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       }
       storagePath = '$userId/$objectId.$ext';
       final bucketId = _publishVisibility == 'public' ? 'zoonl-shorts' : 'zoonl-shorts-private';
+      storageBucket = bucketId;
       final storage = _db.storage.from(bucketId);
       uploadStage = 'uploading media to storage';
       if (uploadIsPhoto) {
@@ -1180,8 +1182,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         if (storagePath != null) storagePath,
         if (soundStoragePath != null) soundStoragePath,
       ];
-      if (cleanupPaths.isNotEmpty) {
-        try { await _db.storage.from('zoonl-shorts').remove(cleanupPaths); } catch (_) {}
+      if (storagePath != null) {
+        try { await _db.storage.from(storageBucket ?? 'zoonl-shorts').remove(<String>[storagePath]); } catch (_) {}
+      }
+      if (soundStoragePath != null) {
+        try { await _db.storage.from('zoonl-shorts').remove(<String>[soundStoragePath]); } catch (_) {}
       }
       _message('Upload failed while $uploadStage: $error');
     } finally {
@@ -1623,6 +1628,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<void> _shareShortVideo(Map<String, dynamic> video) async {
+    if ((video['visibility'] ?? 'public') != 'public') {
+      _message('Only public Shorts can be shared outside ZOONL.');
+      return;
+    }
     final url = video['video_url']?.toString() ?? '';
     if (url.isEmpty) return;
     final caption = (video['caption'] ?? 'Watch this Short on ZOONL LIVE').toString();
