@@ -23,6 +23,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool _followBusy = false;
   bool _liveNow = false;
   bool _livePulse = true;
+  int _profileVisitCount = 0;
   Timer? _liveRefreshTimer;
   Map<String, dynamic>? _topupBadge;
   Map<String, dynamic> _officialRoleBadges = <String, dynamic>{};
@@ -33,6 +34,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   void initState() {
     super.initState();
     _liveNow = widget.person['is_live'] == true;
+    _recordProfileVisit();
     _loadFollowState();
     _loadTopupAgentBadge();
     _loadOfficialRoleBadges();
@@ -42,6 +44,20 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       _refreshLiveStatus();
       if (mounted) setState(() => _livePulse = !_livePulse);
     });
+  }
+
+  Future<void> _recordProfileVisit() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty || _myId.isEmpty) return;
+    try {
+      final result = await Backend.client.rpc('record_profile_visit', params: {'p_profile_id': target});
+      if (mounted) setState(() => _profileVisitCount = (result as num?)?.toInt() ?? 0);
+    } catch (_) {
+      try {
+        final result = await Backend.client.rpc('get_profile_visit_count', params: {'p_profile_id': target});
+        if (mounted) setState(() => _profileVisitCount = (result as num?)?.toInt() ?? 0);
+      } catch (_) {}
+    }
   }
 
   Future<void> _refreshLiveStatus() async {
@@ -382,7 +398,13 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             ],
           ]),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 8),
+        Align(alignment: Alignment.centerRight, child: Row(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.fingerprint_rounded, color: Color(0xFF8B62B8), size: 18),
+          const SizedBox(width: 5),
+          Text('$_profileVisitCount profile visits', style: const TextStyle(color: Color(0xFF756786), fontSize: 11, fontWeight: FontWeight.w800)),
+        ])),
+        const SizedBox(height: 6),
         Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('PROFILE DETAILS', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1)),
           const SizedBox(height: 12),
