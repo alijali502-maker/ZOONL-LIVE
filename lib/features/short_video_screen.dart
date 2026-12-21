@@ -1820,8 +1820,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                   _shareChoice('More', Icons.ios_share_rounded, const Color(0xFF4388E8), () async {
                     Navigator.pop(sheetContext);
                     try {
-                      await Share.share('$caption\\n$url', subject: 'ZOONL LIVE Short');
-                      await _recordShortShare(video);
+                      final result = await Share.share(
+                        '$caption\\n$url',
+                        subject: 'ZOONL LIVE Short',
+                      );
+                      if (result.status == ShareResultStatus.success) {
+                        await _recordShortShare(video);
+                      }
                     } catch (error) { _message('Sharing failed: $error'); }
                   }),
                   _shareChoice('Copy link', Icons.link_rounded, const Color(0xFF566273), () async {
