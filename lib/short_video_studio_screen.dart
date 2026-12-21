@@ -56,10 +56,10 @@ class _ShortVideoStudioScreenState extends State<ShortVideoStudioScreen> {
     final posts = (_data['top_posts'] as List?)
         ?.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
         ?? <Map<String, dynamic>>[];
-    final maxViews = daily.fold<int>(1, (m, e) =>
-        (e['views'] as num?)?.toInt().clamp(0, 1 << 30) is int
-          ? m > ((e['views'] as num?)?.toInt() ?? 0) ? m : ((e['views'] as num?)?.toInt() ?? 0)
-          : m);
+    final maxViews = daily.fold<int>(1, (maximum, item) {
+      final value = (item['views'] as num?)?.toInt() ?? 0;
+      return value > maximum ? value : maximum;
+    });
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F6FC),
