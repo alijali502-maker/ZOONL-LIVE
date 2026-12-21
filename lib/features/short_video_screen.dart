@@ -388,6 +388,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         eyeshadow: _eyeshadow,
         eyeliner: _eyeliner,
         eyeBrightness: _eyeBrightness,
+        teethWhitening: _teethWhitening,
+        faceSlim: _faceSlim,
       );
       if (!mounted) return;
       setState(() {
