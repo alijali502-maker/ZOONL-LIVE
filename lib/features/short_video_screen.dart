@@ -1075,7 +1075,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         throw StateError('Unsupported video format .$ext. Choose MP4, MOV, or WebM; other formats are exported to MP4 before upload.');
       }
       storagePath = '$userId/$objectId.$ext';
-      final storage = _db.storage.from('zoonl-shorts');
+      final bucketId = _publishVisibility == 'public' ? 'zoonl-shorts' : 'zoonl-shorts-private';
+      final storage = _db.storage.from(bucketId);
       uploadStage = 'uploading media to storage';
       if (uploadIsPhoto) {
         final normalized = normalizedPhoto!;
@@ -1122,7 +1123,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       final savedShort = await _db.from('short_videos').insert(<String, dynamic>{
         'user_id': userId,
         'storage_path': storagePath,
-        'video_url': url,
+        'storage_bucket': bucketId,
+        'video_url': bucketId == 'zoonl-shorts' ? url : '',
         'caption': _caption.text.trim(),
         'filter_name': _isPhoto
             ? 'Photo • $_selectedFilter'
@@ -1202,23 +1204,49 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       List<Map<String, dynamic>> videos = <Map<String, dynamic>>[];
       if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty || widget.profileCollection != null)) {
         var query = _db.from('short_videos')
-            .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id');
+            .select('id,user_id,storage_path,storage_bucket,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id,visibility,location_name,comments_enabled,downloads_enabled,duet_enabled,stitch_enabled');
         if (widget.profileCollection == 'my' && current != null) {
           query = query.eq('user_id', current);
         } else if (widget.profileCollection == 'saved' && current != null) {
           final savedRows = await _db.from('short_video_saves').select('video_id').eq('user_id', current);
           final savedVideoIds = (savedRows as List).map((row) => row['video_id'].toString()).toList();
           if (savedVideoIds.isEmpty) {
-            query = query.eq('is_public', true).inFilter('id', <String>['00000000-0000-0000-0000-000000000000']);
+            query = query.inFilter('id', <String>['00000000-0000-0000-0000-000000000000']);
           } else {
-            query = query.eq('is_public', true).inFilter('id', savedVideoIds);
+            query = query.inFilter('id', savedVideoIds);
           }
+        } else if (widget.followingOnly) {
+          query = query.eq('visibility', 'public').inFilter('user_id', followedIds);
         } else {
-          query = query.eq('is_public', true);
-          if (widget.followingOnly) query = query.inFilter('user_id', followedIds);
+          final mutualIds = <String>[];
+          if (current != null && followedIds.isNotEmpty) {
+            final mutualRows = await _db.from('user_follows')
+                .select('follower_id')
+                .eq('following_id', current)
+                .inFilter('follower_id', followedIds);
+            mutualIds.addAll((mutualRows as List)
+                .map((row) => (row as Map)['follower_id'].toString()));
+          }
+          if (mutualIds.isEmpty) {
+            query = query.eq('visibility', 'public');
+          } else {
+            query = query.or('visibility.eq.public,and(visibility.eq.friends,user_id.in.(${mutualIds.join(",")}))');
+          }
         }
         final rows = await query.order('created_at', ascending: false).limit(80);
         videos = List<Map<String, dynamic>>.from(rows);
+        for (final video in videos) {
+          final bucket = (video['storage_bucket'] ?? 'zoonl-shorts').toString();
+          final path = (video['storage_path'] ?? '').toString();
+          if (bucket == 'zoonl-shorts-private' && path.isNotEmpty) {
+            try {
+              video['video_url'] = await _db.storage.from(bucket).createSignedUrl(path, 3600);
+            } catch (error) {
+              debugPrint('Private Short URL could not be signed: $error');
+              video['video_url'] = '';
+            }
+          }
+        }
       }
       // Enforce Following membership again on the client. This prevents any
       // unrelated public Short from leaking into the Following tab if a
@@ -1518,6 +1546,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<void> _exportShortVideo(Map<String, dynamic> video) async {
+    if (video['downloads_enabled'] == false) {
+      _message('The creator has disabled downloads for this Short.');
+      return;
+    }
     final url = video['video_url']?.toString() ?? '';
     if (url.isEmpty || video['feed_type'] == 'live' || video['media_type'] == 'photo') {
       _message('Only uploaded Short videos can be exported.');
@@ -1793,7 +1825,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     try {
       final storagePath = video['storage_path']?.toString() ?? '';
       if (storagePath.isNotEmpty) {
-        await _db.storage.from('zoonl-shorts').remove(<String>[storagePath]);
+        final bucket = (video['storage_bucket'] ?? 'zoonl-shorts').toString();
+        await _db.storage.from(bucket).remove(<String>[storagePath]);
       }
       await _db.from('short_videos')
           .delete()
@@ -1811,6 +1844,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<void> _openComments(Map<String, dynamic> video) async {
+    if (video['comments_enabled'] == false) {
+      _message('Comments are disabled for this Short.');
+      return;
+    }
     final controller = TextEditingController();
     final videoId = video['id'].toString();
 
