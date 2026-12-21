@@ -16,7 +16,7 @@ create or replace function public.record_short_video_view(p_video_id uuid)
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public, auth
+set search_path = ''
 as $function$
 declare
   v_user uuid := auth.uid();
@@ -71,6 +71,7 @@ declare
   v_total_shares bigint := 0;
   v_post_count bigint := 0;
   v_followers bigint := 0;
+  v_followers_gained bigint := 0;
   v_daily jsonb := '[]'::jsonb;
   v_posts jsonb := '[]'::jsonb;
 begin
@@ -84,10 +85,14 @@ begin
 
   select count(*) into v_followers
   from public.user_follows where following_id = v_user;
+  select count(*) into v_followers_gained
+  from public.user_follows
+  where following_id = v_user and created_at >= (v_from::timestamp at time zone 'UTC');
 
   select coalesce(jsonb_agg(jsonb_build_object(
       'day', d.day_utc,
-      'views', coalesce(c.views,0)
+      'views', coalesce(c.views,0),
+      'new_followers', coalesce(f.new_followers,0)
     ) order by d.day_utc), '[]'::jsonb)
     into v_daily
   from generate_series(v_from, (now() at time zone 'UTC')::date, interval '1 day') as d(day_utc)
@@ -97,7 +102,13 @@ begin
     join public.short_videos sv on sv.id=e.video_id
     where sv.user_id=v_user and e.viewed_at >= (v_from::timestamp at time zone 'UTC')
     group by (e.viewed_at at time zone 'UTC')::date
-  ) c on c.day_utc=d.day_utc;
+  ) c on c.day_utc=d.day_utc
+  left join (
+    select (uf.created_at at time zone 'UTC')::date as day_utc, count(*)::bigint as new_followers
+    from public.user_follows uf
+    where uf.following_id=v_user and uf.created_at >= (v_from::timestamp at time zone 'UTC')
+    group by (uf.created_at at time zone 'UTC')::date
+  ) f on f.day_utc=d.day_utc;
 
   select coalesce(jsonb_agg(to_jsonb(p) order by p.views_count desc, p.created_at desc), '[]'::jsonb)
     into v_posts
@@ -114,6 +125,7 @@ begin
     'days',v_days,'from_date',v_from,'to_date',(now() at time zone 'UTC')::date,
     'post_count',v_post_count,'views',v_total_views,'likes',v_total_likes,
     'comments',v_total_comments,'shares',v_total_shares,'followers',v_followers,
+    'followers_gained',v_followers_gained,
     'daily_views',v_daily,'top_posts',v_posts,
     'monetization_status','not_enabled',
     'monetization_note','Views and engagement are analytics only. Creator rewards require a separately approved and funded ZOONL monetization program.'
