@@ -30,17 +30,120 @@ import '../public_user_profile_screen.dart';
 import '../private_inbox_screen.dart';
 import 'live_screen.dart';
 
+class ShortVideoProfileGrid extends StatefulWidget {
+  const ShortVideoProfileGrid({
+    super.key,
+    required this.creatorUserId,
+    this.publicOnly = false,
+  });
+
+  final String creatorUserId;
+  final bool publicOnly;
+
+  @override
+  State<ShortVideoProfileGrid> createState() => _ShortVideoProfileGridState();
+}
+
+class _ShortVideoProfileGridState extends State<ShortVideoProfileGrid> {
+  List<Map<String, dynamic>> _videos = <Map<String, dynamic>>[];
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final db = Backend.client;
+      var query = db.from('short_videos').select(
+        'id,user_id,storage_path,storage_bucket,video_url,caption,views_count,created_at,visibility,media_type'
+      ).eq('user_id', widget.creatorUserId);
+      if (widget.publicOnly || widget.creatorUserId != db.auth.currentUser?.id) {
+        query = query.eq('visibility', 'public');
+      }
+      final rows = await query.order('created_at', ascending: false).limit(80);
+      final videos = List<Map<String, dynamic>>.from(rows);
+      for (final video in videos) {
+        final bucket = (video['storage_bucket'] ?? 'zoonl-shorts').toString();
+        final path = (video['storage_path'] ?? '').toString();
+        if (bucket == 'zoonl-shorts-private' && path.isNotEmpty) {
+          try {
+            video['video_url'] = await db.storage.from(bucket).createSignedUrl(path, 3600);
+          } catch (_) {
+            video['video_url'] = '';
+          }
+        }
+      }
+      if (mounted) setState(() { _videos = videos; _loading = false; });
+    } catch (error) {
+      if (mounted) setState(() { _error = error.toString(); _loading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 28),
+        child: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_error != null) {
+      return Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(children: [
+          Text('Videos could not load: $_error', style: const TextStyle(fontSize: 11)),
+          TextButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Retry')),
+        ]),
+      );
+    }
+    if (_videos.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 24),
+        child: Center(child: Text('No videos yet', style: TextStyle(color: Color(0xFF81758D)))),
+      );
+    }
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(top: 10, bottom: 8),
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2, crossAxisSpacing: 9, mainAxisSpacing: 10, childAspectRatio: .72,
+      ),
+      itemCount: _videos.length,
+      itemBuilder: (context, index) => _ShortCollectionGridCard(
+        key: ValueKey(_videos[index]['id']),
+        video: _videos[index],
+        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+          builder: (_) => ShortVideoScreen(
+            creatorUserId: widget.creatorUserId,
+            creatorPublicOnly: widget.publicOnly,
+            collectionGrid: false,
+            initialVideoIndex: index,
+          ),
+        )),
+      ),
+    );
+  }
+}
+
 class ShortVideoScreen extends StatefulWidget {
   // Shared across feed routes so the underlying For You player is muted while
   // a separate Create/Record route is open.
   static final ValueNotifier<bool> studioAudioSuppressed = ValueNotifier<bool>(false);
 
-  const ShortVideoScreen({super.key, this.followingOnly = false, this.liveOnly = false, this.onExitFullScreen, this.startInStudio = false, this.profileCollection, this.collectionGrid = true, this.initialVideoIndex = 0});
+  const ShortVideoScreen({super.key, this.followingOnly = false, this.liveOnly = false, this.onExitFullScreen, this.startInStudio = false, this.profileCollection, this.creatorUserId, this.creatorPublicOnly = false, this.collectionGrid = true, this.initialVideoIndex = 0});
   final bool followingOnly;
   final bool liveOnly;
   final VoidCallback? onExitFullScreen;
   final bool startInStudio;
   final String? profileCollection;
+  final String? creatorUserId;
+  final bool creatorPublicOnly;
   final bool collectionGrid;
   final int initialVideoIndex;
 
@@ -1341,10 +1444,17 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             .map((row) => row['following_id'].toString()).toList();
       }
       List<Map<String, dynamic>> videos = <Map<String, dynamic>>[];
-      if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty || widget.profileCollection != null)) {
+      if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty || widget.profileCollection != null || widget.creatorUserId != null)) {
         var query = _db.from('short_videos')
             .select('id,user_id,storage_path,storage_bucket,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id,visibility,location_name,comments_enabled,downloads_enabled,duet_enabled,stitch_enabled');
-        if (widget.profileCollection == 'my' && current != null) {
+        if (widget.creatorUserId != null) {
+          query = query.eq('user_id', widget.creatorUserId!);
+          if (widget.creatorPublicOnly) {
+            query = query.eq('visibility', 'public');
+          } else if (widget.creatorUserId != current) {
+            query = query.eq('visibility', 'public');
+          }
+        } else if (widget.profileCollection == 'my' && current != null) {
           query = query.eq('user_id', current);
         } else if (widget.profileCollection == 'saved' && current != null) {
           final savedRows = await _db.from('short_video_saves').select('video_id').eq('user_id', current);
@@ -2888,7 +2998,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               label: const Text('REFRESH FEED'),
             ),
           ]))
-        else if (widget.profileCollection != null && widget.collectionGrid)
+        else if ((widget.profileCollection != null || widget.creatorUserId != null) && widget.collectionGrid)
           GridView.builder(
             padding: const EdgeInsets.fromLTRB(10, 12, 10, 24),
             gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -2906,6 +3016,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => ShortVideoScreen(
                     profileCollection: widget.profileCollection,
+                    creatorUserId: widget.creatorUserId,
+                    creatorPublicOnly: widget.creatorPublicOnly,
                     collectionGrid: false,
                     initialVideoIndex: index,
                   ),
