@@ -1418,6 +1418,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         _showEditor = false;
         _showPublishComposer = false;
         _publishLocation.clear();
+        _publishLatitude = null;
+        _publishLongitude = null;
+        _mentionedUserIds.clear();
         _publishVisibility = 'public';
         _mediaPath = null;
         _photoBytes = null;
