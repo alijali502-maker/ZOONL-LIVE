@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'features/live_screen.dart';
+import 'features/short_video_screen.dart';
 import 'private_inbox_screen.dart';
 import 'widgets/zoonl_official_role_badge.dart';
 
@@ -399,6 +400,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         const SizedBox(height: 12),
         Card(color: Colors.white, child: Padding(padding: const EdgeInsets.symmetric(vertical: 15), child: Row(children: [
           _stat('Bags', p['bag_count']), _stat('Badges', p['badge_count'])]))),
+        const SizedBox(height: 16),
+        const Align(alignment: Alignment.centerLeft, child: Text('VIDEOS', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1))),
+        ShortVideoProfileGrid(creatorUserId: (p['user_id'] ?? '').toString(), publicOnly: true),
       ]),
       ),
     );
