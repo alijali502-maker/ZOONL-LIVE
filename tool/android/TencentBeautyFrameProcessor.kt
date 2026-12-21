@@ -87,7 +87,7 @@ class TencentBeautyFrameProcessor private constructor(
             if (!resourceRoot.exists()) resourceRoot.mkdirs()
             val copyResult = XmagicApi.addAiModeFilesFromAssets(context, resourceRoot.absolutePath)
             check(copyResult == 0) { "Tencent AI model resource copy failed: $copyResult" }
-            copyAssetTree("lut", File(resourceRoot, "lut"))
+            copyAssetTree("lut", File(resourceRoot, "light_material/lut"))
             copyAssetTree("MotionRes", File(resourceRoot, "MotionRes"))
             copyAssetTree("light_material", File(resourceRoot, "light_material"))
             // Full S1-07 beauty/makeup materials and panel metadata must be
@@ -96,6 +96,10 @@ class TencentBeautyFrameProcessor private constructor(
                 "images",
                 "beauty_panel",
                 "panel_icon",
+                "makeup",
+                "light_makeup",
+                "segmentation",
+                "beauty_body",
                 "Light3DPlugin",
                 "LightBodyPlugin",
                 "LightCore",
@@ -536,7 +540,7 @@ class TencentBeautyFrameProcessor private constructor(
     }
 
     fun availableFilters(): List<Map<String, String>> {
-        val root = File(context.filesDir, "xmagic/lut")
+        val root = File(context.filesDir, "xmagic/light_material/lut")
         if (!root.exists()) return emptyList()
         return root.walkTopDown()
             .filter { it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg") }
@@ -568,9 +572,9 @@ class TencentBeautyFrameProcessor private constructor(
             level("lipstick"), listOf("lips_", "lipstick"))
         applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_FACE_RED_CHEEK,
             level("blush"), listOf("saihong_", "blush", "red_cheek"))
-        applyMakeupMaterial(engine, "beauty.faceFeatureEyesMakeup.eyeShadow",
+        applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_FACE_EYE_SHADOW,
             level("eyeshadow"), listOf("eyes_makeup_eye_shadow_", "eyeshadow"))
-        applyMakeupMaterial(engine, "beauty.faceFeatureEyesMakeup.eyeLiner",
+        applyMakeupMaterial(engine, XmagicConstant.BeautyConstant.BEAUTY_FACE_EYE_LINER,
             level("eyeliner"), listOf("eyes_makeup_eye_liner_", "eyeliner"))
 
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_CONTRAST,
@@ -620,7 +624,7 @@ class TencentBeautyFrameProcessor private constructor(
 
     private fun findLut(filter: String?): String? {
         if (filter.isNullOrBlank() || filter.equals("natural", true) || filter.equals("original", true)) return null
-        val root = File(context.filesDir, "xmagic/lut")
+        val root = File(context.filesDir, "xmagic/light_material/lut")
         if (!root.exists()) return null
         val exact = root.walkTopDown().firstOrNull {
             it.isFile && it.extension.lowercase() in setOf("png", "jpg", "jpeg") &&
