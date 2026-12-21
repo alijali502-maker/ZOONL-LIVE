@@ -120,6 +120,9 @@ class ZoonlBeautyTrackProcessor
     );
     return <String, double>{
       ...settings.toVideoExportParameters(),
+      // Xmagic reads this value to activate the selected LUT filter.
+      // It was previously omitted, so native received zero for every filter.
+      'filterIntensity': amount,
       'smoothing': settings.smoothing,
       'glow': settings.glow,
       'lipstick': _lipstick.clamp(0.0, 1.0).toDouble(),
