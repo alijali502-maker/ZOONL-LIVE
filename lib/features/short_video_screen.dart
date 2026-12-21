@@ -1467,7 +1467,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       List<Map<String, dynamic>> videos = <Map<String, dynamic>>[];
       if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty || widget.profileCollection != null || widget.creatorUserId != null)) {
         var query = _db.from('short_videos')
-            .select('id,user_id,storage_path,storage_bucket,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id,visibility,location_name,comments_enabled,downloads_enabled,duet_enabled,stitch_enabled');
+            .select('id,user_id,storage_path,storage_bucket,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id,visibility,location_name,country_name,country_code,location_latitude,location_longitude,hashtags,mentioned_user_ids,comments_enabled,downloads_enabled,duet_enabled,stitch_enabled');
         if (widget.creatorUserId != null) {
           query = query.eq('user_id', widget.creatorUserId!);
           if (widget.creatorPublicOnly) {
