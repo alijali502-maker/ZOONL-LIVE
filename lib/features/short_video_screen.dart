@@ -34,12 +34,14 @@ class ShortVideoScreen extends StatefulWidget {
   // a separate Create/Record route is open.
   static final ValueNotifier<bool> studioAudioSuppressed = ValueNotifier<bool>(false);
 
-  const ShortVideoScreen({super.key, this.followingOnly = false, this.liveOnly = false, this.onExitFullScreen, this.startInStudio = false, this.profileCollection});
+  const ShortVideoScreen({super.key, this.followingOnly = false, this.liveOnly = false, this.onExitFullScreen, this.startInStudio = false, this.profileCollection, this.collectionGrid = true, this.initialVideoIndex = 0});
   final bool followingOnly;
   final bool liveOnly;
   final VoidCallback? onExitFullScreen;
   final bool startInStudio;
   final String? profileCollection;
+  final bool collectionGrid;
+  final int initialVideoIndex;
 
   @override
   State<ShortVideoScreen> createState() => _ShortVideoScreenState();
@@ -51,7 +53,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   static const Color _gold = Color(0xFFFFD58A);
   final ImagePicker _picker = ImagePicker();
   final TextEditingController _caption = TextEditingController();
-  final PageController _feedPager = PageController();
+  late final PageController _feedPager;
   final AudioPlayer _musicPlayer = AudioPlayer();
 
   bool _beautyEnabled = false;
@@ -132,6 +134,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   @override
   void initState() {
     super.initState();
+    _feedPager = PageController(initialPage: widget.initialVideoIndex);
+    _activeFeedIndex = widget.initialVideoIndex;
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     if (widget.startInStudio) {
       unawaited(const MethodChannel('zoonl_beauty_native').invokeMethod<void>(
@@ -218,6 +222,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         eyeshadow: _eyeshadow,
         eyeliner: _eyeliner,
         eyeBrightness: _eyeBrightness,
+        teethWhitening: _teethWhitening,
+        faceSlim: _faceSlim,
       );
       track = await livekit.LocalVideoTrack.createCameraTrack(
         livekit.CameraCaptureOptions(
@@ -349,6 +355,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       eyeshadow: _eyeshadow,
       eyeliner: _eyeliner,
       eyeBrightness: _eyeBrightness,
+      teethWhitening: _teethWhitening,
+      faceSlim: _faceSlim,
     );
     _message(_beautyProcessor?.hasActiveProcessedTrack == true
         ? 'ZOONL camera effects updated live.'
@@ -2470,6 +2478,31 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               label: const Text('REFRESH FEED'),
             ),
           ]))
+        else if (widget.profileCollection != null && widget.collectionGrid)
+          GridView.builder(
+            padding: const EdgeInsets.fromLTRB(10, 12, 10, 24),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 2,
+              crossAxisSpacing: 9,
+              mainAxisSpacing: 10,
+              childAspectRatio: .72,
+            ),
+            itemCount: _feed.length,
+            itemBuilder: (context, index) {
+              final video = _feed[index];
+              return _ShortCollectionGridCard(
+                key: ValueKey(video['id']),
+                video: video,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => ShortVideoScreen(
+                    profileCollection: widget.profileCollection,
+                    collectionGrid: false,
+                    initialVideoIndex: index,
+                  ),
+                )),
+              );
+            },
+          )
         else
           PageView.builder(
             controller: _feedPager,
