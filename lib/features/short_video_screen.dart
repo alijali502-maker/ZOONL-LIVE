@@ -2547,7 +2547,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   void _onCaptionChanged(String value) {
-    final match = RegExp(r'(^|\\s)([#@][A-Za-z0-9_]{1,30})
+    final match = RegExp(r'(^|\s)([#@][A-Za-z0-9_]{1,30})
     final choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.white,
@@ -3923,7 +3923,7 @@ class _ShortCollectionGridCardState extends State<_ShortCollectionGridCard> {
 
   void _insertPublishToken(String token) {
     final current = _caption.text;
-    final m = RegExp(r'(^|\\s)[#@][A-Za-z0-9_]{1,30}
+    final m = RegExp(r'(^|\s)[#@][A-Za-z0-9_]{1,30}
     final choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.white,
