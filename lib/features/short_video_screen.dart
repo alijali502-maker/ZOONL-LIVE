@@ -1443,7 +1443,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       return;
     }
     if (!mounted) return;
-    Navigator.of(context).pop();
     try {
       setState(() { _uploading = true; _exportProgress = 0; });
       final uri = Uri.tryParse(url);
@@ -1496,6 +1495,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (!await exportedFile.exists() || await exportedFile.length() < 1024) {
         throw StateError('The exported ZOONL video could not be verified.');
       }
+      final hasGalleryAccess = await Gal.hasAccess();
+      final galleryAccessGranted = hasGalleryAccess || await Gal.requestAccess();
+      if (!galleryAccessGranted) {
+        throw StateError('Gallery permission was not granted. Allow ZOONL LIVE to add videos to your gallery.');
+      }
       await Gal.putVideo(exportedPath, album: 'ZOONL LIVE');
       if (mounted) _message('Export complete. The branded video was saved to your gallery.');
     } catch (error) {
@@ -1531,7 +1535,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 title: const Text('Export / Save Video', style: TextStyle(color: Colors.white)),
                 subtitle: const Text('Save a copy with the ZOONL ending card to your phone',
                   style: TextStyle(color: Colors.white60, fontSize: 11)),
-                onTap: () => unawaited(_exportShortVideo(video)),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  unawaited(_exportShortVideo(video));
+                },
               ),
             ListTile(
               leading: const Icon(Icons.chat_bubble_outline, color: Colors.white),
