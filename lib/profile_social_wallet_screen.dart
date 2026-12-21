@@ -65,6 +65,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   List<Map<String, dynamic>> requests = [];
   List<Map<String, dynamic>> requestSenders = [];
   int totalShortLikes = 0;
+  int profileVisitCount = 0;
   Set<String> followingIds = <String>{};
   String selectedList = 'Followers';
 
@@ -74,6 +75,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   void initState() {
     super.initState();
     _load();
+    _loadProfileVisitCount();
     _loadOfficialRoleBadges();
     if (widget.openTopupOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -119,6 +121,14 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           )
           .subscribe();
     }
+  }
+
+  Future<void> _loadProfileVisitCount() async {
+    if (uid.isEmpty) return;
+    try {
+      final count = await db.rpc('get_profile_visit_count', params: {'p_profile_id': uid});
+      if (mounted) setState(() => profileVisitCount = (count as num?)?.toInt() ?? 0);
+    } catch (_) {}
   }
 
   Future<void> _refreshWallet() async {
@@ -1481,6 +1491,11 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         ),
       ),
       const SizedBox(height: 4),
+      Align(alignment: Alignment.centerRight, child: Row(mainAxisSize: MainAxisSize.min, children: [
+        const Icon(Icons.fingerprint_rounded, color: Color(0xFFB98BE8), size: 18),
+        const SizedBox(width: 5),
+        Text('$profileVisitCount profile visits', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)),
+      ])),
       Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
         color: profileBackground.startsWith('http') ? const Color(0xFF49395F) : null,
         gradient: profileBackground.startsWith('http') ? null : const LinearGradient(
