@@ -16,6 +16,7 @@ import 'svip_store_screen.dart';
 import 'owner_earning_settings_screen.dart' show OwnerEarningSettingsScreen;
 import 'owner_topup_offer_manager_screen.dart';
 import 'currency_exchange_settings_screen.dart';
+import 'creator_monetization_screen.dart';
 
 
 
@@ -160,6 +161,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     _PortalSection('Agency Statements', Icons.archive_outlined),
     _PortalSection('Global Top-up Offer', Icons.campaign_outlined),
     _PortalSection('Currency Exchange Rates', Icons.currency_exchange_rounded),
+    _PortalSection('Creator Monetization & Google AdMob', Icons.query_stats_rounded),
   ];
 
   static const List<String> _portalTables = [
@@ -184,6 +186,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     '',
     'user_reports',
     'agency_monthly_statements',
+    '',
     '',
     '',
   ];
@@ -1756,6 +1759,7 @@ class _OwnerMasterPortalScreenState extends State<OwnerMasterPortalScreen> {
     if (selected == 17) return const OwnerEarningSettingsScreen();
     if (selected == 21) return const OwnerTopupOfferManagerScreen();
     if (selected == 22) return const CurrencyExchangeSettingsScreen();
+    if (selected == 23) return const CreatorMonetizationScreen();
     return _records();
   }
 
