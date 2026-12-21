@@ -69,6 +69,11 @@ class TencentBeautyFrameProcessor private constructor(
     private var textureHeight = 0
     private var chromaWidth = 0
     private var chromaHeight = 0
+    // Reuse packed camera planes between frames to avoid allocating three large
+    // arrays on every callback and triggering GC pauses during live preview.
+    private var yFrameBytes = ByteArray(0)
+    private var uFrameBytes = ByteArray(0)
+    private var vFrameBytes = ByteArray(0)
     private lateinit var yUpload: ByteBuffer
     private lateinit var uUpload: ByteBuffer
     private lateinit var vUpload: ByteBuffer
@@ -151,8 +156,10 @@ class TencentBeautyFrameProcessor private constructor(
     }
 
     override fun onFrame(frame: VideoFrame): VideoFrame {
-        if (closed || api == null) return continuityFrame(frame) ?: frame
-        if (!busy.compareAndSet(false, true)) return continuityFrame(frame) ?: frame
+        if (closed || api == null) return frame
+        // Never replay a stale processed frame: it looks like a frozen camera.
+        // If Xmagic is still processing the previous frame, pass this live frame through.
+        if (!busy.compareAndSet(false, true)) return frame
         var source: VideoFrame.I420Buffer? = null
         var deferredFrameCleanup = false
         try {
@@ -165,9 +172,12 @@ class TencentBeautyFrameProcessor private constructor(
             val cWidth = (width + 1) / 2
             val cHeight = (height + 1) / 2
 
-            val yBytes = ByteArray(yWidth * yHeight)
-            val uBytes = ByteArray(cWidth * cHeight)
-            val vBytes = ByteArray(cWidth * cHeight)
+            if (yFrameBytes.size != yWidth * yHeight) yFrameBytes = ByteArray(yWidth * yHeight)
+            if (uFrameBytes.size != cWidth * cHeight) uFrameBytes = ByteArray(cWidth * cHeight)
+            if (vFrameBytes.size != cWidth * cHeight) vFrameBytes = ByteArray(cWidth * cHeight)
+            val yBytes = yFrameBytes
+            val uBytes = uFrameBytes
+            val vBytes = vFrameBytes
             val yPlane = input.dataY
             val uPlane = input.dataU
             val vPlane = input.dataV
@@ -217,23 +227,26 @@ class TencentBeautyFrameProcessor private constructor(
                     latch.countDown()
                 }
             }
-            if (!latch.await(120, TimeUnit.MILLISECONDS)) {
+            // Keep the camera callback within a real-time frame budget. A late
+            // beauty frame is skipped rather than blocking preview or replaying
+            // an old image that appears frozen.
+            if (!latch.await(40, TimeUnit.MILLISECONDS)) {
                 abandoned.set(true)
                 outputRef.getAndSet(null)?.release()
                 deferredFrameCleanup = true
                 handler.post { busy.set(false) }
                 lastError = "Tencent texture processing exceeded the real-time frame budget."
-                return continuityFrame(frame) ?: frame
+                return frame
             }
             errorRef.get()?.let { throw it }
-            val output = outputRef.get() ?: return continuityFrame(frame) ?: frame
+            val output = outputRef.get() ?: return frame
             rememberProcessedFrame(output)
             lastError = null
             return output
         } catch (error: Throwable) {
             lastError = "Tencent Xmagic frame failed: ${error.javaClass.simpleName}: ${error.message}"
             Log.e(TAG, lastError ?: "Tencent Xmagic frame error", error)
-            return continuityFrame(frame) ?: frame
+            return frame
         } finally {
             source?.release()
             if (!deferredFrameCleanup) busy.set(false)
@@ -565,6 +578,10 @@ class TencentBeautyFrameProcessor private constructor(
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_IMAGE_BRIGHTNESS, (((values["brightness"] ?: 0.0).coerceIn(-0.5, 0.5)) * 100).roundToInt(), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_IMAGE_TINT, (((values["tint"] ?: 0.0).coerceIn(-1.0, 1.0)) * 100).roundToInt(), null, null)
         engine.setEffect(XmagicConstant.BeautyConstant.BEAUTY_EYE_LIGHTEN, level("eyeBrightness"), null, null)
+        // Xmagic S1-07 face-shape and teeth effects use these documented
+        // effect identifiers; these controls were previously never sent.
+        engine.setEffect("basicV7.natureFace", level("faceSlim"), null, null)
+        engine.setEffect("beauty.toothWhiten", level("teethWhitening"), null, null)
 
         // Flutter already sends these makeup controls, but the previous
         // adapter never forwarded them to Tencent Xmagic.
