@@ -20,6 +20,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../core/backend.dart';
 import '../camera_studio/zoonl_beauty_engine.dart';
@@ -1771,79 +1772,105 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF21172E),
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (sheetContext) => SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+          decoration: const BoxDecoration(
+            color: Color(0xFFFCFBFF),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(width: 38, height: 4, decoration: BoxDecoration(
+                color: const Color(0xFFD8D4E2), borderRadius: BorderRadius.circular(8))),
+              const SizedBox(height: 16),
+              const Align(alignment: Alignment.centerLeft, child: Text(
+                'Share this Short',
+                style: TextStyle(color: Color(0xFF241B35), fontSize: 19, fontWeight: FontWeight.w900))),
+              const SizedBox(height: 5),
+              const Align(alignment: Alignment.centerLeft, child: Text(
+                'Send it to friends or share it outside ZOONL.',
+                style: TextStyle(color: Color(0xFF827A90), fontSize: 12))),
+              const SizedBox(height: 20),
+              Wrap(
+                alignment: WrapAlignment.spaceAround,
+                runSpacing: 18,
+                spacing: 8,
+                children: [
+                  _shareChoice('WhatsApp', Icons.chat_rounded, const Color(0xFF20B96B), () async {
+                    Navigator.pop(sheetContext);
+                    final target = Uri.parse('https://wa.me/?text=${Uri.encodeComponent('$caption\\n$url')}');
+                    try {
+                      if (await launchUrl(target, mode: LaunchMode.externalApplication)) {
+                        await _recordShortShare(video);
+                      } else {
+                        _message('WhatsApp could not be opened.');
+                      }
+                    } catch (error) { _message('WhatsApp share failed: $error'); }
+                  }),
+                  _shareChoice('ZOONL Inbox', Icons.send_rounded, const Color(0xFF7654D6), () async {
+                    Navigator.pop(sheetContext);
+                    await Clipboard.setData(ClipboardData(text: url));
+                    await _recordShortShare(video);
+                    _message('Short link copied. Paste it into a ZOONL chat.');
+                  }),
+                  _shareChoice('More', Icons.ios_share_rounded, const Color(0xFF4388E8), () async {
+                    Navigator.pop(sheetContext);
+                    try {
+                      await Share.share('$caption\\n$url', subject: 'ZOONL LIVE Short');
+                      await _recordShortShare(video);
+                    } catch (error) { _message('Sharing failed: $error'); }
+                  }),
+                  _shareChoice('Copy link', Icons.link_rounded, const Color(0xFF566273), () async {
+                    Navigator.pop(sheetContext);
+                    await Clipboard.setData(ClipboardData(text: url));
+                    await _recordShortShare(video);
+                    _message('Short link copied.');
+                  }),
+                  if (video['media_type'] != 'photo' && video['feed_type'] != 'live')
+                    _shareChoice('Save video', Icons.download_rounded, const Color(0xFF18A6B6), () {
+                      Navigator.pop(sheetContext);
+                      unawaited(_exportShortVideo(video));
+                    }),
+                  if (video['user_id']?.toString() == _userId)
+                    _shareChoice('Delete', Icons.delete_outline_rounded, const Color(0xFFE34F70), () {
+                      Navigator.pop(sheetContext);
+                      unawaited(_deleteVideo(video));
+                    }),
+                ],
+              ),
+              const SizedBox(height: 12),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _shareChoice(String label, IconData icon, Color color, VoidCallback onTap) {
+    return SizedBox(
+      width: 76,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(18, 16, 18, 8),
-              child: Text('SHORT VIDEO OPTIONS',
-                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-            ),
-            if (video['media_type'] != 'photo' && video['feed_type'] != 'live')
-              ListTile(
-                leading: const Icon(Icons.download_rounded, color: Color(0xFF8FEAFF)),
-                title: const Text('Export / Save Video', style: TextStyle(color: Colors.white)),
-                subtitle: const Text('Save a copy with the ZOONL ending card to your phone',
-                  style: TextStyle(color: Colors.white60, fontSize: 11)),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  unawaited(_exportShortVideo(video));
-                },
+            Container(
+              width: 54, height: 54,
+              decoration: BoxDecoration(
+                color: color.withOpacity(.11),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: color.withOpacity(.20)),
               ),
-            ListTile(
-              leading: const Icon(Icons.chat_bubble_outline, color: Colors.white),
-              title: const Text('WhatsApp', style: TextStyle(color: Colors.white)),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                final target = Uri.parse('https://wa.me/?text=${Uri.encodeComponent('$caption\n$url')}');
-                try {
-                  if (await launchUrl(target, mode: LaunchMode.externalApplication)) {
-                    await _recordShortShare(video);
-                  } else {
-                    _message('WhatsApp could not be opened.');
-                  }
-                } catch (error) {
-                  _message('WhatsApp share failed: $error');
-                }
-              },
+              child: Icon(icon, color: color, size: 25),
             ),
-            ListTile(
-              leading: const Icon(Icons.send_rounded, color: Colors.white),
-              title: const Text('ZOONL Share', style: TextStyle(color: Colors.white)),
-              subtitle: const Text('Copy the Short link to share in ZOONL Inbox',
-                style: TextStyle(color: Colors.white60, fontSize: 11)),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                await Clipboard.setData(ClipboardData(text: url));
-                await _recordShortShare(video);
-                _message('Short link copied. Paste it into a ZOONL chat.');
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.link_rounded, color: Colors.white),
-              title: const Text('Copy link', style: TextStyle(color: Colors.white)),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                await Clipboard.setData(ClipboardData(text: url));
-                await _recordShortShare(video);
-                _message('Short link copied.');
-              },
-            ),
-            if (video['user_id']?.toString() == _userId)
-              ListTile(
-                leading: const Icon(Icons.delete_outline_rounded, color: Color(0xFFFF7894)),
-                title: const Text('Delete Short', style: TextStyle(color: Colors.white)),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  unawaited(_deleteVideo(video));
-                },
-              ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 7),
+            Text(label, textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF41384F), fontSize: 10, fontWeight: FontWeight.w800)),
           ],
         ),
       ),
@@ -3461,9 +3488,13 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               child: Padding(
                 padding: const EdgeInsets.all(5),
                 child: Icon(
-                  liked ? Icons.favorite : Icons.favorite_border,
-                  color: liked ? const Color(0xFFFF304F) : Colors.white,
-                  size: 31,
+                  liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  color: liked ? const Color(0xFFFF234F) : Colors.white,
+                  size: 34,
+                  shadows: const [
+                    Shadow(color: Color(0xAAFFFFFF), blurRadius: 7),
+                    Shadow(color: Color(0x66000000), blurRadius: 3, offset: Offset(0, 1)),
+                  ],
                 ),
               ),
             ),
@@ -3521,7 +3552,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                   border: Border.all(color: const Color(0xCCFFFFFF), width: 1.15),
                   boxShadow: const [BoxShadow(color: Color(0x448B9BCB), blurRadius: 9, offset: Offset(0, 3))],
                 ),
-                child: const Icon(Icons.share_rounded, color: Colors.white, size: 23),
+                child: const Icon(Icons.reply_rounded, color: Colors.white, size: 26),
               ),
             ),
             const SizedBox(height: 4),
