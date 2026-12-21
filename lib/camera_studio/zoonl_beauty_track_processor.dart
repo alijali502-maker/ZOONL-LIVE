@@ -75,8 +75,10 @@ class ZoonlBeautyTrackProcessor
   String get name => 'tencent-xmagic-s1-07';
 
   @override
-  MediaStreamTrack? get processedTrack =>
-      hasActiveProcessedTrack ? _sourceTrack : null;
+  // The native processor works in-place on this camera track. If its
+  // optional native initialization fails, return the untouched source track
+  // so LiveKit camera capture remains alive instead of receiving null.
+  MediaStreamTrack? get processedTrack => _sourceTrack;
 
   String _filterId() {
     final value = _look.trim();
