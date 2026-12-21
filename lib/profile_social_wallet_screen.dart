@@ -1811,7 +1811,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         children: [
           _profileFolder(Icons.video_library_rounded, 'My Videos', const Color(0xFF5C9FE8),
             () => _openShortCollection('my')),
-          _profileFolder(Icons.bookmarks_rounded, 'Saved', const Color(0xFFB477D8),
+          _profileFolder(Icons.bookmarks_rounded, 'Saved Videos', const Color(0xFFB477D8),
             () => _openShortCollection('saved')),
           _profileFolder(Icons.account_balance_wallet_rounded, 'Top Up', const Color(0xFFFFB84D),
             _openTopUpOptions,
