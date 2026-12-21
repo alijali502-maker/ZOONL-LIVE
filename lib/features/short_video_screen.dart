@@ -1174,7 +1174,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       List<Map<String, dynamic>> videos = <Map<String, dynamic>>[];
       if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty)) {
         var query = _db.from('short_videos')
-            .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id')
+            .select('id,user_id,storage_path,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id')
             .eq('is_public', true);
         if (widget.followingOnly) query = query.inFilter('user_id', followedIds);
         final rows = await query.order('created_at', ascending: false).limit(80);
@@ -1198,11 +1198,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         for (final profile in publicProfiles) profile['user_id'].toString(): profile,
       };
       final likedIds = <String>{};
+      final savedIds = <String>{};
       final followingSet = <String>{};
       if (current != null) {
         if (videos.isNotEmpty) {
           final likes = await _db.from('short_video_likes').select('video_id').eq('user_id', current);
           for (final like in likes) { likedIds.add(like['video_id'].toString()); }
+          final saves = await _db.from('short_video_saves').select('video_id').eq('user_id', current);
+          for (final save in saves) { savedIds.add(save['video_id'].toString()); }
         }
         if (ids.isNotEmpty) {
           final follows = await _db.from('user_follows').select('following_id')
@@ -1267,6 +1270,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         video['author_is_me'] = userId == current;
         video['author_is_followed'] = followingSet.contains(userId);
         video['liked_by_me'] = likedIds.contains(video['id'].toString());
+        video['saved_by_me'] = savedIds.contains(video['id'].toString());
         final liveRoom = liveByOwner[userId];
         video['author_is_live'] = liveRoom != null;
         video['author_live_room_id'] = liveRoom?['id'];
@@ -1436,6 +1440,38 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
   }
 
+  Future<void> _toggleShortSave(Map<String, dynamic> video) async {
+    if (_userId == null) {
+      _message('Sign in to save this Short.');
+      return;
+    }
+    try {
+      final result = await _db.rpc('toggle_short_video_save',
+        params: <String, dynamic>{'p_video_id': video['id']});
+      final data = Map<String, dynamic>.from(result as Map);
+      if (!mounted) return;
+      setState(() {
+        video['saved_by_me'] = data['saved'] == true;
+        video['saves_count'] = (data['saves_count'] as num?)?.toInt() ?? 0;
+      });
+    } catch (error) {
+      _message('Bookmark could not be saved: $error');
+    }
+  }
+
+  Future<void> _recordShortShare(Map<String, dynamic> video) async {
+    try {
+      final result = await _db.rpc('record_short_video_share',
+        params: <String, dynamic>{'p_video_id': video['id']});
+      final data = Map<String, dynamic>.from(result as Map);
+      if (!mounted) return;
+      setState(() => video['shares_count'] =
+          (data['shares_count'] as num?)?.toInt() ?? 0);
+    } catch (error) {
+      debugPrint('ZOONL Short share tracking failed: $error');
+    }
+  }
+
   Future<void> _exportShortVideo(Map<String, dynamic> video) async {
     final url = video['video_url']?.toString() ?? '';
     if (url.isEmpty || video['feed_type'] == 'live' || video['media_type'] == 'photo') {
@@ -1547,7 +1583,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 Navigator.pop(sheetContext);
                 final target = Uri.parse('https://wa.me/?text=${Uri.encodeComponent('$caption\n$url')}');
                 try {
-                  if (!await launchUrl(target, mode: LaunchMode.externalApplication)) {
+                  if (await launchUrl(target, mode: LaunchMode.externalApplication)) {
+                    await _recordShortShare(video);
+                  } else {
                     _message('WhatsApp could not be opened.');
                   }
                 } catch (error) {
@@ -1563,6 +1601,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               onTap: () async {
                 Navigator.pop(sheetContext);
                 await Clipboard.setData(ClipboardData(text: url));
+                await _recordShortShare(video);
                 _message('Short link copied. Paste it into a ZOONL chat.');
               },
             ),
@@ -1572,6 +1611,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               onTap: () async {
                 Navigator.pop(sheetContext);
                 await Clipboard.setData(ClipboardData(text: url));
+                await _recordShortShare(video);
                 _message('Short link copied.');
               },
             ),
@@ -1829,6 +1869,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           });
                           controller.clear();
                           final refreshed = await loadComments();
+                          if (mounted) setState(() => video['comments_count'] = refreshed.length);
                           if (sheetContext.mounted) setSheetState(() => comments = refreshed);
                         } catch (error) {
                           _message('Comment could not be sent: $error');
@@ -2432,6 +2473,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 onLike: () => _toggleLike(video),
                 onComments: () => _openComments(video),
                 onShare: () => _shareShortVideo(video),
+                onSave: () => _toggleShortSave(video),
                 onDelete: () => _deleteVideo(video),
                 onOpenProfile: () => _openCreatorProfile(video),
                 onFollow: () => _toggleCreatorFollow(video),
@@ -2538,6 +2580,7 @@ class _ShortFeedTile extends StatefulWidget {
     required this.onLike,
     required this.onComments,
     required this.onShare,
+    required this.onSave,
     required this.onDelete,
     required this.onOpenProfile,
     required this.onFollow,
@@ -2552,6 +2595,7 @@ class _ShortFeedTile extends StatefulWidget {
   final VoidCallback onLike;
   final VoidCallback onComments;
   final VoidCallback onShare;
+  final VoidCallback onSave;
   final VoidCallback onDelete;
   final VoidCallback onOpenProfile;
   final VoidCallback onFollow;
@@ -2788,6 +2832,10 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     final url = widget.video['video_url']?.toString() ?? '';
     final liked = widget.video['liked_by_me'] == true;
     final count = (widget.video['likes_count'] as num?)?.toInt() ?? 0;
+  final commentCount = (widget.video['comments_count'] as num?)?.toInt() ?? 0;
+  final saveCount = (widget.video['saves_count'] as num?)?.toInt() ?? 0;
+  final shareCount = (widget.video['shares_count'] as num?)?.toInt() ?? 0;
+  final saved = widget.video['saved_by_me'] == true;
     final avatar = widget.video['author_avatar']?.toString() ?? '';
     final authorIsLive = widget.video['author_is_live'] == true;
     return Container(
@@ -3031,15 +3079,42 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                 ),
               ),
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 4),
+            Text('$commentCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 13),
             InkWell(
               onTap: widget.onShare,
-              borderRadius: BorderRadius.circular(30),
-              child: const Padding(
-                padding: EdgeInsets.all(5),
-                child: Icon(Icons.ios_share_rounded, color: Colors.white, size: 30),
+              borderRadius: BorderRadius.circular(15),
+              child: Container(
+                width: 43, height: 39,
+                decoration: BoxDecoration(
+                  color: const Color(0x1FFFFFFF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xCCFFFFFF), width: 1.15),
+                  boxShadow: const [BoxShadow(color: Color(0x448B9BCB), blurRadius: 9, offset: Offset(0, 3))],
+                ),
+                child: const Icon(Icons.share_rounded, color: Colors.white, size: 23),
               ),
             ),
+            const SizedBox(height: 4),
+            Text('$shareCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            InkWell(
+              onTap: widget.onSave,
+              borderRadius: BorderRadius.circular(15),
+              child: Container(
+                width: 43, height: 39,
+                decoration: BoxDecoration(
+                  color: saved ? const Color(0xAA8C63D7) : const Color(0x1FFFFFFF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: saved ? const Color(0xFFFFD58A) : const Color(0xCCFFFFFF), width: 1.15),
+                ),
+                child: Icon(saved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                  color: saved ? const Color(0xFFFFD58A) : Colors.white, size: 23),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text('$saveCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
           ],
           const SizedBox(height: 15),
           InkWell(onTap: widget.onMessage, borderRadius: BorderRadius.circular(30),
