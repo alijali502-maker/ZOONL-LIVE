@@ -2036,7 +2036,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     const Expanded(child: Text('COMMENTS', style: TextStyle(
                       color: _gold, fontWeight: FontWeight.w900, letterSpacing: .8))),
                     IconButton(onPressed: () => Navigator.of(sheetContext).pop(),
-                      icon: const Icon(Icons.close, color: Colors.white70)),
+                      icon: const Icon(Icons.close, color: Color(0xFF766A83))),
                   ]),
                   Expanded(
                     child: comments.isEmpty
@@ -2198,7 +2198,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       return Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: Color(0xFF090812)),
+          const ColoredBox(color: Color(0xFFFFF8FD)),
           if (_cameraMounted && _cameraTrack != null)
             livekit.VideoTrackRenderer(
               _cameraTrack!,
@@ -2238,9 +2238,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               ),
               const SizedBox(width: 8),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('RECORD SHORT', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: .8)),
+                const Text('RECORD SHORT', style: TextStyle(color: Color(0xFF291B3B), fontWeight: FontWeight.w900, letterSpacing: .8)),
                 Text(_recording ? 'Recording  •  ${_time(_recordSeconds)} / ${_time(_maxRecordingSeconds)}' : (_countingDown ? 'Get ready…' : 'Full-screen camera studio'),
-                  style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                  style: const TextStyle(color: Color(0xFF675A75), fontSize: 11)),
               ])),
               IconButton.filledTonal(
                 onPressed: (_recording || _countingDown || _switchingCamera || !_cameraPreviewReady) ? null : _flipCamera,
@@ -2274,7 +2274,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x00100B19), Color(0xE6100B19), Color(0xF5100B19)],
+                  colors: [Color(0x00FFFFFF), Color(0xEFFFFFFF), Color(0xFFFFFFFF)],
                 ),
               ),
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2291,16 +2291,16 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     onPressed: (_recording || _countingDown) ? null : _pickVideo,
                     icon: const Icon(Icons.video_library_rounded, size: 18),
                     label: const Text('VIDEO'),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white38)),
+                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF4C356B),
+                      side: const BorderSide(color: Color(0xFFD8C8E8))),
                   )),
                   const SizedBox(width: 7),
                   Expanded(child: OutlinedButton.icon(
                     onPressed: (_recording || _countingDown) ? null : _pickPhoto,
                     icon: const Icon(Icons.photo_library_rounded, size: 18),
                     label: const Text('GALLERY'),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white38)),
+                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF4C356B),
+                      side: const BorderSide(color: Color(0xFFD8C8E8))),
                   )),
                 ]),
                 const SizedBox(height: 7),
@@ -2310,8 +2310,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                         ? null : _capturePhotoWithEffects,
                     icon: const Icon(Icons.camera_alt_rounded, size: 18),
                     label: const Text('SNAP PHOTO'),
-                    style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white38)),
+                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF4C356B),
+                      side: const BorderSide(color: Color(0xFFD8C8E8))),
                   )),
                 ]),
                 if (_cameraMounted && _beautyError != null)
@@ -2350,7 +2350,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                       _stoppingRecording ? 'SAVING RECORDING…'
                           : (_recording ? 'STOP • ${_time(_recordSeconds)} / ${_time(_maxRecordingSeconds)}'
                               : (_countingDown ? 'GET READY…' : 'RECORD SHORT VIDEO')),
-                      style: const TextStyle(color: Colors.white,
+                      style: const TextStyle(color: Color(0xFF342345),
                         fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .4),
                     ),
                   ]),
@@ -2601,8 +2601,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         icon: const Icon(Icons.auto_awesome_rounded),
         label: Text(_beautyEnabled ? 'COLOR LOOK: $_selectedFilter' : 'ADD COLOR LOOK'),
         style: OutlinedButton.styleFrom(
-          foregroundColor: Colors.white,
-          side: const BorderSide(color: _gold),
+          foregroundColor: const Color(0xFF52366E),
+          side: const BorderSide(color: Color(0xFFD7B7F0)),
         ),
       ),
       if (!_isPhoto) ...[
@@ -2629,13 +2629,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           controller: _overlayText,
           maxLength: 60,
           onChanged: (_) => setState(() {}),
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: Color(0xFF2E2140)),
           decoration: InputDecoration(
             labelText: 'Text on video',
-            labelStyle: const TextStyle(color: Colors.white70),
+            labelStyle: const TextStyle(color: Color(0xFF766A83)),
             hintText: 'Add a short title or caption',
-            hintStyle: const TextStyle(color: Colors.white38),
-            filled: true, fillColor: _panel,
+            hintStyle: const TextStyle(color: Color(0xFF988BA5)),
+            filled: true, fillColor: const Color(0xFFF4EEF9),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
           ),
         ),
@@ -2663,7 +2663,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         ]),
         const SizedBox(height: 6),
         Text('Trim  ${_time(_trimStart.round())}  to  ${_time(_trimEnd.round())}',
-          style: const TextStyle(color: Colors.white70, fontSize: 11)),
+          style: const TextStyle(color: Color(0xFF6D607B), fontSize: 11)),
         RangeSlider(
           min: 0,
           max: math.min(
@@ -2692,15 +2692,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       const SizedBox(height: 12),
       Container(
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: _panel, borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.white12)),
+        decoration: BoxDecoration(color: const Color(0xFFF6F0FB), borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: const Color(0xFFE5D8EF))),
         child: Row(children: [
           const Icon(Icons.music_note_rounded, color: _gold, size: 22),
           const SizedBox(width: 9),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_musicName ?? 'Add music from Music Studio',
               maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+              style: const TextStyle(color: Color(0xFF2E2140), fontSize: 11, fontWeight: FontWeight.w800)),
             const Text('Choose audio you own or are licensed to use.',
               style: TextStyle(color: Colors.white54, fontSize: 9)),
           ])),
@@ -2710,7 +2710,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               else { await _musicPlayer.play(); }
               if (mounted) setState(() {});
             }, icon: Icon(_musicPlayer.playing ? Icons.pause_circle : Icons.play_circle,
-              color: Colors.white, size: 27)),
+              color: const Color(0xFF8050C4), size: 27)),
             IconButton(onPressed: _removeMusic,
               icon: const Icon(Icons.close, color: Colors.white70)),
           ],
@@ -2722,12 +2722,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       ),
       const SizedBox(height: 12),
       TextField(controller: _caption, maxLength: 180,
-        style: const TextStyle(color: Colors.white),
+        style: const TextStyle(color: Color(0xFF2E2140)),
         decoration: InputDecoration(labelText: 'Caption',
-          labelStyle: const TextStyle(color: Colors.white70),
+          labelStyle: const TextStyle(color: Color(0xFF766A83)),
           hintText: 'Write something about your Short…',
-          hintStyle: const TextStyle(color: Colors.white38),
-          filled: true, fillColor: _panel,
+          hintStyle: const TextStyle(color: Color(0xFF988BA5)),
+          filled: true, fillColor: const Color(0xFFF4EEF9),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)))),
       const SizedBox(height: 8),
       if (_uploading) ...[
