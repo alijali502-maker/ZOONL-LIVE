@@ -7,7 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'profile_edit_screen.dart';
 import 'svip_store_screen.dart';
 import 'social_screens.dart';
-import 'features/short_video_screen.dart';
+import 'features/short_video_screen.dart' as short_video;
 import 'core/zoonl_theme.dart';
 import 'agency_host_portals_screen.dart';
 import 'official_agency_directory_screen.dart';
@@ -1885,7 +1885,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
       ),
       const SizedBox(height: 16),
       const Text('MY VIDEOS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
-      ShortVideoProfileGrid(creatorUserId: uid),
+      short_video.ShortVideoProfileGrid(creatorUserId: uid),
 
     ])));
   }
