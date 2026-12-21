@@ -71,6 +71,22 @@ class _CreatorMonetizationScreenState extends State<CreatorMonetizationScreen> {
     }
   }
 
+  Future<void> verifyBatch(String id) async {
+    setState(() => busy = true);
+    try {
+      final response = await Backend.client.rpc(
+        'owner_verify_creator_google_revenue_batch',
+        params: {'p_batch_id': id, 'p_note': 'Owner verified against Google revenue records.'},
+      );
+      toast('Google revenue batch verified: ' + response.toString());
+      await load();
+    } catch (e) {
+      toast('Verification failed: ' + e.toString());
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> allocateBatch(String id) async {
     setState(() => busy = true);
     try {
@@ -116,7 +132,7 @@ class _CreatorMonetizationScreenState extends State<CreatorMonetizationScreen> {
       SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:refreshMetrics,icon:const Icon(Icons.sync),label:const Text('REFRESH CREATOR METRICS FOR THIS MONTH'))),
       section('Program settings'),card(Column(children:[for(final e in <MapEntry<String,TextEditingController>>[MapEntry('Minimum followers',followers),MapEntry('Minimum valid views',views),MapEntry('Minimum valid likes',likes),MapEntry('Creator share (%)',creatorShare),MapEntry('ZOONL share (%)',zoonlShare),MapEntry('Minimum payout (USD)',minimumPayout)])Padding(padding:const EdgeInsets.only(bottom:8),child:TextField(controller:e.value,keyboardType:const TextInputType.numberWithOptions(decimal:true),decoration:InputDecoration(labelText:e.key,border:const OutlineInputBorder()))),SwitchListTile(contentPadding:EdgeInsets.zero,value:enabled,onChanged:(v)=>setState(()=>enabled=v),title:const Text('Accept new applications')),const Align(alignment:Alignment.centerLeft,child:Text('Creator and ZOONL shares must total exactly 100%.',style:TextStyle(fontSize:11))),const SizedBox(height:8),SizedBox(width:double.infinity,child:FilledButton(onPressed:saveSettings,child:const Text('SAVE SETTINGS')))])),
       section('Creator applications'),if(applications.isEmpty)card(const Text('No creator applications yet.'))else ...applications.map((a)=>card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('Creator: '+a['creator_user_id'].toString(),style:const TextStyle(fontWeight:FontWeight.w900)),Text('Followers '+a['followers_at_application'].toString()+' • Views '+a['valid_views_at_application'].toString()+' • Likes '+a['valid_likes_at_application'].toString()),Text('Status: '+a['status'].toString()),if((a['creator_note']??'').toString().isNotEmpty)Text('Note: '+a['creator_note'].toString()),if(a['status']=='pending')Wrap(spacing:8,children:[FilledButton(onPressed:()=>review(a['id'].toString(),'approved'),child:const Text('APPROVE')),OutlinedButton(onPressed:()=>review(a['id'].toString(),'rejected'),child:const Text('REJECT'))])else if(a['status']=='approved')Wrap(spacing:8,children:[OutlinedButton(onPressed:()=>review(a['id'].toString(),'paused'),child:const Text('PAUSE')),OutlinedButton(onPressed:()=>review(a['id'].toString(),'disabled'),child:const Text('DISABLE'))])else if(a['status']=='paused')OutlinedButton(onPressed:()=>review(a['id'].toString(),'approved'),child:const Text('RESUME'))]))),
-      section('Google revenue batches'),if(batches.isEmpty)card(const Text('No AdMob revenue batches received.'))else ...batches.map((b)=>card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(b['reporting_period_start'].toString()+' to '+b['reporting_period_end'].toString(),style:const TextStyle(fontWeight:FontWeight.w900)),Text('Status: '+b['status'].toString()+' • '+b['currency'].toString()+' '+d(b['eligible_net_revenue']).toStringAsFixed(2)+' eligible'),Text('Creator pool: '+d(b['creator_pool_amount']).toStringAsFixed(2)+' • ZOONL: '+d(b['zoonl_share_amount']).toStringAsFixed(2)),Text('Reference: '+b['source_reference'].toString(),style:const TextStyle(fontSize:10)),if(b['status']=='verified')FilledButton(onPressed:()=>allocateBatch(b['id'].toString()),child:const Text('ALLOCATE VERIFIED BATCH'))]))),
+      section('Google revenue batches'),if(batches.isEmpty)card(const Text('No AdMob revenue batches received.'))else ...batches.map((b)=>card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(b['reporting_period_start'].toString()+' to '+b['reporting_period_end'].toString(),style:const TextStyle(fontWeight:FontWeight.w900)),Text('Status: '+b['status'].toString()+' • '+b['currency'].toString()+' '+d(b['eligible_net_revenue']).toStringAsFixed(2)+' eligible'),Text('Creator pool: '+d(b['creator_pool_amount']).toStringAsFixed(2)+' • ZOONL: '+d(b['zoonl_share_amount']).toStringAsFixed(2)),Text('Reference: '+b['source_reference'].toString(),style:const TextStyle(fontSize:10)),if(b['status']=='pending')FilledButton(onPressed:()=>verifyBatch(b['id'].toString()),child:const Text('VERIFY GOOGLE REVENUE'))else if(b['status']=='verified')FilledButton(onPressed:()=>allocateBatch(b['id'].toString()),child:const Text('ALLOCATE VERIFIED BATCH'))]))),
     ];
   }
 }
