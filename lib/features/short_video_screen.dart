@@ -168,6 +168,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     if (widget.startInStudio) {
       ShortVideoScreen.studioAudioSuppressed.value = false;
     }
+    _musicSearchController.dispose();
     _caption.dispose();
     _publishLocation.dispose();
     _overlayText.dispose();
@@ -738,6 +739,138 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     } catch (error) {
       _message('Music could not be selected: $error');
     }
+  }
+
+
+  final TextEditingController _musicSearchController = TextEditingController();
+  bool _musicCatalogueLoading = false;
+  bool _musicDownloading = false;
+  String? _musicCatalogueError;
+  List<Map<String, dynamic>> _musicCatalogueTracks = <Map<String, dynamic>>[];
+
+  Future<Map<String, dynamic>> _epidemicMusicRequest(String action, {Map<String, String> query = const <String, String>{}}) async {
+    final response = await _db.functions.invoke('zoonl-epidemic-music', method: HttpMethod.get, queryParameters: <String, String>{'action': action, ...query});
+    final data = response.data;
+    if (response.status < 200 || response.status >= 300) {
+      throw StateError(data is Map ? (data['error']?.toString() ?? 'Music request failed') : 'Music request failed');
+    }
+    if (data is Map) return Map<String, dynamic>.from(data);
+    throw StateError('Unexpected music response');
+  }
+
+  Future<void> _searchEpidemicMusic(String term) async {
+    if (!mounted) return;
+    setState(() { _musicCatalogueLoading = true; _musicCatalogueError = null; });
+    try {
+      final result = await _epidemicMusicRequest('search', query: <String, String>{if (term.trim().isNotEmpty) 'term': term.trim(), 'limit': '30', 'sort': 'Popularity'});
+      final raw = result['tracks'];
+      final tracks = raw is List ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList() : <Map<String, dynamic>>[];
+      if (mounted) setState(() => _musicCatalogueTracks = tracks);
+    } catch (error) {
+      if (mounted) setState(() => _musicCatalogueError = error.toString().replaceFirst('Bad state: ', ''));
+    } finally {
+      if (mounted) setState(() => _musicCatalogueLoading = false);
+    }
+  }
+
+  String _musicArtist(Map<String, dynamic> track) {
+    final artists = track['mainArtists'];
+    if (artists is List && artists.isNotEmpty) return artists.join(', ');
+    return (track['artist'] ?? 'Epidemic Sound').toString();
+  }
+
+  Future<void> _previewEpidemicTrack(Map<String, dynamic> track) async {
+    final id = track['id']?.toString() ?? '';
+    if (id.isEmpty) return;
+    try {
+      final data = await _epidemicMusicRequest('preview', query: <String, String>{'id': id});
+      final streamUrl = (data['url'] ?? data['streamUrl'])?.toString();
+      if (streamUrl == null || !streamUrl.startsWith('http')) throw StateError('Preview URL was not returned');
+      await _musicPlayer.stop();
+      await _musicPlayer.setUrl(streamUrl);
+      await _musicPlayer.play();
+    } catch (error) { _message('Music preview unavailable: $error'); }
+  }
+
+  Future<void> _useEpidemicTrack(Map<String, dynamic> track) async {
+    final id = track['id']?.toString() ?? '';
+    if (id.isEmpty || _musicDownloading) return;
+    setState(() => _musicDownloading = true);
+    try {
+      final data = await _epidemicMusicRequest('download', query: <String, String>{'id': id});
+      final downloadUrl = (data['url'] ?? data['downloadUrl'])?.toString();
+      if (downloadUrl == null || !downloadUrl.startsWith('http')) throw StateError('Download URL was not returned');
+      final client = HttpClient();
+      try {
+        final request = await client.getUrl(Uri.parse(downloadUrl));
+        final response = await request.close();
+        if (response.statusCode < 200 || response.statusCode >= 300) throw StateError('Download failed: ' + response.statusCode.toString());
+        final directory = await getTemporaryDirectory();
+        final file = File(directory.path + '/zoonl_music_' + id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '') + '.mp3');
+        await response.pipe(file.openWrite());
+        await _musicPlayer.stop();
+        await _musicPlayer.setFilePath(file.path);
+        await _musicPlayer.setLoopMode(LoopMode.one);
+        if (!mounted) return;
+        setState(() { _musicPath = file.path; _musicName = (track['title'] ?? 'Epidemic Sound').toString(); _soundSourceVideoId = null; _soundSourceUserId = null; });
+        _message('Music added to your Short Video.');
+      } finally { client.close(force: true); }
+    } catch (error) { _message('Could not add music: $error'); }
+    finally { if (mounted) setState(() => _musicDownloading = false); }
+  }
+
+  Future<void> _openMusicStudio() async {
+    _musicSearchController.clear();
+    await _searchEpidemicMusic('');
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: const Color(0xFFFFFBFF),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (sheetContext) => StatefulBuilder(builder: (sheetContext, refresh) {
+        Future<void> search(String value) async { await _searchEpidemicMusic(value); if (sheetContext.mounted) refresh(() {}); }
+        return SafeArea(child: Padding(
+          padding: EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.of(sheetContext).viewInsets.bottom + 18),
+          child: SizedBox(height: MediaQuery.of(sheetContext).size.height * .78,
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFFD8CFE3), borderRadius: BorderRadius.circular(8)))),
+              const SizedBox(height: 15),
+              Row(children: [const Expanded(child: Text('Music Studio', style: TextStyle(color: Color(0xFF241638), fontSize: 23, fontWeight: FontWeight.w900))), IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close))]),
+              const Text('Search, preview and add creator music', style: TextStyle(color: Color(0xFF766A83), fontSize: 12)),
+              const SizedBox(height: 12),
+              TextField(controller: _musicSearchController, textInputAction: TextInputAction.search, onSubmitted: search,
+                decoration: InputDecoration(hintText: 'Song, artist, mood or genre', prefixIcon: const Icon(Icons.search_rounded),
+                  suffixIcon: IconButton(onPressed: () => search(_musicSearchController.text), icon: const Icon(Icons.arrow_forward_rounded)),
+                  filled: true, fillColor: const Color(0xFFF2ECF8), border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none))),
+              const SizedBox(height: 10),
+              if (_musicCatalogueLoading) const LinearProgressIndicator(minHeight: 2),
+              if (_musicCatalogueError != null) Padding(padding: const EdgeInsets.all(8), child: Text(_musicCatalogueError!, style: const TextStyle(color: Colors.red))),
+              Expanded(child: ListView.separated(
+                itemCount: _musicCatalogueTracks.length,
+                separatorBuilder: (_, __) => const Divider(height: 1),
+                itemBuilder: (_, index) {
+                  final track = _musicCatalogueTracks[index];
+                  final title = (track['title'] ?? 'Untitled').toString();
+                  final artist = _musicArtist(track);
+                  final id = track['id']?.toString() ?? '';
+                  return ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const CircleAvatar(backgroundColor: Color(0xFFEDE4F5), child: Icon(Icons.music_note_rounded, color: Color(0xFF8050C4))),
+                    title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF241638), fontWeight: FontWeight.w800)),
+                    subtitle: Text(artist, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF766A83))),
+                    trailing: Wrap(children: [
+                      IconButton(onPressed: () => _previewEpidemicTrack(track), icon: const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF8050C4), size: 29)),
+                      IconButton(onPressed: _musicDownloading ? null : () async { await _useEpidemicTrack(track); if (sheetContext.mounted && _musicPath != null) Navigator.pop(sheetContext); }, icon: const Icon(Icons.add_circle_rounded, color: Color(0xFFEC4F9A), size: 29)),
+                    ]),
+                  );
+                },
+              )),
+              if (_musicDownloading) const LinearProgressIndicator(),
+              const Text('Publishing rights depend on your Epidemic Sound plan.', style: TextStyle(color: Color(0xFF766A83), fontSize: 10)),
+            ]),
+          ),
+        ));
+      }),
+    );
   }
 
   String _audioContentType(String extension) {
@@ -2565,7 +2698,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           const Icon(Icons.music_note_rounded, color: _gold, size: 22),
           const SizedBox(width: 9),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(_musicName ?? 'Add your own music',
+            Text(_musicName ?? 'Add music from Music Studio',
               maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
             const Text('Choose audio you own or are licensed to use.',
@@ -2581,8 +2714,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             IconButton(onPressed: _removeMusic,
               icon: const Icon(Icons.close, color: Colors.white70)),
           ],
+          TextButton(onPressed: _uploading ? null : _openMusicStudio,
+            child: const Text('MUSIC STUDIO')),
           TextButton(onPressed: _uploading ? null : _pickMusic,
-            child: const Text('ADD MUSIC')),
+            child: const Text('MY FILES')),
         ]),
       ),
       const SizedBox(height: 12),
