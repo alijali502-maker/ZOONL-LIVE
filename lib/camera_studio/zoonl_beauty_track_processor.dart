@@ -30,6 +30,8 @@ class ZoonlBeautyTrackProcessor
     double eyeshadow = 0,
     double eyeliner = 0,
     double eyeBrightness = 0,
+    double teethWhitening = 0,
+    double faceSlim = 0,
   })  : _look = look,
         _intensity = intensity,
         _smoothing = smoothing,
@@ -44,7 +46,9 @@ class ZoonlBeautyTrackProcessor
         _blush = blush,
         _eyeshadow = eyeshadow,
         _eyeliner = eyeliner,
-        _eyeBrightness = eyeBrightness;
+        _eyeBrightness = eyeBrightness,
+        _teethWhitening = teethWhitening,
+        _faceSlim = faceSlim;
 
   static const MethodChannel _channel = MethodChannel('zoonl_beauty_native');
 
@@ -63,6 +67,8 @@ class ZoonlBeautyTrackProcessor
   double _eyeshadow;
   double _eyeliner;
   double _eyeBrightness;
+  double _teethWhitening;
+  double _faceSlim;
 
   MediaStreamTrack? _sourceTrack;
   bool _attached = false;
@@ -132,6 +138,8 @@ class ZoonlBeautyTrackProcessor
       'eyeshadow': _eyeshadow.clamp(0.0, 1.0).toDouble(),
       'eyeliner': _eyeliner.clamp(0.0, 1.0).toDouble(),
       'eyeBrightness': _eyeBrightness.clamp(0.0, 1.0).toDouble(),
+      'teethWhitening': _teethWhitening.clamp(0.0, 1.0).toDouble(),
+      'faceSlim': _faceSlim.clamp(0.0, 1.0).toDouble(),
       'fade': settings.toVideoExportParameters()['fade']!,
       'vignette': settings.toVideoExportParameters()['vignette']!,
       'grain': settings.toVideoExportParameters()['grain']!,
@@ -226,6 +234,8 @@ class ZoonlBeautyTrackProcessor
     double? eyeshadow,
     double? eyeliner,
     double? eyeBrightness,
+    double? teethWhitening,
+    double? faceSlim,
   }) async {
     _look = look;
     _intensity = intensity;
@@ -242,6 +252,8 @@ class ZoonlBeautyTrackProcessor
     if (eyeshadow != null) _eyeshadow = eyeshadow;
     if (eyeliner != null) _eyeliner = eyeliner;
     if (eyeBrightness != null) _eyeBrightness = eyeBrightness;
+    if (teethWhitening != null) _teethWhitening = teethWhitening;
+    if (faceSlim != null) _faceSlim = faceSlim;
     final track = _sourceTrack;
     if (!_attached || track == null) {
       const message = 'ZOONL beauty processor is not attached to the active camera track.';
