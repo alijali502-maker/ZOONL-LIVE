@@ -198,6 +198,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   bool _showPublishComposer = false;
   String _publishVisibility = 'public';
   final TextEditingController _publishLocation = TextEditingController();
+  String _publishCountry = '';
+  String _publishCountryCode = '';
   bool _commentsEnabled = true;
   bool _downloadsEnabled = true;
   bool _duetEnabled = true;
@@ -259,6 +261,20 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       });
     }
     unawaited(_loadFeed());
+    unawaited(_loadPublishCountry());
+  }
+
+  Future<void> _loadPublishCountry() async {
+    final uid = _userId;
+    if (uid == null) return;
+    try {
+      final row = await _db.from('profiles').select('country,country_code').eq('id', uid).maybeSingle();
+      if (!mounted || row == null) return;
+      setState(() {
+        _publishCountry = (row['country'] ?? '').toString().trim();
+        _publishCountryCode = (row['country_code'] ?? '').toString().trim();
+      });
+    } catch (error) { debugPrint('ZOONL publish country could not load: $error'); }
   }
 
   @override
@@ -1373,6 +1389,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         'is_public': _publishVisibility == 'public',
         'visibility': _publishVisibility,
         'location_name': _publishLocation.text.trim().isEmpty ? null : _publishLocation.text.trim(),
+        'country_name': _publishCountry.isEmpty ? null : _publishCountry,
+        'country_code': _publishCountryCode.isEmpty ? null : _publishCountryCode,
         'comments_enabled': _commentsEnabled,
         'downloads_enabled': _downloadsEnabled,
         'duet_enabled': _duetEnabled,
@@ -2598,6 +2616,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 ),
               ]),
               const Divider(height: 22),
+              if (_publishCountry.isNotEmpty)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.flag_outlined, color: Colors.black),
+                  title: const Text('Country', style: TextStyle(color: Colors.black, fontWeight: FontWeight.w700)),
+                  subtitle: Text(_publishCountryCode.isEmpty ? _publishCountry : '$_publishCountry • $_publishCountryCode'),
+                ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.location_on_outlined, color: Colors.black),
