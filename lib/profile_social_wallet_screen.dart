@@ -1892,7 +1892,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
 
   void _openShortCollection(String collection) {
     Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => ShortVideoScreen(profileCollection: collection),
+      builder: (_) => short_video.ShortVideoScreen(profileCollection: collection),
     ));
   }
 
