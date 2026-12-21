@@ -182,9 +182,12 @@ class ZoonlBeautyTrackProcessor
       _sourceTrack = null;
       _lastError = 'ZOONL beauty initialization failed: $error';
       debugPrint('ZOONL_BEAUTY: $_lastError\n$stackTrace');
-      // A camera without its requested frame processor is not a successful
-      // filtered-camera session. Let camera startup surface this failure.
-      rethrow;
+      // Keep camera capture available if the optional native beauty
+      // processor fails to initialize. LiveKit receives the original track
+      // while the diagnostic remains available for the UI/logs; a beauty
+      // failure must never prevent the camera preview from opening.
+      _sourceTrack = track;
+      debugPrint('ZOONL_BEAUTY: camera continuing without beauty processing. $_lastError');
     }
   }
 
