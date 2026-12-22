@@ -675,6 +675,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     final processor = _beautyProcessor;
     if (!_cameraPreviewReady || track == null || _recording || _stoppingRecording) return;
     try {
+      // Music is mixed into the final export as a digital audio track. Pause
+      // the speaker preview while recording so it is not re-captured by the
+      // microphone and doubled in the finished Short.
+      if (_musicPlayer.playing) await _musicPlayer.pause();
       final directory = await getTemporaryDirectory();
       final path = '${directory.path}/zoonl_short_record_${DateTime.now().microsecondsSinceEpoch}.mp4';
       final recorder = rtc.MediaRecorder();
