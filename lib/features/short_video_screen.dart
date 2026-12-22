@@ -2571,7 +2571,6 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                       onTap: (_recording || _countingDown || _stoppingRecording) ? null : () => setState(() => _maxRecordingSeconds = seconds))),
                 ]),
                 const SizedBox(height: 12),
-                _buildQuickFilterRail(),
                 Row(children: [
                   Expanded(child: OutlinedButton.icon(
                     onPressed: (_recording || _countingDown) ? null : _pickVideo,
@@ -2609,37 +2608,42 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                     ),
                   ),
                 const SizedBox(height: 10),
-                Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    SizedBox.square(
-                      dimension: 78,
-                      child: FilledButton(
-                        onPressed: !_cameraPreviewReady || _cameraLoading || _stoppingRecording || _countingDown
-                            ? null : (_recording ? _stopRecording : _startRecording),
-                        style: FilledButton.styleFrom(
-                          padding: EdgeInsets.zero,
-                          backgroundColor: _recording ? const Color(0xFFE44F73) : const Color(0xFF7658D6),
-                          foregroundColor: Colors.white,
-                          shape: const CircleBorder(
-                            side: BorderSide(color: Color(0xFFFFD58A), width: 3),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(child: _buildQuickFilterRail()),
+                    const SizedBox(width: 8),
+                    Column(mainAxisSize: MainAxisSize.min, children: [
+                      SizedBox.square(
+                        dimension: 78,
+                        child: FilledButton(
+                          onPressed: !_cameraPreviewReady || _cameraLoading || _stoppingRecording || _countingDown
+                              ? null : (_recording ? _stopRecording : _startRecording),
+                          style: FilledButton.styleFrom(
+                            padding: EdgeInsets.zero,
+                            backgroundColor: _recording ? const Color(0xFFE44F73) : const Color(0xFF7658D6),
+                            foregroundColor: Colors.white,
+                            shape: const CircleBorder(
+                              side: BorderSide(color: Color(0xFFFFD58A), width: 3),
+                            ),
                           ),
+                          child: _stoppingRecording
+                              ? const SizedBox.square(dimension: 25,
+                                  child: ZoonlBrandLoader(strokeWidth: 2.5, color: Colors.white))
+                              : Icon(_recording ? Icons.stop_rounded : Icons.fiber_manual_record_rounded,
+                                  size: 38),
                         ),
-                        child: _stoppingRecording
-                            ? const SizedBox.square(dimension: 25,
-                                child: ZoonlBrandLoader(strokeWidth: 2.5, color: Colors.white))
-                            : Icon(_recording ? Icons.stop_rounded : Icons.fiber_manual_record_rounded,
-                                size: 38),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _stoppingRecording ? 'SAVING RECORDING…'
-                          : (_recording ? 'STOP • ${_time(_recordSeconds)} / ${_time(_maxRecordingSeconds)}'
-                              : (_countingDown ? 'GET READY…' : 'RECORD SHORT VIDEO')),
-                      style: const TextStyle(color: Color(0xFF342345),
-                        fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .4),
-                    ),
-                  ]),
+                      const SizedBox(height: 6),
+                      Text(
+                        _stoppingRecording ? 'SAVING…'
+                            : (_recording ? 'STOP • ${_time(_recordSeconds)} / ${_time(_maxRecordingSeconds)}'
+                                : (_countingDown ? 'GET READY…' : 'RECORD')),
+                        style: const TextStyle(color: Color(0xFF342345),
+                          fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .3),
+                      ),
+                    ]),
+                  ],
                 ),
               ]),
                 ),
