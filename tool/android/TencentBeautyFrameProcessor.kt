@@ -159,7 +159,7 @@ class TencentBeautyFrameProcessor private constructor(
         if (closed || api == null) return frame
         // Never replay a stale processed frame: it looks like a frozen camera.
         // If Xmagic is still processing the previous frame, pass this live frame through.
-        if (!busy.compareAndSet(false, true)) return frame
+        if (!busy.compareAndSet(false, true)) return continuityFrame(frame) ?: frame
         var source: VideoFrame.I420Buffer? = null
         var deferredFrameCleanup = false
         try {
@@ -230,13 +230,13 @@ class TencentBeautyFrameProcessor private constructor(
             // Keep the camera callback within a real-time frame budget. A late
             // beauty frame is skipped rather than blocking preview or replaying
             // an old image that appears frozen.
-            if (!latch.await(40, TimeUnit.MILLISECONDS)) {
+            if (!latch.await(100, TimeUnit.MILLISECONDS)) {
                 abandoned.set(true)
                 outputRef.getAndSet(null)?.release()
                 deferredFrameCleanup = true
                 handler.post { busy.set(false) }
-                lastError = "Tencent texture processing exceeded the real-time frame budget."
-                return frame
+                lastError = "Tencent texture processing exceeded the 100 ms frame budget; retaining the last processed frame."
+                return continuityFrame(frame) ?: frame
             }
             errorRef.get()?.let { throw it }
             val output = outputRef.get() ?: return frame
@@ -246,7 +246,7 @@ class TencentBeautyFrameProcessor private constructor(
         } catch (error: Throwable) {
             lastError = "Tencent Xmagic frame failed: ${error.javaClass.simpleName}: ${error.message}"
             Log.e(TAG, lastError ?: "Tencent Xmagic frame error", error)
-            return frame
+            return continuityFrame(frame) ?: frame
         } finally {
             source?.release()
             if (!deferredFrameCleanup) busy.set(false)
