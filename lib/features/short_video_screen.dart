@@ -213,14 +213,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   List<Map<String, String>> _tencentFilters = <Map<String, String>>[];
 
   String _tencentFilterName(String id) {
-    if (id.isEmpty || id == 'natural') return 'Original';
-    for (final look in ZoonlBeautyLooks.all) {
-      if (look.id == id) return look.name;
-    }
+    if (id.isEmpty || id == 'natural' || id == 'original') return 'Original';
     for (final filter in _tencentFilters) {
-      if (filter['id'] == id) return filter['name'] ?? id;
+      if (filter['id'] == id) return filter['name'] ?? 'SDK Filter';
     }
-    return id;
+    return 'SDK Filter';
   }
   String? _mediaPath;
   Uint8List? _photoBytes;
@@ -2434,11 +2431,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     final processor = _beautyProcessor;
     final canApply = _cameraPreviewReady &&
         processor != null && processor.hasActiveProcessedTrack;
-    // The front rail is ZOONL's own curated filter catalogue. Tencent's raw
-    // LUT filenames (often abbreviated to single letters) stay in More.
-    final filters = ZoonlBeautyLooks.all
-        .where((look) => look.id != 'natural')
-        .take(7)
+    // The visible rail must be sourced only from Tencent S1-07's installed
+    // LUT resources. Never substitute the retired ZOONL demo-look catalogue.
+    final filters = _tencentFilters
+        .where((filter) => (filter['id'] ?? '').isNotEmpty)
         .toList(growable: false);
 
     Widget filterCircle(String label, String filterId, bool selected) {
@@ -2448,37 +2444,38 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           onTap: canApply ? () => _selectStudioFilter(filterId) : null,
           borderRadius: BorderRadius.circular(18),
           child: SizedBox(
-            width: 58,
+            width: 66,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                width: 48,
-                height: 48,
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: selected ? 54 : 49,
+                height: selected ? 54 : 49,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [Color(0xFFE7D8FF), Color(0xFFBCEDE7)],
-                  ),
+                  color: selected ? const Color(0xFFE9DFFF) : const Color(0xFFDCEFEB),
                   border: Border.all(
                     color: selected ? const Color(0xFF7658D6) : Colors.white,
                     width: selected ? 3 : 1.5,
                   ),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x223A2853), blurRadius: 8, offset: Offset(0, 3)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF7658D6).withOpacity(selected ? .24 : .10),
+                      blurRadius: selected ? 10 : 5,
+                      offset: const Offset(0, 3),
+                    ),
                   ],
                 ),
                 child: Center(
-                  child: Text(
-                    label.isEmpty ? 'O' : label.substring(0, 1).toUpperCase(),
-                    style: const TextStyle(
-                      color: Color(0xFF493568), fontSize: 17, fontWeight: FontWeight.w900,
-                    ),
+                  child: Icon(
+                    filterId == 'natural' ? Icons.circle_outlined : Icons.auto_awesome_rounded,
+                    color: const Color(0xFF63479C),
+                    size: selected ? 25 : 22,
                   ),
                 ),
               ),
               const SizedBox(height: 4),
               Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   color: selected ? const Color(0xFF493568) : const Color(0xFF746783),
                   fontSize: 9, fontWeight: FontWeight.w800,
@@ -2490,7 +2487,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
 
     return SizedBox(
-      height: 82,
+      height: 84,
       child: Row(children: [
         Expanded(
           child: SingleChildScrollView(
@@ -2500,9 +2497,18 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                   !_beautyEnabled || _shortBeautySettings.filterId == 'natural'),
               for (final filter in filters)
                 filterCircle(
-                  filter.name,
-                  filter.id,
-                  _shortBeautySettings.filterId == filter.id,
+                  filter['name'] ?? 'SDK Filter',
+                  filter['id']!,
+                  _shortBeautySettings.filterId == filter['id'],
+                ),
+              if (filters.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Text(
+                    'Tencent filters unavailable',
+                    style: TextStyle(color: Color(0xFF9B5264), fontSize: 10,
+                      fontWeight: FontWeight.w700),
+                  ),
                 ),
             ]),
           ),
