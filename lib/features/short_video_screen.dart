@@ -678,10 +678,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     final processor = _beautyProcessor;
     if (!_cameraPreviewReady || track == null || _recording || _stoppingRecording) return;
     try {
-      // Music is mixed into the final export as a digital audio track. Pause
-      // the speaker preview while recording so it is not re-captured by the
-      // microphone and doubled in the finished Short.
-      if (_musicPlayer.playing) await _musicPlayer.pause();
+      // Music Studio always stops its preview on close. The selected track
+      // is started below only after the recorder has successfully begun.
       final directory = await getTemporaryDirectory();
       final path = '${directory.path}/zoonl_short_record_${DateTime.now().microsecondsSinceEpoch}.mp4';
       final recorder = rtc.MediaRecorder();
@@ -787,6 +785,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               title: const Text('Upload video'), onTap: () => Navigator.pop(sheetContext, 'video')),
             ListTile(leading: const Icon(Icons.photo_library_rounded, color: Color(0xFF7658D6)),
               title: const Text('Choose photo'), onTap: () => Navigator.pop(sheetContext, 'photo')),
+            ListTile(leading: const Icon(Icons.camera_alt_rounded, color: Color(0xFF7658D6)),
+              title: const Text('Take photo'), onTap: () => Navigator.pop(sheetContext, 'capture')),
             ListTile(leading: const Icon(Icons.music_note_rounded, color: Color(0xFF7658D6)),
               title: const Text('Choose audio / music'), onTap: () => Navigator.pop(sheetContext, 'audio')),
           ]),
@@ -798,6 +798,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       await _pickVideo();
     } else if (action == 'photo') {
       await _pickPhoto();
+    } else if (action == 'capture') {
+      await _capturePhotoWithEffects();
     } else {
       await _pickMusic();
     }
