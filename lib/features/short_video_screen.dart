@@ -2630,7 +2630,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                       onTap: (_recording || _countingDown || _stoppingRecording) ? null : () => setState(() => _maxRecordingSeconds = seconds))),
                 ]),
                 const SizedBox(height: 12),
-                const SizedBox(height: 4),                if (_cameraMounted && _beautyError != null)
+                const SizedBox(height: 4),
+                if (_cameraMounted && _beautyError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
                     child: Text(
