@@ -78,6 +78,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     super.initState();
     _load();
     _loadProfileVisitCount();
+    _loadProfileVisitors();
     _loadOfficialRoleBadges();
     if (widget.openTopupOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1557,10 +1558,42 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: BoxDecoration(color: const Color(0xFFECE4FA), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFBDA5DE)), boxShadow: const [BoxShadow(color: Color(0x227652A4), blurRadius: 7, offset: Offset(0, 2))]),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
-            const Icon(Icons.visibility_rounded, color: Color(0xFF7652A4), size: 17),
-            const SizedBox(width: 6),
-            Text('My Profile Views  •  $profileVisitCount', style: const TextStyle(color: Color(0xFF523A70), fontSize: 11, fontWeight: FontWeight.w900)),
-            const Icon(Icons.chevron_right_rounded, color: Color(0xFF7652A4), size: 17),
+            const Icon(Icons.visibility_rounded, color: Color(0xFF7652A4), size: 18),
+            const SizedBox(width: 7),
+            if (profileVisitors.isNotEmpty) ...[
+              SizedBox(
+                width: profileVisitors.length > 2 ? 48 : profileVisitors.length * 21.0 + 4,
+                height: 25,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (int i = 0; i < profileVisitors.take(3).length; i++)
+                      Positioned(
+                        left: i * 15.0,
+                        child: Container(
+                          padding: const EdgeInsets.all(1.5),
+                          decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
+                          child: CircleAvatar(
+                            radius: 10,
+                            backgroundColor: const Color(0xFFE8DDF4),
+                            backgroundImage: (profileVisitors[i]['avatar_url']?.toString().startsWith('http') ?? false)
+                                ? NetworkImage(profileVisitors[i]['avatar_url'].toString()) : null,
+                            child: (profileVisitors[i]['avatar_url']?.toString().startsWith('http') ?? false)
+                                ? null : const Icon(Icons.person, size: 11, color: Color(0xFF7652A4)),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 5),
+            ],
+            Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+              const Text('MY PROFILE VIEWS', style: TextStyle(color: Color(0xFF523A70), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .35)),
+              Text('$profileVisitCount visits', style: const TextStyle(color: Color(0xFF7652A4), fontSize: 10, fontWeight: FontWeight.w700)),
+            ]),
+            const SizedBox(width: 5),
+            const Icon(Icons.chevron_right_rounded, color: Color(0xFF7652A4), size: 18),
           ]),
         ),
       )),
