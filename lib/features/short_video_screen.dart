@@ -1630,33 +1630,62 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       final publicById = <String, Map<String, dynamic>>{
         for (final profile in publicProfiles) profile['user_id'].toString(): profile,
       };
-      final engagementByVideo = <String, List<String>>{};
+      // Keep the action type with each identity so the feed can distinguish
+      // a like from a comment instead of rendering every avatar identically.
+      final engagementByVideo = <String, List<Map<String, dynamic>>>{};
       final videoIds = videos.map((v) => v['id'].toString()).toList();
       if (videoIds.isNotEmpty) {
         try {
           final likeRows = await _db.from('short_video_likes').select('video_id,user_id')
               .inFilter('video_id', videoIds).limit(240);
           for (final row in likeRows as List) {
-            final item = row as Map; final key = item['video_id'].toString();
-            final list = engagementByVideo.putIfAbsent(key, () => <String>[]);
-            final uid = item['user_id'].toString(); if (!list.contains(uid) && list.length < 3) list.add(uid);
+            final item = row as Map;
+            final key = item['video_id'].toString();
+            final list = engagementByVideo.putIfAbsent(key, () => <Map<String, dynamic>>[]);
+            final uid = item['user_id'].toString();
+            if (!list.any((entry) => entry['user_id'] == uid && entry['kind'] == 'like') && list.length < 6) {
+              list.add(<String, dynamic>{'user_id': uid, 'kind': 'like'});
+            }
           }
         } catch (error) { debugPrint('Short like avatars unavailable: $error'); }
         try {
-          final commentRows = await _db.from('short_video_comments').select('video_id,user_id')
+          final commentRows = await _db.from('short_video_comments')
+              .select('video_id,user_id,comment,created_at')
               .inFilter('video_id', videoIds).order('created_at', ascending: false).limit(240);
           for (final row in commentRows as List) {
-            final item = row as Map; final key = item['video_id'].toString();
-            final list = engagementByVideo.putIfAbsent(key, () => <String>[]);
-            final uid = item['user_id'].toString(); if (!list.contains(uid) && list.length < 3) list.add(uid);
+            final item = row as Map;
+            final key = item['video_id'].toString();
+            final list = engagementByVideo.putIfAbsent(key, () => <Map<String, dynamic>>[]);
+            final uid = item['user_id'].toString();
+            if (!list.any((entry) => entry['user_id'] == uid && entry['kind'] == 'comment') && list.length < 6) {
+              list.add(<String, dynamic>{
+                'user_id': uid, 'kind': 'comment',
+                'comment': (item['comment'] ?? '').toString(),
+              });
+            }
           }
         } catch (error) { debugPrint('Short comment avatars unavailable: $error'); }
       }
-      final engagementIds = engagementByVideo.values.expand((ids) => ids).toSet().toList();
+      final engagementIds = engagementByVideo.values.expand((items) =>
+          items.map((item) => item['user_id'].toString())).toSet().toList();
       final engagementProfiles = engagementIds.isEmpty ? <Map<String, dynamic>>[] :
         List<Map<String, dynamic>>.from(await _db.from('user_public_profiles')
           .select('user_id,display_name,username,avatar_url').inFilter('user_id', engagementIds));
       final engagementProfileById = {for (final p in engagementProfiles) p['user_id'].toString(): p};
+      for (final entry in engagementByVideo.entries) {
+        entry.value.sort((a, b) {
+          final ak = a['kind'] == 'comment' ? 0 : 1;
+          final bk = b['kind'] == 'comment' ? 0 : 1;
+          return ak.compareTo(bk);
+        });
+        for (final action in entry.value) {
+          final profile = engagementProfileById[action['user_id'].toString()] ?? <String, dynamic>{};
+          action['avatar_url'] = profile['avatar_url'];
+          action['display_name'] = profile['display_name'] ?? profile['username'] ?? 'ZOONL User';
+          final comment = (action['comment'] ?? '').toString().trim();
+          action['comment_preview'] = comment.length > 42 ? '${comment.substring(0, 39)}…' : comment;
+        }
+      }
       final likedIds = <String>{};
       final savedIds = <String>{};
       final followingSet = <String>{};
@@ -1733,8 +1762,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         video['sound_creator_avatar'] = soundCreatorId == null
             ? publicProfile['avatar_url']
             : (publicById[soundCreatorId]?['avatar_url'] ?? publicProfile['avatar_url']);
-        video['engagement_preview'] = (engagementByVideo[video['id'].toString()] ?? <String>[])
-            .map((id) => engagementProfileById[id]).whereType<Map<String, dynamic>>().toList();
+        video['engagement_preview'] = (engagementByVideo[video['id'].toString()] ?? <Map<String, dynamic>>[])
+            .take(4).toList();
         video['author_zoonl_id'] = publicProfile['zoonl_id'] ?? '';
         video['author_is_me'] = userId == current;
         video['author_is_followed'] = followingSet.contains(userId);
@@ -3892,13 +3921,23 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                       position: Tween<Offset>(begin: const Offset(0, .25), end: Offset.zero).animate(animation), child: child)),
                   child: Builder(key: ValueKey(_engagementIndex % ((widget.video['engagement_preview'] as List).length)), builder: (_) {
                     final people = widget.video['engagement_preview'] as List;
-                    final start = _engagementIndex % people.length;
-                    final selected = List.generate(math.min(3, people.length), (i) => people[(start + i) % people.length]);
+                    final person = people[_engagementIndex % people.length] as Map;
+                    final avatarUrl = person['avatar_url']?.toString() ?? '';
+                    final isComment = person['kind'] == 'comment';
+                    final preview = (person['comment_preview'] ?? '').toString();
                     return Row(mainAxisSize: MainAxisSize.min, children: [
-                      for (final person in selected) Padding(padding: const EdgeInsets.only(right: 3), child: CircleAvatar(
-                        radius: 10, backgroundColor: const Color(0xFF70558F),
-                        backgroundImage: (person['avatar_url']?.toString().startsWith('http') ?? false) ? NetworkImage(person['avatar_url'].toString()) : null,
-                        child: (person['avatar_url']?.toString().startsWith('http') ?? false) ? null : const Icon(Icons.person, size: 10, color: Colors.white))),
+                      CircleAvatar(radius: 11, backgroundColor: const Color(0xFF70558F),
+                        backgroundImage: avatarUrl.startsWith('http') ? NetworkImage(avatarUrl) : null,
+                        child: avatarUrl.startsWith('http') ? null : const Icon(Icons.person, size: 11, color: Colors.white)),
+                      const SizedBox(width: 4),
+                      Icon(isComment ? Icons.chat_bubble_rounded : Icons.favorite_rounded,
+                        color: isComment ? const Color(0xFF8DE7E0) : const Color(0xFFFF456B), size: 13),
+                      if (isComment && preview.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        ConstrainedBox(constraints: const BoxConstraints(maxWidth: 132),
+                          child: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700))),
+                      ],
                     ]);
                   }))),
               InkWell(onTap: widget.onOpenViewers, borderRadius: BorderRadius.circular(12),
@@ -3975,7 +4014,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                 width: 43,
                 height: 39,
                 decoration: BoxDecoration(
-                  color: liked ? const Color(0xD9FF315F) : const Color(0x24FFFFFF),
+                  color: liked ? const Color(0xCC5A3D78) : const Color(0x24FFFFFF),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: liked ? const Color(0xFFFFB5C5) : const Color(0xCCFFFFFF),
