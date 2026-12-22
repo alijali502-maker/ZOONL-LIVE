@@ -2383,7 +2383,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 ),
                 child: Center(
                   child: Text(
-                    label.isEmpty ? 'O' : label.characters.first.toUpperCase(),
+                    label.isEmpty ? 'O' : label.substring(0, 1).toUpperCase(),
                     style: const TextStyle(
                       color: Color(0xFF493568), fontSize: 17, fontWeight: FontWeight.w900,
                     ),
