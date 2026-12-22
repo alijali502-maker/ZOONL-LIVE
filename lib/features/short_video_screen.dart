@@ -1635,7 +1635,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (videoIds.isNotEmpty) {
         try {
           final likeRows = await _db.from('short_video_likes').select('video_id,user_id')
-              .inFilter('video_id', videoIds).order('created_at', ascending: false).limit(240);
+              .inFilter('video_id', videoIds).limit(240);
           for (final row in likeRows as List) {
             final item = row as Map; final key = item['video_id'].toString();
             final list = engagementByVideo.putIfAbsent(key, () => <String>[]);
