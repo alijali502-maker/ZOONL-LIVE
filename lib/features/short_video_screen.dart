@@ -1707,7 +1707,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _followingIds
         ..clear()
         ..addAll(followingSet);
-      final profileIds = <String>{...ids, ...liveRows.map((room) => room['owner_id'].toString())}.toList();
+      final profileIds = <String>{...ids, ...liveRows.map((room) => room['owner_id'].toString()),
+        ...videos.map((video) => video['sound_source_user_id']?.toString() ?? '').where((id) => id.isNotEmpty)}.toList();
       final missingLiveProfiles = profileIds.where((id) => !publicById.containsKey(id)).toList();
       if (missingLiveProfiles.isNotEmpty) {
         final extraProfiles = await _db.from('user_public_profiles')
