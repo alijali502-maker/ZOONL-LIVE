@@ -363,17 +363,23 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           processor: processor,
         ),
       );
-      if (!processor.hasActiveProcessedTrack) {
-        throw StateError(processor.diagnostic ?? 'Tencent Xmagic did not attach to the Short Video camera.');
-      }
-      final sdkFilters = await processor.loadAvailableFilters();
-      if (sdkFilters.isEmpty) {
-        throw StateError('Tencent Xmagic initialized, but no S1-07 LUT filter assets were found in the installed SDK.');
-      }
-      _tencentFilters = sdkFilters;
-      if (processor != null && !processor.hasActiveProcessedTrack) {
-        _beautyError = processor.diagnostic;
-        debugPrint('ZOONL_BEAUTY: camera started without live effects: ${processor.diagnostic ?? "processor unavailable"}');
+      // A beauty SDK failure must not take the camera down with it. Keep the
+      // original camera track available and expose a clear diagnostic; real
+      // Tencent filters are enabled only when the native processor attached.
+      _tencentFilters = <Map<String, String>>[];
+      if (processor.hasActiveProcessedTrack) {
+        try {
+          _tencentFilters = await processor.loadAvailableFilters();
+          if (_tencentFilters.isEmpty) {
+            _beautyError = 'Tencent Xmagic is active, but no S1-07 LUT resources were found.';
+          }
+        } catch (error) {
+          _beautyError = 'Tencent filter list could not load: $error';
+        }
+      } else {
+        _beautyError = processor.diagnostic ??
+            'Camera is available, but Tencent Beauty did not attach on this device.';
+        debugPrint('ZOONL_BEAUTY: camera continuing without live effects: $_beautyError');
       }
       if (!mounted) {
         await track.stop();
@@ -553,21 +559,30 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   Future<void> _openRealEffects() async {
     final processor = _beautyProcessor;
     if (!_cameraPreviewReady || processor == null || !processor.hasActiveProcessedTrack) {
-      _message(processor?.diagnostic ?? 'Start the camera with Tencent Xmagic active first.');
+      _message(processor?.diagnostic ??
+          'Tencent Beauty is not active. The camera remains available without effects.');
       return;
     }
-    if (_recording) return;
+    if (_recording || _countingDown) return;
+    // Keep the live camera visible in the upper part of the screen while the
+    // complete Tencent panel opens as a lower sheet, not over the preview.
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: const Color(0xFF21172E),
-      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .88),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * .56),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
       builder: (sheetContext) => SafeArea(
         child: SizedBox(
-          height: MediaQuery.of(sheetContext).size.height * .84,
+          height: MediaQuery.of(sheetContext).size.height * .54,
           child: Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: ZoonlTencentBeautyPanel(processor: processor),
+            child: ZoonlTencentBeautyPanel(
+              key: const ValueKey<String>('zoonl-short-tencent-more-panel'),
+              processor: processor,
+            ),
           ),
         ),
       ),
@@ -933,6 +948,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         await _musicPlayer.setLoopMode(LoopMode.one);
         if (!mounted) return;
         setState(() { _musicPath = file.path; _musicName = (track['title'] ?? 'Epidemic Sound').toString(); _soundSourceVideoId = null; _soundSourceUserId = null; });
+        await _musicPlayer.play();
         _message('Music added to your Short Video.');
       } finally { client.close(force: true); }
     } catch (error) { _message('Could not add music: $error'); }
@@ -1353,7 +1369,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       }
       final url = storage.getPublicUrl(storagePath);
       String? soundTrackUrl;
-      if (_musicPath != null) {
+      // Only public Shorts expose a reusable source-sound URL. For private
+      // posts the selected music is already mixed into the exported video;
+      // do not create a public audio object for private content.
+      if (_musicPath != null && _publishVisibility == 'public') {
         final soundFile = File(_musicPath!);
         if (!await soundFile.exists() || await soundFile.length() < 256) {
           throw StateError('Selected music file is missing or incomplete.');
@@ -1441,7 +1460,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         try { await _db.storage.from(storageBucket ?? 'zoonl-shorts').remove(<String>[storagePath]); } catch (_) {}
       }
       if (soundStoragePath != null) {
-        try { await _db.storage.from('zoonl-shorts').remove(<String>[soundStoragePath]); } catch (_) {}
+        try { await _db.storage.from(storageBucket ?? 'zoonl-shorts').remove(<String>[soundStoragePath]); } catch (_) {}
       }
       _message('Upload failed while $uploadStage: $error');
     } finally {
@@ -2331,25 +2350,96 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   Widget _buildQuickFilterRail() {
     final processor = _beautyProcessor;
-    if (!_cameraPreviewReady || processor == null || !processor.hasActiveProcessedTrack) {
-      return const SizedBox(
-        height: 64,
-        child: Center(
-          child: Text(
-            'Start camera to load Tencent Beauty controls',
-            style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w700),
+    final canApply = _cameraPreviewReady &&
+        processor != null && processor.hasActiveProcessedTrack;
+    final filters = _tencentFilters.take(6).toList(growable: false);
+
+    Widget filterCircle(String label, String filterId, bool selected) {
+      return Padding(
+        padding: const EdgeInsets.only(right: 11),
+        child: InkWell(
+          onTap: canApply ? () => _selectStudioFilter(filterId) : null,
+          borderRadius: BorderRadius.circular(18),
+          child: SizedBox(
+            width: 58,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFFE7D8FF), Color(0xFFBCEDE7)],
+                  ),
+                  border: Border.all(
+                    color: selected ? const Color(0xFF7658D6) : Colors.white,
+                    width: selected ? 3 : 1.5,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x223A2853), blurRadius: 8, offset: Offset(0, 3)),
+                  ],
+                ),
+                child: Center(
+                  child: Text(
+                    label.isEmpty ? 'O' : label.characters.first.toUpperCase(),
+                    style: const TextStyle(
+                      color: Color(0xFF493568), fontSize: 17, fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: selected ? const Color(0xFF493568) : const Color(0xFF746783),
+                  fontSize: 9, fontWeight: FontWeight.w800,
+                )),
+            ]),
           ),
         ),
       );
     }
-    // Render Tencent's complete S1-07 panel directly in Short Video instead
-    // of showing the old four-item LUT-only quick-filter strip.
+
     return SizedBox(
-      height: 238,
-      child: ZoonlTencentBeautyPanel(
-        key: const ValueKey<String>('zoonl-short-tencent-s1-07-panel'),
-        processor: processor,
-      ),
+      height: 82,
+      child: Row(children: [
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              filterCircle('Original', 'natural',
+                  !_beautyEnabled || _shortBeautySettings.filterId == 'natural'),
+              for (final filter in filters)
+                filterCircle(
+                  filter['name'] ?? filter['id'] ?? 'Filter',
+                  filter['id'] ?? '',
+                  _shortBeautySettings.filterId == filter['id'],
+                ),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 4),
+        InkWell(
+          onTap: _openRealEffects,
+          borderRadius: BorderRadius.circular(16),
+          child: const SizedBox(
+            width: 58,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              CircleAvatar(
+                radius: 24,
+                backgroundColor: Color(0xFF7658D6),
+                child: Icon(Icons.tune_rounded, color: Colors.white, size: 22),
+              ),
+              SizedBox(height: 4),
+              Text('More', style: TextStyle(
+                color: Color(0xFF493568), fontSize: 9, fontWeight: FontWeight.w900,
+              )),
+            ]),
+          ),
+        ),
+      ]),
     );
   }
 
@@ -2402,6 +2492,42 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 Text(_recording ? 'Recording  •  ${_time(_recordSeconds)} / ${_time(_maxRecordingSeconds)}' : (_countingDown ? 'Get ready…' : 'Full-screen camera studio'),
                   style: const TextStyle(color: Color(0xFF675A75), fontSize: 11)),
               ])),
+              if (_recording)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE94D68), borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.fiber_manual_record_rounded, color: Colors.white, size: 9),
+                    SizedBox(width: 4),
+                    Text('REC', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+              const SizedBox(width: 5),
+              InkWell(
+                onTap: (_recording || _countingDown) ? null : _openMusicStudio,
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 108),
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(.88),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: const Color(0xFFD8C8E8)),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const CircleAvatar(
+                      radius: 12, backgroundColor: Color(0xFFE9DDF8),
+                      child: Icon(Icons.music_note_rounded, color: Color(0xFF7658D6), size: 14),
+                    ),
+                    const SizedBox(width: 5),
+                    Flexible(child: Text(_musicName ?? 'Music',
+                      maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFF493568), fontSize: 9, fontWeight: FontWeight.w900))),
+                  ]),
+                ),
+              ),
               IconButton.filledTonal(
                 onPressed: (_recording || _countingDown || _switchingCamera || !_cameraPreviewReady) ? null : _flipCamera,
                 icon: _switchingCamera
@@ -2417,16 +2543,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(24), border: Border.all(color: const Color(0xFF8DE7E0), width: 2)),
               child: Text('$_countdownValue', style: const TextStyle(color: Colors.white, fontSize: 64, fontWeight: FontWeight.w900)),
             )),
-          if (_recording)
-            const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
-              decoration: BoxDecoration(border: Border.fromBorderSide(BorderSide(color: Color(0xFFFF5C7A), width: 3))),
-            ))),
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: constraints.maxHeight * .66),
+              constraints: BoxConstraints(maxHeight: constraints.maxHeight * .52),
               child: SingleChildScrollView(
                 child: Container(
               padding: EdgeInsets.fromLTRB(14, 18, 14, MediaQuery.of(context).padding.bottom + 16),
