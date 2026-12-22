@@ -3720,11 +3720,13 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               Text('LIVE NOW', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
             ]),
           )),
+        // Keep metadata readable without painting a solid-looking black
+        // footer band over the creator's video.
         const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
           decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0x44000000), Colors.transparent, Color(0xDD000000)],
-            stops: [0, .48, 1]))))),
+            colors: [Color(0x22000000), Colors.transparent, Color(0x66000000)],
+            stops: [0, .52, 1]))))),
         Positioned(left: 14, right: 84, bottom: 22, child: Column(
           crossAxisAlignment: CrossAxisAlignment.start, children: [
             InkWell(
@@ -3867,16 +3869,32 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             const SizedBox(height: 17),
             InkWell(
               onTap: widget.onLike,
-              borderRadius: BorderRadius.circular(30),
-              child: Padding(
-                padding: const EdgeInsets.all(5),
+              borderRadius: BorderRadius.circular(15),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: 43,
+                height: 39,
+                decoration: BoxDecoration(
+                  color: liked ? const Color(0xD9FF315F) : const Color(0x24FFFFFF),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: liked ? const Color(0xFFFFB5C5) : const Color(0xCCFFFFFF),
+                    width: 1.15,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: liked ? const Color(0x66FF315F) : const Color(0x448B9BCB),
+                      blurRadius: 9,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
                 child: Icon(
-                  liked ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                  color: liked ? const Color(0xFFFF234F) : Colors.white,
-                  size: 34,
+                  Icons.favorite_rounded,
+                  color: liked ? Colors.white : Colors.white,
+                  size: 25,
                   shadows: const [
-                    Shadow(color: Color(0xAAFFFFFF), blurRadius: 7),
-                    Shadow(color: Color(0x66000000), blurRadius: 3, offset: Offset(0, 1)),
+                    Shadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1)),
                   ],
                 ),
               ),
