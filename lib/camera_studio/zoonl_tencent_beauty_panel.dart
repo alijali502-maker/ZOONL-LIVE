@@ -30,7 +30,7 @@ class _ZoonlTencentBeautyPanelState extends State<ZoonlTencentBeautyPanel> {
   void initState() {
     super.initState();
     final config = TEResConfig.getConfig();
-    config.panelBackgroundColor = const Color(0xFF21172E);
+    config.panelBackgroundColor = const Color(0xFF3A2850);
     config.setPanelViewResAndEffectPlanName('assets/beauty_panel/index.json', EffectPlan.S1_07);
     config.setDisPlayNameKey('en');
     _producer = TEGeneralDataProducer()..setPanelDataList(config.defaultPanelDataList);
