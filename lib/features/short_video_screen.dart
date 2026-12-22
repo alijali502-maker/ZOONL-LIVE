@@ -2552,7 +2552,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             right: 0,
             bottom: 0,
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: constraints.maxHeight * .52),
+              constraints: BoxConstraints(maxHeight: constraints.maxHeight * .46),
               child: SingleChildScrollView(
                 child: Container(
               padding: EdgeInsets.fromLTRB(14, 18, 14, MediaQuery.of(context).padding.bottom + 16),
