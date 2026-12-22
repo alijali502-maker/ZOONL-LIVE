@@ -39,6 +39,22 @@ class _InboxScreenState extends State<InboxScreen> {
   bool _showNotifications = false;
   RealtimeChannel? _channel;
 
+  bool _presenceIsFresh(dynamic value) {
+    final stamp = DateTime.tryParse((value ?? '').toString());
+    return stamp != null && DateTime.now().toUtc().difference(stamp.toUtc()) <= const Duration(minutes: 2);
+  }
+
+  String _presenceLabel(Map<String, dynamic> row) {
+    if (row['is_online'] == true && _presenceIsFresh(row['last_seen_at'])) return 'Online';
+    final stamp = DateTime.tryParse((row['last_seen_at'] ?? '').toString());
+    if (stamp == null) return 'Last seen unavailable';
+    final elapsed = DateTime.now().toUtc().difference(stamp.toUtc());
+    if (elapsed.inSeconds < 60) return 'Last seen just now';
+    if (elapsed.inMinutes < 60) return 'Last seen ${elapsed.inMinutes}m ago';
+    if (elapsed.inHours < 24) return 'Last seen ${elapsed.inHours}h ago';
+    return 'Last seen ${elapsed.inDays}d ago';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -149,7 +165,7 @@ class _InboxScreenState extends State<InboxScreen> {
           'display_name': pp['display_name'] ?? p['display_name'] ?? pp['username'] ?? p['username'] ?? 'ZOONL User',
           'avatar_url': pp['avatar_url'] ?? p['avatar_url'],
           'zoonl_id': pp['zoonl_id'] ?? 'ID pending',
-          'is_online': online['is_online'] == true,
+          'is_online': online['is_online'] == true && _presenceIsFresh(online['last_seen_at'] ?? pp['last_seen_at']),
           'last_seen_at': online['last_seen_at'] ?? pp['last_seen_at'],
           'unread_count': unread,
         };
@@ -325,7 +341,7 @@ class _InboxScreenState extends State<InboxScreen> {
                     if (row['is_online'] == true) Positioned(right: 0,bottom: 0,child: Container(width: 12,height: 12,decoration: BoxDecoration(color: Colors.greenAccent,shape: BoxShape.circle,border: Border.all(color: Colors.white,width: 1.5)))),
                   ]),
                   title: Text((row['display_name'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Color(0xFF50366F),fontWeight: FontWeight.w800)),
-                  subtitle: Text('ID: ${row['zoonl_id']}  •  ${row['is_online'] == true ? 'Online' : 'Offline'}\n${_preview(row)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF76618D))),
+                  subtitle: Text('ID: ${row['zoonl_id']}  •  ${_presenceLabel(row)}\n${_preview(row)}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFF76618D))),
                   isThreeLine: true,
                   trailing: (row['unread_count'] as int? ?? 0) > 0 ? CircleAvatar(radius: 12,backgroundColor: Colors.red,child: Text('${row['unread_count']}',style: const TextStyle(color: Colors.white,fontSize: 11))) : const Icon(Icons.chevron_right,color: Color(0xFF8063A6)),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrivateChatScreen(
@@ -374,7 +390,6 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   final ImagePicker _picker = ImagePicker();
   final Map<String, String> _mediaUrls = {};
   RealtimeChannel? _channel;
-  Future<List<dynamic>>? _callHistoryFuture;
 
   @override
   void initState() {
@@ -1532,6 +1547,7 @@ class PrivateCallListener extends StatefulWidget {
 
 class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsBindingObserver {
   final SupabaseClient _db = Supabase.instance.client;
+  DateTime _foregroundSince = DateTime.now().toUtc();
   final Set<String> _handledCallIds = {};
   RealtimeChannel? _callChannel;
   StreamSubscription<AuthState>? _authSubscription;
@@ -1575,7 +1591,11 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
         callback: (payload) {
           final row = Map<String, dynamic>.from(payload.newRecord);
           if (row['call_status'] == 'ringing') {
-            unawaited(_handleIncomingCall(row, uid));
+            if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+              unawaited(_handleIncomingCall(row, uid));
+            } else {
+              unawaited(_markCallUnreachable(row, uid));
+            }
           }
         },
       )
@@ -1583,17 +1603,34 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
     unawaited(_loadPendingCalls(uid));
   }
 
+  Future<void> _markCallUnreachable(Map<String, dynamic> call, String uid) async {
+    final id = (call['id'] ?? '').toString();
+    if (id.isEmpty) return;
+    try {
+      await _db.from('private_call_requests').update({
+        'call_status': 'unreachable',
+        'ended_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', id).eq('callee_id', uid).eq('call_status', 'ringing');
+    } catch (_) {}
+  }
+
   Future<void> _loadPendingCalls(String uid) async {
     try {
       final rows = await _db.from('private_call_requests')
-          .select('id,caller_id,callee_id,call_status,call_type')
+          .select('id,caller_id,callee_id,call_status,call_type,created_at')
           .eq('callee_id', uid)
           .eq('call_status', 'ringing')
           .order('created_at', ascending: false)
           .limit(5);
       for (final raw in rows) {
         if (!mounted) return;
-        await _handleIncomingCall(Map<String, dynamic>.from(raw), uid);
+        final call = Map<String, dynamic>.from(raw);
+        final created = DateTime.tryParse((call['created_at'] ?? '').toString())?.toUtc();
+        if (created == null || !created.isAfter(_foregroundSince)) {
+          await _markCallUnreachable(call, uid);
+          continue;
+        }
+        await _handleIncomingCall(call, uid);
       }
     } catch (_) {}
   }
@@ -1717,8 +1754,9 @@ class _PrivateCallListenerState extends State<PrivateCallListener> with WidgetsB
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _activeUid != null) {
-      unawaited(_loadPendingCalls(_activeUid!));
+    if (state == AppLifecycleState.resumed) {
+      _foregroundSince = DateTime.now().toUtc();
+      if (_activeUid != null) unawaited(_loadPendingCalls(_activeUid!));
     }
   }
 
