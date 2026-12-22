@@ -152,10 +152,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     if (date == null) return 'Recently';
     final elapsed = DateTime.now().difference(date);
     if (elapsed.inMinutes < 1) return 'Just now';
-    if (elapsed.inHours < 1) return '${'${'}elapsed.inMinutes}m ago';
-    if (elapsed.inDays < 1) return '${'${'}elapsed.inHours}h ago';
-    if (elapsed.inDays < 30) return '${'${'}elapsed.inDays}d ago';
-    return '${'${'}date.day}/${'${'}date.month}/${'${'}date.year}';
+    if (elapsed.inHours < 1) return '${elapsed.inMinutes}m ago';
+    if (elapsed.inDays < 1) return '${elapsed.inHours}h ago';
+    if (elapsed.inDays < 30) return '${elapsed.inDays}d ago';
+    return '${date.day}/${date.month}/${date.year}';
   }
 
   Future<void> _openProfileVisitors() async {
@@ -182,7 +182,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   return ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
                     leading: CircleAvatar(radius: 23, backgroundColor: const Color(0xFFE8DDF4), backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null, child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF7652A4))),
                     title: Text(name, style: const TextStyle(color: Color(0xFF38254C), fontWeight: FontWeight.w800)),
-                    subtitle: Text('Visited ${'${'}_profileVisitAge(person['last_visited_at'])} • ${(person['visit_count'] as num?)?.toInt() ?? 1} visits', style: const TextStyle(color: Color(0xFF83768D), fontSize: 11)),
+                    subtitle: Text('Visited ${_profileVisitAge(person['last_visited_at'])} • ${(person['visit_count'] as num?)?.toInt() ?? 1} visits', style: const TextStyle(color: Color(0xFF83768D), fontSize: 11)),
                   );
                 },
               )),
