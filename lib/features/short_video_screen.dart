@@ -3503,6 +3503,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   bool _failed = false;
   bool _livePulse = true;
   Timer? _pulseTimer;
+  int _engagementIndex = 0;
 
   bool get _isLiveFeed => widget.video['feed_type'] == 'live';
 
@@ -3523,10 +3524,11 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     } else {
       _initPlayer();
     }
-    _pulseTimer = Timer.periodic(const Duration(milliseconds: 650), (_) {
-      if (mounted && widget.video['author_is_live'] == true) {
-        setState(() => _livePulse = !_livePulse);
-      }
+    _pulseTimer = Timer.periodic(const Duration(milliseconds: 900), (_) {
+      if (mounted) setState(() {
+        _livePulse = !_livePulse;
+        _engagementIndex++;
+      });
     });
   }
 
@@ -3881,6 +3883,23 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               Text('${(widget.video['viewer_count'] as num?)?.toInt() ?? 0} watching now',
                 style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))
             else ...[
+              if (widget.video['engagement_preview'] is List && (widget.video['engagement_preview'] as List).isNotEmpty)
+                Padding(padding: const EdgeInsets.only(bottom: 4), child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 380),
+                  transitionBuilder: (child, animation) => FadeTransition(
+                    opacity: animation, child: SlideTransition(
+                      position: Tween<Offset>(begin: const Offset(0, .25), end: Offset.zero).animate(animation), child: child)),
+                  child: Builder(key: ValueKey(_engagementIndex % ((widget.video['engagement_preview'] as List).length)), builder: (_) {
+                    final people = widget.video['engagement_preview'] as List;
+                    final start = _engagementIndex % people.length;
+                    final selected = List.generate(math.min(3, people.length), (i) => people[(start + i) % people.length]);
+                    return Row(mainAxisSize: MainAxisSize.min, children: [
+                      for (final person in selected) Padding(padding: const EdgeInsets.only(right: 3), child: CircleAvatar(
+                        radius: 10, backgroundColor: const Color(0xFF70558F),
+                        backgroundImage: (person['avatar_url']?.toString().startsWith('http') ?? false) ? NetworkImage(person['avatar_url'].toString()) : null,
+                        child: (person['avatar_url']?.toString().startsWith('http') ?? false) ? null : const Icon(Icons.person, size: 10, color: Colors.white))),
+                    ]);
+                  }))),
               InkWell(onTap: widget.onOpenViewers, borderRadius: BorderRadius.circular(12),
                 child: Padding(padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2), child: Row(mainAxisSize: MainAxisSize.min, children: [
                   const Icon(Icons.visibility_rounded, color: Colors.white, size: 13), const SizedBox(width: 4),
