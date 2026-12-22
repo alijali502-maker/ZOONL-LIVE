@@ -362,7 +362,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           cameraPosition: _frontCamera
               ? livekit.CameraPosition.front
               : livekit.CameraPosition.back,
-          maxFrameRate: 24,
+          maxFrameRate: 20,
           processor: processor,
         ),
       );
@@ -732,17 +732,43 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _recordingPath = null;
       _recordWatch?.stop();
       await _musicPlayer.stop();
-      // Android finalizes MP4 container metadata shortly after stop returns.
-      await Future<void>.delayed(const Duration(milliseconds: 450));
+      // Android's MediaCodec muxer may finish the MP4 after stop() resolves.
+      // Wait for a real, stable file instead of rejecting it after a fixed 450 ms.
       final file = File(path);
-      final exists = await file.exists();
-      final bytes = exists ? await file.length() : 0;
-      if (!exists || bytes < 1024) {
-        throw StateError('Recorder output is incomplete (exists: $exists, bytes: $bytes). The camera/encoder did not finalize this clip.');
+      var previousLength = -1;
+      var stableChecks = 0;
+      final finalizeWatch = Stopwatch()..start();
+      var bytes = 0;
+      while (finalizeWatch.elapsed < const Duration(seconds: 10)) {
+        if (await file.exists()) {
+          bytes = await file.length();
+          if (bytes >= 1024 && bytes == previousLength) {
+            stableChecks++;
+            if (stableChecks >= 3) break;
+          } else {
+            stableChecks = 0;
+          }
+          previousLength = bytes;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+      }
+      if (!await file.exists() || bytes < 1024 || stableChecks < 3) {
+        throw StateError('MP4 recording did not finish writing (exists: ${await file.exists()}, bytes: $bytes, stable checks: $stableChecks).');
       }
       if ((_recordWatch?.elapsed.inSeconds ?? 0) < 1) {
         await file.delete();
         throw StateError('Record for at least one second before editing.');
+      }
+      // Verify that Android produced a decodable MP4 before leaving the camera.
+      final validationPlayer = VideoPlayerController.file(file);
+      try {
+        await validationPlayer.initialize().timeout(const Duration(seconds: 8));
+        if (!validationPlayer.value.isInitialized ||
+            validationPlayer.value.duration <= Duration.zero) {
+          throw StateError('The MP4 file has no playable video duration.');
+        }
+      } finally {
+        await validationPlayer.dispose();
       }
       _mediaPath = path;
       _isPhoto = false;
@@ -2416,8 +2442,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         processor != null && processor.hasActiveProcessedTrack;
     // The front rail is ZOONL's own curated filter catalogue. Tencent's raw
     // LUT filenames (often abbreviated to single letters) stay in More.
-    final filters = ZoonlBeautyLooks.all.where((look) => look.id != 'natural')
-        .take(7).toList(growable: false);
+    final filters = ZoonlBeautyLooks.all
+        .where((look) => look.id != 'natural')
+        .take(7)
+        .toList(growable: false);
 
     Widget filterCircle(String label, String filterId, bool selected) {
       return Padding(
