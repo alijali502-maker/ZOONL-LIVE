@@ -67,6 +67,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   List<Map<String, dynamic>> requestSenders = [];
   int totalShortLikes = 0;
   int profileVisitCount = 0;
+  List<Map<String, dynamic>> profileVisitors = <Map<String, dynamic>>[];
   Set<String> followingIds = <String>{};
   String selectedList = 'Followers';
 
@@ -132,6 +133,63 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     } catch (_) {}
   }
 
+  Future<void> _loadProfileVisitors() async {
+    if (uid.isEmpty) return;
+    try {
+      final visits = await db.from('profile_visits').select('visitor_id,last_visited_at,visit_count').eq('profile_id', uid).neq('visitor_id', uid).order('last_visited_at', ascending: false).limit(40);
+      final rows = List<Map<String, dynamic>>.from(visits);
+      final ids = rows.map((row) => row['visitor_id'].toString()).toSet().toList();
+      if (ids.isEmpty) { if (mounted) setState(() => profileVisitors = <Map<String, dynamic>>[]); return; }
+      final profiles = await db.from('user_public_profiles').select('user_id,display_name,username,avatar_url,zoonl_id').inFilter('user_id', ids);
+      final byId = <String, Map<String, dynamic>>{ for (final row in List<Map<String, dynamic>>.from(profiles)) row['user_id'].toString(): Map<String, dynamic>.from(row) };
+      final result = rows.map((visit) => <String, dynamic>{...visit, ...(byId[visit['visitor_id'].toString()] ?? <String, dynamic>{})}).toList();
+      if (mounted) setState(() => profileVisitors = result);
+    } catch (error) { debugPrint('ZOONL profile visitors could not load: $error'); }
+  }
+
+  String _profileVisitAge(dynamic raw) {
+    final date = DateTime.tryParse(raw?.toString() ?? '')?.toLocal();
+    if (date == null) return 'Recently';
+    final elapsed = DateTime.now().difference(date);
+    if (elapsed.inMinutes < 1) return 'Just now';
+    if (elapsed.inHours < 1) return '${'${'}elapsed.inMinutes}m ago';
+    if (elapsed.inDays < 1) return '${'${'}elapsed.inHours}h ago';
+    if (elapsed.inDays < 30) return '${'${'}elapsed.inDays}d ago';
+    return '${'${'}date.day}/${'${'}date.month}/${'${'}date.year}';
+  }
+
+  Future<void> _openProfileVisitors() async {
+    await _loadProfileVisitors();
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: const Color(0xFFFBF8FF),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (sheetContext) => SafeArea(child: SizedBox(
+        height: MediaQuery.of(sheetContext).size.height * .62,
+        child: Column(children: [
+          const SizedBox(height: 14),
+          Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFFD8CBE5), borderRadius: BorderRadius.circular(8))),
+          const Padding(padding: EdgeInsets.fromLTRB(18, 16, 18, 10), child: Row(children: [Icon(Icons.visibility_rounded, color: Color(0xFF7652A4)), SizedBox(width: 8), Text('PROFILE VISITORS', style: TextStyle(color: Color(0xFF38254C), fontWeight: FontWeight.w900, letterSpacing: .5))])),
+          Expanded(child: profileVisitors.isEmpty
+            ? const Center(child: Text('No profile visitors to show yet.', style: TextStyle(color: Color(0xFF85788F))))
+            : ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16), itemCount: profileVisitors.length,
+                separatorBuilder: (_, __) => const Divider(height: 1, color: Color(0xFFECE5F2)),
+                itemBuilder: (context, index) {
+                  final person = profileVisitors[index];
+                  final avatar = (person['avatar_url'] ?? '').toString();
+                  final name = (person['display_name'] ?? person['username'] ?? 'ZOONL User').toString();
+                  return ListTile(contentPadding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                    leading: CircleAvatar(radius: 23, backgroundColor: const Color(0xFFE8DDF4), backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null, child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF7652A4))),
+                    title: Text(name, style: const TextStyle(color: Color(0xFF38254C), fontWeight: FontWeight.w800)),
+                    subtitle: Text('Visited ${'${'}_profileVisitAge(person['last_visited_at'])} • ${(person['visit_count'] as num?)?.toInt() ?? 1} visits', style: const TextStyle(color: Color(0xFF83768D), fontSize: 11)),
+                  );
+                },
+              )),
+        ]),
+      )),
+    );
+  }
   Future<void> _refreshWallet() async {
     if (uid.isEmpty) return;
     try {
@@ -1492,11 +1550,20 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         ),
       ),
       const SizedBox(height: 4),
-      Align(alignment: Alignment.centerRight, child: Row(mainAxisSize: MainAxisSize.min, children: [
-        const Icon(Icons.fingerprint_rounded, color: Color(0xFFB98BE8), size: 18),
-        const SizedBox(width: 5),
-        Text('$profileVisitCount profile visits', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800)),
-      ])),
+      Align(alignment: Alignment.centerRight, child: InkWell(
+        onTap: _openProfileVisitors,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(color: const Color(0xFFECE4FA), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFBDA5DE)), boxShadow: const [BoxShadow(color: Color(0x227652A4), blurRadius: 7, offset: Offset(0, 2))]),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.visibility_rounded, color: Color(0xFF7652A4), size: 17),
+            const SizedBox(width: 6),
+            Text('My Profile Views  •  $profileVisitCount', style: const TextStyle(color: Color(0xFF523A70), fontSize: 11, fontWeight: FontWeight.w900)),
+            const Icon(Icons.chevron_right_rounded, color: Color(0xFF7652A4), size: 17),
+          ]),
+        ),
+      )),
       Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
         color: profileBackground.startsWith('http') ? const Color(0xFF49395F) : null,
         gradient: profileBackground.startsWith('http') ? null : const LinearGradient(
