@@ -1822,6 +1822,32 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
   }
 
+  Future<void> _openVideoViewers(Map<String, dynamic> video) async {
+    if (video['user_id']?.toString() != _userId) { _message('Viewer details are available to the video creator.'); return; }
+    try {
+      final rows = await _db.from('short_video_views').select('viewer_id,viewed_at')
+          .eq('video_id', video['id']).order('viewed_at', ascending: false).limit(100);
+      final ids = (rows as List).map((row) => (row as Map)['viewer_id'].toString()).toSet().toList();
+      final profiles = ids.isEmpty ? <Map<String, dynamic>>[] : List<Map<String, dynamic>>.from(
+        await _db.from('user_public_profiles').select('user_id,display_name,username,avatar_url').inFilter('user_id', ids));
+      final byId = {for (final p in profiles) p['user_id'].toString(): p};
+      if (!mounted) return;
+      showModalBottomSheet<void>(context: context, isScrollControlled: true, backgroundColor: const Color(0xFFFFFBFF),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        builder: (ctx) => SafeArea(child: SizedBox(height: MediaQuery.of(ctx).size.height * .62,
+          child: Column(children: [
+            const Padding(padding: EdgeInsets.all(16), child: Text('Video viewers', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900, color: Color(0xFF261A38)))),
+            Expanded(child: ids.isEmpty ? const Center(child: Text('No viewers yet.')) : ListView.builder(itemCount: ids.length, itemBuilder: (_, i) {
+              final p = byId[ids[i]] ?? <String, dynamic>{}; final avatarUrl = p['avatar_url']?.toString() ?? '';
+              return ListTile(leading: CircleAvatar(backgroundImage: avatarUrl.startsWith('http') ? NetworkImage(avatarUrl) : null,
+                child: avatarUrl.startsWith('http') ? null : const Icon(Icons.person)),
+                title: Text((p['display_name'] ?? p['username'] ?? 'ZOONL User').toString()),
+                subtitle: Text((rows[i] as Map)['viewed_at']?.toString() ?? ''));
+            })),
+          ]))));
+    } catch (error) { _message('Viewer list could not load: $error'); }
+  }
+
   Future<void> _onFeedPageChanged(int index) async {
     if (!mounted || index < 0 || index >= _feed.length) return;
     setState(() => _activeFeedIndex = index);
@@ -3301,6 +3327,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 onMessage: () => _openCreatorMessage(video),
                 onOpenLive: () => _openCreatorLive(video),
                 onUseSound: () => _useVideoSound(video),
+                onOpenViewers: () => _openVideoViewers(video),
               );
             },
           ),
@@ -3410,6 +3437,7 @@ class _ShortFeedTile extends StatefulWidget {
     required this.onMessage,
     required this.onOpenLive,
     required this.onUseSound,
+    required this.onOpenViewers,
   });
   final Map<String, dynamic> video;
   final bool active;
@@ -3425,6 +3453,7 @@ class _ShortFeedTile extends StatefulWidget {
   final VoidCallback onMessage;
   final Future<void> Function() onOpenLive;
   final Future<void> Function() onUseSound;
+  final VoidCallback onOpenViewers;
 
   @override
   State<_ShortFeedTile> createState() => _ShortFeedTileState();
@@ -3650,6 +3679,16 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     super.dispose();
   }
 
+  String _shortAgeLabel(Duration age) {
+    if (age.inSeconds < 60) return 'Just now';
+    if (age.inMinutes < 60) return '${age.inMinutes}m';
+    if (age.inHours < 24) return '${age.inHours}h';
+    if (age.inDays < 7) return '${age.inDays}d';
+    if (age.inDays < 35) return '${age.inDays ~/ 7}w';
+    if (age.inDays < 365) return '${age.inDays ~/ 30}mo';
+    return '${age.inDays ~/ 365}y';
+  }
+
   @override
   Widget build(BuildContext context) {
     final url = widget.video['video_url']?.toString() ?? '';
@@ -3661,6 +3700,9 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   final saved = widget.video['saved_by_me'] == true;
     final avatar = widget.video['author_avatar']?.toString() ?? '';
     final authorIsLive = widget.video['author_is_live'] == true;
+    final createdAt = DateTime.tryParse(widget.video['created_at']?.toString() ?? '')?.toLocal();
+    final ageLabel = createdAt == null ? '' : _shortAgeLabel(DateTime.now().difference(createdAt));
+    final soundAvatar = (widget.video['sound_creator_avatar'] ?? avatar).toString();
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: const BoxDecoration(color: Color(0xFF090812)),
@@ -3735,6 +3777,8 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                 Flexible(child: Text(widget.video['author_name']?.toString() ?? 'ZOONL Creator',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14))),
+                if (ageLabel.isNotEmpty) ...[const SizedBox(width: 7), Text(ageLabel,
+                  style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w600))],
                 if (widget.video['author_is_live'] == true) ...[
                   const SizedBox(width: 7),
                   GestureDetector(
@@ -3787,8 +3831,11 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                     border: Border.all(color: const Color(0xCCFFFFFF), width: .8),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const Icon(Icons.music_note_rounded, color: Colors.white, size: 14),
-                    const SizedBox(width: 5),
+                    AnimatedRotation(turns: _livePulse ? .08 : 0, duration: const Duration(milliseconds: 650),
+                      child: CircleAvatar(radius: 11, backgroundColor: const Color(0xFF7155A8),
+                        backgroundImage: soundAvatar.startsWith('http') ? NetworkImage(soundAvatar) : null,
+                        child: soundAvatar.startsWith('http') ? null : const Icon(Icons.music_note_rounded, color: Colors.white, size: 13))),
+                    const SizedBox(width: 6),
                     Flexible(child: Text('Use sound • ${widget.video['sound_track_title'] ?? 'Original audio'}',
                       maxLines: 1, overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
@@ -3801,12 +3848,12 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               Text('${(widget.video['viewer_count'] as num?)?.toInt() ?? 0} watching now',
                 style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))
             else ...[
-              Row(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.visibility_rounded, color: Colors.white, size: 13),
-                const SizedBox(width: 4),
-                Text('${(widget.video['views_count'] as num?)?.toInt() ?? 0} views',
-                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
-              ]),
+              InkWell(onTap: widget.onOpenViewers, borderRadius: BorderRadius.circular(12),
+                child: Padding(padding: const EdgeInsets.symmetric(vertical: 3, horizontal: 2), child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.visibility_rounded, color: Colors.white, size: 13), const SizedBox(width: 4),
+                  Text('${(widget.video['views_count'] as num?)?.toInt() ?? 0} views', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800)),
+                  const SizedBox(width: 4), const Icon(Icons.chevron_right_rounded, color: Colors.white70, size: 14),
+                ]))),
               if (widget.video['author_is_me'] == true &&
                   widget.video['viewer_preview'] is List &&
                   (widget.video['viewer_preview'] as List).isNotEmpty) ...[
