@@ -227,9 +227,16 @@ class TencentBeautyFrameProcessor private constructor(
                 lastError = "Tencent face processing exceeded 28 ms; ZOONL GPU colour look retained."
                 return fallback ?: frame
             }
-            errorRef.get()?.let { throw it }
+            val nativeError = errorRef.get()
+            if (nativeError != null) {
+                val fallback = colorFallbackRef.getAndSet(null)
+                lastError = "Tencent face processing failed; ZOONL colour look is active: ${nativeError.message}"
+                Log.w(TAG, lastError ?: "Tencent face processing failed", nativeError)
+                if (fallback != null) return fallback
+                throw nativeError
+            }
             colorFallbackRef.getAndSet(null)?.release()
-            val output = outputRef.get() ?: colorFallbackRef.getAndSet(null) ?: return frame
+            val output = outputRef.get() ?: return frame
             lastError = null
             return output
         } catch (error: Throwable) {
