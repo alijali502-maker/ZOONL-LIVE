@@ -3891,7 +3891,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                 ),
                 child: Icon(
                   Icons.favorite_rounded,
-                  color: liked ? Colors.white : Colors.white,
+                  color: liked ? const Color(0xFFFF244F) : Colors.white,
                   size: 25,
                   shadows: const [
                     Shadow(color: Color(0x55000000), blurRadius: 3, offset: Offset(0, 1)),
