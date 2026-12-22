@@ -214,6 +214,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   String _tencentFilterName(String id) {
     if (id.isEmpty || id == 'natural') return 'Original';
+    for (final look in ZoonlBeautyLooks.all) {
+      if (look.id == id) return look.name;
+    }
     for (final filter in _tencentFilters) {
       if (filter['id'] == id) return filter['name'] ?? id;
     }
@@ -1540,7 +1543,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       List<Map<String, dynamic>> videos = <Map<String, dynamic>>[];
       if (!widget.liveOnly && (!widget.followingOnly || followedIds.isNotEmpty || widget.profileCollection != null || widget.creatorUserId != null)) {
         var query = _db.from('short_videos')
-            .select('id,user_id,storage_path,storage_bucket,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id,visibility,location_name,comments_enabled,downloads_enabled,duet_enabled,stitch_enabled');
+            .select('id,user_id,storage_path,storage_bucket,video_url,caption,filter_name,duration_seconds,media_type,likes_count,views_count,saves_count,shares_count,comments_count,created_at,is_filter_baked,sound_track_url,sound_track_title,sound_source_video_id,sound_source_user_id,visibility,location_name,country_name,country_code,comments_enabled,downloads_enabled,duet_enabled,stitch_enabled');
         if (widget.creatorUserId != null) {
           query = query.eq('user_id', widget.creatorUserId!);
           if (widget.creatorPublicOnly) {
@@ -2409,7 +2412,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     final processor = _beautyProcessor;
     final canApply = _cameraPreviewReady &&
         processor != null && processor.hasActiveProcessedTrack;
-    final filters = _tencentFilters.take(6).toList(growable: false);
+    // The front rail is ZOONL's own curated filter catalogue. Tencent's raw
+    // LUT filenames (often abbreviated to single letters) stay in More.
+    final filters = ZoonlBeautyLooks.all.where((look) => look.id != 'natural')
+        .take(7).toList(growable: false);
 
     Widget filterCircle(String label, String filterId, bool selected) {
       return Padding(
@@ -2470,9 +2476,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                   !_beautyEnabled || _shortBeautySettings.filterId == 'natural'),
               for (final filter in filters)
                 filterCircle(
-                  filter['name'] ?? filter['id'] ?? 'Filter',
-                  filter['id'] ?? '',
-                  _shortBeautySettings.filterId == filter['id'],
+                  filter.name,
+                  filter.id,
+                  _shortBeautySettings.filterId == filter.id,
                 ),
             ]),
           ),
@@ -3706,6 +3712,21 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             const SizedBox(height: 9),
             Text(widget.video['caption']?.toString() ?? '', maxLines: 3, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontSize: 12, height: 1.35)),
+            if ((widget.video['location_name']?.toString() ?? '').trim().isNotEmpty ||
+                (widget.video['country_name']?.toString() ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 5),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.location_on_rounded, color: Colors.white70, size: 12),
+                const SizedBox(width: 3),
+                Flexible(child: Text([
+                  if ((widget.video['location_name']?.toString() ?? '').trim().isNotEmpty)
+                    widget.video['location_name'].toString(),
+                  if ((widget.video['country_name']?.toString() ?? '').trim().isNotEmpty)
+                    widget.video['country_name'].toString(),
+                ].join(' • '), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700))),
+              ]),
+            ],
             if ((widget.video['sound_track_url']?.toString() ?? '').isNotEmpty) ...[
               const SizedBox(height: 6),
               GestureDetector(
