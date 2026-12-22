@@ -2711,17 +2711,32 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           ? null : _openGalleryActions,
                       borderRadius: BorderRadius.circular(30),
                       child: Container(
-                        width: 54, height: 54,
+                        width: 66,
+                        height: 62,
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white,
-                          border: Border.all(color: const Color(0xFFD8C8E8), width: 1.5),
+                          borderRadius: BorderRadius.circular(19),
+                          gradient: const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFFFFFFFF), Color(0xFFEDE4FF)],
+                          ),
+                          border: Border.all(color: const Color(0xFFD7C5F0), width: 1.4),
                           boxShadow: const [
-                            BoxShadow(color: Color(0x223A2853), blurRadius: 8, offset: Offset(0, 3)),
+                            BoxShadow(color: Color(0x223A2853), blurRadius: 9, offset: Offset(0, 3)),
                           ],
                         ),
-                        child: const Icon(Icons.file_upload_outlined,
-                          color: Color(0xFF7658D6), size: 25),
+                        child: const Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.video_library_rounded,
+                              color: Color(0xFF7658D6), size: 23),
+                            SizedBox(height: 3),
+                            Text('GALLERY', style: TextStyle(
+                              color: Color(0xFF493568), fontSize: 8, fontWeight: FontWeight.w900,
+                              letterSpacing: .35,
+                            )),
+                          ],
+                        ),
                       ),
                     ),
                   ],
