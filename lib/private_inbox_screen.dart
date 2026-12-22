@@ -362,7 +362,9 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
   List<Map<String, dynamic>> _messages = [];
   bool _sending = false;
   bool _online = false;
+  DateTime? _peerLastSeenAt;
   bool _isFriend = false;
+  List<Map<String, dynamic>> _callEvents = [];
   String? _myAvatar;
   bool _recording = false;
   DateTime? _recordStarted;
@@ -381,7 +383,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     _loadPresence();
     _loadFriendStatus();
     _loadMyAvatar();
-    _callHistoryFuture = _loadCallHistory();
+    unawaited(_loadCallHistory());
     final myId = _db.auth.currentUser?.id;
     _channel = _db.channel('chat-$myId-${widget.peerId}')
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_messages',
@@ -390,7 +392,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         callback: (_) => _loadPresence())
       ..onPostgresChanges(event: PostgresChangeEvent.all, schema: 'public', table: 'private_call_requests',
         callback: (_) {
-          if (mounted) setState(() => _callHistoryFuture = _loadCallHistory());
+          unawaited(_loadCallHistory());
         })
       ..subscribe();
   }
@@ -405,19 +407,17 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     super.dispose();
   }
 
-  Future<List<dynamic>> _loadCallHistory() async {
+  Future<void> _loadCallHistory() async {
     final uid = _db.auth.currentUser?.id;
-    if (uid == null) return <dynamic>[];
+    if (uid == null) return;
     try {
       final rows = await _db.from('private_call_requests')
         .select('id,caller_id,callee_id,call_status,call_type,created_at,answered_at,ended_at,duration_seconds')
         .or('and(caller_id.eq.$uid,callee_id.eq.${widget.peerId}),and(caller_id.eq.${widget.peerId},callee_id.eq.$uid)')
         .order('created_at', ascending: false)
-        .limit(8);
-      return rows;
-    } catch (_) {
-      return <dynamic>[];
-    }
+        .limit(30);
+      if (mounted) setState(() => _callEvents = (rows as List).map((e) => Map<String,dynamic>.from(e)).toList());
+    } catch (_) {}
   }
 
   String _callHistoryDuration(Map<String, dynamic> call) {
@@ -447,10 +447,31 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     } catch (_) {}
   }
 
+  bool _presenceIsFresh(dynamic value) {
+    final stamp = DateTime.tryParse((value ?? '').toString());
+    if (stamp == null) return false;
+    return DateTime.now().toUtc().difference(stamp.toUtc()) <= const Duration(minutes: 2);
+  }
+
+  String _peerPresenceLabel() {
+    if (_online && _presenceIsFresh(_peerLastSeenAt?.toIso8601String())) return 'Online';
+    final stamp = _peerLastSeenAt;
+    if (stamp == null) return 'Last seen unavailable';
+    final elapsed = DateTime.now().toUtc().difference(stamp.toUtc());
+    if (elapsed.inSeconds < 60) return 'Last seen just now';
+    if (elapsed.inMinutes < 60) return 'Last seen ${elapsed.inMinutes}m ago';
+    if (elapsed.inHours < 24) return 'Last seen ${elapsed.inHours}h ago';
+    return 'Last seen ${elapsed.inDays}d ago';
+  }
+
   Future<void> _loadPresence() async {
     try {
-      final p = await _db.from('user_presence').select('is_online').eq('user_id', widget.peerId).maybeSingle();
-      if (mounted) setState(() => _online = p?['is_online'] == true);
+      final p = await _db.from('user_presence').select('is_online,last_seen_at').eq('user_id', widget.peerId).maybeSingle();
+      final stamp = DateTime.tryParse((p?['last_seen_at'] ?? '').toString());
+      if (mounted) setState(() {
+        _peerLastSeenAt = stamp;
+        _online = p?['is_online'] == true && _presenceIsFresh(p?['last_seen_at']);
+      });
     } catch (_) {}
   }
 
@@ -998,7 +1019,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                 children: [
                   Text(widget.peerName, style: const TextStyle(fontSize: 15)),
                   Text(
-                    'ID: ${widget.peerZoonlId} • ${_online ? "Online" : "Offline"}',
+                    'ID: ${widget.peerZoonlId} • ${_peerPresenceLabel()}',
                     style: const TextStyle(fontSize: 10, color: Color(0xFF8C78A5)),
                   ),
                 ],
@@ -1031,54 +1052,46 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
         ),
         child: Column(
         children: [
-          FutureBuilder<List<dynamic>>(
-            future: _callHistoryFuture,
-            builder: (context, snapshot) {
-              final calls = snapshot.data ?? const <dynamic>[];
-              if (calls.isEmpty) return const SizedBox.shrink();
-              return Container(
-                width: double.infinity,
-                margin: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: const Color(0xDDFBFAFF),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: const Color(0xFFDCCDEB)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('CALL HISTORY', style: TextStyle(color: Color(0xFF674A87), fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: 1)),
-                    for (final raw in calls.take(4))
-                      Builder(builder: (context) {
-                        final call = Map<String, dynamic>.from(raw as Map);
-                        final outgoing = call['caller_id'] == uid;
-                        final status = (call['call_status'] ?? 'unknown').toString();
-                        final kind = (call['call_type'] ?? 'audio').toString();
-                        final created = DateTime.tryParse((call['created_at'] ?? '').toString());
-                        final stamp = created == null ? '' : '${created.toLocal().hour.toString().padLeft(2, '0')}:${created.toLocal().minute.toString().padLeft(2, '0')}';
-                        return Padding(
-                          padding: const EdgeInsets.only(top: 5),
-                          child: Row(children: [
-                            Icon(kind == 'video' ? Icons.videocam_rounded : Icons.call_rounded, size: 15, color: const Color(0xFF73538F)),
-                            const SizedBox(width: 6),
-                            Expanded(child: Text(outgoing ? 'Outgoing $kind call' : 'Incoming $kind call', style: const TextStyle(color: Color(0xFF59466D), fontSize: 11, fontWeight: FontWeight.w700))),
-                            Text('$stamp  •  ${_callHistoryDuration(call)}  •  $status', style: const TextStyle(color: Color(0xFF7C6C8C), fontSize: 10)),
-                          ]),
-                        );
-                      }),
-                  ],
-                ),
-              );
-            },
-          ),
           Expanded(
             child: ListView.builder(
               reverse: false,
               controller: _scroll,
               padding: const EdgeInsets.all(12),
-              itemCount: _messages.length,
+              itemCount: _messages.length + _callEvents.length,
               itemBuilder: (context, index) {
+                if (index >= _messages.length) {
+                  final call = _callEvents[index - _messages.length];
+                  final outgoing = call['caller_id'] == uid;
+                  final status = (call['call_status'] ?? 'unknown').toString();
+                  final kind = (call['call_type'] ?? 'audio').toString();
+                  final connected = call['answered_at'] != null;
+                  final label = status == 'ended' ? (connected ? 'Call ended' : 'Call cancelled')
+                      : status == 'missed' ? 'Missed call'
+                      : status == 'unreachable' ? 'Call not delivered'
+                      : status == 'rejected' ? (outgoing ? 'Call declined' : 'Call declined')
+                      : status == 'accepted' ? 'Call connected' : 'Call $status';
+                  final seconds = (call['duration_seconds'] as num?)?.toInt() ?? 0;
+                  final stamp = _formatMessageTime(call['created_at']);
+                  return Align(
+                    alignment: Alignment.center,
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(vertical: 5, horizontal: 34),
+                      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFECE5F6),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFD7C8EA)),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(kind == 'video' ? Icons.videocam_rounded : Icons.call_rounded,
+                          size: 16, color: status == 'missed' || status == 'unreachable' ? const Color(0xFFD94B69) : const Color(0xFF7657A2)),
+                        const SizedBox(width: 7),
+                        Flexible(child: Text('${outgoing ? 'Outgoing' : 'Incoming'} $kind • $label${seconds > 0 ? ' • ${_formatElapsed(Duration(seconds: seconds))}' : ''} • $stamp',
+                          textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFF624B7D), fontSize: 10, fontWeight: FontWeight.w700))),
+                      ]),
+                    ),
+                  );
+                }
                 final message = _messages[index];
                 final mine = message['sender_id'] == uid;
                 final avatarUrl = mine ? _myAvatar : widget.peerAvatar;
