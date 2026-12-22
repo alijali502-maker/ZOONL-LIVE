@@ -325,8 +325,8 @@ class _InboxScreenState extends State<InboxScreen> {
               const Padding(padding: EdgeInsets.all(30), child: Text('No conversations yet. Search a ZOONL ID above or open a user profile to start a message.', textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF76618D)))),
             for (final row in _rows)
               Card(
-                color: Colors.white,
-                elevation: 1.4,
+                color: (row['unread_count'] as int? ?? 0) > 0 ? const Color(0xFFF2EBFF) : Colors.white,
+                elevation: (row['unread_count'] as int? ?? 0) > 0 ? 2.0 : 1.1,
                 shadowColor: const Color(0x22536CA8),
                 margin: const EdgeInsets.symmetric(vertical: 6),
                 shape: RoundedRectangleBorder(
@@ -1128,7 +1128,7 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
                       ],
                       Flexible(
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                           constraints: BoxConstraints(maxWidth: MediaQuery.of(context).size.width * .72),
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
