@@ -759,17 +759,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         await file.delete();
         throw StateError('Record for at least one second before editing.');
       }
-      // Verify that Android produced a decodable MP4 before leaving the camera.
-      final validationPlayer = VideoPlayerController.file(file);
-      try {
-        await validationPlayer.initialize().timeout(const Duration(seconds: 8));
-        if (!validationPlayer.value.isInitialized ||
-            validationPlayer.value.duration <= Duration.zero) {
-          throw StateError('The MP4 file has no playable video duration.');
-        }
-      } finally {
-        await validationPlayer.dispose();
-      }
+      // Do not gate a saved camera recording on Flutter's preview decoder.
+      // Some Samsung/Android codec combinations cannot initialize the
+      // video_player preview even though Media3/native export can read the MP4.
+      // _openEditor() performs a preview attempt and falls back to native
+      // metadata, allowing the user to publish a valid recording.
       _mediaPath = path;
       _isPhoto = false;
       _recordedWithBeauty = _recordingUsedBeauty;
