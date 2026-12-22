@@ -112,10 +112,13 @@ class ZoonlBeautyTrackProcessor
   }
 
   Map<String, double> _settingsMap() {
-    final look = ZoonlBeautyLooks.byId('natural');
+    // Use ZOONL's authored look catalogue for the live camera. Previously this
+    // was hard-coded to "natural", so selecting a ZOONL look changed the UI
+    // state but sent neutral colour parameters to the native Xmagic worker.
+    final look = ZoonlBeautyLooks.byId(_look);
     final amount = _intensity.clamp(0.0, 1.0).toDouble();
     final settings = ZoonlBeautySettings(
-      filterId: 'natural',
+      filterId: _look,
       filterIntensity: amount,
       smoothing: math.max(_smoothing, look.smoothing * amount).clamp(0.0, 1.0).toDouble(),
       whitening: math.max(_whitening, look.whitening * amount).clamp(0.0, 1.0).toDouble(),
