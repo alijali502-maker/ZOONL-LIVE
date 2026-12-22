@@ -688,6 +688,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         audioChannel: rtc.RecorderAudioChannel.INPUT,
       );
       _videoRecorder = recorder;
+      // The selected track starts only when the actual recording begins.
+      // The final export separately mixes this file into the video.
+      if (_musicPath != null) {
+        await _musicPlayer.seek(Duration.zero);
+        await _musicPlayer.play();
+      }
       _recordingPath = path;
       _recordingUsedBeauty = processor?.hasActiveProcessedTrack == true;
       _recordWatch = Stopwatch()..start();
@@ -724,9 +730,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _videoRecorder = null;
       _recordingPath = null;
       _recordWatch?.stop();
+      await _musicPlayer.stop();
+      // Android finalizes MP4 container metadata shortly after stop returns.
+      await Future<void>.delayed(const Duration(milliseconds: 450));
       final file = File(path);
-      if (!await file.exists() || await file.length() < 1024) {
-        throw StateError('ZOONL returned an incomplete processed recording.');
+      final exists = await file.exists();
+      final bytes = exists ? await file.length() : 0;
+      if (!exists || bytes < 1024) {
+        throw StateError('Recorder output is incomplete (exists: $exists, bytes: $bytes). The camera/encoder did not finalize this clip.');
       }
       if ((_recordWatch?.elapsed.inSeconds ?? 0) < 1) {
         await file.delete();
@@ -742,11 +753,50 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         _message('Processed recording saved. Review it, then publish your Short.');
       }
     } catch (error) {
+      await _musicPlayer.stop();
+      _videoRecorder = null;
+      _recordingPath = null;
+      _recordWatch?.stop();
       _message('Processed recording could not be saved: $error');
     } finally {
       _recording = false;
       _stoppingRecording = false;
       if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _openGalleryActions() async {
+    if (_recording || _countingDown || _stoppingRecording) return;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFFFFFBFF),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 22),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Add to Short', style: TextStyle(
+              color: Color(0xFF291B3B), fontSize: 18, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 12),
+            ListTile(leading: const Icon(Icons.video_library_rounded, color: Color(0xFF7658D6)),
+              title: const Text('Upload video'), onTap: () => Navigator.pop(sheetContext, 'video')),
+            ListTile(leading: const Icon(Icons.photo_library_rounded, color: Color(0xFF7658D6)),
+              title: const Text('Choose photo'), onTap: () => Navigator.pop(sheetContext, 'photo')),
+            ListTile(leading: const Icon(Icons.music_note_rounded, color: Color(0xFF7658D6)),
+              title: const Text('Choose audio / music'), onTap: () => Navigator.pop(sheetContext, 'audio')),
+          ]),
+        ),
+      ),
+    );
+    if (!mounted || action == null) return;
+    if (action == 'video') {
+      await _pickVideo();
+    } else if (action == 'photo') {
+      await _pickPhoto();
+    } else {
+      await _pickMusic();
     }
   }
 
@@ -874,7 +924,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         _soundSourceVideoId = null;
         _soundSourceUserId = null;
       });
-      await _musicPlayer.play();
+      await _musicPlayer.stop();
     } catch (error) {
       _message('Music could not be selected: $error');
     }
@@ -952,8 +1002,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         await _musicPlayer.setLoopMode(LoopMode.one);
         if (!mounted) return;
         setState(() { _musicPath = file.path; _musicName = (track['title'] ?? 'Epidemic Sound').toString(); _soundSourceVideoId = null; _soundSourceUserId = null; });
-        await _musicPlayer.play();
-        _message('Music added to your Short Video.');
+        await _musicPlayer.stop();
+        _message('Music selected. Preview is stopped; it will play when recording starts.');
       } finally { client.close(force: true); }
     } catch (error) { _message('Could not add music: $error'); }
     finally { if (mounted) setState(() => _musicDownloading = false); }
@@ -1011,6 +1061,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         ));
       }),
     );
+    // Preview audio belongs only inside Music Studio. Closing the picker,
+    // whether by selection, back or swipe, always silences the preview.
+    await _musicPlayer.stop();
   }
 
   String _audioContentType(String extension) {
@@ -2571,35 +2624,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                       onTap: (_recording || _countingDown || _stoppingRecording) ? null : () => setState(() => _maxRecordingSeconds = seconds))),
                 ]),
                 const SizedBox(height: 12),
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(
-                    onPressed: (_recording || _countingDown) ? null : _pickVideo,
-                    icon: const Icon(Icons.video_library_rounded, size: 18),
-                    label: const Text('VIDEO'),
-                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF4C356B),
-                      side: const BorderSide(color: Color(0xFFD8C8E8))),
-                  )),
-                  const SizedBox(width: 7),
-                  Expanded(child: OutlinedButton.icon(
-                    onPressed: (_recording || _countingDown) ? null : _pickPhoto,
-                    icon: const Icon(Icons.photo_library_rounded, size: 18),
-                    label: const Text('GALLERY'),
-                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF4C356B),
-                      side: const BorderSide(color: Color(0xFFD8C8E8))),
-                  )),
-                ]),
-                const SizedBox(height: 7),
-                Row(children: [
-                  Expanded(child: OutlinedButton.icon(
-                    onPressed: !_cameraPreviewReady || _recording || _countingDown
-                        ? null : _capturePhotoWithEffects,
-                    icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                    label: const Text('SNAP PHOTO'),
-                    style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF4C356B),
-                      side: const BorderSide(color: Color(0xFFD8C8E8))),
-                  )),
-                ]),
-                if (_cameraMounted && _beautyError != null)
+                const SizedBox(height: 4),                if (_cameraMounted && _beautyError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 5),
                     child: Text(
@@ -2643,6 +2668,25 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .3),
                       ),
                     ]),
+                    const SizedBox(width: 9),
+                    InkWell(
+                      onTap: (_recording || _countingDown || _stoppingRecording)
+                          ? null : _openGalleryActions,
+                      borderRadius: BorderRadius.circular(30),
+                      child: Container(
+                        width: 54, height: 54,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.white,
+                          border: Border.all(color: const Color(0xFFD8C8E8), width: 1.5),
+                          boxShadow: const [
+                            BoxShadow(color: Color(0x223A2853), blurRadius: 8, offset: Offset(0, 3)),
+                          ],
+                        ),
+                        child: const Icon(Icons.file_upload_outlined,
+                          color: Color(0xFF7658D6), size: 25),
+                      ),
+                    ),
                   ],
                 ),
               ]),
