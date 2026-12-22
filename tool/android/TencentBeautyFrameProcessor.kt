@@ -170,13 +170,29 @@ class TencentBeautyFrameProcessor private constructor(
 
             val latch = CountDownLatch(1)
             val outputRef = AtomicReference<VideoFrame?>()
+            val colorFallbackRef = AtomicReference<VideoFrame?>()
             val errorRef = AtomicReference<Throwable?>()
             val abandoned = AtomicBoolean(false)
             handler.post {
                 var produced: VideoFrame? = null
+                var colorFallback: VideoFrame? = null
                 try {
                     applyInputOrientation(frame.rotation)
                     uploadAndRenderYuv(yBytes, uBytes, vBytes, width, height)
+                    // ZOONL-authored colour looks are rendered in our own GPU
+                    // shader before Tencent. Keep this colour-corrected frame as
+                    // a safe fallback if Xmagic's face model takes longer than
+                    // one camera frame interval.
+                    val colorResult = readTextureToI420(inputTexture, width, height)
+                    colorFallback = VideoFrame(colorResult, frame.rotation, frame.timestampNs)
+                    if (abandoned.get()) {
+                        colorFallback?.release()
+                        colorFallback = null
+                    } else {
+                        colorFallbackRef.set(colorFallback)
+                        colorFallback = null
+                        if (abandoned.get()) colorFallbackRef.getAndSet(null)?.release()
+                    }
                     val processedTexture = api?.process(inputTexture, width, height)
                         ?: throw IllegalStateException("Tencent Xmagic texture processor is unavailable.")
                     val result = readTextureToI420(processedTexture, width, height)
@@ -193,22 +209,27 @@ class TencentBeautyFrameProcessor private constructor(
                 } catch (error: Throwable) {
                     errorRef.set(error)
                 } finally {
+                    colorFallback?.release()
                     produced?.release()
                     latch.countDown()
                 }
             }
-            // Never replay an old processed frame: that freezes the camera as
-            // soon as device movement outruns Xmagic. Drop late effects instead.
+            // Xmagic can exceed real-time on mid-range phones. Return a fresh,
+            // colour-corrected frame rather than the untouched camera frame or
+            // a stale cached image; the preview remains live and selected looks
+            // still visibly apply while face retouch catches up.
             if (!latch.await(28, TimeUnit.MILLISECONDS)) {
                 abandoned.set(true)
                 outputRef.getAndSet(null)?.release()
                 deferredFrameCleanup = true
                 handler.post { busy.set(false) }
-                lastError = "Tencent frame exceeded the 28 ms real-time budget; current camera frame passed through."
-                return frame
+                val fallback = colorFallbackRef.getAndSet(null)
+                lastError = "Tencent face processing exceeded 28 ms; ZOONL GPU colour look retained."
+                return fallback ?: frame
             }
             errorRef.get()?.let { throw it }
-            val output = outputRef.get() ?: return frame
+            colorFallbackRef.getAndSet(null)?.release()
+            val output = outputRef.get() ?: colorFallbackRef.getAndSet(null) ?: return frame
             lastError = null
             return output
         } catch (error: Throwable) {
@@ -239,6 +260,12 @@ class TencentBeautyFrameProcessor private constructor(
             uniform sampler2D uY;
             uniform sampler2D uU;
             uniform sampler2D uV;
+            uniform float uSaturation;
+            uniform float uContrast;
+            uniform float uWarmth;
+            uniform float uBrightness;
+            uniform float uTint;
+            uniform float uFade;
             out vec4 outColor;
             void main() {
                 float y = texture(uY, vTexCoord).r * 255.0 - 16.0;
@@ -250,6 +277,14 @@ class TencentBeautyFrameProcessor private constructor(
                     (1.164 * y - 0.392 * u - 0.813 * v) / 255.0,
                     (1.164 * y + 2.017 * u) / 255.0
                 );
+                float luma = dot(rgb, vec3(0.299, 0.587, 0.114));
+                rgb = mix(vec3(luma), rgb, uSaturation);
+                rgb = (rgb - vec3(0.5)) * uContrast + vec3(0.5);
+                rgb.r += uWarmth + uTint * 0.12;
+                rgb.b -= uWarmth + uTint * 0.12;
+                rgb.g += uTint * 0.035;
+                rgb += vec3(uBrightness);
+                rgb = mix(rgb, vec3(0.5), uFade);
                 outColor = vec4(clamp(rgb, 0.0, 1.0), 1.0);
             }
         """.trimIndent()
@@ -377,6 +412,14 @@ class TencentBeautyFrameProcessor private constructor(
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, pair.second)
             GLES30.glUniform1i(GLES30.glGetUniformLocation(yuvProgram, pair.first), index)
         }
+        val look = settings.get()
+        fun scalar(name: String, default: Double) = (look[name] ?: default).toFloat()
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(yuvProgram, "uSaturation"), scalar("saturation", 1.0))
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(yuvProgram, "uContrast"), scalar("contrast", 1.0))
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(yuvProgram, "uWarmth"), scalar("warmth", 0.0) * 0.22f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(yuvProgram, "uBrightness"), scalar("brightness", 0.0) * 0.30f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(yuvProgram, "uTint"), scalar("tint", 0.0))
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(yuvProgram, "uFade"), scalar("fade", 0.0))
         GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         GLES30.glDisableVertexAttribArray(positionLocation)
         GLES30.glDisableVertexAttribArray(textureLocation)
