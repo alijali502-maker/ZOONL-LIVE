@@ -1630,6 +1630,33 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       final publicById = <String, Map<String, dynamic>>{
         for (final profile in publicProfiles) profile['user_id'].toString(): profile,
       };
+      final engagementByVideo = <String, List<String>>{};
+      final videoIds = videos.map((v) => v['id'].toString()).toList();
+      if (videoIds.isNotEmpty) {
+        try {
+          final likeRows = await _db.from('short_video_likes').select('video_id,user_id')
+              .inFilter('video_id', videoIds).order('created_at', ascending: false).limit(240);
+          for (final row in likeRows as List) {
+            final item = row as Map; final key = item['video_id'].toString();
+            final list = engagementByVideo.putIfAbsent(key, () => <String>[]);
+            final uid = item['user_id'].toString(); if (!list.contains(uid) && list.length < 3) list.add(uid);
+          }
+        } catch (error) { debugPrint('Short like avatars unavailable: $error'); }
+        try {
+          final commentRows = await _db.from('short_video_comments').select('video_id,user_id')
+              .inFilter('video_id', videoIds).order('created_at', ascending: false).limit(240);
+          for (final row in commentRows as List) {
+            final item = row as Map; final key = item['video_id'].toString();
+            final list = engagementByVideo.putIfAbsent(key, () => <String>[]);
+            final uid = item['user_id'].toString(); if (!list.contains(uid) && list.length < 3) list.add(uid);
+          }
+        } catch (error) { debugPrint('Short comment avatars unavailable: $error'); }
+      }
+      final engagementIds = engagementByVideo.values.expand((ids) => ids).toSet().toList();
+      final engagementProfiles = engagementIds.isEmpty ? <Map<String, dynamic>>[] :
+        List<Map<String, dynamic>>.from(await _db.from('user_public_profiles')
+          .select('user_id,display_name,username,avatar_url').inFilter('user_id', engagementIds));
+      final engagementProfileById = {for (final p in engagementProfiles) p['user_id'].toString(): p};
       final likedIds = <String>{};
       final savedIds = <String>{};
       final followingSet = <String>{};
@@ -1701,6 +1728,12 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             : (username.isNotEmpty ? username : 'ZOONL Creator');
         video['author_username'] = publicProfile['username'];
         video['author_avatar'] = publicProfile['avatar_url'];
+        final soundCreatorId = video['sound_source_user_id']?.toString();
+        video['sound_creator_avatar'] = soundCreatorId == null
+            ? publicProfile['avatar_url']
+            : (publicById[soundCreatorId]?['avatar_url'] ?? publicProfile['avatar_url']);
+        video['engagement_preview'] = (engagementByVideo[video['id'].toString()] ?? <String>[])
+            .map((id) => engagementProfileById[id]).whereType<Map<String, dynamic>>().toList();
         video['author_zoonl_id'] = publicProfile['zoonl_id'] ?? '';
         video['author_is_me'] = userId == current;
         video['author_is_followed'] = followingSet.contains(userId);
