@@ -396,16 +396,6 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                           _friendInfoPill('W ${person['wealth_level'] ?? 1}', const Color(0xFF8A5CE6)),
                           _friendInfoPill('T ${person['talent_level'] ?? 1}', const Color(0xFFE59A28)),
                         ]),
-                        const SizedBox(height: 3),
-                        Text(
-                          person['is_online'] == true
-                              ? 'Online'
-                              : 'Offline • ' + elapsed(person['last_seen_at']) + ' ago',
-                          style: TextStyle(
-                            color: person['is_online'] == true ? const Color(0xFF55D6A4) : Colors.white54,
-                            fontSize: 11,
-                          ),
-                        ),
                       ],
                     ),
                     onTap: () { Navigator.pop(sheetContext); Navigator.of(context).push(MaterialPageRoute<void>(
