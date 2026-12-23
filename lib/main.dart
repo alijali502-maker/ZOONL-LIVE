@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:livekit_client/livekit_client.dart' as livekit;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType;
 
@@ -783,6 +784,38 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     super.dispose();
   }
 
+  Future<void> _handleSystemBack() async {
+    // Back inside Short Video must never expose the authentication/email page.
+    // First return to the app's For You surface; a second back asks whether
+    // the user really wants to leave the app. Logout remains a separate action.
+    if (bottomIndex != 0 || topTabIndex != 0) {
+      if (!mounted) return;
+      setState(() {
+        bottomIndex = 0;
+        topTabIndex = 0;
+      });
+      return;
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Exit ZOONL LIVE?'),
+        content: const Text('Do you want to leave the app? You will remain signed in.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('STAY'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('EXIT APP'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true) await SystemNavigator.pop();
+  }
+
   void _onStoreChanged() {
     if (mounted) setState(() {});
   }
@@ -849,7 +882,12 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
       },
     );
 
-    return Scaffold(
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_handleSystemBack());
+      },
+      child: Scaffold(
       backgroundColor: const Color(0xFFFFF7FC),
       body: Stack(
         children: <Widget>[
@@ -1579,6 +1617,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             ],
           ),
         ),
+      ),
       ),
     );
   }
