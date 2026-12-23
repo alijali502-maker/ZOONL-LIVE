@@ -163,41 +163,10 @@ Deno.serve(async (req: Request) => {
       if (!member && !isGuest) return json({ error: "not allowed" }, 403);
     }
 
-    // Record a separate room-entry event. Do not add public viewers to
-    // live_room_members: that table also grants access to locked rooms.
-    const { data: activeStyle } = await admin
-      .from("zoonl_live_active_styles")
-      .select("active_entry_code")
-      .eq("user_id", userId)
-      .maybeSingle();
-    const candidateEntryCode = activeStyle?.active_entry_code ?? null;
-    let entryCode: string | null = null;
-    if (candidateEntryCode) {
-      const { data: equippedEntry } = await admin
-        .from("zoonl_live_user_baggage")
-        .select("expires_at")
-        .eq("project_name", "ZOONL LIVE")
-        .eq("user_id", userId)
-        .eq("zoonl_item_code", candidateEntryCode)
-        .eq("item_type", "ENTRY_EFFECT")
-        .eq("is_equipped", true)
-        .maybeSingle();
-      const expiresAt = equippedEntry?.expires_at
-        ? new Date(equippedEntry.expires_at).getTime()
-        : null;
-      if (equippedEntry && (expiresAt === null || expiresAt > Date.now())) {
-        entryCode = candidateEntryCode;
-      }
-    }
-    const { error: entryError } = await admin
-      .from("live_room_entry_events")
-      .insert({
-        room_id: room.id,
-        user_id: userId,
-        entry_code: entryCode,
-      });
-    if (entryError) console.error("room entry event not recorded", entryError.message);
-
+    // Room-entry effects are emitted by the authenticated app RPC only after
+    // the initial join succeeds. Keeping token issuance free of entry writes
+    // avoids duplicate entry effects and makes reconnect token refresh lighter.
+    
     const token = new AccessToken(apiKey, apiSecret, {
       identity: userId,
       ttl: "2h",
