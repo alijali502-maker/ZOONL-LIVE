@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:livekit_client/livekit_client.dart';
 
 import '../../camera_studio/zoonl_beauty_track_processor.dart';
@@ -77,8 +78,12 @@ class CallService {
             ),
           );
         }
-        await participant.publishVideoTrack(nextCameraTrack);
-        _cameraTrack = nextCameraTrack;
+        final cameraTrack = nextCameraTrack;
+        if (cameraTrack == null) {
+          throw StateError('Video camera track could not be created.');
+        }
+        await participant.publishVideoTrack(cameraTrack);
+        _cameraTrack = cameraTrack;
         _beautyProcessor = nextProcessor;
       }
 
