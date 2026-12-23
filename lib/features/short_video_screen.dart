@@ -3950,7 +3950,9 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     final soundAvatar = (widget.video['sound_creator_avatar'] ?? avatar).toString();
     final soundUrl = (widget.video['sound_track_url'] ?? '').toString().trim();
     final soundTitle = (widget.video['sound_track_title'] ?? '').toString().trim();
-    final hasSound = soundUrl.isNotEmpty || soundTitle.isNotEmpty;
+    // Every playable Short gets a visible sound disc: older posts may predate
+    // reusable-audio metadata, but their right-side sound control must not vanish.
+    final hasSound = soundUrl.isNotEmpty || soundTitle.isNotEmpty || (!_isPhoto && !_isLiveFeed);
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: const BoxDecoration(color: Color(0xFF090812)),
