@@ -1,5 +1,6 @@
 # Rebuild using the current repository secrets when this workflow is triggered.
 # Profile update validation run: 2026-12-23.
+# Public profile search, social lists, bag media and creator videos validation: 2026-12-23.
 
 name: Build ZOONL LIVE APK
 
