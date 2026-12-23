@@ -21,6 +21,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:cross_file/cross_file.dart' show XFile;
+import 'package:tusc/tusc.dart';
 
 import '../core/backend.dart';
 import '../camera_studio/zoonl_beauty_engine.dart';
@@ -1394,6 +1396,61 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
     }
   }
 
+  Future<void> _uploadLargeShortResumable({
+    required File file,
+    required String bucketId,
+    required String storagePath,
+    required String contentType,
+  }) async {
+    final session = _db.auth.currentSession;
+    if (session == null || session.accessToken.isEmpty) {
+      throw StateError('Your login session expired. Sign in again before uploading.');
+    }
+    final support = await getApplicationSupportDirectory();
+    final cache = TusPersistentCache('${support.path}/zoonl_tus_uploads');
+    final client = TusClient(
+      url: 'https://ewzdhminqdldilydrpmk.storage.supabase.co/storage/v1/upload/resumable',
+      file: XFile(file.path, name: storagePath.split('/').last),
+      chunkSize: 6 * 1024 * 1024,
+      retryDelays: const <Duration>[
+        Duration(seconds: 1),
+        Duration(seconds: 3),
+        Duration(seconds: 5),
+        Duration(seconds: 10),
+        Duration(seconds: 20),
+      ],
+      cache: cache,
+      headers: <String, dynamic>{
+        'Authorization': 'Bearer ${session.accessToken}',
+      },
+      metadata: <String, dynamic>{
+        'bucketName': bucketId,
+        'objectName': storagePath,
+        'contentType': contentType,
+        'cacheControl': '3600',
+      },
+      timeout: const Duration(minutes: 2),
+    );
+    var completed = false;
+    try {
+      await client.startUpload(
+        onProgress: (count, total, response) {
+          if (!mounted || total <= 0) return;
+          setState(() => _exportProgress = (count / total).clamp(0.0, 1.0).toDouble());
+        },
+        onComplete: (_) {
+          completed = true;
+          if (mounted) setState(() => _exportProgress = 1);
+        },
+      );
+      if (!completed) {
+        throw StateError('Resumable upload stopped before the server confirmed completion.');
+      }
+    } finally {
+      client.close();
+    }
+  }
+
   Future<void> _publishMedia() async {
     final userId = _userId;
     final path = _mediaPath;
@@ -1446,8 +1503,19 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         if (await file.length() > 100 * 1024 * 1024) {
           throw StateError('Video is larger than the 100 MB upload limit.');
         }
-        await storage.upload(storagePath, file,
-          fileOptions: FileOptions(contentType: contentType, cacheControl: '3600', upsert: false));
+        final fileSize = await file.length();
+        if (fileSize > 6 * 1024 * 1024) {
+          uploadStage = 'resumable video upload';
+          await _uploadLargeShortResumable(
+            file: file,
+            bucketId: bucketId,
+            storagePath: storagePath,
+            contentType: contentType,
+          );
+        } else {
+          await storage.upload(storagePath, file,
+            fileOptions: FileOptions(contentType: contentType, cacheControl: '3600', upsert: false));
+        }
       }
       final url = storage.getPublicUrl(storagePath);
       String? soundTrackUrl;
