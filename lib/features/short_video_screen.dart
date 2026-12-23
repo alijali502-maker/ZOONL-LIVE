@@ -31,6 +31,7 @@ import '../camera_studio/zoonl_tencent_beauty_panel.dart';
 import '../public_user_profile_screen.dart';
 import '../private_inbox_screen.dart';
 import 'live_screen.dart';
+import '../widgets/zoonl_presence_indicator.dart';
 
 class ShortVideoProfileGrid extends StatefulWidget {
   const ShortVideoProfileGrid({
@@ -4282,24 +4283,16 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
           ])),
         Positioned(right: 10, bottom: 22, child: Column(children: [
           Stack(clipBehavior: Clip.none, children: [
-            InkWell(
-              onTap: widget.onOpenProfile,
-              borderRadius: BorderRadius.circular(28),
-              child: CircleAvatar(radius: 23, backgroundColor: const Color(0xFF5D477B),
-                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Colors.white, size: 23)),
-            ),
-            if (authorIsLive) Positioned(right: -3, top: -3, child: GestureDetector(
-              onTap: _enterLive,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 450),
-                width: 15, height: 15,
-                decoration: BoxDecoration(color: const Color(0xFFE9234F), shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 1.6),
-                  boxShadow: [BoxShadow(color: const Color(0xFFE9234F).withOpacity(_livePulse ? .8 : .25), blurRadius: _livePulse ? 10 : 3)],
-                ),
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 520),
+              curve: Curves.easeInOut,
+              transform: Matrix4.translationValues(0, authorIsLive ? (_livePulse ? -3.5 : 3.5) : 0, 0),
+              child: InkWell(
+                onTap: authorIsLive ? _enterLive : widget.onOpenProfile,
+                borderRadius: BorderRadius.circular(30),
+                child: ZoonlPresenceAvatar(avatarUrl: avatar, radius: 23, isLive: authorIsLive),
               ),
-            )),
+            ),
             if (widget.video['author_is_me'] != true)
               Positioned(right: -3, bottom: -5, child: GestureDetector(
                 onTap: widget.onFollow,
