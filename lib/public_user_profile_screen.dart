@@ -86,8 +86,25 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             .eq('owner_id', target).order('created_at', ascending: false).limit(12),
       ]);
       final profile = results[0] as Map<String, dynamic>?;
-      final activeRooms = results[1] as List;
+      final activeRoomRows = results[1] as List;
       final roomRows = results[2] as List;
+      // A room row alone can be stale after a killed app or interrupted broadcast.
+      // Only show LIVE while its session heartbeat is still fresh.
+      var activeRooms = <dynamic>[];
+      if (activeRoomRows.isNotEmpty) {
+        final activeIds = activeRoomRows.map((r) => (r as Map)['id'].toString()).toList();
+        final heartbeatCutoff = DateTime.now().toUtc().subtract(const Duration(seconds: 100)).toIso8601String();
+        final sessions = await Backend.client.from('room_live_sessions')
+            .select('room_id,last_heartbeat_at')
+            .inFilter('room_id', activeIds)
+            .eq('session_status', 'live')
+            .gte('last_heartbeat_at', heartbeatCutoff)
+            .limit(10);
+        if (sessions is List && sessions.isNotEmpty) {
+          final validIds = sessions.map((s) => (s as Map)['room_id'].toString()).toSet();
+          activeRooms = activeRoomRows.where((r) => validIds.contains((r as Map)['id'].toString())).toList();
+        }
+      }
       String? endedAt = _lastLiveEndedAt;
       if (activeRooms.isEmpty && roomRows.isNotEmpty) {
         final roomIds = roomRows.map((r) => (r as Map)['id'].toString()).toList();
