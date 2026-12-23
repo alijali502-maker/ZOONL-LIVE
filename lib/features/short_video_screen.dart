@@ -1858,7 +1858,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   }
 
   Future<void> _useVideoSound(Map<String, dynamic> video) async {
-    final audioUrl = video['sound_track_url']?.toString() ?? '';
+    final audioUrl = (video['sound_track_url'] ??
+        (video['media_type'] == 'photo' ? null : video['video_url']))?.toString() ?? '';
     if (audioUrl.isEmpty) return;
     try {
       final uri = Uri.tryParse(audioUrl);
@@ -1914,7 +1915,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
 
   Future<void> _openSoundDetails(Map<String, dynamic> video) async {
-    final audioUrl = video['sound_track_url']?.toString() ?? '';
+    final audioUrl = (video['sound_track_url'] ??
+        (video['media_type'] == 'photo' ? null : video['video_url']))?.toString() ?? '';
     if (audioUrl.isEmpty) {
       _message('This video has no reusable sound track.');
       return;
