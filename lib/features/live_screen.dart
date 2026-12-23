@@ -3097,7 +3097,7 @@ Future<void> _disconnectLiveKit() async {
           }
           if (mySeat.isNotEmpty && mounted && !_audioSeatConnecting) {
             final id = mySeat.first['id']?.toString();
-            if (!_isGuest || _lk == null) {
+            if ((!_isGuest || _lk == null) && !_liveKitReconnectInFlight) {
               _audioSeatConnecting = true;
               try {
                 // Do not tear down a working room when the seat row changes.
@@ -3189,7 +3189,7 @@ Future<void> _disconnectLiveKit() async {
               .eq('user_id', myId)
               .inFilter('seat_status', ['occupied', 'muted'])
               .maybeSingle();
-          if (seat != null && !_isGuest && !_audioSeatConnecting) {
+          if (seat != null && !_isGuest && !_audioSeatConnecting && !_liveKitReconnectInFlight) {
             _audioSeatConnecting = true;
             try {
               await _disconnectLiveKit();
