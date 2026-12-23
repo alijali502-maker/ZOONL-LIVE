@@ -3926,8 +3926,12 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       _controller = controller;
       await controller.initialize();
       if (!mounted || !widget.preload || !identical(_controller, controller)) {
-        if (identical(_controller, controller)) _controller = null;
-        await controller.dispose();
+        // Dispose only if this tile still owns the controller. didUpdateWidget
+        // may already have released it while network initialization was pending.
+        if (identical(_controller, controller)) {
+          _controller = null;
+          await controller.dispose();
+        }
         return;
       }
       await controller.setLooping(true);
@@ -4037,7 +4041,19 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
           Image.network(url, fit: BoxFit.cover,
             errorBuilder: (_, __, ___) => const Center(child: Icon(Icons.broken_image, color: Colors.white54, size: 42)))
         else if (_failed)
-          const Center(child: Icon(Icons.error_outline, color: Colors.white54, size: 42))
+          Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.wifi_off_rounded, color: Colors.white70, size: 42),
+            const SizedBox(height: 10),
+            TextButton.icon(
+              onPressed: widget.active ? () {
+                setState(() { _failed = false; _loading = true; });
+                unawaited(_initPlayer());
+              } : null,
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('RETRY VIDEO'),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+            ),
+          ]))
         else if (_loading)
           const Center(child: ZoonlBrandLoader(color: Color(0xFFFFD58A)))
         else if (_controller != null)
