@@ -154,10 +154,13 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   }
 
   Future<void> _openUserProfile(Map<String, dynamic> person, String membership) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
-        builder: (_) => PublicUserProfileScreen(person: <String, dynamic>{...person, 'membership_codes': _membershipCodesByUser[(person['user_id'] ?? '').toString()] ?? <String>[membership]}, membership: membership),
-      ),
+    await openZoonlPublicProfile(
+      context,
+      person: <String, dynamic>{
+        ...person,
+        'membership_codes': _membershipCodesByUser[(person['user_id'] ?? '').toString()] ?? <String>[membership],
+      },
+      membership: membership,
     );
   }
 
