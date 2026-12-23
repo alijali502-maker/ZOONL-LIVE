@@ -182,7 +182,7 @@ begin
  if v_action not in ('KICK','BLACKLIST','UNBLACKLIST') then raise exception 'INVALID_MEMBER_ACTION'; end if;
  if p_target_user_id is null or p_target_user_id=v_actor then raise exception 'INVALID_TARGET'; end if;
  if p_duration_minutes is not null and (p_duration_minutes<1 or p_duration_minutes>43200) then raise exception 'INVALID_KICK_DURATION'; end if;
- if v_action='KICK' and p_duration_minutes is null then raise exception 'KICK_DURATION_REQUIRED';
+ if v_action='KICK' and p_duration_minutes is null then raise exception 'KICK_DURATION_REQUIRED'; end if;
  select * into v_room from public.live_rooms where id=p_room_id and is_live=true for update;
  if not found then raise exception 'ROOM_NOT_LIVE'; end if;
  if p_target_user_id=v_room.owner_id then raise exception 'CANNOT_MODERATE_ROOM_HOST'; end if;
@@ -207,8 +207,7 @@ begin
      raise exception 'HOST_MUST_REMOVE_ADMIN_ROLE_FIRST';
    end if;
  end if;
- if v_action='BLACKLIST' and not v_is_host then raise exception 'HOST_ONLY';
- if v_action='KICK' and p_duration_minutes is null then raise exception 'KICK_DURATION_REQUIRED';
+ if v_action='BLACKLIST' and not v_is_host then raise exception 'HOST_ONLY'; end if;
  insert into public.live_room_member_restrictions(room_id,target_user_id,restriction_type,reason,created_by,expires_at)
  values(p_room_id,p_target_user_id,v_action,left(coalesce(p_reason,''),240),v_actor,
    case when v_action='BLACKLIST' then null else now()+make_interval(mins=>p_duration_minutes) end)
