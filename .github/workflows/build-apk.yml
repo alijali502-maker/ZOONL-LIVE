@@ -698,3 +698,5 @@ jobs:
           retention-days: 7
 
 # Public profile bag privacy and relationship count validation: 2026-12-23.
+
+# Profile LIVE status must match a fresh active broadcast heartbeat: 2026-12-23.
