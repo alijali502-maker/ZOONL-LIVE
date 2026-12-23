@@ -106,6 +106,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   final db = Supabase.instance.client;
   Map<String, dynamic> user = {};
   Map<String, dynamic> levelRow = {};
+  Map<String, dynamic> officialRoleBadges = <String, dynamic>{};
+  Map<String, dynamic> topupBadge = <String, dynamic>{};
   bool isSvip = false;
   bool isPlatformOwner = false;
   Timer? _svipRefreshTimer;
@@ -141,6 +143,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         db.from('user_levels').select().eq('level', lv).maybeSingle(),
         db.rpc('get_public_chat_badges', params: {'p_user_ids': <String>[target]}),
         db.rpc('is_zoonl_owner_user', params: {'p_user_id': target}),
+        db.rpc('get_public_profile_official_badges', params: {'p_user_id': target}),
+        db.rpc('get_public_topup_agent_badge', params: {'p_user_id': target}),
       ]);
       final badgeRows = results[1] is List ? results[1] as List : const [];
       final svip = badgeRows.any((row) => row is Map && row['badge_code'] == 'SVIP');
@@ -148,6 +152,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         levelRow = Map<String, dynamic>.from(results[0] ?? {});
         isSvip = svip;
         isPlatformOwner = results[2] == true;
+        officialRoleBadges = results[3] is Map ? Map<String, dynamic>.from(results[3]) : <String, dynamic>{};
+        topupBadge = results[4] is Map ? Map<String, dynamic>.from(results[4]) : <String, dynamic>{};
         loading = false;
       });
       await loadPublicSections();
@@ -478,8 +484,17 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               ]),
               const SizedBox(height: 12),
               Text(name, textAlign: TextAlign.center, style: TextStyle(color: isSvip ? const Color(0xFFFF1744) : Colors.white, fontSize: 25, fontWeight: FontWeight.w900, shadows: isSvip ? const [Shadow(color: Color(0xFFFF1744), blurRadius: 12)] : null)),
-              if (isPlatformOwner)
-                ZoonlOfficialRoleBadge(label: 'ZOONL LIVE • PLATFORM OWNER', publicId: (user['zoonl_id'] ?? '10001').toString()),
+              Builder(builder: (_) {
+                final admin = officialRoleBadges['admin'] is Map ? Map<String, dynamic>.from(officialRoleBadges['admin']) : <String, dynamic>{};
+                final agency = officialRoleBadges['agency'] is Map ? Map<String, dynamic>.from(officialRoleBadges['agency']) : <String, dynamic>{};
+                final publicId = topupBadge['official_topup_id']?.toString() ?? admin['public_id']?.toString() ?? agency['public_id']?.toString();
+                final label = topupBadge.isNotEmpty ? 'ZOONL LIVE • OFFICIAL TOP-UP AGENT'
+                    : admin.isNotEmpty ? (admin['label'] ?? 'ZOONL LIVE • OFFICIAL ADMIN').toString()
+                    : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
+                    : isPlatformOwner ? 'ZOONL LIVE • PLATFORM OWNER' : '';
+                return label.isEmpty ? const SizedBox.shrink()
+                    : ZoonlOfficialRoleBadge(label: label, publicId: publicId ?? (user['zoonl_id'] ?? '').toString());
+              }),
               const SizedBox(height: 4),
               Text('ID: ' + (user['zoonl_id'] ?? '—').toString() + '  |  ' + (user['country'] ?? 'Country not set').toString(), style: const TextStyle(color: Colors.white70)),
               if ((user['bio'] ?? '').toString().trim().isNotEmpty)
