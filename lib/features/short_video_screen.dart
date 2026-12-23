@@ -1447,7 +1447,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         throw StateError('Resumable upload stopped before the server confirmed completion.');
       }
     } finally {
-      await client.close();
+      client.close();
     }
   }
 
