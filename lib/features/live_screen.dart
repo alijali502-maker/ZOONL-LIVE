@@ -2401,7 +2401,8 @@ Future<void> _disconnectLiveKit() async {
       await _disconnectLiveKit();
       if (!mounted || !_isLive || _roomId != roomId) return;
       if (mounted) setState(() => _liveKitReconnecting = true);
-      final delaySeconds = math.min(30, 2 << math.min(attempt - 1, 4));
+      final retryExponent = (attempt - 1).clamp(0, 4).toInt();
+      final delaySeconds = (2 << retryExponent).clamp(2, 30).toInt();
       await Future<void>.delayed(Duration(seconds: delaySeconds));
       if (!mounted || !_isLive || _roomId != roomId) return;
       await _connectLiveKit(roomId);
@@ -2416,7 +2417,7 @@ Future<void> _disconnectLiveKit() async {
       if (mounted && _isLive && _roomId == roomId) {
         setState(() => _liveKitReconnecting = true);
         _liveKitReconnectTimer = Timer(
-          Duration(seconds: math.min(30, 2 << math.min(_liveKitReconnectAttempts, 4))),
+          Duration(seconds: (2 << _liveKitReconnectAttempts.clamp(0, 4).toInt()).clamp(2, 30).toInt()),
           () {
             _liveKitReconnectTimer = null;
             unawaited(_recoverLiveKit(roomId));
@@ -4036,7 +4037,7 @@ Future<void> _disconnectLiveKit() async {
     if (!mounted || !_isLive || _roomId != roomId || _realtimeRecoveryPaused ||
         _realtimeRecoveryTimer?.isActive == true) return;
     _realtimeRecoveryAttempts++;
-    final delaySeconds = math.min(30, 3 * _realtimeRecoveryAttempts);
+    final delaySeconds = (3 * _realtimeRecoveryAttempts).clamp(3, 30).toInt();
     _realtimeRecoveryTimer = Timer(Duration(seconds: delaySeconds), () async {
       _realtimeRecoveryTimer = null;
       if (!mounted || !_isLive || _roomId != roomId || _realtimeRecoveryPaused) return;
