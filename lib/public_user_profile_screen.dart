@@ -338,79 +338,81 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   }
 
   Widget _bagSection() {
-    return Card(color: const Color(0xFF152338), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF34465E))), child: InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onTap: _bagPrivate ? null : _openPublicBag,
-      child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-        Container(width: 54, height: 54,
-          decoration: BoxDecoration(color: const Color(0xFF1E3048), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF425875))),
-          child: Icon(_bagPrivate ? Icons.lock_outline_rounded : Icons.card_giftcard_rounded,
-            color: const Color(0xFFD88BFF), size: 29)),
-        const SizedBox(width: 13),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('3D BAG', style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: 1)),
-          const SizedBox(height: 4),
-          Text(_bagPrivate ? 'This bag is private' : '${_bagItems.length} items • Tap to view',
-            style: const TextStyle(color: Color(0xFFC3CDE0), fontSize: 12)),
-        ])),
-        if (!_bagPrivate) const Icon(Icons.chevron_right_rounded, color: Color(0xFFFFD98B)),
-      ])),
-    ));
-  }
-
-  void _openPublicBag() {
-    if (_bagPrivate) return;
-    showModalBottomSheet<void>(
-      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
-      builder: (sheetContext) => DraggableScrollableSheet(
-        initialChildSize: .68, minChildSize: .38, maxChildSize: .92,
-        builder: (context, controller) => Container(
-          decoration: const BoxDecoration(color: Color(0xFF101D30),
-            border: Border(top: BorderSide(color: Color(0xFF526783), width: 1.2)),
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-          child: Column(children: [
-            const SizedBox(height: 10),
-            Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFF7186A3), borderRadius: BorderRadius.circular(4))),
-            Padding(padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
-              child: Row(children: [
-                const Icon(Icons.card_giftcard_rounded, color: Color(0xFF674A8E)),
-                const SizedBox(width: 9),
-                const Expanded(child: Text('3D BAG • ITEMS', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF35264D)))),
-                Text('${_bagItems.length}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF674A8E))),
-              ])),
-            Expanded(child: _bagItems.isEmpty
-              ? const Center(child: Text('No bag items to show'))
-              : GridView.builder(
-                  controller: controller, padding: const EdgeInsets.all(16),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .82),
-                  itemCount: _bagItems.length,
-                  itemBuilder: (context, index) {
-                    final item = _bagItems[index];
-                    final media = (item['media_url'] ?? '').toString();
-                    return Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: const Color(0xFF192B43), borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFF425875))),
-                      child: Column(children: [
-                        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(12),
-                          child: Container(width: double.infinity, color: const Color(0xFF213650),
-                            child: media.startsWith('http')
-                              ? Image.network(media, fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, size: 42))
-                              : const Icon(Icons.card_giftcard_rounded, size: 42)))),
-                        const SizedBox(height: 8),
-                        Text((item['item_name'] ?? item['zoonl_item_code'] ?? 'Item').toString(),
-                          textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF35264D))),
-                        if (item['is_equipped'] == true)
-                          const Text('EQUIPPED', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF9B6A19))),
-                      ]),
-                    );
-                  },
-                )),
+    return Card(
+      color: const Color(0xFF152338),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: Color(0xFF34465E)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.inventory_2_rounded, color: Color(0xFFD88BFF), size: 24),
+            const SizedBox(width: 9),
+            const Expanded(child: Text('3D BAG • ITEMS',
+              style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: .5))),
+            Text('${_bagPrivate ? 'PRIVATE' : _bagItems.length}',
+              style: const TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900)),
           ]),
-        ),
+          const SizedBox(height: 12),
+          if (_bagPrivate)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(child: Text('This bag is private', style: TextStyle(color: Color(0xFFB9C6D8)))),
+            )
+          else if (_bagItems.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Center(child: Text('No bag items to show', style: TextStyle(color: Color(0xFFB9C6D8)))),
+            )
+          else
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: _bagItems.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: .78,
+              ),
+              itemBuilder: (context, index) {
+                final item = _bagItems[index];
+                final media = (item['media_url'] ?? '').toString();
+                final expiry = DateTime.tryParse((item['expires_at'] ?? '').toString());
+                final expired = expiry != null && expiry.isBefore(DateTime.now());
+                final title = (item['item_name'] ?? item['zoonl_item_name'] ?? item['zoonl_item_code'] ?? 'ZOONL Item').toString();
+                return Container(
+                  padding: const EdgeInsets.all(9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF192B43),
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: const Color(0xFF425875)),
+                  ),
+                  child: Column(children: [
+                    Expanded(
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(11),
+                        child: Container(
+                          width: double.infinity,
+                          color: const Color(0xFF213650),
+                          child: media.startsWith('http')
+                            ? Image.network(media, fit: BoxFit.contain,
+                                errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, color: Color(0xFFD88BFF), size: 40))
+                            : const Icon(Icons.card_giftcard_rounded, color: Color(0xFFD88BFF), size: 40),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(title, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text(expired ? 'EXPIRED' : (item['is_equipped'] == true ? 'EQUIPPED' : 'IN BAG'),
+                      style: TextStyle(color: expired ? const Color(0xFFFF9B72) : const Color(0xFFFFD98B),
+                        fontSize: 9, fontWeight: FontWeight.w900)),
+                  ]),
+                );
+              },
+            ),
+        ]),
       ),
     );
   }
