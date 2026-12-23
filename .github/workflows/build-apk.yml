@@ -315,29 +315,6 @@ jobs:
           print("Configured the Maven Central mirror in Gradle plugin and dependency repositories.")
           PY
 
-      - name: Apply Maven mirrors to every Gradle build, including Flutter's included build
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/.gradle/init.d"
-          cat > "$HOME/.gradle/init.d/zoonl-maven-mirrors.gradle" <<'EOF'
-          def zoonlAddMavenMirrors = { repositories ->
-              repositories.maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
-              repositories.maven { url = uri("https://repo.huaweicloud.com/repository/maven/") }
-          }
-          beforeSettings { settings ->
-              settings.pluginManagement.repositories {
-                  gradlePluginPortal()
-                  maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }
-                  maven { url = uri("https://repo.huaweicloud.com/repository/maven/") }
-              }
-          }
-          gradle.beforeProject { project ->
-              zoonlAddMavenMirrors(project.repositories)
-              zoonlAddMavenMirrors(project.buildscript.repositories)
-          }
-          EOF
-          echo "Configured Google and Huawei Maven mirrors for all project and buildscript dependencies, including Flutter's included Gradle build."
-
       - name: Install the supplied ZOONL LIVE launcher logo
         run: |
           set -euo pipefail
