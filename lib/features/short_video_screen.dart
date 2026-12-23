@@ -3731,31 +3731,42 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     } else {
       _initPlayer();
     }
-    _pulseTimer = Timer.periodic(const Duration(milliseconds: 900), (_) {
-      if (mounted) setState(() {
+    if (widget.active) _startPulseTimer();
+  }
+
+  bool _initializing = false;
+
+  void _startPulseTimer() {
+    if (_pulseTimer != null || !widget.active || !mounted) return;
+    _pulseTimer = Timer.periodic(const Duration(milliseconds: 1400), (_) {
+      if (!mounted || !widget.active) return;
+      setState(() {
         _livePulse = !_livePulse;
         _engagementIndex++;
       });
     });
   }
 
-  bool _initializing = false;
+  void _stopPulseTimer() {
+    _pulseTimer?.cancel();
+    _pulseTimer = null;
+  }
 
   void _handleStudioAudioSuppression() {
-    final controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
-    if (ShortVideoScreen.studioAudioSuppressed.value || !widget.active) {
-      unawaited(controller.setVolume(0));
-      unawaited(controller.pause());
-    } else {
-      unawaited(controller.setVolume(1));
-      unawaited(controller.play());
-    }
+    if (!widget.active) return;
+    unawaited(_syncPlayback());
   }
 
   @override
   void didUpdateWidget(covariant _ShortFeedTile oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.active != oldWidget.active) {
+      if (widget.active) {
+        _startPulseTimer();
+      } else {
+        _stopPulseTimer();
+      }
+    }
     if (_isLiveFeed) {
       if (widget.active && !oldWidget.active) unawaited(_connectLivePreview());
       if (!widget.active && oldWidget.active) unawaited(_disconnectLivePreview());
@@ -3915,6 +3926,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       _controller = controller;
       await controller.initialize();
       if (!mounted || !widget.preload || !identical(_controller, controller)) {
+        if (identical(_controller, controller)) _controller = null;
         await controller.dispose();
         return;
       }
@@ -3929,7 +3941,10 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       if (mounted) setState(() { _loading = false; _failed = false; });
     } catch (error) {
       if (identical(_controller, controller)) _controller = null;
-      if (controller != null) await controller.dispose();
+      if (controller != null) {
+        try { await controller.dispose(); } catch (_) {}
+      }
+      debugPrint('ZOONL_SHORT_INIT: $error');
       if (mounted && widget.active) setState(() { _loading = false; _failed = true; });
     } finally {
       _initializing = false;
@@ -3950,7 +3965,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   @override
   void dispose() {
     ShortVideoScreen.studioAudioSuppressed.removeListener(_handleStudioAudioSuppression);
-    _pulseTimer?.cancel();
+    _stopPulseTimer();
     _doubleTapHeartTimer?.cancel();
     _controller?.dispose();
     unawaited(_disconnectLivePreview());
