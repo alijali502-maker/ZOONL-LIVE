@@ -89,6 +89,20 @@ class _RoomManagementCenterScreenState extends State<RoomManagementCenterScreen>
       _list(incoming,'Blacklisted you • {room}'),
       _list(admins,'{role} • {room}',removable:true,admin:true),
       _list(kicked,'{room} • Until {date}'),
+      invitations.isEmpty?_empty('No pending room Admin invitations.'):ListView(children:invitations.map((r){
+        final p=Map<String,dynamic>.from(r['person'] as Map? ?? {});
+        final avatar=(p['avatar_url']??'').toString();
+        final name=(p['display_name']??p['username']??'Room host').toString();
+        return ListTile(
+          leading:CircleAvatar(backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,child:avatar.startsWith('http')?null:const Icon(Icons.person)),
+          title:Text(name,style:const TextStyle(fontWeight:FontWeight.w700)),
+          subtitle:Text('Invited as '+(r['moderator_role']??'ADMIN').toString()+' • '+(r['room_name']??'Live room').toString()),
+          trailing:Wrap(children:[
+            TextButton(onPressed:()=>_respondInvitation(r,false),child:const Text('Reject')),
+            FilledButton(onPressed:()=>_respondInvitation(r,true),child:const Text('Accept')),
+          ]),
+        );
+      }).toList()),
     ]),
     floatingActionButton:FloatingActionButton.small(onPressed:_load,child:const Icon(Icons.refresh)));
 }
