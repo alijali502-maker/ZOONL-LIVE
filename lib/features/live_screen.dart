@@ -4357,12 +4357,21 @@ Future<void> _disconnectLiveKit() async {
             child: Text('LIVE CHAT MODERATION',
               style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900)),
           ),
-          if (_roomModeratorRole == 'SUPER_ADMIN' || _roomModeratorRole == 'GLOBAL' || _roomModeratorRole == 'HOST')
-            ListTile(
-              leading: const Icon(Icons.timer, color: ZoonlTheme.champagne),
-              title: const Text('Mute for 1 hour'),
-              onTap: () => Navigator.pop(sheetContext, 60),
-            ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: Align(alignment: Alignment.centerLeft,
+              child: Text('TEMPORARY MUTE', style: TextStyle(
+                color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800))),
+          ),
+          ...<int>[1, 5, 10, 60, 120, 1440].map((minutes) => ListTile(
+            leading: const Icon(Icons.volume_off, color: Color(0xFFFF8292)),
+            title: Text(minutes < 60
+                ? 'Mute for $minutes minute${minutes == 1 ? '' : 's'}'
+                : minutes == 60 ? 'Mute for 1 hour'
+                : minutes == 120 ? 'Mute for 2 hours'
+                : 'Mute for 24 hours'),
+            onTap: () => Navigator.pop(sheetContext, minutes),
+          )),
           ListTile(
             leading: const Icon(Icons.volume_off, color: Color(0xFFFF8292)),
             title: const Text('Mute until Live ends'),
