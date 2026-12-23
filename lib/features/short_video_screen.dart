@@ -176,6 +176,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   String? _musicName;
   String? _soundSourceVideoId;
   String? _soundSourceUserId;
+  String? _soundSourceAudioUrl;
   final TextEditingController _overlayText = TextEditingController();
   String? _editorStickerPath;
   int _sourceDurationMs = 0;
@@ -945,6 +946,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         _musicName = selected.name;
         _soundSourceVideoId = null;
         _soundSourceUserId = null;
+        _soundSourceAudioUrl = null;
       });
       await _musicPlayer.stop();
     } catch (error) {
@@ -1023,7 +1025,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         await _musicPlayer.setFilePath(file.path);
         await _musicPlayer.setLoopMode(LoopMode.one);
         if (!mounted) return;
-        setState(() { _musicPath = file.path; _musicName = (track['title'] ?? 'Epidemic Sound').toString(); _soundSourceVideoId = null; _soundSourceUserId = null; });
+        setState(() { _musicPath = file.path; _musicName = (track['title'] ?? 'Epidemic Sound').toString(); _soundSourceVideoId = null; _soundSourceUserId = null; _soundSourceAudioUrl = null; });
         await _musicPlayer.stop();
         _message('Music selected. Preview is stopped; it will play when recording starts.');
       } finally { client.close(force: true); }
@@ -1107,6 +1109,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       _musicName = null;
       _soundSourceVideoId = null;
       _soundSourceUserId = null;
+      _soundSourceAudioUrl = null;
     });
   }
 
@@ -1448,10 +1451,14 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       }
       final url = storage.getPublicUrl(storagePath);
       String? soundTrackUrl;
-      // Only public Shorts expose a reusable source-sound URL. For private
-      // posts the selected music is already mixed into the exported video;
-      // do not create a public audio object for private content.
-      if (_musicPath != null && _publishVisibility == 'public') {
+      // Reuse the original public sound URL when this Short was created from
+      // another Short's sound. Do not start preview playback until recording.
+      if (_soundSourceAudioUrl != null && _publishVisibility == 'public') {
+        soundTrackUrl = _soundSourceAudioUrl;
+      }
+      // Public creator/studio tracks are uploaded once as reusable audio.
+      // Private posts never expose a public sound URL.
+      if (_musicPath != null && _soundSourceAudioUrl == null && _publishVisibility == 'public') {
         final soundFile = File(_musicPath!);
         if (!await soundFile.exists() || await soundFile.length() < 256) {
           throw StateError('Selected music file is missing or incomplete.');
@@ -1470,6 +1477,10 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             upsert: false,
           ));
         soundTrackUrl = storage.getPublicUrl(soundPath);
+      } else if (_musicPath == null && _soundSourceAudioUrl == null && !_isPhoto && _publishVisibility == 'public') {
+        // A camera/uploaded video with its own recorded audio is itself the
+        // canonical source. This makes Original Audio reusable by later Shorts.
+        soundTrackUrl = url;
       }
       uploadStage = 'saving Short details';
       final duration = uploadIsPhoto ? 1 : _preparedDurationSeconds.clamp(1, 60).toInt();
@@ -1498,10 +1509,15 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         'sound_track_url': soundTrackUrl,
         'sound_track_title': _musicName,
         'sound_source_video_id': _soundSourceVideoId,
-        'sound_source_user_id': _soundSourceUserId,
+        'sound_source_user_id': _soundSourceUserId ?? (_musicPath == null && _soundSourceAudioUrl == null && !_isPhoto ? userId : null),
       }).select('id').single();
       if (savedShort['id'] == null) {
         throw StateError('Storage upload finished, but the Short record was not confirmed.');
+      }
+      if (_musicPath == null && _soundSourceAudioUrl == null && !_isPhoto && soundTrackUrl != null) {
+        // Link the new post to its own Original Audio record after its ID exists.
+        await _db.from('short_videos').update({'sound_source_video_id': savedShort['id']})
+            .eq('id', savedShort['id']).eq('user_id', userId);
       }
       _caption.clear();
       await _musicPlayer.stop();
@@ -1520,6 +1536,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         _recordedWithBeauty = false;
         _musicPath = null;
         _musicName = null;
+        _soundSourceVideoId = null;
+        _soundSourceUserId = null;
+        _soundSourceAudioUrl = null;
         _editorStickerPath = null;
         _overlayText.clear();
         _sourceDurationMs = 0;
@@ -1866,13 +1885,16 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         setState(() {
           _musicPath = localPath;
           _musicName = video['sound_track_title']?.toString() ?? video['author_name']?.toString() ?? 'ZOONL Sound';
-          _soundSourceVideoId = video['id']?.toString();
-          _soundSourceUserId = video['user_id']?.toString();
+          _soundSourceVideoId = (video['sound_source_video_id'] ?? video['id'])?.toString();
+          _soundSourceUserId = (video['sound_source_user_id'] ?? video['user_id'])?.toString();
+          _soundSourceAudioUrl = audioUrl;
           _tab = 0;
           _showEditor = false;
         });
         ShortVideoScreen.studioAudioSuppressed.value = true;
-        await _musicPlayer.play();
+        // Choosing a sound returns to the camera silently. The sound is heard
+        // only when the user actually starts recording.
+        await _musicPlayer.stop();
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted && _tab == 0) unawaited(_openCamera());
         });
@@ -1882,6 +1904,138 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       }
     } catch (error) {
       _message('Could not use this sound: $error');
+    }
+  }
+
+
+  Future<void> _openSoundDetails(Map<String, dynamic> video) async {
+    final audioUrl = video['sound_track_url']?.toString() ?? '';
+    if (audioUrl.isEmpty) {
+      _message('This video has no reusable sound track.');
+      return;
+    }
+    final sourceId = (video['sound_source_video_id'] ?? video['id'])?.toString() ?? '';
+    final title = (video['sound_track_title'] ?? 'Original audio').toString();
+    try {
+      List<Map<String, dynamic>> history = <Map<String, dynamic>>[];
+      if (sourceId.isNotEmpty) {
+        final rows = await _db.from('short_videos')
+            .select('id,user_id,caption,created_at,views_count,sound_track_title,sound_source_video_id,sound_source_user_id')
+            .eq('sound_source_video_id', sourceId)
+            .eq('visibility', 'public')
+            .order('created_at', ascending: false)
+            .limit(60);
+        history = List<Map<String, dynamic>>.from(rows);
+      } else {
+        final rows = await _db.from('short_videos')
+            .select('id,user_id,caption,created_at,views_count,sound_track_title,sound_source_video_id,sound_source_user_id')
+            .eq('sound_track_title', title)
+            .eq('visibility', 'public')
+            .order('created_at', ascending: false)
+            .limit(60);
+        history = List<Map<String, dynamic>>.from(rows);
+      }
+      if (!history.any((row) => row['id']?.toString() == video['id']?.toString())) {
+        history.insert(0, Map<String, dynamic>.from(video));
+      }
+      final creatorIds = history.map((row) => row['user_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty).toSet().toList();
+      final profiles = creatorIds.isEmpty ? <Map<String, dynamic>>[] :
+          List<Map<String, dynamic>>.from(await _db.from('user_public_profiles')
+              .select('user_id,display_name,username,avatar_url')
+              .inFilter('user_id', creatorIds));
+      final byId = <String, Map<String, dynamic>>{
+        for (final profile in profiles) profile['user_id'].toString(): profile,
+      };
+      if (!mounted) return;
+      await showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: const Color(0xFFFFFBFF),
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
+        builder: (sheetContext) => SafeArea(
+          child: SizedBox(
+            height: MediaQuery.of(sheetContext).size.height * .72,
+            child: Column(children: [
+              const SizedBox(height: 12),
+              Container(width: 42, height: 4,
+                decoration: BoxDecoration(color: const Color(0xFFD8CFE3), borderRadius: BorderRadius.circular(8))),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                child: Row(children: [
+                  CircleAvatar(
+                    radius: 27,
+                    backgroundColor: const Color(0xFFEDE4F5),
+                    backgroundImage: ((video['sound_creator_avatar'] ?? video['author_avatar'])?.toString().startsWith('http') ?? false)
+                        ? NetworkImage((video['sound_creator_avatar'] ?? video['author_avatar']).toString()) : null,
+                    child: const Icon(Icons.music_note_rounded, color: Color(0xFF8050C4))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Color(0xFF241638), fontSize: 17, fontWeight: FontWeight.w900)),
+                    Text('${history.length} public videos using this sound',
+                      style: const TextStyle(color: Color(0xFF766A83), fontSize: 11)),
+                  ])),
+                ]),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      unawaited(_useVideoSound(video));
+                    },
+                    icon: const Icon(Icons.music_video_rounded),
+                    label: const Text('USE THIS SOUND'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF7658D6),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 13)),
+                  ),
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(18, 18, 18, 8),
+                child: Align(alignment: Alignment.centerLeft,
+                  child: Text('VIDEOS USING THIS SOUND',
+                    style: TextStyle(color: Color(0xFF493568), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: .6))),
+              ),
+              Expanded(
+                child: history.isEmpty
+                    ? const Center(child: Text('No public videos using this sound yet.'))
+                    : ListView.separated(
+                        itemCount: history.length,
+                        separatorBuilder: (_, __) => const Divider(height: 1, indent: 72),
+                        itemBuilder: (_, index) {
+                          final item = history[index];
+                          final profile = byId[item['user_id']?.toString() ?? ''] ?? <String, dynamic>{};
+                          final avatar = profile['avatar_url']?.toString() ?? '';
+                          final name = (profile['display_name'] ?? profile['username'] ?? 'ZOONL Creator').toString();
+                          final created = DateTime.tryParse(item['created_at']?.toString() ?? '')?.toLocal();
+                          final age = created == null ? '' : _shortAgeLabel(DateTime.now().difference(created));
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: const Color(0xFFEDE4F5),
+                              backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                              child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF8050C4))),
+                            title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(color: Color(0xFF241638), fontWeight: FontWeight.w800)),
+                            subtitle: Text((item['caption'] ?? 'Video made with this sound').toString(),
+                              maxLines: 1, overflow: TextOverflow.ellipsis),
+                            trailing: Text(age, style: const TextStyle(color: Color(0xFF8A8094), fontSize: 10)),
+                          );
+                        },
+                      ),
+              ),
+            ]),
+          ),
+        ),
+      );
+    } catch (error) {
+      _message('Sound details could not load: $error');
     }
   }
 
@@ -3390,6 +3544,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 onMessage: () => _openCreatorMessage(video),
                 onOpenLive: () => _openCreatorLive(video),
                 onUseSound: () => _useVideoSound(video),
+                onOpenSoundDetails: () => _openSoundDetails(video),
                 onOpenViewers: () => _openVideoViewers(video),
               );
             },
@@ -3500,6 +3655,7 @@ class _ShortFeedTile extends StatefulWidget {
     required this.onMessage,
     required this.onOpenLive,
     required this.onUseSound,
+    required this.onOpenSoundDetails,
     required this.onOpenViewers,
   });
   final Map<String, dynamic> video;
@@ -3516,6 +3672,7 @@ class _ShortFeedTile extends StatefulWidget {
   final VoidCallback onMessage;
   final Future<void> Function() onOpenLive;
   final Future<void> Function() onUseSound;
+  final VoidCallback onOpenSoundDetails;
   final VoidCallback onOpenViewers;
 
   @override
@@ -3885,28 +4042,10 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               ]),
             ],
             if ((widget.video['sound_track_url']?.toString() ?? '').isNotEmpty) ...[
-              const SizedBox(height: 6),
-              GestureDetector(
-                onTap: widget.onUseSound,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xAA21172E),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xCCFFFFFF), width: .8),
-                  ),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    AnimatedRotation(turns: _livePulse ? .08 : 0, duration: const Duration(milliseconds: 650),
-                      child: CircleAvatar(radius: 11, backgroundColor: const Color(0xFF7155A8),
-                        backgroundImage: soundAvatar.startsWith('http') ? NetworkImage(soundAvatar) : null,
-                        child: soundAvatar.startsWith('http') ? null : const Icon(Icons.music_note_rounded, color: Colors.white, size: 13))),
-                    const SizedBox(width: 6),
-                    Flexible(child: Text('Use sound • ${widget.video['sound_track_title'] ?? 'Original audio'}',
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
-                  ]),
-                ),
-              ),
+              const SizedBox(height: 5),
+              Text('♫ ${widget.video['sound_track_title'] ?? 'Original audio'}',
+                maxLines: 1, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: Colors.white70, fontSize: 10, fontWeight: FontWeight.w700)),
             ],
             const SizedBox(height: 5),
             if (_isLiveFeed)
@@ -4116,9 +4255,42 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             Text('$saveCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
           ],
           const SizedBox(height: 15),
-          InkWell(onTap: widget.onMessage, borderRadius: BorderRadius.circular(30),
-            child: const CircleAvatar(radius: 23, backgroundColor: Color(0xAA21152F),
-              child: Icon(Icons.send_rounded, color: Colors.white, size: 20))),
+          if ((widget.video['sound_track_url']?.toString() ?? '').isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: InkWell(
+                onTap: widget.onOpenSoundDetails,
+                borderRadius: BorderRadius.circular(30),
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF9A7AE8), Color(0xFF4D3978), Color(0xFF21172E)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    border: Border.all(color: Colors.white, width: 1.6),
+                    boxShadow: const [BoxShadow(color: Color(0x665D3DA0), blurRadius: 10, offset: Offset(0, 3))],
+                  ),
+                  child: Stack(alignment: Alignment.center, children: [
+                    const CircleAvatar(radius: 20, backgroundColor: Color(0xFF241A35)),
+                    CircleAvatar(
+                      radius: 16,
+                      backgroundColor: const Color(0xFF7658D6),
+                      backgroundImage: soundAvatar.startsWith('http') ? NetworkImage(soundAvatar) : null,
+                      child: soundAvatar.startsWith('http') ? null : const Icon(Icons.music_note_rounded, color: Colors.white, size: 18),
+                    ),
+                    const Positioned(
+                      right: 3, bottom: 3,
+                      child: CircleAvatar(radius: 5, backgroundColor: Color(0xFFFFD58A),
+                        child: Icon(Icons.play_arrow_rounded, color: Color(0xFF342345), size: 8)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
         ])),
         if (!_isPhoto && _controller?.value.isPlaying == false && !_loading && !_failed)
           const Center(child: Icon(Icons.play_circle_fill, color: Colors.white70, size: 56)),
