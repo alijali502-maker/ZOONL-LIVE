@@ -4304,14 +4304,10 @@ Future<void> _disconnectLiveKit() async {
 
   Future<void> _loadChatModerationAccess() async {
     if (_isHost) {
-      var owner = false;
-      try {
-        owner = await _supabase.rpc('is_zoonl_owner') == true;
-      } catch (_) {}
       if (mounted) setState(() {
         _canModerateChat = true;
         _roomModeratorRole = 'HOST';
-        _isZoonlOwner = owner;
+        _isZoonlOwner = false;
       });
       return;
     }
@@ -4320,21 +4316,29 @@ Future<void> _disconnectLiveKit() async {
     if (roomId == null || myId == null) return;
     try {
       final results = await Future.wait<dynamic>([
-        _supabase.rpc('is_zoonl_owner'),
-        _supabase.rpc('is_zoonl_admin_allowed',
-          params: <String, dynamic>{'p_permission_key': 'moderate_live_chat'}),
         _supabase.from('room_moderators').select('moderator_role')
           .eq('room_id', roomId).eq('user_id', myId).maybeSingle(),
+        _supabase.from('user_prime_memberships').select('prime_tier_id,expires_at')
+          .eq('user_id', myId).eq('is_active', true),
       ]);
-      final owner = results[0] == true;
-      final global = owner || results[1] == true;
-      final role = results[2] is Map
-          ? (results[2] as Map)['moderator_role']?.toString().toUpperCase()
+      final role = results[0] is Map
+          ? (results[0] as Map)['moderator_role']?.toString().toUpperCase()
           : null;
+      final memberships = results[1] is List ? results[1] as List : const <dynamic>[];
+      final now = DateTime.now().toUtc();
+      final hasSvip = memberships.any((membership) {
+        if (membership is! Map) return false;
+        final tier = (membership['prime_tier_id'] as num?)?.toInt() ?? 0;
+        final expiryRaw = membership['expires_at']?.toString();
+        final expiry = expiryRaw == null ? null : DateTime.tryParse(expiryRaw)?.toUtc();
+        return (tier == 4 || tier == 6 || tier == 7 || tier == 8 || tier == 9) &&
+            (expiry == null || expiry.isAfter(now));
+      });
+      final validRoomRole = role == 'ADMIN' || role == 'SUPER_ADMIN' || role == 'SUPER ADMIN';
       if (mounted) setState(() {
-        _canModerateChat = global || role != null;
-        _isZoonlOwner = owner;
-        _roomModeratorRole = global ? 'GLOBAL' : role;
+        _canModerateChat = validRoomRole && hasSvip;
+        _isZoonlOwner = false;
+        _roomModeratorRole = validRoomRole ? role : null;
       });
     } catch (_) {
       if (mounted) setState(() {
