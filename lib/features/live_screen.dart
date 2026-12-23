@@ -14,7 +14,7 @@ import '../event_control_screen.dart';
 import '../streamer_progress_screen.dart';
 import '../core/zoonl_theme.dart';
 import 'package:livekit_client/livekit_client.dart'
-    show Room, RoomOptions, VideoTrack, VideoTrackRenderer, VideoViewFit, LocalVideoTrack, LocalAudioTrack, LocalVideoTrackExt, CameraPosition, CameraCaptureOptions;
+    show Room, RoomOptions, VideoTrack, VideoTrackRenderer, VideoViewFit, LocalVideoTrack, LocalAudioTrack, LocalVideoTrackExt, CameraPosition, CameraCaptureOptions, EventsListener, RoomEvent, RoomReconnectingEvent, RoomReconnectedEvent, RoomAttemptReconnectEvent, RoomDisconnectedEvent;
 import 'package:permission_handler/permission_handler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart' show VideoPlayer, VideoPlayerController;
@@ -816,6 +816,16 @@ class _LiveScreenState extends State<LiveScreen> {
   bool _pkInviteDialogShown = false;
   final Set<int> _handledPkInvitationIds = <int>{};
   Room? _lk;
+  EventsListener<RoomEvent>? _lkEvents;
+  Timer? _liveKitReconnectTimer;
+  bool _liveKitReconnectInFlight = false;
+  int _liveKitReconnectAttempts = 0;
+  bool _liveKitReconnecting = false;
+  Timer? _realtimeRecoveryTimer;
+  bool _realtimeSubscribed = false;
+  bool _realtimeRecoveryPaused = false;
+  bool _authoritativeRefreshInFlight = false;
+  int _realtimeRecoveryAttempts = 0;
   ZoonlBeautyTrackProcessor? _liveBeautyProcessor;
   Timer? _guestPoller;
   Timer? _chatSvipRefreshTimer;
@@ -2223,14 +2233,21 @@ class _LiveScreenState extends State<LiveScreen> {
   }
 
 Future<void> _disconnectLiveKit() async {
+    _liveKitReconnectTimer?.cancel();
+    _liveKitReconnectTimer = null;
     final room = _lk;
     _lk = null;
+    final events = _lkEvents;
+    _lkEvents = null;
     if (room != null) {
       room.removeListener(_onRoomChanged);
-      try {
-        await room.disconnect();
-      } catch (_) {}
-      room.dispose();
+      if (events != null) {
+        try { await events.dispose(); } catch (_) {}
+      }
+      try { await room.disconnect(); } catch (_) {}
+      try { await room.dispose(); } catch (_) {}
+    } else if (events != null) {
+      try { await events.dispose(); } catch (_) {}
     }
     final processor = _liveBeautyProcessor;
     _liveBeautyProcessor = null;
@@ -2238,7 +2255,6 @@ Future<void> _disconnectLiveKit() async {
       try { await processor.dispose(); } catch (_) {}
     }
   }
-
   VideoTrack? _activeVideoTrack() {
     final room = _lk;
     if (room == null) return null;
@@ -2278,20 +2294,48 @@ Future<void> _disconnectLiveKit() async {
       'livekit-token',
       body: {'room_id': roomId},
     );
-
     final data = Map<String, dynamic>.from(response.data as Map);
+    final url = (data['url'] ?? '').toString().trim();
+    final token = (data['token'] ?? '').toString().trim();
+    if (url.isEmpty || token.isEmpty) {
+      throw StateError('Live connection token is incomplete. Please retry.');
+    }
 
     final room = Room();
     _lk = room;
     room.addListener(_onRoomChanged);
+    final events = room.createListener();
+    _lkEvents = events;
+    events
+      ..on<RoomReconnectingEvent>((_) {
+        if (!mounted || !identical(_lk, room)) return;
+        setState(() => _liveKitReconnecting = true);
+        debugPrint('ZOONL_LIVEKIT: media reconnecting for $roomId');
+      })
+      ..on<RoomAttemptReconnectEvent>((event) {
+        if (!mounted || !identical(_lk, room)) return;
+        setState(() => _liveKitReconnecting = true);
+        debugPrint('ZOONL_LIVEKIT: reconnect attempt ${event.attempt}/${event.maxAttemptsRetry}');
+      })
+      ..on<RoomReconnectedEvent>((_) {
+        if (!mounted || !identical(_lk, room)) return;
+        _liveKitReconnectTimer?.cancel();
+        _liveKitReconnectTimer = null;
+        _liveKitReconnectAttempts = 0;
+        setState(() => _liveKitReconnecting = false);
+        unawaited(_refreshLiveAuthoritativeState(roomId));
+      })
+      ..on<RoomDisconnectedEvent>((event) {
+        if (!mounted || !identical(_lk, room) || !_isLive) return;
+        debugPrint('ZOONL_LIVEKIT: unexpected disconnect: $event');
+        setState(() => _liveKitReconnecting = true);
+        _scheduleLiveKitRecovery(roomId);
+      });
 
     await room.connect(
-      data['url'] as String,
-      data['token'] as String,
-      roomOptions: const RoomOptions(
-        adaptiveStream: true,
-        dynacast: true,
-      ),
+      url,
+      token,
+      roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
     );
 
     _isGuest = data['is_guest'] == true;
@@ -2333,8 +2377,56 @@ Future<void> _disconnectLiveKit() async {
           throw StateError(beautyProcessor.diagnostic ??
               'Tencent Xmagic did not attach to the outgoing Live camera track.');
         }
-      }    }  }
+      }
+    }
+    _liveKitReconnectAttempts = 0;
+    if (mounted) setState(() => _liveKitReconnecting = false);
+  }
 
+  void _scheduleLiveKitRecovery(String roomId) {
+    if (!mounted || !_isLive || _roomId != roomId ||
+        _liveKitReconnectTimer?.isActive == true) return;
+    _liveKitReconnectTimer = Timer(const Duration(seconds: 2), () {
+      _liveKitReconnectTimer = null;
+      unawaited(_recoverLiveKit(roomId));
+    });
+  }
+
+  Future<void> _recoverLiveKit(String roomId) async {
+    if (!mounted || !_isLive || _roomId != roomId || _liveKitReconnectInFlight) return;
+    _liveKitReconnectInFlight = true;
+    _liveKitReconnectAttempts++;
+    final attempt = _liveKitReconnectAttempts;
+    try {
+      await _disconnectLiveKit();
+      if (!mounted || !_isLive || _roomId != roomId) return;
+      if (mounted) setState(() => _liveKitReconnecting = true);
+      final delaySeconds = math.min(30, 2 << math.min(attempt - 1, 4));
+      await Future<void>.delayed(Duration(seconds: delaySeconds));
+      if (!mounted || !_isLive || _roomId != roomId) return;
+      await _connectLiveKit(roomId);
+      if (mounted) {
+        setState(() => _liveKitReconnecting = false);
+        _showMessage('Live connection restored.');
+      }
+      unawaited(_refreshLiveAuthoritativeState(roomId));
+    } catch (error) {
+      debugPrint('ZOONL_LIVEKIT_RECOVERY: attempt $attempt failed: $error');
+      await _disconnectLiveKit();
+      if (mounted && _isLive && _roomId == roomId) {
+        setState(() => _liveKitReconnecting = true);
+        _liveKitReconnectTimer = Timer(
+          Duration(seconds: math.min(30, 2 << math.min(_liveKitReconnectAttempts, 4))),
+          () {
+            _liveKitReconnectTimer = null;
+            unawaited(_recoverLiveKit(roomId));
+          },
+        );
+      }
+    } finally {
+      _liveKitReconnectInFlight = false;
+    }
+  }
   Future<void> _refreshViewerPreview() async {
     final room = _lk;
     if (room == null || _loadingViewerPreview) return;
@@ -3806,6 +3898,7 @@ Future<void> _disconnectLiveKit() async {
 
   // ---------- Realtime: chat + room end ----------
   void _subscribeRealtime(String roomId) {
+    _realtimeRecoveryPaused = false;
     _channel = _supabase
         .channel('live_room_$roomId')
         .onPostgresChanges(
@@ -3923,7 +4016,72 @@ Future<void> _disconnectLiveKit() async {
             }
           },
         )
-        .subscribe();
+        .subscribe((status, [error]) {
+          final state = status.toString().toLowerCase();
+          if (!mounted || _roomId != roomId || !_isLive || _realtimeRecoveryPaused) return;
+          if (state.contains('subscribed')) {
+            _realtimeSubscribed = true;
+            _realtimeRecoveryAttempts = 0;
+            debugPrint('ZOONL_REALTIME: subscribed to live room $roomId');
+            unawaited(_refreshLiveAuthoritativeState(roomId));
+          } else if (state.contains('channelerror') || state.contains('timedout')) {
+            _realtimeSubscribed = false;
+            debugPrint('ZOONL_REALTIME: $state for $roomId: $error');
+            _scheduleRealtimeRecovery(roomId);
+          }
+        });
+  }
+
+  void _scheduleRealtimeRecovery(String roomId) {
+    if (!mounted || !_isLive || _roomId != roomId || _realtimeRecoveryPaused ||
+        _realtimeRecoveryTimer?.isActive == true) return;
+    _realtimeRecoveryAttempts++;
+    final delaySeconds = math.min(30, 3 * _realtimeRecoveryAttempts);
+    _realtimeRecoveryTimer = Timer(Duration(seconds: delaySeconds), () async {
+      _realtimeRecoveryTimer = null;
+      if (!mounted || !_isLive || _roomId != roomId || _realtimeRecoveryPaused) return;
+      await _closeChannel();
+      if (!mounted || !_isLive || _roomId != roomId) return;
+      _subscribeRealtime(roomId);
+    });
+  }
+
+  Future<void> _refreshLiveAuthoritativeState(String roomId) async {
+    if (!mounted || !_isLive || _roomId != roomId || _authoritativeRefreshInFlight) return;
+    _authoritativeRefreshInFlight = true;
+    try {
+      final room = await _supabase.from('live_rooms')
+          .select('is_live').eq('id', roomId).maybeSingle();
+      if (!mounted || !_isLive || _roomId != roomId) return;
+      if (room == null || room['is_live'] != true) {
+        if (!_isHost) {
+          _showMessage('This live room has ended.');
+          await _leaveViewer();
+        }
+        return;
+      }
+      final chatRows = await _supabase.from('chat_messages')
+          .select('*').eq('room_id', roomId)
+          .order('created_at', ascending: true).limit(50);
+      if (!mounted || _roomId != roomId) return;
+      for (final row in chatRows as List) {
+        _addIncoming(Map<String, dynamic>.from(row as Map));
+      }
+      await _refreshGuestState();
+      if (!mounted || _roomId != roomId) return;
+      if (_isHost) {
+        await _loadHostDiamondBalance(roomId);
+        final hostId = _myId;
+        if (hostId != null) await _loadHostStarProgress(hostId);
+      } else if (_roomOwnerId != null) {
+        await _loadHostStarProgress(_roomOwnerId!);
+      }
+      _onRoomChanged();
+    } catch (error) {
+      debugPrint('ZOONL_LIVE_STATE_RECOVERY: $error');
+    } finally {
+      _authoritativeRefreshInFlight = false;
+    }
   }
 
   Future<void> _showRoomEntry(Map<String, dynamic> member) async {
@@ -4553,13 +4711,14 @@ Future<void> _disconnectLiveKit() async {
     _liveSessionHeartbeatTimer?.cancel();
     _liveSessionHeartbeatTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (!mounted || _roomId != roomId || !_isLive) return;
-      final connection = _lk?.connectionState.toString().toLowerCase() ?? '';
-      if (!connection.contains('connected') || connection.contains('reconnecting')) return;
+      // Media reconnects must not suppress the host's Supabase session heartbeat.
       unawaited(
         _supabase.rpc(
           'zoonl_live_session_heartbeat',
           params: <String, dynamic>{'p_room_id': roomId},
-        ).then((_) {}).catchError((_) {}),
+        ).then((_) {}).catchError((error) {
+          debugPrint('ZOONL_LIVE_HEARTBEAT: temporary failure: $error');
+        }),
       );
     });
   }
@@ -4714,10 +4873,16 @@ Future<void> _disconnectLiveKit() async {
   }
 
   Future<void> _closeChannel() async {
+    _realtimeRecoveryPaused = true;
+    _realtimeSubscribed = false;
+    _realtimeRecoveryTimer?.cancel();
+    _realtimeRecoveryTimer = null;
     final channel = _channel;
     _channel = null;
     if (channel != null) {
-      await _supabase.removeChannel(channel);
+      try { await _supabase.removeChannel(channel); } catch (error) {
+        debugPrint('ZOONL_REALTIME_REMOVE: $error');
+      }
     }
   }
 
@@ -6168,11 +6333,10 @@ Future<void> _disconnectLiveKit() async {
     ).catchError((_) {}));
     _liveSessionHeartbeatTimer?.cancel();
     _liveSessionHeartbeatTimer = null;
-    final roomId = _roomId;
-    if (_isHost && roomId != null) {
-      unawaited(_markRoomEnded(roomId));
-    }
-
+    // Widget disposal is not an explicit "End Live" action.
+    // The room is marked offline only by _endLive().
+    _liveKitReconnectTimer?.cancel();
+    _realtimeRecoveryTimer?.cancel();
     unawaited(_closeChannel());
     final pkInviteChannel = _pkInviteChannel;
     _pkInviteChannel = null;
@@ -6243,6 +6407,30 @@ Future<void> _disconnectLiveKit() async {
       body: _isLive ? Stack(
           children: [
             Positioned.fill(child: body),
+            if (_liveKitReconnecting)
+              Positioned(
+                top: 10, left: 14, right: 14,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xEDE9F2FF),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFF9C7BE8)),
+                        boxShadow: const [BoxShadow(color: Color(0x337B5CC7), blurRadius: 12)],
+                      ),
+                      child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                        SizedBox(width: 13, height: 13,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF7651B5))),
+                        SizedBox(width: 8),
+                        Text('Restoring live connection…',
+                          style: TextStyle(color: Color(0xFF493568), fontSize: 11, fontWeight: FontWeight.w800)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
             if (_entryBannerName != null)
               Positioned.fill(
                 child: IgnorePointer(
