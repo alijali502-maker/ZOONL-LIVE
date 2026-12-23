@@ -522,8 +522,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF332348), Color(0xFF62477E), Color(0xFF35264C)]),
-            borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFCDB5EA))),
+            gradient: const LinearGradient(colors: [Color(0xFF10233D), Color(0xFF1B2944), Color(0xFF0D192B)]),
+            borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFF526783))),
           child: Column(children: [
             ZoonlPresenceAvatar(
               avatarUrl: avatar, radius: 48, isLive: live,
@@ -638,7 +638,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
 
   Widget _levelPill(String label, dynamic level) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(color: const Color(0xFF4A365F), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFB99AD9))),
+    decoration: BoxDecoration(color: const Color(0xFF1C304A), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFD5B56E))),
     child: Text(label + ' LV ' + (level ?? 1).toString(), style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 10, fontWeight: FontWeight.w900)),
   );
 
