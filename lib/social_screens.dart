@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
@@ -112,7 +113,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                 title: Text((row['display_name'] ?? row['username'] ?? 'ZOONL User').toString(),
                   style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800)),
                 subtitle: Text('@' + (row['username'] ?? 'user').toString() + ' • ' + presence(row),
-                  style: TextStyle(color: row['is_live'] == true ? const Color(0xFFE9234F) : row['is_online'] == true ? const Color(0xFF159C70) : ZoonlTheme.textSecondary, fontWeight: FontWeight.w700)),
+                  style: TextStyle(color: row['is_live'] == true ? const ui.Color(0xFFE9234F) : row['is_online'] == true ? const ui.Color(0xFF159C70) : ZoonlTheme.textSecondary, fontWeight: FontWeight.w700)),
                 trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
                 onTap: () => openZoonlPublicProfile(context, person: row),
               ),
@@ -303,7 +304,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       if (!mounted) return;
       await showModalBottomSheet<void>(
         context: context,
-        backgroundColor: const Color(0xFF172234),
+        backgroundColor: const ui.Color(0xFF172234),
         isScrollControlled: true,
         builder: (sheetContext) => SafeArea(
           child: SizedBox(
@@ -318,9 +319,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                 itemBuilder: (_, i) {
                   final gift = gifts[i];
                   return ListTile(
-                    leading: const CircleAvatar(backgroundColor: Color(0xFF34234D), child: Icon(Icons.card_giftcard, color: Color(0xFFFFD978))),
+                    leading: const CircleAvatar(backgroundColor: ui.Color(0xFF34234D), child: Icon(Icons.card_giftcard, color: ui.Color(0xFFFFD978))),
                     title: Text((gift['zoonl_gift_name'] ?? 'Gift').toString(), style: const TextStyle(color: Colors.white)),
-                    trailing: Text((gift['coin_price'] ?? 0).toString() + ' coins', style: const TextStyle(color: Color(0xFFFFD978), fontWeight: FontWeight.w800)),
+                    trailing: Text((gift['coin_price'] ?? 0).toString() + ' coins', style: const TextStyle(color: ui.Color(0xFFFFD978), fontWeight: FontWeight.w800)),
                     onTap: () {
                       Navigator.pop(sheetContext);
                       sendOfflineGift(gift);
@@ -414,7 +415,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     ),
   );
 
-  Widget _friendInfoPill(String label, Color color) => Container(
+  Widget _friendInfoPill(String label, ui.Color color) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
     decoration: BoxDecoration(
       color: color.withOpacity(.18),
@@ -432,7 +433,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       final people = rows.where((r) => r['relation_type'] == title).toList();
       if (!mounted) return;
       await showModalBottomSheet<void>(
-        context: context, backgroundColor: const Color(0xFF172234), isScrollControlled: true,
+        context: context, backgroundColor: const ui.Color(0xFF172234), isScrollControlled: true,
         builder: (sheetContext) => SafeArea(child: SizedBox(
           height: MediaQuery.of(sheetContext).size.height * .58,
           child: Column(children: [
@@ -463,9 +464,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                           style: const TextStyle(color: Colors.white60)),
                         const SizedBox(height: 5),
                         Wrap(spacing: 5, runSpacing: 4, children: [
-                          _friendInfoPill('Lv ${person['user_level'] ?? 1}', const Color(0xFF18BFA9)),
-                          _friendInfoPill('W ${person['wealth_level'] ?? 1}', const Color(0xFF8A5CE6)),
-                          _friendInfoPill('T ${person['talent_level'] ?? 1}', const Color(0xFFE59A28)),
+                          _friendInfoPill('Lv ${person['user_level'] ?? 1}', const ui.Color(0xFF18BFA9)),
+                          _friendInfoPill('W ${person['wealth_level'] ?? 1}', const ui.Color(0xFF8A5CE6)),
+                          _friendInfoPill('T ${person['talent_level'] ?? 1}', const ui.Color(0xFFE59A28)),
                         ]),
                       ],
                     ),
@@ -481,14 +482,14 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   Widget publicBagSection() {
     return Container(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(color: const Color(0xFF101C2D), borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFF30425A))),
+      decoration: BoxDecoration(color: const ui.Color(0xFF101C2D), borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const ui.Color(0xFF30425A))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Icon(Icons.inventory_2_rounded, color: Color(0xFFE0A0EF)),
+          const Icon(Icons.inventory_2_rounded, color: ui.Color(0xFFE0A0EF)),
           const SizedBox(width: 8),
           const Expanded(child: Text('3D BAG • ITEMS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900))),
-          Text(bagPrivate ? 'PRIVATE' : publicBag.length.toString(), style: const TextStyle(color: Color(0xFFFFD978), fontWeight: FontWeight.w900)),
+          Text(bagPrivate ? 'PRIVATE' : publicBag.length.toString(), style: const TextStyle(color: ui.Color(0xFFFFD978), fontWeight: FontWeight.w900)),
         ]),
         const SizedBox(height: 12),
         if (bagPrivate) const ListTile(leading: Icon(Icons.lock_outline, color: Colors.white70),
@@ -506,19 +507,19 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               title: title, mediaUrl: media, itemType: (item['item_type'] ?? 'Item').toString(),
               equipped: item['is_equipped'] == true, expired: expired)),
             child: Container(width: 104, padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(color: const Color(0xFF1B2A40), borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF40536D))),
+              decoration: BoxDecoration(color: const ui.Color(0xFF1B2A40), borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const ui.Color(0xFF40536D))),
               child: Column(children: [
                 SizedBox(height: 76, width: 90, child: isVideo
-                  ? const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFE0A0EF), size: 42)
+                  ? const Icon(Icons.play_circle_fill_rounded, color: ui.Color(0xFFE0A0EF), size: 42)
                   : media.startsWith('http')
-                    ? Image.network(media, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Color(0xFFE0A0EF), size: 34))
-                    : const Icon(Icons.card_giftcard, color: Color(0xFFE0A0EF), size: 34)),
+                    ? Image.network(media, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: ui.Color(0xFFE0A0EF), size: 34))
+                    : const Icon(Icons.card_giftcard, color: ui.Color(0xFFE0A0EF), size: 34)),
                 const SizedBox(height: 5),
                 Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-                if (expired) const Text('EXPIRED', style: TextStyle(color: Color(0xFFFFA56B), fontSize: 9, fontWeight: FontWeight.w900))
-                else if (item['is_equipped'] == true) const Text('EQUIPPED', style: TextStyle(color: Color(0xFFFFD978), fontSize: 9, fontWeight: FontWeight.w900)),
+                if (expired) const Text('EXPIRED', style: TextStyle(color: ui.Color(0xFFFFA56B), fontSize: 9, fontWeight: FontWeight.w900))
+                else if (item['is_equipped'] == true) const Text('EQUIPPED', style: TextStyle(color: ui.Color(0xFFFFD978), fontSize: 9, fontWeight: FontWeight.w900)),
               ]),
             ),
           );
@@ -529,9 +530,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
 
   Widget preview(IconData icon, String label, dynamic value) => Container(
     padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 12),
-    decoration: BoxDecoration(color: const Color(0xFF182235), borderRadius: BorderRadius.circular(15), border: Border.all(color: const Color(0xFF2C3B52))),
+    decoration: BoxDecoration(color: const ui.Color(0xFF182235), borderRadius: BorderRadius.circular(15), border: Border.all(color: const ui.Color(0xFF2C3B52))),
     child: Row(children: [
-      Icon(icon, color: const Color(0xFFDA8CEB), size: 23), const SizedBox(width: 8),
+      Icon(icon, color: const ui.Color(0xFFDA8CEB), size: 23), const SizedBox(width: 8),
       Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
         Text((value ?? 0).toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 18)),
@@ -547,15 +548,15 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final own = target == uid, live = user['is_live'] == true, online = user['is_online'] == true;
     final friend = user['is_friend'] == true, following = user['is_following'] == true;
     return Scaffold(
-      backgroundColor: const Color(0xFF07111E),
+      backgroundColor: const ui.Color(0xFF07111E),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101A2C), title: const Text('ZOONL PROFILE'),
+        backgroundColor: const ui.Color(0xFF101A2C), title: const Text('ZOONL PROFILE'),
         actions: [
           if (!own && !live)
             IconButton(
               tooltip: 'Send offline gift',
               onPressed: openOfflineGiftPanel,
-              icon: const Icon(Icons.card_giftcard, color: Color(0xFFFFD978)),
+              icon: const Icon(Icons.card_giftcard, color: ui.Color(0xFFFFD978)),
             ),
           if (!own) PopupMenuButton<String>(
             onSelected: (v) { if (v == 'block') blockUser(); if (v == 'report') reportUser(); },
@@ -571,14 +572,14 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           Container(
             padding: const EdgeInsets.fromLTRB(18, 24, 18, 20),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26), border: Border.all(color: const Color(0xFF2B4963)),
+              borderRadius: BorderRadius.circular(26), border: Border.all(color: const ui.Color(0xFF2B4963)),
               image: bg.startsWith('http') ? DecorationImage(image: NetworkImage(bg), fit: BoxFit.cover) : null,
-              gradient: bg.startsWith('http') ? null : const LinearGradient(colors: [Color(0xFF1B3760), Color(0xFF101A2B), Color(0xFF111B31)]),
+              gradient: bg.startsWith('http') ? null : const LinearGradient(colors: [ui.Color(0xFF1B3760), ui.Color(0xFF101A2B), ui.Color(0xFF111B31)]),
             ),
             child: Column(children: [
               ZoonlPresenceAvatar(avatarUrl: avatar, radius: 66, isLive: live, isOnline: online),
               const SizedBox(height: 12),
-              Text(name, textAlign: TextAlign.center, style: TextStyle(color: isSvip ? const Color(0xFFFF1744) : Colors.white, fontSize: 25, fontWeight: FontWeight.w900, shadows: isSvip ? const [Shadow(color: Color(0xFFFF1744), blurRadius: 12)] : null)),
+              Text(name, textAlign: TextAlign.center, style: TextStyle(color: isSvip ? const ui.Color(0xFFFF1744) : Colors.white, fontSize: 25, fontWeight: FontWeight.w900, shadows: isSvip ? const [Shadow(color: ui.Color(0xFFFF1744), blurRadius: 12)] : null)),
               Builder(builder: (_) {
                 final admin = officialRoleBadges['admin'] is Map ? Map<String, dynamic>.from(officialRoleBadges['admin']) : <String, dynamic>{};
                 final agency = officialRoleBadges['agency'] is Map ? Map<String, dynamic>.from(officialRoleBadges['agency']) : <String, dynamic>{};
@@ -597,8 +598,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               const SizedBox(height: 8),
               Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
                 ZoonlUserLevelSticker(level: (user['user_level'] as num?)?.toInt() ?? 1, row: levelRow, compact: true),
-                if (isSvip) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFF365D), Color(0xFFB90E3D), Color(0xFFFFD17B)]), borderRadius: BorderRadius.circular(6), border: Border.all(color: const Color(0xFFFFE0A3)), boxShadow: const [BoxShadow(color: Color(0x99FF1744), blurRadius: 9)]), child: const Text('SVIP', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
-                if (user['is_verified'] == true) const Icon(Icons.verified, color: Color(0xFF31C5E8), size: 22),
+                if (isSvip) Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(gradient: const LinearGradient(colors: [ui.Color(0xFFFF365D), ui.Color(0xFFB90E3D), ui.Color(0xFFFFD17B)]), borderRadius: BorderRadius.circular(6), border: Border.all(color: const ui.Color(0xFFFFE0A3)), boxShadow: const [BoxShadow(color: ui.Color(0x99FF1744), blurRadius: 9)]), child: const Text('SVIP', style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900))),
+                if (user['is_verified'] == true) const Icon(Icons.verified, color: ui.Color(0xFF31C5E8), size: 22),
               ]),
               const SizedBox(height: 10),
               GestureDetector(
@@ -641,14 +642,14 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                       _friendStatusMark(size: 16, compact: true),
                     ])
                   : Text(following ? 'Following' : (user['is_followed_by'] == true ? 'Follow back' : 'Follow')),
-              style: FilledButton.styleFrom(backgroundColor: friend ? const Color(0xFF243746) : const Color(0xFFE83E83), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
+              style: FilledButton.styleFrom(backgroundColor: friend ? const ui.Color(0xFF243746) : const ui.Color(0xFFE83E83), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
             )),
             const SizedBox(width: 10),
             Expanded(child: OutlinedButton.icon(onPressed: openChat, icon: const Icon(Icons.chat_bubble_outline), label: const Text('Chat'),
-              style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF75D9E7), side: const BorderSide(color: Color(0xFF75D9E7)), padding: const EdgeInsets.symmetric(vertical: 14)))),
+              style: OutlinedButton.styleFrom(foregroundColor: const ui.Color(0xFF75D9E7), side: const BorderSide(color: ui.Color(0xFF75D9E7)), padding: const EdgeInsets.symmetric(vertical: 14)))),
           ]),
           const SizedBox(height: 22),
-          const Text('SHORT VIDEOS', style: TextStyle(color: Color(0xFFBFA8F2), fontSize: 15, fontWeight: FontWeight.w900)),
+          const Text('SHORT VIDEOS', style: TextStyle(color: ui.Color(0xFFBFA8F2), fontSize: 15, fontWeight: FontWeight.w900)),
           short_video.ShortVideoProfileGrid(creatorUserId: target, publicOnly: true),
         ]),
       ),
@@ -666,14 +667,14 @@ Widget _friendStatusMark({double size = 18, bool compact = false}) {
       gradient: const LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
-        colors: [Color(0xFFB8F4FF), Color(0xFF36B9D2), Color(0xFF3477B9)],
+        colors: [ui.Color(0xFFB8F4FF), ui.Color(0xFF36B9D2), ui.Color(0xFF3477B9)],
       ),
-      border: Border.all(color: const Color(0xFFE9FBFF), width: compact ? 0.8 : 1.2),
+      border: Border.all(color: const ui.Color(0xFFE9FBFF), width: compact ? 0.8 : 1.2),
       boxShadow: compact ? const [] : const [
-        BoxShadow(color: Color(0x6636B9D2), blurRadius: 5, spreadRadius: 0.5),
+        BoxShadow(color: ui.Color(0x6636B9D2), blurRadius: 5, spreadRadius: 0.5),
       ],
     ),
-    child: Icon(Icons.people_alt_rounded, size: size * 0.62, color: const Color(0xFF08243B)),
+    child: Icon(Icons.people_alt_rounded, size: size * 0.62, color: const ui.Color(0xFF08243B)),
   );
 }
 
@@ -707,7 +708,7 @@ class _PublicBagMediaDialogState extends State<_PublicBagMediaDialog> {
   Widget build(BuildContext context) {
     final video = _video;
     return AlertDialog(
-      backgroundColor: const Color(0xFF172234),
+      backgroundColor: const ui.Color(0xFF172234),
       title: Text(widget.title, style: const TextStyle(color: Colors.white)),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         if (video != null && video.value.isInitialized)
@@ -725,8 +726,8 @@ class _PublicBagMediaDialogState extends State<_PublicBagMediaDialog> {
             icon: Icon(video.value.isPlaying ? Icons.pause_circle : Icons.play_circle, color: Colors.white, size: 34)),
         const SizedBox(height: 8),
         Text(widget.itemType, style: const TextStyle(color: Colors.white70)),
-        if (widget.equipped) const Text('EQUIPPED', style: TextStyle(color: Color(0xFFFFD978))),
-        if (widget.expired) const Text('EXPIRED', style: TextStyle(color: Color(0xFFFFA56B))),
+        if (widget.equipped) const Text('EQUIPPED', style: TextStyle(color: ui.Color(0xFFFFD978))),
+        if (widget.expired) const Text('EXPIRED', style: TextStyle(color: ui.Color(0xFFFFA56B))),
       ]),
       actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE'))],
     );
@@ -824,8 +825,8 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
     appBar: AppBar(title: Row(children: [
       CircleAvatar(radius: 16, backgroundImage: widget.peerAvatar.startsWith('http') ? NetworkImage(widget.peerAvatar) : null,
         child: widget.peerAvatar.startsWith('http') ? null : const Icon(Icons.person, size: 17)),
-      const SizedBox(width: 9), Expanded(child: Text(widget.peerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: peerSvip ? const Color(0xFFFF1744) : null, fontWeight: peerSvip ? FontWeight.w900 : null, shadows: peerSvip ? const [Shadow(color: Color(0x66FF1744), blurRadius: 8)] : null))),
-      if (peerSvip) Container(margin: const EdgeInsets.only(left: 5), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(gradient: const LinearGradient(colors: [Color(0xFFFF365D), Color(0xFFB90E3D), Color(0xFFFFD17B)]), borderRadius: BorderRadius.circular(5), border: Border.all(color: const Color(0xFFFFE0A3))), child: const Text('SVIP', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900))),
+      const SizedBox(width: 9), Expanded(child: Text(widget.peerName, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: peerSvip ? const ui.Color(0xFFFF1744) : null, fontWeight: peerSvip ? FontWeight.w900 : null, shadows: peerSvip ? const [Shadow(color: ui.Color(0x66FF1744), blurRadius: 8)] : null))),
+      if (peerSvip) Container(margin: const EdgeInsets.only(left: 5), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2), decoration: BoxDecoration(gradient: const LinearGradient(colors: [ui.Color(0xFFFF365D), ui.Color(0xFFB90E3D), ui.Color(0xFFFFD17B)]), borderRadius: BorderRadius.circular(5), border: Border.all(color: const ui.Color(0xFFFFE0A3))), child: const Text('SVIP', style: TextStyle(color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900))),
     ]), actions: [IconButton(onPressed: load, icon: const Icon(Icons.refresh))]),
     body: Column(children: [
       Expanded(child: loading ? const Center(child: CircularProgressIndicator()) :
@@ -840,34 +841,34 @@ class _PrivateChatScreenState extends State<PrivateChatScreen> {
               margin: const EdgeInsets.symmetric(vertical: 4),
               padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
               decoration: BoxDecoration(
-                color: isTopup ? null : (mine ? const Color(0xFFDCCBFA) : Colors.white),
+                color: isTopup ? null : (mine ? const ui.Color(0xFFDCCBFA) : Colors.white),
                 gradient: isTopup ? const LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFFFFF2C9), Color(0xFFECE2FF), Color(0xFFDDF5F0)],
+                  colors: [ui.Color(0xFFFFF2C9), ui.Color(0xFFECE2FF), ui.Color(0xFFDDF5F0)],
                 ) : null,
-                border: isTopup ? Border.all(color: const Color(0xFFD3B46D), width: 1.2) : null,
+                border: isTopup ? Border.all(color: const ui.Color(0xFFD3B46D), width: 1.2) : null,
                 borderRadius: BorderRadius.circular(15),
-                boxShadow: isTopup ? const [BoxShadow(color: Color(0x227A5C9A), blurRadius: 10, offset: Offset(0, 3))] : null,
+                boxShadow: isTopup ? const [BoxShadow(color: ui.Color(0x227A5C9A), blurRadius: 10, offset: Offset(0, 3))] : null,
               ),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                 if (isTopup)
                   const Row(children: [
-                    Icon(Icons.toll_rounded, color: Color(0xFF8B681E), size: 18),
+                    Icon(Icons.toll_rounded, color: ui.Color(0xFF8B681E), size: 18),
                     SizedBox(width: 6),
                     Expanded(child: Text('ZOONL LIVE • OFFICIAL TOP-UP',
-                      style: TextStyle(color: Color(0xFF72521B), fontSize: 10, fontWeight: FontWeight.w900))),
-                    Icon(Icons.verified_rounded, color: Color(0xFF2B957D), size: 17),
+                      style: TextStyle(color: ui.Color(0xFF72521B), fontSize: 10, fontWeight: FontWeight.w900))),
+                    Icon(Icons.verified_rounded, color: ui.Color(0xFF2B957D), size: 17),
                   ])
                 else
                   Text(mine ? 'You' : widget.peerName, style: TextStyle(
-                    color: (mine ? mySvip : peerSvip) ? const Color(0xFFFF1744) : const Color(0xFF65566F),
+                    color: (mine ? mySvip : peerSvip) ? const ui.Color(0xFFFF1744) : const ui.Color(0xFF65566F),
                     fontSize: 10, fontWeight: FontWeight.w900,
-                    shadows: (mine ? mySvip : peerSvip) ? const [Shadow(color: Color(0x66FF1744), blurRadius: 7)] : null,
+                    shadows: (mine ? mySvip : peerSvip) ? const [Shadow(color: ui.Color(0x66FF1744), blurRadius: 7)] : null,
                   )),
                 const SizedBox(height: 5),
                 Text(row['message']?.toString() ?? '',
-                  style: const TextStyle(color: Color(0xFF21182B), fontSize: 12, height: 1.35)),
+                  style: const TextStyle(color: ui.Color(0xFF21182B), fontSize: 12, height: 1.35)),
               ]),
             ));
         })),
