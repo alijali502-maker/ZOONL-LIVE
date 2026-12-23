@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_service.dart';
 import 'core/backend.dart';
 import 'profile_edit_screen.dart';
+import 'role_portals_screen.dart';
 
 const Color _cream = Color(0xFFF5F2FA);
 const Color _panel = Color(0xFFFFFFFF);
@@ -287,6 +288,18 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
                 subtitle: Text('Connected sign-in identity', style: const TextStyle(color: _muted, fontSize: 12)),
                 trailing: identity.provider == 'phone' ? null : TextButton(onPressed: identities.length < 2 ? null : () => _unlink(identity), child: const Text('Unlink')),
               ),
+          ]),
+          _section('Official access', [
+            _tile(
+              Icons.admin_panel_settings_outlined,
+              'Official Control Portal',
+              'Owner and Owner-authorized Admin access',
+              () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RolePortalGateScreen(),
+                ),
+              ),
+            ),
           ]),
           _section('Security', [
             _tile(Icons.password, 'Change password', 'Update the password for this account', _changePassword),
