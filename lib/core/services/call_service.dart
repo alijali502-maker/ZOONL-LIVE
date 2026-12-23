@@ -31,7 +31,11 @@ class CallService {
     LocalVideoTrack? nextCameraTrack;
     ZoonlBeautyTrackProcessor? nextProcessor;
     try {
-      await newRoom.connect(serverUrl.trim(), participantToken.trim());
+      await newRoom.connect(
+        serverUrl.trim(),
+        participantToken.trim(),
+        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
+      );
       final participant = newRoom.localParticipant;
       if (participant == null) {
         throw StateError('The local participant is not ready.');
@@ -39,24 +43,40 @@ class CallService {
       await participant.setMicrophoneEnabled(true);
 
       if (video) {
-        nextProcessor = ZoonlBeautyTrackProcessor(
-          look: 'clean_glow',
-          intensity: 0.65,
-          smoothing: 0.42,
-          whitening: 0.20,
-          glow: 0.16,
-          warmth: 0.02,
-        );
-        nextCameraTrack = await LocalVideoTrack.createCameraTrack(
-          CameraCaptureOptions(
-            cameraPosition: CameraPosition.front,
-            maxFrameRate: 24,
-            processor: nextProcessor,
-          ),
-        );
-        // Keep the video call connected even if optional beauty processing
-        // is unavailable. Raw camera video is preferable to dropping audio
-        // and video together because an effects plugin failed to attach.
+        try {
+          nextProcessor = ZoonlBeautyTrackProcessor(
+            look: 'clean_glow',
+            intensity: 0.65,
+            smoothing: 0.42,
+            whitening: 0.20,
+            glow: 0.16,
+            warmth: 0.02,
+          );
+          nextCameraTrack = await LocalVideoTrack.createCameraTrack(
+            CameraCaptureOptions(
+              cameraPosition: CameraPosition.front,
+              maxFrameRate: 24,
+              processor: nextProcessor,
+            ),
+          );
+          if (!nextProcessor.hasActiveProcessedTrack) {
+            throw StateError(nextProcessor.diagnostic ?? 'Beauty processor did not attach.');
+          }
+        } catch (beautyError) {
+          debugPrint('ZOONL_CALL_BEAUTY_FALLBACK: $beautyError');
+          try { await nextCameraTrack?.stop(); } catch (_) {}
+          try { nextCameraTrack?.dispose(); } catch (_) {}
+          nextCameraTrack = null;
+          try { await nextProcessor?.dispose(); } catch (_) {}
+          nextProcessor = null;
+          // An optional effects failure must not cancel a working video call.
+          nextCameraTrack = await LocalVideoTrack.createCameraTrack(
+            const CameraCaptureOptions(
+              cameraPosition: CameraPosition.front,
+              maxFrameRate: 24,
+            ),
+          );
+        }
         await participant.publishVideoTrack(nextCameraTrack);
         _cameraTrack = nextCameraTrack;
         _beautyProcessor = nextProcessor;
@@ -76,6 +96,7 @@ class CallService {
       } catch (_) {}
       try {
         await newRoom.disconnect();
+        await newRoom.dispose();
       } catch (_) {}
       rethrow;
     } finally {
@@ -125,7 +146,7 @@ class CallService {
     } catch (_) {}
     if (currentRoom != null) {
       await currentRoom.disconnect();
-      currentRoom.dispose();
+      await currentRoom.dispose();
     }
   }
 
