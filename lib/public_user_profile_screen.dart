@@ -5,6 +5,7 @@ import 'features/live_screen.dart';
 import 'features/short_video_screen.dart' as short_video;
 import 'private_inbox_screen.dart';
 import 'widgets/zoonl_official_role_badge.dart';
+import 'widgets/zoonl_presence_indicator.dart';
 
 class PublicUserProfileScreen extends StatefulWidget {
   const PublicUserProfileScreen({super.key, required this.person, required this.membership});
@@ -25,6 +26,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool _livePulse = true;
   int _profileVisitCount = 0;
   Timer? _liveRefreshTimer;
+  String? _lastLiveEndedAt;
   Map<String, dynamic>? _topupBadge;
   Map<String, dynamic> _officialRoleBadges = <String, dynamic>{};
   bool _followListsPrivate = false;
@@ -71,15 +73,35 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final target = (widget.person['user_id'] ?? '').toString();
     if (target.isEmpty) return;
     try {
-      final room = await Backend.client.from('live_rooms')
-          .select('id')
-          .eq('owner_id', target)
-          .eq('is_live', true)
-          .eq('is_private', false)
-          .eq('is_locked', false)
-          .order('created_at', ascending: false)
-          .limit(1);
-      if (mounted) setState(() => _liveNow = room is List && room.isNotEmpty);
+      final results = await Future.wait<dynamic>([
+        Backend.client.from('user_public_profiles').select('created_at,last_seen_at')
+            .eq('user_id', target).maybeSingle(),
+        Backend.client.from('live_rooms').select('id')
+            .eq('owner_id', target).eq('is_live', true).eq('is_private', false).eq('is_locked', false)
+            .order('created_at', ascending: false).limit(1),
+        Backend.client.from('live_rooms').select('id')
+            .eq('owner_id', target).order('created_at', ascending: false).limit(12),
+      ]);
+      final profile = results[0] as Map<String, dynamic>?;
+      final activeRooms = results[1] as List;
+      final roomRows = results[2] as List;
+      String? endedAt = _lastLiveEndedAt;
+      if (activeRooms.isEmpty && roomRows.isNotEmpty) {
+        final roomIds = roomRows.map((r) => (r as Map)['id'].toString()).toList();
+        final sessions = await Backend.client.from('room_live_sessions').select('ended_at')
+            .inFilter('room_id', roomIds).not('ended_at', 'is', null)
+            .order('ended_at', ascending: false).limit(1);
+        if (sessions is List && sessions.isNotEmpty) endedAt = sessions.first['ended_at']?.toString();
+      }
+      final lastSeen = DateTime.tryParse(profile?['last_seen_at']?.toString() ?? '');
+      final online = lastSeen != null && DateTime.now().toUtc().difference(lastSeen.toUtc()) <= const Duration(seconds: 100);
+      if (mounted) setState(() {
+        _liveNow = activeRooms.isNotEmpty;
+        widget.person['is_online'] = online || activeRooms.isNotEmpty;
+        widget.person['last_seen_at'] = profile?['last_seen_at'];
+        widget.person['registered_at'] = profile?['created_at'];
+        _lastLiveEndedAt = endedAt;
+      });
     } catch (_) {}
   }
 
@@ -416,31 +438,10 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             gradient: const LinearGradient(colors: [Color(0xFF332348), Color(0xFF62477E), Color(0xFF35264C)]),
             borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFFCDB5EA))),
           child: Column(children: [
-            Stack(clipBehavior: Clip.none, children: [
-              CircleAvatar(radius: 48, backgroundColor: const Color(0xFFEDE5F7),
-                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 45, color: Color(0xFF8057B8))),
-              if (live)
-                Positioned(left: -5, top: -3, child: AnimatedOpacity(
-                  opacity: _livePulse ? 1 : .48,
-                  duration: const Duration(milliseconds: 500),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE9234F),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: Colors.white, width: 1.5),
-                      boxShadow: const [BoxShadow(color: Color(0x99FF3154), blurRadius: 9)],
-                    ),
-                    child: const Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(Icons.circle, color: Colors.white, size: 6),
-                      SizedBox(width: 4),
-                      Text('LIVE', style: TextStyle(color: Colors.white,
-                        fontSize: 9, fontWeight: FontWeight.w900)),
-                    ]),
-                  ),
-                )),
-            ]),
+            ZoonlPresenceAvatar(
+              avatarUrl: avatar, radius: 48, isLive: live,
+              isOnline: !live && p['is_online'] == true,
+            ),
             const SizedBox(height: 10),
             Text(name, textAlign: TextAlign.center, style: TextStyle(color: memberColor, fontSize: 21, fontWeight: FontWeight.w900, shadows: [Shadow(color: memberColor.withOpacity(.65), blurRadius: 12), Shadow(color: memberColor.withOpacity(.25), blurRadius: 22)])),
             const SizedBox(height: 4),
@@ -526,7 +527,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           _detail('User Level', (p['user_level'] ?? 1).toString()),
           _detail('Wealth Level', (p['wealth_level'] ?? 1).toString()),
           _detail('Talent Level', (p['talent_level'] ?? 1).toString()),
-          _detail('Status', live ? 'LIVE NOW' : p['is_online'] == true ? 'ONLINE' : 'OFFLINE'),
+          _detail('Account created', DateTime.tryParse(p['registered_at']?.toString() ?? '')?.toLocal().toString().split(' ').first ?? 'Date unavailable'),
+          ZoonlPresencePulse(isLive: live, isOnline: p['is_online'] == true,
+            lastSeenAt: p['last_seen_at']?.toString(), liveEndedAt: _lastLiveEndedAt),
           if ((p['bio'] ?? '').toString().isNotEmpty) _detail('Bio', p['bio'].toString()),
         ]))),
         const SizedBox(height: 14),
