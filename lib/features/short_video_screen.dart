@@ -2015,7 +2015,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                           final avatar = profile['avatar_url']?.toString() ?? '';
                           final name = (profile['display_name'] ?? profile['username'] ?? 'ZOONL Creator').toString();
                           final created = DateTime.tryParse(item['created_at']?.toString() ?? '')?.toLocal();
-                          final age = created == null ? '' : _shortAgeLabel(DateTime.now().difference(created));
+                          final elapsed = created == null ? Duration.zero : DateTime.now().difference(created);
+                          final age = created == null ? '' : elapsed.inMinutes < 1 ? 'Just now'
+                              : elapsed.inHours < 1 ? '${elapsed.inMinutes}m'
+                              : elapsed.inDays < 1 ? '${elapsed.inHours}h'
+                              : '${elapsed.inDays}d';
                           return ListTile(
                             leading: CircleAvatar(
                               backgroundColor: const Color(0xFFEDE4F5),
