@@ -111,7 +111,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                 ),
                 title: Text((row['display_name'] ?? row['username'] ?? 'ZOONL User').toString(),
                   style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800)),
-                subtitle: Text('ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + presence(row),
+                subtitle: Text('@' + (row['username'] ?? 'user').toString() + ' • ' + presence(row),
                   style: TextStyle(color: row['is_live'] == true ? const Color(0xFFE9234F) : row['is_online'] == true ? const Color(0xFF159C70) : ZoonlTheme.textSecondary, fontWeight: FontWeight.w700)),
                 trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
                 onTap: () => openZoonlPublicProfile(context, person: row),
