@@ -173,9 +173,11 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         followListsPrivate = privacy?['follow_lists_private'] == true;
         bagPrivate = privacy?['bag_is_private'] == true;
         final rows = connections is List ? connections : const [];
-        user['follower_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Followers').length;
-        user['following_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Following').length;
-        user['friend_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Friends').length;
+        if (!followListsPrivate) {
+          user['follower_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Followers').length;
+          user['following_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Following').length;
+          user['friend_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Friends').length;
+        }
         publicBag = bag is List ? bag.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
         user['bag_count'] = publicBag.length;
         totalShortLikes = likes;
