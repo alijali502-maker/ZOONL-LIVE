@@ -4326,19 +4326,24 @@ Future<void> _disconnectLiveKit() async {
           : null;
       final memberships = results[1] is List ? results[1] as List : const <dynamic>[];
       final now = DateTime.now().toUtc();
-      final hasSvip = memberships.any((membership) {
+      bool activeTierIs(int tierId) => memberships.any((membership) {
         if (membership is! Map) return false;
         final tier = (membership['prime_tier_id'] as num?)?.toInt() ?? 0;
         final expiryRaw = membership['expires_at']?.toString();
         final expiry = expiryRaw == null ? null : DateTime.tryParse(expiryRaw)?.toUtc();
-        return (tier == 4 || tier == 6 || tier == 7 || tier == 8 || tier == 9) &&
-            (expiry == null || expiry.isAfter(now));
+        return tier == tierId && (expiry == null || expiry.isAfter(now));
       });
-      final validRoomRole = role == 'ADMIN' || role == 'SUPER_ADMIN' || role == 'SUPER ADMIN';
+      final normalizedRole = role?.replaceAll(' ', '_');
+      final validRoomRole = normalizedRole == 'ADMIN' || normalizedRole == 'SUPER_ADMIN';
+      final hasSvip = activeTierIs(4) || activeTierIs(6);
+      final hasVvip = activeTierIs(7) || activeTierIs(8) || activeTierIs(9);
+      final tierAllowsModeration = normalizedRole == 'ADMIN'
+          ? hasSvip
+          : normalizedRole == 'SUPER_ADMIN' && (hasSvip || hasVvip);
       if (mounted) setState(() {
-        _canModerateChat = validRoomRole && hasSvip;
+        _canModerateChat = validRoomRole && tierAllowsModeration;
         _isZoonlOwner = false;
-        _roomModeratorRole = validRoomRole ? role : null;
+        _roomModeratorRole = validRoomRole ? normalizedRole : null;
       });
     } catch (_) {
       if (mounted) setState(() {
