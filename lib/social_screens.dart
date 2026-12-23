@@ -361,9 +361,20 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               : ListView.builder(itemCount: people.length, itemBuilder: (_, i) {
                   final person = people[i], image = (person['avatar_url'] ?? '').toString();
                   return ListTile(
-                    leading: CircleAvatar(backgroundImage: image.startsWith('http') ? NetworkImage(image) : null,
-                      child: image.startsWith('http') ? null : const Icon(Icons.person)),
-                    title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white)),
+                    leading: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        CircleAvatar(backgroundImage: image.startsWith('http') ? NetworkImage(image) : null,
+                          child: image.startsWith('http') ? null : const Icon(Icons.person)),
+                        if (title == 'Friends')
+                          Positioned(right: -3, bottom: -3, child: _friendStatusMark(size: 21)),
+                      ],
+                    ),
+                    title: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(child: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(),
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white))),
+                      if (title == 'Friends') ...[const SizedBox(width: 6), _friendStatusMark(size: 16)],
+                    ]),
                     subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: Colors.white60)),
                     onTap: () { Navigator.pop(sheetContext); Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => PublicUserProfileScreen(initialUser: person))); },
@@ -535,8 +546,16 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           if (!own) Row(children: [
             Expanded(child: FilledButton.icon(
               onPressed: busy ? null : toggleFollow,
-              icon: Icon(friend ? Icons.people_alt : (following ? Icons.check : Icons.add), color: Colors.white),
-              label: Text(friend ? 'Friend' : (following ? 'Following' : (user['is_followed_by'] == true ? 'Follow back' : 'Follow'))),
+              icon: friend
+                  ? _friendStatusMark(size: 20, compact: true)
+                  : Icon(following ? Icons.check : Icons.add, color: Colors.white),
+              label: friend
+                  ? Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Text('Friend'),
+                      const SizedBox(width: 6),
+                      _friendStatusMark(size: 16, compact: true),
+                    ])
+                  : Text(following ? 'Following' : (user['is_followed_by'] == true ? 'Follow back' : 'Follow')),
               style: FilledButton.styleFrom(backgroundColor: friend ? const Color(0xFF243746) : const Color(0xFFE83E83), foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 14)),
             )),
             const SizedBox(width: 10),
@@ -552,6 +571,26 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   }
 }
 
+
+Widget _friendStatusMark({double size = 18, bool compact = false}) {
+  return Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFFB8F4FF), Color(0xFF36B9D2), Color(0xFF3477B9)],
+      ),
+      border: Border.all(color: const Color(0xFFE9FBFF), width: compact ? 0.8 : 1.2),
+      boxShadow: compact ? const [] : const [
+        BoxShadow(color: Color(0x6636B9D2), blurRadius: 5, spreadRadius: 0.5),
+      ],
+    ),
+    child: Icon(Icons.people_alt_rounded, size: size * 0.62, color: const Color(0xFF08243B)),
+  );
+}
 
 class _PublicBagMediaDialog extends StatefulWidget {
   const _PublicBagMediaDialog({required this.title, required this.mediaUrl, required this.itemType, required this.equipped, required this.expired});
