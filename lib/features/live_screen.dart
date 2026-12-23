@@ -902,6 +902,8 @@ class _LiveScreenState extends State<LiveScreen> {
 
   final List<Map<String, dynamic>> _messages = [];
   final Set<String> _seenMessageIds = {};
+  final Set<String> _seenGiftTransactionIds = {};
+  DateTime? _lastGiftSyncAt;
   final Map<String, String> _chatBadges = {};
   final Map<String, int> _chatLevels = {};
   final Map<String, String> _chatNames = {};
@@ -3968,6 +3970,7 @@ Future<void> _disconnectLiveKit() async {
 
   // ---------- Realtime: chat + room end ----------
   void _subscribeRealtime(String roomId) {
+    _lastGiftSyncAt ??= DateTime.now().toUtc();
     _realtimeRecoveryPaused = false;
     _channel = _supabase
         .channel('live_room_$roomId')
@@ -4181,6 +4184,26 @@ Future<void> _disconnectLiveKit() async {
       for (final row in chatRows as List) {
         _addIncoming(Map<String, dynamic>.from(row as Map));
       }
+
+      // Postgres Realtime can miss events while a socket is offline. Recover
+      // recent gift ledger entries from the database so the room does not lose
+      // gift announcements after Wi-Fi/mobile handover.
+      final giftSince = (_lastGiftSyncAt ??
+              DateTime.now().toUtc().subtract(const Duration(seconds: 30)))
+          .subtract(const Duration(seconds: 2));
+      final giftRows = await _supabase
+          .from('zoonl_live_gift_transactions')
+          .select('id,room_id,sender_id,receiver_id,zoonl_gift_id,zoonl_gift_name,coins_spent,created_at')
+          .eq('room_id', roomId)
+          .gt('created_at', giftSince.toIso8601String())
+          .order('created_at', ascending: true)
+          .limit(20);
+      if (!mounted || _roomId != roomId) return;
+      for (final row in giftRows as List) {
+        _showRecoveredGiftTransaction(Map<String, dynamic>.from(row as Map));
+      }
+      _lastGiftSyncAt = DateTime.now().toUtc();
+
       await _refreshGuestState();
       if (!mounted || _roomId != roomId) return;
       if (_isHost) {
@@ -5814,7 +5837,46 @@ Future<void> _disconnectLiveKit() async {
     });
   }
 
+  void _showRecoveredGiftTransaction(Map<String, dynamic> row) {
+    final transactionId = row['id']?.toString();
+    if (transactionId != null && !_seenGiftTransactionIds.add(transactionId)) return;
+    if (_seenGiftTransactionIds.length > 500) {
+      _seenGiftTransactionIds.remove(_seenGiftTransactionIds.first);
+    }
+    final senderId = row['sender_id']?.toString() ?? '';
+    final receiverId = row['receiver_id']?.toString() ?? '';
+    if (senderId.isEmpty || senderId == _myId) return;
+    final giftName = (row['zoonl_gift_name'] ?? 'ZOONL LIVE Gift').toString();
+    final senderName = _chatNames[senderId] ?? 'Viewer';
+    final receiverName = receiverId == _myId
+        ? widget.userName
+        : (_chatNames[receiverId] ?? _hostDisplayName);
+    _setGiftBanner({
+      'gift_name': giftName,
+      'image_url': '',
+      'media_url': '',
+      'broadcast_duration_sec': 3,
+      'sender_name': senderName,
+      'receiver_name': receiverName,
+      'receiver_id': receiverId,
+      'quantity': 1,
+      'total_coins': row['coins_spent'] ?? 0,
+    });
+    _addGiftAnnouncement(
+      senderId: senderId,
+      senderName: senderName,
+      receiverName: receiverName,
+      giftName: giftName,
+      quantity: 1,
+    );
+  }
+
   Future<void> _showRemoteGift(Map<String, dynamic> row) async {
+    final transactionId = row['id']?.toString();
+    if (transactionId != null && !_seenGiftTransactionIds.add(transactionId)) return;
+    if (_seenGiftTransactionIds.length > 500) {
+      _seenGiftTransactionIds.remove(_seenGiftTransactionIds.first);
+    }
     if (row['sender_id']?.toString() == _myId) return;
     final activeRoomId = _roomId;
     if (activeRoomId != null) unawaited(_loadHostDiamondBalance(activeRoomId));
@@ -5859,8 +5921,12 @@ Future<void> _disconnectLiveKit() async {
         giftName: (row['zoonl_gift_name'] ?? gift?['zoonl_gift_name'] ?? 'ZOONL LIVE Gift').toString(),
         quantity: 1,
       );
-    } catch (_) {}
+    } catch (error) {
+      if (transactionId != null) _seenGiftTransactionIds.remove(transactionId);
+      debugPrint('ZOONL_GIFT_EVENT: $error');
+    }
   }
+
   void _addGiftAnnouncement({
     required String senderId,
     required String senderName,
