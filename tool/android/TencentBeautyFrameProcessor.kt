@@ -338,26 +338,14 @@ class TencentBeautyFrameProcessor private constructor(
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
         }
-        // A texture name alone has no storage. Attaching inputTexture before
-        // allocating even a 1x1 image leaves the FBO incomplete on Android
-        // GLES drivers and aborts camera startup before the first frame.
-        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTexture)
-        GLES30.glTexImage2D(
-            GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8,
-            1, 1, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null,
-        )
-        check(GLES30.glGetError() == GLES30.GL_NO_ERROR) {
-            "Unable to allocate Tencent input texture storage."
+        check(inputTexture != 0 && frameBuffer != 0) {
+            "Android GLES did not allocate the Tencent input texture/framebuffer handles."
         }
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, frameBuffer)
-        GLES30.glFramebufferTexture2D(
-            GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
-            GLES30.GL_TEXTURE_2D, inputTexture, 0,
-        )
-        check(GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) == GLES30.GL_FRAMEBUFFER_COMPLETE) {
-            "Unable to create Tencent input texture framebuffer."
-        }
-        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        // Some Android GPU drivers reject RGBA8 as a texture attachment even
+        // when they expose GLES 3.0. Try the sized format first, then the
+        // universally supported RGBA/UNSIGNED_BYTE format, and validate the
+        // FBO every time the camera resolution changes.
+        allocateInputTexture(1, 1)
         val positionData = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
         val textureData = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
         positions = ByteBuffer.allocateDirect(positionData.size * 4)
@@ -384,8 +372,45 @@ class TencentBeautyFrameProcessor private constructor(
         GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, cw, ch, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, vTexture)
         GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, cw, ch, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, null)
+        allocateInputTexture(width, height)
+    }
+
+    private fun allocateInputTexture(width: Int, height: Int) {
+        // Clear errors left by unrelated driver calls so the diagnostic below
+        // reports the actual texture/FBO allocation failure.
+        while (GLES30.glGetError() != GLES30.GL_NO_ERROR) { }
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, inputTexture)
-        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA8, width, height, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null)
+        val formats = intArrayOf(GLES30.GL_RGBA8, GLES30.GL_RGBA)
+        var lastFailure = "unknown framebuffer status"
+        for (internalFormat in formats) {
+            while (GLES30.glGetError() != GLES30.GL_NO_ERROR) { }
+            GLES30.glTexImage2D(
+                GLES30.GL_TEXTURE_2D, 0, internalFormat,
+                width, height, 0, GLES30.GL_RGBA, GLES30.GL_UNSIGNED_BYTE, null,
+            )
+            val textureError = GLES30.glGetError()
+            if (textureError != GLES30.GL_NO_ERROR) {
+                lastFailure = "texture allocation GL error 0x${Integer.toHexString(textureError)}"
+                continue
+            }
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, frameBuffer)
+            GLES30.glFramebufferTexture2D(
+                GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0,
+                GLES30.GL_TEXTURE_2D, inputTexture, 0,
+            )
+            val status = GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER)
+            val framebufferError = GLES30.glGetError()
+            if (status == GLES30.GL_FRAMEBUFFER_COMPLETE && framebufferError == GLES30.GL_NO_ERROR) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                return
+            }
+            lastFailure = "FBO status 0x${Integer.toHexString(status)}, GL error 0x${Integer.toHexString(framebufferError)}"
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        throw IllegalStateException(
+            "Tencent input texture framebuffer unavailable at ${width}x${height}: $lastFailure; " +
+                "renderer=${GLES30.glGetString(GLES30.GL_RENDERER)}, version=${GLES30.glGetString(GLES30.GL_VERSION)}"
+        )
     }
 
     private fun uploadAndRenderYuv(y: ByteArray, u: ByteArray, v: ByteArray, width: Int, height: Int) {
