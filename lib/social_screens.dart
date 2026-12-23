@@ -138,6 +138,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool isSvip = false;
   bool isPlatformOwner = false;
   Timer? _svipRefreshTimer;
+  Timer? _presenceRefreshTimer;
+  String? _lastLiveEndedAt;
   bool loading = true, busy = false;
   bool followListsPrivate = false, bagPrivate = false;
   List<Map<String, dynamic>> publicBag = <Map<String, dynamic>>[];
@@ -146,7 +148,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   String get target => (user['user_id'] ?? widget.initialUser['user_id']).toString();
 
   @override
-  void initState() { super.initState(); user = Map<String, dynamic>.from(widget.initialUser); load(); _svipRefreshTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshSvipStatus()); }
+  void initState() { super.initState(); user = Map<String, dynamic>.from(widget.initialUser); load(); _svipRefreshTimer = Timer.periodic(const Duration(minutes: 1), (_) => _refreshSvipStatus()); _presenceRefreshTimer = Timer.periodic(const Duration(seconds: 15), (_) => _refreshPresence()); }
 
   Future<void> _refreshSvipStatus() async {
     try {
@@ -157,7 +159,40 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   }
 
   @override
-  void dispose() { _svipRefreshTimer?.cancel(); super.dispose(); }
+  void dispose() { _svipRefreshTimer?.cancel(); _presenceRefreshTimer?.cancel(); super.dispose(); }
+
+  Future<void> _refreshPresence() async {
+    if (target.isEmpty) return;
+    try {
+      final profile = await db.from('user_public_profiles').select('created_at,last_seen_at')
+          .eq('user_id', target).maybeSingle();
+      final rooms = await db.from('live_rooms').select('id,created_at')
+          .eq('owner_id', target).eq('is_live', true).eq('is_private', false).eq('is_locked', false)
+          .order('created_at', ascending: false).limit(1);
+      String? endedAt = _lastLiveEndedAt;
+      if (rooms is List && rooms.isNotEmpty) {
+        final active = true;
+        if (mounted) setState(() { user['is_live'] = active; user['is_online'] = true; if (profile != null) { user['registered_at'] = profile['created_at']; user['last_seen_at'] = profile['last_seen_at']; } });
+        return;
+      }
+      final recentRooms = await db.from('live_rooms').select('id')
+          .eq('owner_id', target).order('created_at', ascending: false).limit(12);
+      final roomIds = List<Map<String, dynamic>>.from(recentRooms).map((r) => r['id'].toString()).toList();
+      if (roomIds.isNotEmpty) {
+        final sessions = await db.from('room_live_sessions').select('ended_at')
+            .inFilter('room_id', roomIds).not('ended_at', 'is', null)
+            .order('ended_at', ascending: false).limit(1);
+        if (sessions is List && sessions.isNotEmpty) endedAt = sessions.first['ended_at']?.toString();
+      }
+      final seen = DateTime.tryParse(profile?['last_seen_at']?.toString() ?? '');
+      final online = seen != null && DateTime.now().toUtc().difference(seen.toUtc()) <= const Duration(seconds: 100);
+      if (mounted) setState(() {
+        user['is_live'] = false; user['is_online'] = online;
+        if (profile != null) { user['registered_at'] = profile['created_at']; user['last_seen_at'] = profile['last_seen_at']; }
+        _lastLiveEndedAt = endedAt;
+      });
+    } catch (e) { debugPrint('Presence refresh failed: $e'); }
+  }
 
   Future<void> load() async {
     try {
@@ -165,6 +200,15 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       final rows = raw is List ? raw.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
       final found = rows.where((r) => r['user_id'].toString() == target);
       if (found.isNotEmpty) user = found.first;
+      final profilePresence = await db.from('user_public_profiles').select('created_at,last_seen_at')
+          .eq('user_id', target).maybeSingle();
+      if (profilePresence != null) {
+        user['registered_at'] = profilePresence['created_at'];
+        user['last_seen_at'] = profilePresence['last_seen_at'];
+        final seen = DateTime.tryParse(profilePresence['last_seen_at']?.toString() ?? '');
+        user['is_online'] = seen != null && DateTime.now().toUtc().difference(seen.toUtc()) <= const Duration(seconds: 100);
+      }
+      await _refreshPresence();
       final lv = (user['user_level'] as num?)?.toInt() ?? 1;
       final results = await Future.wait<dynamic>([
         db.from('user_levels').select().eq('level', lv).maybeSingle(),
@@ -533,15 +577,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               gradient: bg.startsWith('http') ? null : const LinearGradient(colors: [Color(0xFF1B3760), Color(0xFF101A2B), Color(0xFF111B31)]),
             ),
             child: Column(children: [
-              Stack(alignment: Alignment.center, children: [
-                CircleAvatar(radius: 66, backgroundColor: const Color(0xFF8CCEF2),
-                  backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                  child: avatar.startsWith('http') ? null : const Icon(Icons.person, size: 56, color: Colors.white)),
-                if (live) Positioned(bottom: 2, child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(color: Colors.red, borderRadius: BorderRadius.circular(20)),
-                  child: const Text('LIVE', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)))),
-              ]),
+              ZoonlPresenceAvatar(avatarUrl: avatar, radius: 66, isLive: live, isOnline: online),
               const SizedBox(height: 12),
               Text(name, textAlign: TextAlign.center, style: TextStyle(color: isSvip ? const Color(0xFFFF1744) : Colors.white, fontSize: 25, fontWeight: FontWeight.w900, shadows: isSvip ? const [Shadow(color: Color(0xFFFF1744), blurRadius: 12)] : null)),
               Builder(builder: (_) {
@@ -568,12 +604,13 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               const SizedBox(height: 10),
               GestureDetector(
                 onTap: (!live && !online && !own) ? openOfflineGiftPanel : null,
-                child: Text(live ? '● LIVE NOW' : (online ? '● ONLINE' : '● OFFLINE • ' + elapsed(user['last_seen_at']) + ' ago'),
-                  style: TextStyle(color: live ? Colors.redAccent : (online ? Colors.greenAccent : Colors.white70), fontWeight: FontWeight.w700)),
+                child: ZoonlPresencePulse(isLive: live, isOnline: online,
+                  lastSeenAt: user['last_seen_at']?.toString(), liveEndedAt: _lastLiveEndedAt, dark: true),
               ),
               if (!live && !own)
                 const Text('Tap offline status to send a gift', style: TextStyle(color: Colors.white38, fontSize: 10)),
-              Text('Joined ' + elapsed(user['registered_at']) + ' ago', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              Text('Account created • ' + (DateTime.tryParse(user['registered_at']?.toString() ?? '')?.toLocal().toString().split(' ').first ?? 'Date unavailable'),
+                style: const TextStyle(color: Colors.white54, fontSize: 11)),
               const SizedBox(height: 18),
               Row(children: [
             count('Friends', user['friend_count'], () => showConnections('Friends')),
