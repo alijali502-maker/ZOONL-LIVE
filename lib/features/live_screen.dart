@@ -4403,6 +4403,76 @@ Future<void> _disconnectLiveKit() async {
     }
   }
 
+  Future<void> _openRoomMemberMenu(String targetUserId) async {
+    final roomId = _roomId;
+    if (roomId == null || targetUserId.isEmpty || targetUserId == _myId || !_canModerateChat) return;
+    final isHost = _isHost;
+    final isSuper = (_roomModeratorRole ?? '').toUpperCase().replaceAll(' ', '_') == 'SUPER_ADMIN';
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: const Color(0xFF171126),
+      builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(padding: EdgeInsets.all(14), child: Text('ROOM USER MANAGEMENT', style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900))),
+        ListTile(leading: const Icon(Icons.volume_off, color: Color(0xFFFF8292)), title: const Text('Chat mute / unmute'), onTap: () => Navigator.pop(sheetContext, 'mute')),
+        if (isHost || isSuper) ListTile(leading: const Icon(Icons.person_remove_alt_1, color: Colors.orangeAccent), title: const Text('Kick from this room'), onTap: () => Navigator.pop(sheetContext, 'kick')),
+        if (isHost) ListTile(leading: const Icon(Icons.block, color: Colors.redAccent), title: const Text('Permanently blacklist in this room'), onTap: () => Navigator.pop(sheetContext, 'blacklist')),
+        if (isHost) ListTile(leading: const Icon(Icons.admin_panel_settings, color: Color(0xFF8CEBFF)), title: const Text('Remove Admin / Super Admin role'), onTap: () => Navigator.pop(sheetContext, 'remove_role')),
+        if (isHost || isSuper) ListTile(leading: const Icon(Icons.person_add_alt_1, color: Color(0xFF8CEBFF)), title: const Text('Invite a room Admin'), onTap: () => Navigator.pop(sheetContext, 'invite_admin')),
+      ])),
+    );
+    if (choice == null) return;
+    if (choice == 'mute') { await _moderateChatUser(targetUserId); return; }
+    if (choice == 'invite_admin') {
+      final controller = TextEditingController();
+      final zoonlId = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
+        title: const Text('Invite room Admin'),
+        content: TextField(controller: controller, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'User ZOONL ID')),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Send invitation'))],
+      ));
+      controller.dispose();
+      if (zoonlId == null || zoonlId.trim().isEmpty) return;
+      try {
+        await _supabase.rpc('request_room_moderator', params: <String,dynamic>{'p_room_id':roomId,'p_target_zoonl_id':zoonlId.trim(),'p_moderator_role':'ADMIN'});
+        _showMessage('Room Admin invitation sent. The user must accept it.');
+      } catch (error) { _showMessage('Invitation failed: ${_readable(error)}'); }
+      return;
+    }
+    if (choice == 'remove_role') {
+      try {
+        await _supabase.rpc('remove_room_moderator_role', params: <String,dynamic>{'p_room_id':roomId,'p_target_user_id':targetUserId});
+        _showMessage('Room moderator role removed. You can now manage this user as a regular member.');
+      } catch (error) { _showMessage('Role removal failed: ${_readable(error)}'); }
+      return;
+    }
+    int? duration;
+    if (choice == 'kick') {
+      duration = await showModalBottomSheet<int>(context: context, backgroundColor: const Color(0xFF171126), builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(padding: EdgeInsets.all(14), child: Text('KICK DURATION', style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900))),
+        ...<int>[5,15,60,360,1440,10080,43200].map((m) => ListTile(title: Text(m < 60 ? '$m minutes' : m < 1440 ? '${m ~/ 60} hours' : m == 1440 ? '24 hours' : m == 10080 ? '7 days' : '30 days'), onTap: () => Navigator.pop(sheetContext,m))),
+      ])));
+      if (duration == null) return;
+    } else {
+      final yes = await showDialog<bool>(context: context, builder: (dialogContext) => AlertDialog(
+        title: const Text('Blacklist in this room?'),
+        content: const Text('This user will be removed from this room and cannot re-enter it until the host removes the blacklist. This does not block their ZOONL account globally.'),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext,false), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext,true), child: const Text('Blacklist'))],
+      ));
+      if (yes != true) return;
+    }
+    try {
+      await _supabase.rpc('moderate_live_room_member', params: <String,dynamic>{
+        'p_room_id':roomId,'p_target_user_id':targetUserId,
+        'p_action':choice == 'kick' ? 'KICK' : 'BLACKLIST',
+        'p_duration_minutes':duration,'p_reason':'Room moderation action',
+      });
+      if (mounted) setState(() {
+        _messages.removeWhere((message) => message['sender_id'] == targetUserId);
+        _guestSeats.removeWhere((seat) => seat['user_id']?.toString() == targetUserId);
+      });
+      _showMessage(choice == 'kick' ? 'User kicked from this room.' : 'User added to this room blacklist.');
+    } catch (error) { _showMessage('Room moderation failed: ${_readable(error)}'); }
+  }
+
   Future<void> _ownerRestrictChatUser(String targetUserId, bool blocked) async {
     if (!_isZoonlOwner || targetUserId.isEmpty || targetUserId == _myId) return;
     final reason = TextEditingController();
@@ -4788,11 +4858,19 @@ Future<void> _disconnectLiveKit() async {
                           size: 18,
                         ),
                       ),
+                    if (_canModerateChat && senderId.isNotEmpty && senderId != _myId)
+                      IconButton(
+                        tooltip: 'Room moderation',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints.tightFor(width: 22, height: 22),
+                        icon: const Icon(Icons.more_vert_rounded, color: Colors.white70, size: 18),
+                        onPressed: () => _openRoomMemberMenu(senderId),
+                      ),
                     if (_isZoonlOwner && senderId.isNotEmpty && senderId != _myId)
                       PopupMenuButton<String>(
-                        tooltip: 'Owner moderation',
+                        tooltip: 'Official account moderation',
                         padding: EdgeInsets.zero,
-                        icon: const Icon(Icons.more_vert_rounded, color: Colors.white70, size: 18),
+                        icon: const Icon(Icons.shield_outlined, color: Colors.white70, size: 18),
                         onSelected: (action) => _ownerRestrictChatUser(senderId, action == 'block'),
                         itemBuilder: (_) => const [
                           PopupMenuItem(value: 'block', child: Text('Permanently restrict account')),
