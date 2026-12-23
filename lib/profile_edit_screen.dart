@@ -24,6 +24,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
   final _backgroundController = TextEditingController();
   final _userIdController = TextEditingController();
   String? _dateOfBirth;
+  String? _accountCreatedAt;
 
   final SupabaseClient supabase = Supabase.instance.client;
 
@@ -62,7 +63,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       final profile = await supabase
           .from('profiles')
           .select(
-            'username, display_name, bio, country, avatar_url, profile_background_url, date_of_birth',
+            'username, display_name, bio, country, avatar_url, profile_background_url, date_of_birth, created_at',
           )
           .eq('id', user.id)
           .maybeSingle();
@@ -80,6 +81,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       _userId = (publicProfile?['zoonl_id'] ?? '').toString();
       _userIdController.text = _userId;
       _dateOfBirth = profile['date_of_birth']?.toString().split('T').first;
+      _accountCreatedAt = profile['created_at']?.toString();
 
       _nameController.text =
           profile['display_name']?.toString() ?? '';
@@ -320,6 +322,34 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     );
   }
 
+  Widget _buildAccountCreatedField() {
+    final created = DateTime.tryParse(_accountCreatedAt ?? '')?.toLocal();
+    final value = created == null
+        ? 'Date unavailable'
+        : '${created.day.toString().padLeft(2, '0')}/${created.month.toString().padLeft(2, '0')}/${created.year}';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('ZOONL ID Created', style: TextStyle(fontWeight: FontWeight.w600)),
+      const SizedBox(height: 7),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+        decoration: BoxDecoration(
+          border: Border.all(color: Theme.of(context).colorScheme.outline),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(children: [
+          const Icon(Icons.event_available_rounded),
+          const SizedBox(width: 10),
+          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700))),
+          const Icon(Icons.lock_outline_rounded, size: 17),
+        ]),
+      ),
+      const SizedBox(height: 4),
+      const Text('This is the original account creation date and cannot be edited.',
+        style: TextStyle(fontSize: 11, color: Colors.grey)),
+    ]);
+  }
+
   Widget _buildProfilePhoto() {
     final imageUrl = _avatarController.text.trim();
 
@@ -554,6 +584,10 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
               const SizedBox(height: 12),
 
               _buildDateOfBirthField(),
+
+              const SizedBox(height: 12),
+
+              _buildAccountCreatedField(),
 
               const SizedBox(height: 12),
 
