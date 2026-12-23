@@ -8,6 +8,24 @@ import 'widgets/zoonl_official_role_badge.dart';
 import 'widgets/zoonl_presence_indicator.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
 
+/// Single navigation entry point for every public profile surface.
+Future<void> openZoonlPublicProfile(
+  BuildContext context, {
+  required Map<String, dynamic> person,
+  String membership = 'NONE',
+}) async {
+  final userId = (person['user_id'] ?? '').toString().trim();
+  if (userId.isEmpty) return;
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (_) => PublicUserProfileScreen(
+        person: Map<String, dynamic>.from(person),
+        membership: membership,
+      ),
+    ),
+  );
+}
+
 class PublicUserProfileScreen extends StatefulWidget {
   const PublicUserProfileScreen({super.key, required this.person, required this.membership});
   final Map<String, dynamic> person;
@@ -277,7 +295,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   }
 
   void _openListedProfile(Map<String, dynamic> person) {
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PublicUserProfileScreen(person: person, membership: 'NONE')));
+    openZoonlPublicProfile(context, person: person, membership: 'NONE');
   }
 
   Widget _peopleSection(String title, List<Map<String, dynamic>> people, bool isPrivate) {
