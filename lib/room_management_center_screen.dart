@@ -26,7 +26,8 @@ class _RoomManagementCenterScreenState extends State<RoomManagementCenterScreen>
         restrictions=List<Map<String,dynamic>>.from(await db.from('live_room_member_restrictions').select('id,room_id,target_user_id,restriction_type,created_by,created_at,expires_at').inFilter('room_id',roomIds).order('created_at',ascending:false));
         roles=List<Map<String,dynamic>>.from(await db.from('room_moderators').select('room_id,user_id,moderator_role').inFilter('room_id',roomIds));
       }
-      final inbound=List<Map<String,dynamic>>.from(await db.from('live_room_member_restrictions').select('id,room_id,created_by,created_at').eq('target_user_id',uid).eq('restriction_type','BLACKLIST').order('created_at',ascending:false));\n      final pending=List<Map<String,dynamic>>.from(await db.from('room_moderator_requests').select('id,room_id,requested_by,target_user_id,moderator_role,status,created_at').eq('target_user_id',uid).eq('status','PENDING').order('created_at',ascending:false));
+      final inbound=List<Map<String,dynamic>>.from(await db.from('live_room_member_restrictions').select('id,room_id,created_by,created_at').eq('target_user_id',uid).eq('restriction_type','BLACKLIST').order('created_at',ascending:false));
+      final pending=List<Map<String,dynamic>>.from(await db.from('room_moderator_requests').select('id,room_id,requested_by,target_user_id,moderator_role,status,created_at').eq('target_user_id',uid).eq('status','PENDING').order('created_at',ascending:false));
       final mine=restrictions.where((r)=>r['created_by']==uid&&r['restriction_type']=='BLACKLIST').toList();
       final kicks=restrictions.where((r)=>r['created_by']==uid&&r['restriction_type']=='KICK').toList();
       final ids=<String>{};
@@ -40,10 +41,11 @@ class _RoomManagementCenterScreenState extends State<RoomManagementCenterScreen>
         blacklist=mine.map((r)=>mapRow(r,'target_user_id')).toList();
         kicked=kicks.map((r)=>mapRow(r,'target_user_id')).toList();
         admins=roles.map((r)=>mapRow(r,'user_id')).toList();
-        incoming=inbound.map((r)=>{...r,'person':byId[(r['created_by']??'').toString()]??<String,dynamic>{},'room_name':'A Live room'}).toList();\n        invitations=pending.map((r)=>{...r,'person':byId[(r['requested_by']??'').toString()]??<String,dynamic>{},'room_name':roomName(r['room_id'])}).toList();
+        incoming=inbound.map((r)=>{...r,'person':byId[(r['created_by']??'').toString()]??<String,dynamic>{},'room_name':'A Live room'}).toList();
+        invitations=pending.map((r)=>{...r,'person':byId[(r['requested_by']??'').toString()]??<String,dynamic>{},'room_name':roomName(r['room_id'])}).toList();
         loading=false;error=null;
       });
-    }catch(e){if(mounted)setState(()=>{error=e.toString();loading=false;});}
+    }catch(e){if(mounted)setState(() { error=e.toString(); loading=false; });}
   }
   void _notice(String s){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   void _profile(Map<String,dynamic> p){if((p['user_id']??'').toString().isNotEmpty)openZoonlPublicProfile(context,person:p);}
