@@ -878,8 +878,47 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final tierName = (_talentTierRow['name'] ?? 'TALENT').toString();
     final from = _talentTierRow['gradient_from']?.toString() ?? '#7251A5';
     final to = _talentTierRow['gradient_to']?.toString() ?? '#287E91';
-    Color color(String value, Color fallback) {
+    Color parseTierColor(String value, Color fallback) {
       final hex = value.replaceFirst('#', '');
       if (hex.length != 6 || int.tryParse(hex, radix: 16) == null) return fallback;
       return Color(0xFF000000 | int.parse(hex, radix: 16));
     }
+    final first = parseTierColor(from, const Color(0xFF7251A5));
+    final second = parseTierColor(to, const Color(0xFF287E91));
+    final rim = parseTierColor(
+      _talentTierRow['rim_color']?.toString() ?? '',
+      const Color(0xFFD5B56E),
+    );
+    return Tooltip(
+      message: 'Talent Level $level • $tierName',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [first, second]),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: rim, width: 1.2),
+          boxShadow: [BoxShadow(color: first.withOpacity(.28), blurRadius: 7)],
+        ),
+        child: Text(
+          'TALENT LV $level',
+          style: const TextStyle(
+            color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _detail(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(children: [
+      SizedBox(
+        width: 112,
+        child: Text(label, style: const TextStyle(color: Color(0xFFB9C6D8), fontSize: 12)),
+      ),
+      Expanded(
+        child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
+      ),
+    ]),
+  );
+}
