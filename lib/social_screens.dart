@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'core/zoonl_theme.dart';
+import 'public_user_profile_screen.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
 import 'widgets/zoonl_official_role_badge.dart';
 import 'features/short_video_screen.dart' as short_video;
@@ -113,8 +114,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                 subtitle: Text('ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + presence(row),
                   style: TextStyle(color: row['is_live'] == true ? const Color(0xFFE9234F) : row['is_online'] == true ? const Color(0xFF159C70) : ZoonlTheme.textSecondary, fontWeight: FontWeight.w700)),
                 trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => PublicUserProfileScreen(initialUser: row))),
+                onTap: () => openZoonlPublicProfile(context, person: row),
               ),
             );
           },
@@ -469,8 +469,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                         ]),
                       ],
                     ),
-                    onTap: () { Navigator.pop(sheetContext); Navigator.of(context).push(MaterialPageRoute<void>(
-                      builder: (_) => PublicUserProfileScreen(initialUser: person))); },
+                    onTap: () { Navigator.pop(sheetContext); openZoonlPublicProfile(context, person: person); },
                   );
                 })),
           ]),
