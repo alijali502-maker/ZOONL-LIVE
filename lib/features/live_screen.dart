@@ -54,29 +54,29 @@ class _AudioSeatChairPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final shell = occupied
-        ? const [Color(0xFFFFEAB7), Color(0xFFC98543), Color(0xFF71402B)]
-        : const [Color(0xFFF0E6FF), Color(0xFFAA8BCF), Color(0xFF51396F)];
+        ? const [ui.Color(0xFFFFEAB7), ui.Color(0xFFC98543), ui.Color(0xFF71402B)]
+        : const [ui.Color(0xFFF0E6FF), ui.Color(0xFFAA8BCF), ui.Color(0xFF51396F)];
     final cushion = occupied
-        ? const [Color(0xFFFFF6DA), Color(0xFFE0AD68), Color(0xFFA96038)]
-        : const [Color(0xFFFFF9FF), Color(0xFFD2BDEB), Color(0xFF8060A5)];
-    Paint gradientPaint(Rect rect, List<Color> colors) => Paint()
+        ? const [ui.Color(0xFFFFF6DA), ui.Color(0xFFE0AD68), ui.Color(0xFFA96038)]
+        : const [ui.Color(0xFFFFF9FF), ui.Color(0xFFD2BDEB), ui.Color(0xFF8060A5)];
+    Paint gradientPaint(Rect rect, List<ui.Color> colors) => Paint()
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: colors,
       ).createShader(rect);
     final outline = Paint()
-      ..color = const Color(0xFFFFEBC8)
+      ..color = const ui.Color(0xFFFFEBC8)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.15;
     final shadow = Paint()
-      ..color = const Color(0x55000000)
+      ..color = const ui.Color(0x55000000)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
 
     canvas.drawOval(const Rect.fromLTWH(13, 62, 50, 7), shadow);
 
     final legPaint = gradientPaint(const Rect.fromLTWH(15, 51, 46, 18),
-      const [Color(0xFFFFE2A0), Color(0xFF9A6339), Color(0xFF553629)]);
+      const [ui.Color(0xFFFFE2A0), ui.Color(0xFF9A6339), ui.Color(0xFF553629)]);
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(20, 55, 6, 13), const Radius.circular(2)), legPaint);
     canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(50, 55, 6, 13), const Radius.circular(2)), legPaint);
 
@@ -84,7 +84,7 @@ class _AudioSeatChairPainter extends CustomPainter {
       const Rect.fromLTWH(14, 3, 48, 48),
       const Radius.circular(18),
     );
-    canvas.drawShadow(Path()..addRRect(back), const Color(0x99000000), 7, true);
+    canvas.drawShadow(Path()..addRRect(back), const ui.Color(0x99000000), 7, true);
     canvas.drawRRect(back, gradientPaint(back.outerRect, shell));
     canvas.drawRRect(back, outline);
 
@@ -94,11 +94,11 @@ class _AudioSeatChairPainter extends CustomPainter {
     );
     canvas.drawRRect(backInset, gradientPaint(backInset.outerRect, cushion));
     canvas.drawRRect(backInset, Paint()
-      ..color = const Color(0x88FFFFFF)
+      ..color = const ui.Color(0x88FFFFFF)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1);
     final shine = Paint()
-      ..color = const Color(0x99FFFFFF)
+      ..color = const ui.Color(0x99FFFFFF)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round;
@@ -135,7 +135,7 @@ class _AudioSeatChairPainter extends CustomPainter {
       const Radius.circular(7),
     );
     canvas.drawRRect(seatHighlight, Paint()
-      ..color = const Color(0x44FFFFFF)
+      ..color = const ui.Color(0x44FFFFFF)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1);
 
@@ -145,12 +145,12 @@ class _AudioSeatChairPainter extends CustomPainter {
       ..lineTo(38, 28)
       ..lineTo(33, 23)
       ..close();
-    canvas.drawPath(jewel, Paint()..color = const Color(0xFFFFF0C6));
+    canvas.drawPath(jewel, Paint()..color = const ui.Color(0xFFFFF0C6));
     canvas.drawPath(jewel, Paint()
-      ..color = occupied ? const Color(0xFF9C5B31) : const Color(0xFF74518F)
+      ..color = occupied ? const ui.Color(0xFF9C5B31) : const ui.Color(0xFF74518F)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1);
-    final rivet = Paint()..color = const Color(0xFFFFF0C6);
+    final rivet = Paint()..color = const ui.Color(0xFFFFF0C6);
     canvas.drawCircle(const Offset(12, 45), 1.2, rivet);
     canvas.drawCircle(const Offset(64, 45), 1.2, rivet);
   }
@@ -176,22 +176,22 @@ class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop>
     duration: const Duration(seconds: 16),
   )..repeat();
 
-  static const Map<String, List<Color>> _palettes = {
-    'aurora': [Color(0xFF8DCFE3), Color(0xFF9E8BD1), Color(0xFF5D83A7)],
-    'rose_garden': [Color(0xFFEA9DC1), Color(0xFFB17BAF), Color(0xFF795B91)],
-    'moonlight': [Color(0xFF8EBDE6), Color(0xFF9F9BDF), Color(0xFF657CA8)],
-    'golden_palace': [Color(0xFFF0C47E), Color(0xFFCE9BB5), Color(0xFF8B6F9C)],
-    'waterfall': [Color(0xFF83D6CC), Color(0xFF79B6D3), Color(0xFF5A8FAF)],
-    'ocean_dream': [Color(0xFF76C7E4), Color(0xFF739ED5), Color(0xFF5A78B2)],
-    'sakura': [Color(0xFFF1A9C8), Color(0xFFCC94CE), Color(0xFF8C75B2)],
-    'starfall': [Color(0xFF8CBCEB), Color(0xFF9A8BD2), Color(0xFF675D9F)],
-    'rainy_window': [Color(0xFFA5CFE3), Color(0xFF91AEDA), Color(0xFF687FAE)],
-    'butterfly': [Color(0xFF8FD8CC), Color(0xFFC39DD8), Color(0xFFE9B5D1)],
-    'crystal_cave': [Color(0xFFABC5EF), Color(0xFFC0A9E6), Color(0xFF83C8D5)],
-    'neon_city': [Color(0xFFD49DE7), Color(0xFF8DB6E7), Color(0xFFE7A7D3)],
-    'cloud_dream': [Color(0xFFC4DDF5), Color(0xFFC8B7E8), Color(0xFFECC5E1)],
-    'ember_glow': [Color(0xFFECA97C), Color(0xFFCC91B1), Color(0xFFA779B4)],
-    'love_lights': [Color(0xFFF0A6C4), Color(0xFFC49ADA), Color(0xFF8EA8E3)],
+  static const Map<String, List<ui.Color>> _palettes = {
+    'aurora': [ui.Color(0xFF8DCFE3), ui.Color(0xFF9E8BD1), ui.Color(0xFF5D83A7)],
+    'rose_garden': [ui.Color(0xFFEA9DC1), ui.Color(0xFFB17BAF), ui.Color(0xFF795B91)],
+    'moonlight': [ui.Color(0xFF8EBDE6), ui.Color(0xFF9F9BDF), ui.Color(0xFF657CA8)],
+    'golden_palace': [ui.Color(0xFFF0C47E), ui.Color(0xFFCE9BB5), ui.Color(0xFF8B6F9C)],
+    'waterfall': [ui.Color(0xFF83D6CC), ui.Color(0xFF79B6D3), ui.Color(0xFF5A8FAF)],
+    'ocean_dream': [ui.Color(0xFF76C7E4), ui.Color(0xFF739ED5), ui.Color(0xFF5A78B2)],
+    'sakura': [ui.Color(0xFFF1A9C8), ui.Color(0xFFCC94CE), ui.Color(0xFF8C75B2)],
+    'starfall': [ui.Color(0xFF8CBCEB), ui.Color(0xFF9A8BD2), ui.Color(0xFF675D9F)],
+    'rainy_window': [ui.Color(0xFFA5CFE3), ui.Color(0xFF91AEDA), ui.Color(0xFF687FAE)],
+    'butterfly': [ui.Color(0xFF8FD8CC), ui.Color(0xFFC39DD8), ui.Color(0xFFE9B5D1)],
+    'crystal_cave': [ui.Color(0xFFABC5EF), ui.Color(0xFFC0A9E6), ui.Color(0xFF83C8D5)],
+    'neon_city': [ui.Color(0xFFD49DE7), ui.Color(0xFF8DB6E7), ui.Color(0xFFE7A7D3)],
+    'cloud_dream': [ui.Color(0xFFC4DDF5), ui.Color(0xFFC8B7E8), ui.Color(0xFFECC5E1)],
+    'ember_glow': [ui.Color(0xFFECA97C), ui.Color(0xFFCC91B1), ui.Color(0xFFA779B4)],
+    'love_lights': [ui.Color(0xFFF0A6C4), ui.Color(0xFFC49ADA), ui.Color(0xFF8EA8E3)],
   };
 
   @override
@@ -224,7 +224,7 @@ class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop>
               ),
             ),
           ),
-          const ColoredBox(color: Color(0x330B0813)),
+          const ColoredBox(color: ui.Color(0x330B0813)),
           CustomPaint(
             painter: _AudioThemePainter(
               themeCode: widget.themeCode,
@@ -251,8 +251,8 @@ class _AudioThemePainter extends CustomPainter {
     final isWarm = themeCode == 'rose_garden' || themeCode == 'sakura' ||
         themeCode == 'love_lights' || themeCode == 'ember_glow';
     final particleColor = isWater
-        ? const Color(0x8878E9F2)
-        : isWarm ? const Color(0x99FFC1D9) : const Color(0x99FFE8A6);
+        ? const ui.Color(0x8878E9F2)
+        : isWarm ? const ui.Color(0x99FFC1D9) : const ui.Color(0x99FFE8A6);
 
     for (var i = 0; i < 34; i++) {
       final seed = i * 37.0;
@@ -269,7 +269,7 @@ class _AudioThemePainter extends CustomPainter {
 
     if (isWater) {
       final wavePaint = Paint()
-        ..color = const Color(0x447FE8F4)
+        ..color = const ui.Color(0x447FE8F4)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.2;
       for (var row = 0; row < 5; row++) {
@@ -367,7 +367,7 @@ class _LiveGiftMediaState extends State<_LiveGiftMedia> {
         width: widget.size,
         height: widget.size,
         child: Image.network(widget.url, fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Color(0xFFB9AEFF), size: 38)),
+          errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: ui.Color(0xFFB9AEFF), size: 38)),
       );
     }
     return SizedBox(width: widget.size, height: widget.size,
@@ -524,7 +524,7 @@ class _SeatEmojiEffectPainter extends CustomPainter {
 
     if (kind == 'royal' || kind == 'sparkle') {
       final glow = Paint()
-        ..color = const Color(0xFFFFE5A3).withOpacity(.18 + .18 * math.sin(phase * math.pi * 2).abs())
+        ..color = const ui.Color(0xFFFFE5A3).withOpacity(.18 + .18 * math.sin(phase * math.pi * 2).abs())
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2;
       canvas.drawCircle(Offset(size.width / 2, size.height / 2),
@@ -536,26 +536,26 @@ class _SeatEmojiEffectPainter extends CustomPainter {
   bool shouldRepaint(covariant _SeatEmojiEffectPainter oldDelegate) =>
       oldDelegate.phase != phase || oldDelegate.kind != kind;
 }
-const List<Color> _audioSeatIndicatorColors = <Color>[
-  Color(0xFF43E8D1),
-  Color(0xFFFF70B7),
-  Color(0xFF79A7FF),
-  Color(0xFFFFC45E),
-  Color(0xFFB58AFF),
-  Color(0xFF7DE477),
-  Color(0xFFFF8068),
-  Color(0xFF55D8FF),
-  Color(0xFFE88BFF),
-  Color(0xFFC8EF68),
-  Color(0xFFFF9C55),
-  Color(0xFF78F0B5),
+const List<ui.Color> _audioSeatIndicatorColors = <ui.Color>[
+  ui.Color(0xFF43E8D1),
+  ui.Color(0xFFFF70B7),
+  ui.Color(0xFF79A7FF),
+  ui.Color(0xFFFFC45E),
+  ui.Color(0xFFB58AFF),
+  ui.Color(0xFF7DE477),
+  ui.Color(0xFFFF8068),
+  ui.Color(0xFF55D8FF),
+  ui.Color(0xFFE88BFF),
+  ui.Color(0xFFC8EF68),
+  ui.Color(0xFFFF9C55),
+  ui.Color(0xFF78F0B5),
 ];
 
-const List<Color> _audioSeatIndicatorSecondaryColors = <Color>[
-  Color(0xFFFFC85A), Color(0xFF6FFFF0), Color(0xFFFF83D0),
-  Color(0xFFFFE27A), Color(0xFF70F4FF), Color(0xFFFFA0D8),
-  Color(0xFF78FFF0), Color(0xFFFFD36A), Color(0xFF86B7FF),
-  Color(0xFFFFB5F0), Color(0xFF8CFFE0), Color(0xFFFFD18A),
+const List<ui.Color> _audioSeatIndicatorSecondaryColors = <ui.Color>[
+  ui.Color(0xFFFFC85A), ui.Color(0xFF6FFFF0), ui.Color(0xFFFF83D0),
+  ui.Color(0xFFFFE27A), ui.Color(0xFF70F4FF), ui.Color(0xFFFFA0D8),
+  ui.Color(0xFF78FFF0), ui.Color(0xFFFFD36A), ui.Color(0xFF86B7FF),
+  ui.Color(0xFFFFB5F0), ui.Color(0xFF8CFFE0), ui.Color(0xFFFFD18A),
 ];
 
 class _AudioSeatActivityRing extends StatefulWidget {
@@ -566,8 +566,8 @@ class _AudioSeatActivityRing extends StatefulWidget {
     required this.child,
   });
   final bool active;
-  final Color accent;
-  final Color secondary;
+  final ui.Color accent;
+  final ui.Color secondary;
   final Widget child;
 
   @override
@@ -668,8 +668,8 @@ class _AudioSeatRisingLightPainter extends CustomPainter {
     required this.progress,
   });
 
-  final Color color;
-  final Color secondary;
+  final ui.Color color;
+  final ui.Color secondary;
   final double progress;
 
   @override
@@ -881,7 +881,7 @@ class _LiveScreenState extends State<LiveScreen> {
   List<Map<String, dynamic>> _viewerPreviewProfiles = <Map<String, dynamic>>[];
   bool _loadingViewerPreview = false;
   static const List<int> _starThresholds = <int>[10000, 50000, 200000, 1000000, 2000000];
-  static const List<Color> _starColors = <Color>[Color(0xFF42C7FF), Color(0xFF56E39B), Color(0xFFB68AFF), Color(0xFFFF6F75), Color(0xFFFFD66E)];
+  static const List<ui.Color> _starColors = <ui.Color>[ui.Color(0xFF42C7FF), ui.Color(0xFF56E39B), ui.Color(0xFFB68AFF), ui.Color(0xFFFF6F75), ui.Color(0xFFFFD66E)];
   String _hostDisplayName = '';
   String _hostZoonlId = '';
   String? _hostAvatarUrl;
@@ -1068,7 +1068,7 @@ class _LiveScreenState extends State<LiveScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF79658F),
+      backgroundColor: const ui.Color(0xFF79658F),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -1080,7 +1080,7 @@ class _LiveScreenState extends State<LiveScreen> {
               const Padding(
                 padding: EdgeInsets.all(16),
                 child: Text('AUDIO ROOM BACKGROUND THEMES',
-                    style: TextStyle(color: Color(0xFFE6C47A),
+                    style: TextStyle(color: ui.Color(0xFFE6C47A),
                         fontWeight: FontWeight.bold, fontSize: 16)),
               ),
               const Text('10 FREE AUDIO ROOM THEMES',
@@ -1103,13 +1103,13 @@ class _LiveScreenState extends State<LiveScreen> {
                           height: 54,
                           child: imageUrl == null
                               ? const ColoredBox(
-                                  color: Color(0xFF49305E),
-                                  child: Icon(Icons.wallpaper, color: Color(0xFFE6C47A)),
+                                  color: ui.Color(0xFF49305E),
+                                  child: Icon(Icons.wallpaper, color: ui.Color(0xFFE6C47A)),
                                 )
                               : Image.network(imageUrl, fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => const ColoredBox(
-                                    color: Color(0xFF49305E),
-                                    child: Icon(Icons.wallpaper, color: Color(0xFFE6C47A)),
+                                    color: ui.Color(0xFF49305E),
+                                    child: Icon(Icons.wallpaper, color: ui.Color(0xFFE6C47A)),
                                   )),
                         ),
                       ),
@@ -1120,7 +1120,7 @@ class _LiveScreenState extends State<LiveScreen> {
                       trailing: owned
                           ? Text(code == _audioThemeCode ? 'ACTIVE' : 'APPLY',
                               style: const TextStyle(
-                                color: Color(0xFF77DCCB),
+                                color: ui.Color(0xFF77DCCB),
                                 fontWeight: FontWeight.bold,
                               ))
                           : Row(
@@ -1130,7 +1130,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                 const SizedBox(width: 4),
                                 Text('$price',
                                     style: const TextStyle(
-                                      color: Color(0xFFE6C47A),
+                                      color: ui.Color(0xFFE6C47A),
                                       fontWeight: FontWeight.bold,
                                     )),
                               ],
@@ -1235,7 +1235,7 @@ class _LiveScreenState extends State<LiveScreen> {
               height: 58,
               fit: BoxFit.contain,
               errorBuilder: (_, __, ___) => const Icon(
-                Icons.stars_rounded, color: Color(0xFFFFD66E), size: 58),
+                Icons.stars_rounded, color: ui.Color(0xFFFFD66E), size: 58),
             ),
             if (star > 0)
               Container(
@@ -1250,7 +1250,7 @@ class _LiveScreenState extends State<LiveScreen> {
                       spreadRadius: 2,
                     ),
                     BoxShadow(
-                      color: const Color(0xFFFFE9A8).withOpacity(.42),
+                      color: const ui.Color(0xFFFFE9A8).withOpacity(.42),
                       blurRadius: 5,
                       spreadRadius: 1,
                     ),
@@ -1273,7 +1273,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) => Icon(
                   Icons.workspace_premium_rounded,
-                  color: star > 0 ? _starColors[star - 1] : const Color(0xFFB8B8C0),
+                  color: star > 0 ? _starColors[star - 1] : const ui.Color(0xFFB8B8C0),
                   size: 38),
               ),
             ),
@@ -1283,7 +1283,7 @@ class _LiveScreenState extends State<LiveScreen> {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                   decoration: BoxDecoration(
-                    color: const Color(0xE91C1230),
+                    color: const ui.Color(0xE91C1230),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(color: _starColors[star - 1], width: .8),
                   ),
@@ -1315,7 +1315,7 @@ class _LiveScreenState extends State<LiveScreen> {
       await showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFFE8E8FF),
+        backgroundColor: const ui.Color(0xFFE8E8FF),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
@@ -1327,14 +1327,14 @@ class _LiveScreenState extends State<LiveScreen> {
                 const Padding(
                   padding: EdgeInsets.all(16),
                   child: Text('DAILY STAR • PATTI HISTORY',
-                    style: TextStyle(color: Color(0xFF493568), fontWeight: FontWeight.w900, fontSize: 15)),
+                    style: TextStyle(color: ui.Color(0xFF493568), fontWeight: FontWeight.w900, fontSize: 15)),
                 ),
                 Expanded(
                   child: ListView(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     children: [
                       const Text('STAR MILESTONES',
-                        style: TextStyle(color: Color(0xFF493568), fontWeight: FontWeight.w900, fontSize: 11)),
+                        style: TextStyle(color: ui.Color(0xFF493568), fontWeight: FontWeight.w900, fontSize: 11)),
                       const SizedBox(height: 7),
                       for (var index = 0; index < _starThresholds.length; index++)
                         Builder(builder: (context) {
@@ -1346,9 +1346,9 @@ class _LiveScreenState extends State<LiveScreen> {
                             margin: const EdgeInsets.only(bottom: 6),
                             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(colors: [Color(0xFFEAF8FF), Color(0xFFF6E9FF)]),
+                              gradient: const LinearGradient(colors: [ui.Color(0xFFEAF8FF), ui.Color(0xFFF6E9FF)]),
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: completed ? const Color(0xFFFFD66E) : Colors.white12),
+                              border: Border.all(color: completed ? const ui.Color(0xFFFFD66E) : Colors.white12),
                             ),
                             child: Row(
                               children: [
@@ -1376,9 +1376,9 @@ class _LiveScreenState extends State<LiveScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text('${_starTierTitle(tier)} • ${milestone.toString()} Coins',
-                                        style: const TextStyle(color: Color(0xFF493568), fontWeight: FontWeight.w800, fontSize: 11)),
+                                        style: const TextStyle(color: ui.Color(0xFF493568), fontWeight: FontWeight.w800, fontSize: 11)),
                                       Text(completed ? 'Completed today' : '${left.toString()} coins remaining',
-                                        style: const TextStyle(color: Color(0xFF74658C), fontSize: 10)),
+                                        style: const TextStyle(color: ui.Color(0xFF74658C), fontSize: 10)),
                                     ],
                                   ),
                                 ),
@@ -1386,7 +1386,7 @@ class _LiveScreenState extends State<LiveScreen> {
                                   Image.network(
                                     _starAssetUrl(_starPattiFile(tier)),
                                     width: 62, height: 24, fit: BoxFit.contain,
-                                    errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD66E)),
+                                    errorBuilder: (_, __, ___) => const Icon(Icons.workspace_premium_rounded, color: ui.Color(0xFFFFD66E)),
                                   ),
                               ],
                             ),
@@ -1394,7 +1394,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         }),
                       const SizedBox(height: 12),
                       const Text('GIFT RECORDS',
-                        style: TextStyle(color: Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11)),
+                        style: TextStyle(color: ui.Color(0xFFFFD66E), fontWeight: FontWeight.w900, fontSize: 11)),
                       if (records.isEmpty)
                         const Padding(
                           padding: EdgeInsets.all(20),
@@ -1406,14 +1406,14 @@ class _LiveScreenState extends State<LiveScreen> {
                           final bonus = (record['bonus_diamonds'] as num?)?.toInt() ?? 0;
                           return ListTile(
                             contentPadding: EdgeInsets.zero,
-                            leading: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD66E)),
+                            leading: const Icon(Icons.card_giftcard_rounded, color: ui.Color(0xFFFFD66E)),
                             title: Text('${record['gift_name']} • ${record['coins_spent']} coins',
                               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
                             subtitle: Text(
                               '${record['sender_name']} • ${date == null ? record['day_utc'] : date.toString().substring(0, 16)} • ${record['total_coins_after']} daily coins • ${record['star_after']} Star',
                               style: const TextStyle(color: Colors.white60, fontSize: 10)),
                             trailing: Text(bonus > 0 ? '+${bonus} Diamonds' : 'Logged',
-                              style: const TextStyle(color: Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
+                              style: const TextStyle(color: ui.Color(0xFFFFD66E), fontSize: 10, fontWeight: FontWeight.w900)),
                           );
                         }),
                     ],
@@ -1594,9 +1594,9 @@ class _LiveScreenState extends State<LiveScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
           decoration: BoxDecoration(
             gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
-              colors: [Color(0xC9B99DE8), Color(0xC98D75C6), Color(0xC96A9EAA)]),
+              colors: [ui.Color(0xC9B99DE8), ui.Color(0xC98D75C6), ui.Color(0xC96A9EAA)]),
             borderRadius: BorderRadius.circular(11),
-            border: Border.all(color: const Color(0xFFFFE0A0), width: .8),
+            border: Border.all(color: const ui.Color(0xFFFFE0A0), width: .8),
           ),
           child: Stack(
             children: [
@@ -1621,12 +1621,12 @@ class _LiveScreenState extends State<LiveScreen> {
                       child: (_hostAvatarUrl ?? '').trim().isNotEmpty
                           ? Image.network(_hostAvatarUrl!, fit: BoxFit.cover,
                               errorBuilder: (_, __, ___) => const ColoredBox(
-                                color: Color(0xFFB99AD7),
-                                child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
+                                color: ui.Color(0xFFB99AD7),
+                                child: Icon(Icons.person, color: ui.Color(0xFF554478), size: 25),
                               ))
                           : const ColoredBox(
-                              color: Color(0xFFB7DFF4),
-                              child: Icon(Icons.person, color: Color(0xFF554478), size: 25),
+                              color: ui.Color(0xFFB7DFF4),
+                              child: Icon(Icons.person, color: ui.Color(0xFF554478), size: 25),
                             ),
                     ),
                   ),
@@ -1638,7 +1638,7 @@ class _LiveScreenState extends State<LiveScreen> {
                   children: [
                     Row(mainAxisSize: MainAxisSize.min, children: [
                       Flexible(child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(color: Color(0xFF493568), fontSize: 10, fontWeight: FontWeight.w900))),
+                        style: const TextStyle(color: ui.Color(0xFF493568), fontSize: 10, fontWeight: FontWeight.w900))),
                       const SizedBox(width: 1),
                       IconButton(
                         tooltip: _chatFollowing.contains(ownerId) ? 'Following' : 'Follow streamer',
@@ -1650,7 +1650,7 @@ class _LiveScreenState extends State<LiveScreen> {
                         icon: Icon(_chatFollowing.contains(ownerId)
                             ? Icons.check_circle_rounded : Icons.add_circle_rounded,
                           color: _chatFollowing.contains(ownerId)
-                              ? Colors.white54 : const Color(0xFFFF405D), size: 15),
+                              ? Colors.white54 : const ui.Color(0xFFFF405D), size: 15),
                       ),
                     ]),
                     if (_hostOfficialRoleLabel.isNotEmpty)
@@ -1659,29 +1659,29 @@ class _LiveScreenState extends State<LiveScreen> {
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEBD8FF),
+                          color: const ui.Color(0xFFEBD8FF),
                           borderRadius: BorderRadius.circular(5),
-                          border: Border.all(color: const Color(0xFF8E63C7), width: .6),
+                          border: Border.all(color: const ui.Color(0xFF8E63C7), width: .6),
                         ),
                         child: const Text('OFFICIAL OWNER',
-                          style: TextStyle(color: Color(0xFF493568), fontSize: 6, fontWeight: FontWeight.w900)),
+                          style: TextStyle(color: ui.Color(0xFF493568), fontSize: 6, fontWeight: FontWeight.w900)),
                       ),
                     const SizedBox(height: 1),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 0),
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          colors: [Color(0xFFFFE7A6), Color(0xFFB8792E), Color(0xFF70421F)],
+                          colors: [ui.Color(0xFFFFE7A6), ui.Color(0xFFB8792E), ui.Color(0xFF70421F)],
                         ),
                         borderRadius: BorderRadius.circular(7),
-                        border: Border.all(color: const Color(0xFFFFF0C2), width: .6),
+                        border: Border.all(color: const ui.Color(0xFFFFF0C2), width: .6),
                       ),
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.diamonds, size: 10),
                         const SizedBox(width: 2),
                         Text(
                           'DIAMOND  $_hostDiamondBalance',
-                          style: const TextStyle(color: Color(0xFF271707), fontSize: 7, fontWeight: FontWeight.w900),
+                          style: const TextStyle(color: ui.Color(0xFF271707), fontSize: 7, fontWeight: FontWeight.w900),
                         ),
                       ]),
                     ),
@@ -2532,9 +2532,9 @@ Future<void> _disconnectLiveKit() async {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
-          color: const Color(0xAA050505),
+          color: const ui.Color(0xAA050505),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0x77FFFFFF))),
+          border: Border.all(color: const ui.Color(0x77FFFFFF))),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.visibility, color: Colors.white, size: 15),
           const SizedBox(width: 5),
@@ -2542,7 +2542,7 @@ Future<void> _disconnectLiveKit() async {
           if (_selectedRoomType == 'audio') ...[
             const SizedBox(width: 5),
             Text('${audioSeats.length} SEATED', style: const TextStyle(
-              color: Color(0xFFFFE0A0), fontSize: 8, fontWeight: FontWeight.w900)),
+              color: ui.Color(0xFFFFE0A0), fontSize: 8, fontWeight: FontWeight.w900)),
             const SizedBox(width: 4),
             ...preview.map((p) {
               final url = (p['avatar_url'] ?? '').toString();
@@ -2551,11 +2551,11 @@ Future<void> _disconnectLiveKit() async {
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Container(width: 25, height: 25,
                     decoration: BoxDecoration(shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFFE6C47A))),
+                      border: Border.all(color: const ui.Color(0xFFE6C47A))),
                     child: ClipOval(child: url.startsWith('http')
                       ? Image.network(url, fit: BoxFit.cover,
                           errorBuilder: (_,__,___) => const Icon(Icons.person, color: Colors.white70, size: 15))
-                      : const ColoredBox(color: Color(0xFF29243A),
+                      : const ColoredBox(color: ui.Color(0xFF29243A),
                           child: Icon(Icons.person, color: Colors.white70, size: 15)))),
                   if (id.isNotEmpty) Text(id, style: const TextStyle(
                     color: Colors.white, fontSize: 6, fontWeight: FontWeight.w700)),
@@ -2568,9 +2568,9 @@ Future<void> _disconnectLiveKit() async {
             ...preview.map((p) {
               final url = (p['avatar_url'] ?? '').toString();
               return Container(width:29,height:29,margin:const EdgeInsets.only(right:3),
-                decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const Color(0xFFE6C47A))),
+                decoration:BoxDecoration(shape:BoxShape.circle,border:Border.all(color:const ui.Color(0xFFE6C47A))),
                 child:ClipOval(child:url.isEmpty
-                  ? const ColoredBox(color:Color(0xFF29243A),child:Icon(Icons.person,color:Colors.white70,size:17))
+                  ? const ColoredBox(color:ui.Color(0xFF29243A),child:Icon(Icons.person,color:Colors.white70,size:17))
                   : Image.network(url,fit:BoxFit.cover,errorBuilder:(_,__,___)=>const Icon(Icons.person,color:Colors.white70,size:17))));
             }),
             if (viewers > 4) const Text('+', style: TextStyle(color: Colors.white70, fontSize: 9)),
@@ -2627,15 +2627,15 @@ Future<void> _disconnectLiveKit() async {
     }
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true,
-      backgroundColor: const Color(0xFFE7E8FF),
+      backgroundColor: const ui.Color(0xFFE7E8FF),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
         return SafeArea(child: SizedBox(height: MediaQuery.of(context).size.height * .72,
           child: Column(children: [
             Padding(padding: const EdgeInsets.fromLTRB(16,14,16,10), child: Row(children: [
               Expanded(child: Text(tab == 0 ? 'LIVE VIEWERS • ${ids.length}' : (_selectedRoomType == 'audio' ? 'TOP ROOM GIFTERS' : 'TOP LIVE SENDERS'),
-                style: const TextStyle(color: Color(0xFF493568),fontSize:15,fontWeight:FontWeight.w900))),
-              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close,color:Color(0xFF493568))),
+                style: const TextStyle(color: ui.Color(0xFF493568),fontSize:15,fontWeight:FontWeight.w900))),
+              IconButton(onPressed: () => Navigator.pop(sheetContext), icon: const Icon(Icons.close,color:ui.Color(0xFF493568))),
             ])),
             Padding(padding: const EdgeInsets.symmetric(horizontal: 12), child: Row(children: [
               Expanded(child: _control(icon: Icons.visibility_rounded,label:'Viewers',onTap:()=>setSheetState(()=>tab=0))),
@@ -2659,10 +2659,10 @@ Future<void> _disconnectLiveKit() async {
                 unawaited(loadRanking(setSheetState));
               },
             )),
-            const Divider(color: Color(0x55493568),height:1),
+            const Divider(color: ui.Color(0x55493568),height:1),
             Expanded(child: tab == 0
               ? (viewerRows.isEmpty
-                ? const Center(child: Text('No viewers currently visible.',style:TextStyle(color:Color(0xFF493568))))
+                ? const Center(child: Text('No viewers currently visible.',style:TextStyle(color:ui.Color(0xFF493568))))
                 : ListView.builder(itemCount: viewerRows.length,itemBuilder:(_,i){
                     final p=viewerRows[i]; final avatar=(p['avatar_url']??'').toString();
                     return ListTile(dense:true,
@@ -2678,18 +2678,18 @@ Future<void> _disconnectLiveKit() async {
                   ? Center(child:Text(rankingError!,style:const TextStyle(color:Colors.redAccent)))
                   : rankingRows.isEmpty
                     ? const Center(child:Text('No gifts sent in this period yet.',style:TextStyle(color:Colors.white60)))
-                    : ListView.separated(itemCount:rankingRows.length,separatorBuilder:(_,__)=>const Divider(color:Color(0x22FFFFFF),height:1),
+                    : ListView.separated(itemCount:rankingRows.length,separatorBuilder:(_,__)=>const Divider(color:ui.Color(0x22FFFFFF),height:1),
                       itemBuilder:(_,i){
                         final p=rankingRows[i]; final avatar=(p['avatar_url']??'').toString();
                         return ListTile(dense:true,
                           leading:Row(mainAxisSize:MainAxisSize.min,children:[
-                            SizedBox(width:22,child:Text('#${p['rank']}',style:const TextStyle(color:Color(0xFFFFD36A),fontWeight:FontWeight.w900))),
+                            SizedBox(width:22,child:Text('#${p['rank']}',style:const TextStyle(color:ui.Color(0xFFFFD36A),fontWeight:FontWeight.w900))),
                             CircleAvatar(backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,
                               child:avatar.startsWith('http')?null:const Icon(Icons.person)),
                           ]),
                           title:Text((p['display_name']??p['username']??'Sender').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
                           subtitle:Text('ZOONL ID: ${p['zoonl_id']??'Not set'}',style:const TextStyle(color:Colors.white54,fontSize:9)),
-                          trailing:Text((p['total_coins'] ?? 0).toString(),style:const TextStyle(color:Color(0xFFFFD36A),fontSize:13,fontWeight:FontWeight.w900)),
+                          trailing:Text((p['total_coins'] ?? 0).toString(),style:const TextStyle(color:ui.Color(0xFFFFD36A),fontSize:13,fontWeight:FontWeight.w900)),
                         );
                       })),
           ]),
@@ -2851,7 +2851,7 @@ Future<void> _disconnectLiveKit() async {
     }
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true,
-      backgroundColor: const Color(0xFF5A4779),
+      backgroundColor: const ui.Color(0xFF5A4779),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
         final current = _roomMusicPlaylist.isEmpty ? 'No track selected' :
@@ -2859,7 +2859,7 @@ Future<void> _disconnectLiveKit() async {
         return SafeArea(child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('ROOM MUSIC', style: TextStyle(color: Color(0xFFFFE7B0), fontSize: 15, fontWeight: FontWeight.w900)),
+            const Text('ROOM MUSIC', style: TextStyle(color: ui.Color(0xFFFFE7B0), fontSize: 15, fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             Text(current, maxLines: 1, overflow: TextOverflow.ellipsis,
               style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
@@ -2873,7 +2873,7 @@ Future<void> _disconnectLiveKit() async {
                 await _setRoomMusicPlayback(playing: !_roomMusicPlaying);
                 setSheetState(() {});
               }, icon: Icon(_roomMusicPlaying ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded,
-                color: const Color(0xFFFFE0A0), size: 44)),
+                color: const ui.Color(0xFFFFE0A0), size: 44)),
               IconButton(onPressed: _roomMusicPlaylist.isEmpty ? null : () async {
                 final next = (_roomMusicIndex + 1) % _roomMusicPlaylist.length;
                 await _setRoomMusicPlayback(index: next, playing: true);
@@ -2950,17 +2950,17 @@ Future<void> _disconnectLiveKit() async {
       final rows = await _supabase.from('user_public_profiles').select('user_id,display_name,username,avatar_url,zoonl_id').inFilter('user_id',ids.toList()).order('display_name');
       final friends = List<Map<String,dynamic>>.from((rows as List).map((e)=>Map<String,dynamic>.from(e as Map)));
       if (!mounted) return;
-      await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF241832),
+      await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const ui.Color(0xFF241832),
         shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
         builder:(sheetContext)=>SafeArea(child:SizedBox(height:math.min(MediaQuery.of(sheetContext).size.height*.58,430),
           child:Column(children:[
-            const Padding(padding:EdgeInsets.all(14),child:Text('INVITE ZOONL FRIEND TO CALL',style:TextStyle(color:Color(0xFFFFE0A0),fontWeight:FontWeight.w900))),
+            const Padding(padding:EdgeInsets.all(14),child:Text('INVITE ZOONL FRIEND TO CALL',style:TextStyle(color:ui.Color(0xFFFFE0A0),fontWeight:FontWeight.w900))),
             Expanded(child:ListView.builder(itemCount:friends.length,itemBuilder:(_,i){
               final friend=friends[i]; final avatar=(friend['avatar_url']??'').toString();
               return ListTile(dense:true,leading:CircleAvatar(backgroundImage:avatar.startsWith('http')?NetworkImage(avatar):null,child:avatar.startsWith('http')?null:const Icon(Icons.person)),
                 title:Text((friend['display_name']??friend['username']??'Friend').toString(),style:const TextStyle(color:Colors.white,fontWeight:FontWeight.w800)),
                 subtitle:Text('ZOONL ID: ${friend['zoonl_id']??'Not set'}',style:const TextStyle(color:Colors.white60,fontSize:10)),
-                trailing:const Icon(Icons.video_call_rounded,color:Color(0xFFFFD36A)),
+                trailing:const Icon(Icons.video_call_rounded,color:ui.Color(0xFFFFD36A)),
                 onTap:() async {
                   final target=(friend['zoonl_id']??'').toString();
                   if(target.isEmpty){_showMessage('This friend has no ZOONL ID.');return;}
@@ -2982,7 +2982,7 @@ Future<void> _disconnectLiveKit() async {
   Future<void> _openCallControlPanel() async {
     await _refreshGuestState();
     if (!mounted) return;
-    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const Color(0xFF241832),
+    await showModalBottomSheet<void>(context:context,isScrollControlled:true,backgroundColor:const ui.Color(0xFF241832),
       shape:const RoundedRectangleBorder(borderRadius:BorderRadius.vertical(top:Radius.circular(22))),
       builder:(sheetContext)=>StatefulBuilder(builder:(context,setSheetState)=>SafeArea(child:Padding(
         padding:const EdgeInsets.fromLTRB(14,12,14,16),
@@ -2991,12 +2991,12 @@ Future<void> _disconnectLiveKit() async {
             Container(width:40,height:4,decoration:BoxDecoration(color:Colors.white38,borderRadius:BorderRadius.circular(5))),
             const SizedBox(height:12),
             Row(children:[
-              const Expanded(child:Text('LIVE CALL',style:TextStyle(color:Color(0xFFFFE0A0),fontWeight:FontWeight.w900,fontSize:15))),
+              const Expanded(child:Text('LIVE CALL',style:TextStyle(color:ui.Color(0xFFFFE0A0),fontWeight:FontWeight.w900,fontSize:15))),
               if(_isHost) Switch.adaptive(value:_guestCallOpen,onChanged:(v)async{await _setGuestCallOpen(v);if(sheetContext.mounted)setSheetState((){});}),
               Text(_guestCallOpen?'OPEN':'CLOSED',style:const TextStyle(color:Colors.white70,fontSize:10,fontWeight:FontWeight.w800)),
             ]),
             if(_isHost)...[
-              Align(alignment:Alignment.centerLeft,child:Text('JOIN REQUESTS • ${_pendingCallRequests.length}',style:const TextStyle(color:Color(0xFFFFE0A0),fontSize:10,fontWeight:FontWeight.w900))),
+              Align(alignment:Alignment.centerLeft,child:Text('JOIN REQUESTS • ${_pendingCallRequests.length}',style:const TextStyle(color:ui.Color(0xFFFFE0A0),fontSize:10,fontWeight:FontWeight.w900))),
               const SizedBox(height:6),
               Expanded(child:_pendingCallRequests.isEmpty
                 ? const Center(child:Text('No call requests yet.',style:TextStyle(color:Colors.white60)))
@@ -3008,7 +3008,7 @@ Future<void> _disconnectLiveKit() async {
                       subtitle:Text(_selectedRoomType == 'audio' ? 'Waiting for host acceptance • Next available seat' : 'Call request • Seat ${req['seat_number']}',style:const TextStyle(color:Colors.white60,fontSize:10)),
                       trailing:Wrap(children:[
                         IconButton(onPressed:()async{await _respondToCallRequest(req,false);if(sheetContext.mounted)setSheetState((){});},icon:const Icon(Icons.close,color:Colors.redAccent)),
-                        IconButton(onPressed:()async{await _respondToCallRequest(req,true);if(sheetContext.mounted)setSheetState((){});},icon:const Icon(Icons.check_circle,color:Color(0xFF62E6B5))),
+                        IconButton(onPressed:()async{await _respondToCallRequest(req,true);if(sheetContext.mounted)setSheetState((){});},icon:const Icon(Icons.check_circle,color:ui.Color(0xFF62E6B5))),
                       ]));
                   })),
               SizedBox(width:double.infinity,child:OutlinedButton.icon(onPressed:(){Navigator.pop(sheetContext);_showCallFriendPicker();},icon:const Icon(Icons.person_add_alt_1),label:const Text('INVITE ZOONL FRIEND'))),
@@ -3305,9 +3305,9 @@ Future<void> _disconnectLiveKit() async {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF49345F),
+        backgroundColor: const ui.Color(0xFF49345F),
         title: const Text('Guest seat request',
-            style: TextStyle(color: Color(0xFFFFE0A0))),
+            style: TextStyle(color: ui.Color(0xFFFFE0A0))),
         content: Text(
           'A viewer wants to join audio seat ${request['seat_number']}.',
           style: const TextStyle(color: Colors.white),
@@ -3349,14 +3349,14 @@ Future<void> _disconnectLiveKit() async {
     final locked = seat['is_locked'] == true;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF302044),
+      backgroundColor: const ui.Color(0xFF302044),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (sheetContext) => SafeArea(child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 20),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('SEAT $number CONTROL',
-            style: const TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900)),
+            style: const TextStyle(color: ui.Color(0xFFFFE0A0), fontWeight: FontWeight.w900)),
           const SizedBox(height: 12),
           if (occupied)
             const Text('This seat is occupied. Remove the guest first to change its lock.',
@@ -3364,7 +3364,7 @@ Future<void> _disconnectLiveKit() async {
           else ...[
             ListTile(
               leading: Icon(locked ? Icons.lock_open_rounded : Icons.lock_rounded,
-                color: const Color(0xFFFFE0A0)),
+                color: const ui.Color(0xFFFFE0A0)),
               title: Text(locked ? 'Unlock seat' : 'Lock seat',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
               onTap: () async {
@@ -3374,7 +3374,7 @@ Future<void> _disconnectLiveKit() async {
             ),
             ListTile(
               leading: Icon(enabled ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-                color: const Color(0xFF8CEBFF)),
+                color: const ui.Color(0xFF8CEBFF)),
               title: Text(enabled ? 'Disable seat' : 'Enable seat',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
               onTap: () async {
@@ -3384,7 +3384,7 @@ Future<void> _disconnectLiveKit() async {
             ),
             if (!locked && enabled)
               ListTile(
-                leading: const Icon(Icons.event_seat_rounded, color: Color(0xFF8CEBFF)),
+                leading: const Icon(Icons.event_seat_rounded, color: ui.Color(0xFF8CEBFF)),
                 title: const Text('Move host to this seat',
                   style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                 onTap: () async {
@@ -3457,7 +3457,7 @@ Future<void> _disconnectLiveKit() async {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: const Color(0xFF49345F),
+      backgroundColor: const ui.Color(0xFF49345F),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -3478,9 +3478,9 @@ Future<void> _disconnectLiveKit() async {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF6D28D9),
+                      color: const ui.Color(0xFF6D28D9),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFFFC94A)),
+                      border: Border.all(color: const ui.Color(0xFFFFC94A)),
                     ),
                     child: Text('${_seatEmojis.length} • 3D',
                         style: const TextStyle(color: Colors.white,
@@ -3521,21 +3521,21 @@ Future<void> _disconnectLiveKit() async {
                       gradient: const LinearGradient(
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
-                        colors: [Color(0xFF263243), Color(0xFF111923)],
+                        colors: [ui.Color(0xFF263243), ui.Color(0xFF111923)],
                       ),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
                         color: tier == 'VVIP'
-                            ? const Color(0xFFFFD36A)
+                            ? const ui.Color(0xFFFFD36A)
                             : tier == 'SVIP'
-                                ? const Color(0xFFC39BFF)
+                                ? const ui.Color(0xFFC39BFF)
                                 : tier == 'VIP'
-                                    ? const Color(0xFF63C9FF)
-                                    : const Color(0x667F91A8),
+                                    ? const ui.Color(0xFF63C9FF)
+                                    : const ui.Color(0x667F91A8),
                         width: 1.2,
                       ),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x44000000), blurRadius: 8,
+                        BoxShadow(color: ui.Color(0x44000000), blurRadius: 8,
                             offset: Offset(0, 3)),
                       ],
                     ),
@@ -3549,7 +3549,7 @@ Future<void> _disconnectLiveKit() async {
                           maxLines: 1, overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Colors.white, fontSize: 8)),
                       if (tier != 'FREE') Text(tier,
-                          style: const TextStyle(color: Color(0xFFFFE0A0),
+                          style: const TextStyle(color: ui.Color(0xFFFFE0A0),
                               fontSize: 7, fontWeight: FontWeight.bold)),
                     ]),
                   ),
@@ -3617,8 +3617,8 @@ Future<void> _disconnectLiveKit() async {
     final response = await showDialog<bool>(
       context: context, barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF241832),
-        title: const Text('ZOONL LIVE • PK INVITATION', style: TextStyle(color: Color(0xFFFFD98A), fontWeight: FontWeight.w900)),
+        backgroundColor: const ui.Color(0xFF241832),
+        title: const Text('ZOONL LIVE • PK INVITATION', style: TextStyle(color: ui.Color(0xFFFFD98A), fontWeight: FontWeight.w900)),
         content: Text('$inviterName${inviterZoonlId.isEmpty ? '' : ' • ID $inviterZoonlId'} invited you to a PK match. Accept and open the PK lobby?', style: const TextStyle(color: Colors.white)),
         actions: [
           TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('REJECT', style: TextStyle(color: Colors.white70))),
@@ -3643,9 +3643,9 @@ Future<void> _disconnectLiveKit() async {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF141E35),
+        backgroundColor: const ui.Color(0xFF141E35),
         title: const Text('Guest Seat Invitation',
-            style: TextStyle(color: Color(0xFFB9AEFF))),
+            style: TextStyle(color: ui.Color(0xFFB9AEFF))),
         content: Text(
           'The host invited you to guest seat ${invitation['seat_number']}. Join this live room as a guest?',
           style: const TextStyle(color: Colors.white),
@@ -3767,8 +3767,8 @@ Future<void> _disconnectLiveKit() async {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF141E35),
-          title: const Text('Invite Guest', style: TextStyle(color: Color(0xFFB9AEFF))),
+          backgroundColor: const ui.Color(0xFF141E35),
+          title: const Text('Invite Guest', style: TextStyle(color: ui.Color(0xFFB9AEFF))),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -3784,7 +3784,7 @@ Future<void> _disconnectLiveKit() async {
               const SizedBox(height: 10),
               DropdownButton<int>(
                 value: seatNumber,
-                dropdownColor: const Color(0xFF141E35),
+                dropdownColor: const ui.Color(0xFF141E35),
                 isExpanded: true,
                 items: List<DropdownMenuItem<int>>.generate(
                   _selectedRoomType == 'video' ? 4 : 6,
@@ -3867,16 +3867,16 @@ Future<void> _disconnectLiveKit() async {
         height: 128,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: const Color(0xFF1B2844),
+          color: const ui.Color(0xFF1B2844),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFB9AEFF), width: 2),
+          border: Border.all(color: const ui.Color(0xFFB9AEFF), width: 2),
         ),
         child: Stack(fit: StackFit.expand, children: [
           if (localTrack != null && _cameraEnabled)
             VideoTrackRenderer(localTrack)
           else
             CircleAvatar(
-              backgroundColor: const Color(0xFF34234D),
+              backgroundColor: const ui.Color(0xFF34234D),
               backgroundImage: (_myAvatarUrl ?? '').startsWith('http')
                   ? NetworkImage(_myAvatarUrl!) : null,
               child: (_myAvatarUrl ?? '').startsWith('http') ? null :
@@ -3904,9 +3904,9 @@ Future<void> _disconnectLiveKit() async {
       width: 194,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: const Color(0xCC1B1430),
+        color: const ui.Color(0xCC1B1430),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFB9AEFF), width: 1.2),
+        border: Border.all(color: const ui.Color(0xFFB9AEFF), width: 1.2),
       ),
       child: GridView.count(
         shrinkWrap: true,
@@ -3934,7 +3934,7 @@ Future<void> _disconnectLiveKit() async {
                 VideoTrackRenderer(track)
               else
                 Container(
-                  color: const Color(0xFF38264F),
+                  color: const ui.Color(0xFF38264F),
                   alignment: Alignment.center,
                   child: avatar.startsWith('http')
                     ? CircleAvatar(radius: 25, backgroundImage: NetworkImage(avatar))
@@ -3954,7 +3954,7 @@ Future<void> _disconnectLiveKit() async {
                   onPressed: () => _toggleHostGuestMute(seat),
                   icon: Icon(hostMuted ? Icons.mic_off_rounded : Icons.mic_rounded,
                     color: hostMuted ? Colors.redAccent : Colors.white, size: 15),
-                  style: IconButton.styleFrom(backgroundColor: const Color(0xAA241832)),
+                  style: IconButton.styleFrom(backgroundColor: const ui.Color(0xAA241832)),
                 )),
             ]),
           );
@@ -4354,13 +4354,13 @@ Future<void> _disconnectLiveKit() async {
     if (!_canModerateChat || roomId == null || targetUserId.isEmpty || targetUserId == _myId) return;
     final action = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: const Color(0xFF171126),
+      backgroundColor: const ui.Color(0xFF171126),
       builder: (sheetContext) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Padding(
             padding: EdgeInsets.all(14),
             child: Text('LIVE CHAT MODERATION',
-              style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900)),
+              style: TextStyle(color: ui.Color(0xFFFFE7B0), fontWeight: FontWeight.w900)),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -4369,7 +4369,7 @@ Future<void> _disconnectLiveKit() async {
                 color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800))),
           ),
           ...<int>[1, 5, 10, 60, 120, 1440].map((minutes) => ListTile(
-            leading: const Icon(Icons.volume_off, color: Color(0xFFFF8292)),
+            leading: const Icon(Icons.volume_off, color: ui.Color(0xFFFF8292)),
             title: Text(minutes < 60
                 ? 'Mute for $minutes minute${minutes == 1 ? '' : 's'}'
                 : minutes == 60 ? 'Mute for 1 hour'
@@ -4378,12 +4378,12 @@ Future<void> _disconnectLiveKit() async {
             onTap: () => Navigator.pop(sheetContext, minutes),
           )),
           ListTile(
-            leading: const Icon(Icons.volume_off, color: Color(0xFFFF8292)),
+            leading: const Icon(Icons.volume_off, color: ui.Color(0xFFFF8292)),
             title: const Text('Mute until Live ends'),
             onTap: () => Navigator.pop(sheetContext, -1),
           ),
           ListTile(
-            leading: const Icon(Icons.volume_up, color: Color(0xFF8CEBFF)),
+            leading: const Icon(Icons.volume_up, color: ui.Color(0xFF8CEBFF)),
             title: const Text('Unmute in this room'),
             onTap: () => Navigator.pop(sheetContext, 0),
           ),
@@ -4415,14 +4415,14 @@ Future<void> _disconnectLiveKit() async {
     final isSuper = (_roomModeratorRole ?? '').toUpperCase().replaceAll(' ', '_') == 'SUPER_ADMIN';
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: const Color(0xFF171126),
+      backgroundColor: const ui.Color(0xFF171126),
       builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Padding(padding: EdgeInsets.all(14), child: Text('ROOM USER MANAGEMENT', style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900))),
-        ListTile(leading: const Icon(Icons.volume_off, color: Color(0xFFFF8292)), title: const Text('Chat mute / unmute'), onTap: () => Navigator.pop(sheetContext, 'mute')),
+        const Padding(padding: EdgeInsets.all(14), child: Text('ROOM USER MANAGEMENT', style: TextStyle(color: ui.Color(0xFFFFE7B0), fontWeight: FontWeight.w900))),
+        ListTile(leading: const Icon(Icons.volume_off, color: ui.Color(0xFFFF8292)), title: const Text('Chat mute / unmute'), onTap: () => Navigator.pop(sheetContext, 'mute')),
         if (isHost || isSuper) ListTile(leading: const Icon(Icons.person_remove_alt_1, color: Colors.orangeAccent), title: const Text('Kick from this room'), onTap: () => Navigator.pop(sheetContext, 'kick')),
         if (isHost) ListTile(leading: const Icon(Icons.block, color: Colors.redAccent), title: const Text('Permanently blacklist in this room'), onTap: () => Navigator.pop(sheetContext, 'blacklist')),
-        if (isHost) ListTile(leading: const Icon(Icons.admin_panel_settings, color: Color(0xFF8CEBFF)), title: const Text('Remove Admin / Super Admin role'), onTap: () => Navigator.pop(sheetContext, 'remove_role')),
-        if (isHost || isSuper) ListTile(leading: const Icon(Icons.person_add_alt_1, color: Color(0xFF8CEBFF)), title: const Text('Invite a room Admin'), onTap: () => Navigator.pop(sheetContext, 'invite_admin')),
+        if (isHost) ListTile(leading: const Icon(Icons.admin_panel_settings, color: ui.Color(0xFF8CEBFF)), title: const Text('Remove Admin / Super Admin role'), onTap: () => Navigator.pop(sheetContext, 'remove_role')),
+        if (isHost || isSuper) ListTile(leading: const Icon(Icons.person_add_alt_1, color: ui.Color(0xFF8CEBFF)), title: const Text('Invite a room Admin'), onTap: () => Navigator.pop(sheetContext, 'invite_admin')),
       ])),
     );
     if (choice == null) return;
@@ -4432,9 +4432,9 @@ Future<void> _disconnectLiveKit() async {
       if (isHost) {
         final selectedRole = await showModalBottomSheet<String>(
           context: context,
-          backgroundColor: const Color(0xFF171126),
+          backgroundColor: const ui.Color(0xFF171126),
           builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Padding(padding: EdgeInsets.all(14), child: Text('CHOOSE ROOM ROLE', style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900))),
+            const Padding(padding: EdgeInsets.all(14), child: Text('CHOOSE ROOM ROLE', style: TextStyle(color: ui.Color(0xFFFFE7B0), fontWeight: FontWeight.w900))),
             ListTile(title: const Text('ADMIN'), subtitle: const Text('Chat mute and room chat moderation'), onTap: () => Navigator.pop(sheetContext,'ADMIN')),
             ListTile(title: const Text('SUPER ADMIN'), subtitle: const Text('Higher-tier room moderation and Admin invitations'), onTap: () => Navigator.pop(sheetContext,'SUPER_ADMIN')),
           ])),
@@ -4465,8 +4465,8 @@ Future<void> _disconnectLiveKit() async {
     }
     int? duration;
     if (choice == 'kick') {
-      duration = await showModalBottomSheet<int>(context: context, backgroundColor: const Color(0xFF171126), builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        const Padding(padding: EdgeInsets.all(14), child: Text('KICK DURATION', style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900))),
+      duration = await showModalBottomSheet<int>(context: context, backgroundColor: const ui.Color(0xFF171126), builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Padding(padding: EdgeInsets.all(14), child: Text('KICK DURATION', style: TextStyle(color: ui.Color(0xFFFFE7B0), fontWeight: FontWeight.w900))),
         ...<int>[5,15,60,360,1440,10080,43200].map((m) => ListTile(title: Text(m < 60 ? '$m minutes' : m < 1440 ? '${m ~/ 60} hours' : m == 1440 ? '24 hours' : m == 10080 ? '7 days' : '30 days'), onTap: () => Navigator.pop(sheetContext,m))),
       ])));
       if (duration == null) return;
@@ -4666,9 +4666,9 @@ Future<void> _disconnectLiveKit() async {
 
   String _userLevelBadgeUrl(int level) => '';
 
-  List<Color> _chatRibbonColors(int level) {
+  List<ui.Color> _chatRibbonColors(int level) {
     // DB theme is authoritative; this neutral fallback is used only if a row cannot be read.
-    return const [Color(0xFF6B6280), Color(0xFF51465A), Color(0xFF332B3D)];
+    return const [ui.Color(0xFF6B6280), ui.Color(0xFF51465A), ui.Color(0xFF332B3D)];
   }
 
   IconData _chatTalentShapeIcon(String shape) {
@@ -4683,11 +4683,11 @@ Future<void> _disconnectLiveKit() async {
   Widget _chatLevelSticker({
     required String prefix,
     required int level,
-    required List<Color> colors,
-    required Color rim,
+    required List<ui.Color> colors,
+    required ui.Color rim,
     required IconData marker,
   }) {
-    final first = colors.isNotEmpty ? colors.first : const Color(0xFF6B6280);
+    final first = colors.isNotEmpty ? colors.first : const ui.Color(0xFF6B6280);
     final second = colors.length > 1 ? colors[1] : first;
     final third = colors.length > 2 ? colors.last : second;
     return Container(
@@ -4702,7 +4702,7 @@ Future<void> _disconnectLiveKit() async {
         Icon(marker, size: 8, color: Colors.white),
         const SizedBox(width: 2),
         Text('$prefix$level', style: const TextStyle(color: Colors.white, fontSize: 7, fontWeight: FontWeight.w900,
-            shadows: [Shadow(color: Color(0x99503C70), blurRadius: 2)])),
+            shadows: [Shadow(color: ui.Color(0x99503C70), blurRadius: 2)])),
       ]),
     );
   }
@@ -4742,16 +4742,16 @@ Future<void> _disconnectLiveKit() async {
     final talentToValue = int.tryParse((item['talentTo'] ?? '#E11D48').replaceFirst('#', ''), radix: 16);
     final talentRimValue = int.tryParse((item['talentRim'] ?? '#FDE047').replaceFirst('#', ''), radix: 16);
     final talentColors = [
-      Color(0xFF000000 | (talentFromValue ?? 0x00FB7185)),
-      Color(0xFF000000 | (talentToValue ?? 0x00E11D48)),
+      ui.Color(0xFF000000 | (talentFromValue ?? 0x00FB7185)),
+      ui.Color(0xFF000000 | (talentToValue ?? 0x00E11D48)),
     ];
-    final talentRim = Color(0xFF000000 | (talentRimValue ?? 0x00FDE047));
-    List<Color> parsePalette(String rawValue) {
-      final parsed = <Color>[];
+    final talentRim = ui.Color(0xFF000000 | (talentRimValue ?? 0x00FDE047));
+    List<ui.Color> parsePalette(String rawValue) {
+      final parsed = <ui.Color>[];
       for (final raw in rawValue.split(',').take(3)) {
         final hex = raw.trim().replaceFirst('#', '');
         final value = int.tryParse(hex, radix: 16);
-        if (value != null) parsed.add(Color(0xFF000000 | value));
+        if (value != null) parsed.add(ui.Color(0xFF000000 | value));
       }
       return parsed;
     }
@@ -4764,11 +4764,11 @@ Future<void> _disconnectLiveKit() async {
       ..sort((a, b) => const {'VVIP': 3, 'SVIP': 2, 'VIP': 1}[b]!.compareTo(const {'VVIP': 3, 'SVIP': 2, 'VIP': 1}[a]!));
     final isVip = badge == 'VIP' || badge == 'SVIP' || badge == 'VVIP';
     final colors = badge == 'SVIP'
-        ? (customColors.length >= 3 ? customColors : const [Color(0xFFFFF0F2), Color(0xFFFF3154), Color(0xFFB50027)])
+        ? (customColors.length >= 3 ? customColors : const [ui.Color(0xFFFFF0F2), ui.Color(0xFFFF3154), ui.Color(0xFFB50027)])
         : badge == 'VVIP'
-            ? (customColors.length >= 3 ? customColors : const [Color(0xFFF4F2FF), Color(0xFFA8D9FF), Color(0xFF5941C9)])
+            ? (customColors.length >= 3 ? customColors : const [ui.Color(0xFFF4F2FF), ui.Color(0xFFA8D9FF), ui.Color(0xFF5941C9)])
             : badge == 'VIP'
-                ? const [Color(0xFFFFF1C9), Color(0xFFE5A83D), Color(0xFF805019)]
+                ? const [ui.Color(0xFFFFF1C9), ui.Color(0xFFE5A83D), ui.Color(0xFF805019)]
                 : (customColors.length >= 3 ? customColors : _chatRibbonColors(level));
     // The chat message ribbon is always unlocked by Wealth Level, never by a store purchase.
     final ribbonColors = wealthRibbonColors.length >= 2
@@ -4777,13 +4777,13 @@ Future<void> _disconnectLiveKit() async {
     final borderMatch = RegExp(r'#[0-9a-fA-F]{6}').firstMatch(item['chatRibbonBorder'] ?? '');
     final borderHex = borderMatch?.group(0)?.substring(1);
     final borderValue = borderHex == null ? null : int.tryParse(borderHex, radix: 16);
-    final ribbonBorder = borderValue == null ? colors[0] : Color(0xFF000000 | borderValue);
+    final ribbonBorder = borderValue == null ? colors[0] : ui.Color(0xFF000000 | borderValue);
     final shadowRaw = (item['chatRibbonShadow'] ?? '').toString();
     final shadowHex = RegExp(r'#[0-9a-fA-F]{6}').firstMatch(shadowRaw)?.group(0);
     final shadowValue = shadowHex == null ? null : int.tryParse(shadowHex.substring(1), radix: 16);
     final shadowColor = shadowValue == null
         ? colors[1].withOpacity(.22)
-        : Color(0xFF000000 | shadowValue).withOpacity(.38);
+        : ui.Color(0xFF000000 | shadowValue).withOpacity(.38);
     final name = item['name'] ?? 'User';
     final initial = name.isEmpty ? 'U' : name.substring(0, 1).toUpperCase();
     final avatar = item['avatar'] ?? '';
@@ -4848,13 +4848,13 @@ Future<void> _disconnectLiveKit() async {
                       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 1),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(colors: code == 'SVIP'
-                            ? const [Color(0xFFFFB7C2), Color(0xFFB50027)]
+                            ? const [ui.Color(0xFFFFB7C2), ui.Color(0xFFB50027)]
                             : code == 'VVIP'
-                                ? const [Color(0xFFD9F3FF), Color(0xFF5941C9)]
-                                : const [Color(0xFFFFE8A8), Color(0xFF9D6A1E)]),
+                                ? const [ui.Color(0xFFD9F3FF), ui.Color(0xFF5941C9)]
+                                : const [ui.Color(0xFFFFE8A8), ui.Color(0xFF9D6A1E)]),
                         borderRadius: BorderRadius.circular(4),
                         border: Border.all(color: Colors.white.withOpacity(.72), width: .6),
-                        boxShadow: [BoxShadow(color: (code == 'SVIP' ? const Color(0xFFFF3154) : code == 'VVIP' ? const Color(0xFF8ABFFF) : const Color(0xFFE5A83D)).withOpacity(.45), blurRadius: 7)],
+                        boxShadow: [BoxShadow(color: (code == 'SVIP' ? const ui.Color(0xFFFF3154) : code == 'VVIP' ? const ui.Color(0xFF8ABFFF) : const ui.Color(0xFFE5A83D)).withOpacity(.45), blurRadius: 7)],
                       ),
                       child: code == 'SVIP' || code == 'VVIP'
                         ? Image.network(
@@ -4882,7 +4882,7 @@ Future<void> _disconnectLiveKit() async {
                         onPressed: _chatFollowing.contains(senderId) ? null : () => _followFromLiveChat(senderId),
                         icon: Icon(
                           _chatFollowing.contains(senderId) ? Icons.check_circle : Icons.add_circle,
-                          color: _chatFollowing.contains(senderId) ? Colors.white54 : const Color(0xFFFF405D),
+                          color: _chatFollowing.contains(senderId) ? Colors.white54 : const ui.Color(0xFFFF405D),
                           size: 18,
                         ),
                       ),
@@ -5016,7 +5016,7 @@ Future<void> _disconnectLiveKit() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF171126),
+        backgroundColor: const ui.Color(0xFF171126),
         title: const Text('End this live broadcast?'),
         content: const Text('The room will close for every viewer and all guest seats will be released.'),
         actions: [
@@ -5079,7 +5079,7 @@ Future<void> _disconnectLiveKit() async {
       final accepted = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          backgroundColor: const Color(0xFF21152F),
+          backgroundColor: const ui.Color(0xFF21152F),
           title: const Text('Leave this live room?'),
           content: const Text('You will disconnect from this live broadcast.'),
           actions: [
@@ -5092,7 +5092,7 @@ Future<void> _disconnectLiveKit() async {
               icon: const Icon(Icons.power_settings_new_rounded),
               label: const Text('LEAVE'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFF6D527F),
+                backgroundColor: const ui.Color(0xFF6D527F),
                 foregroundColor: Colors.white,
               ),
             ),
@@ -5155,7 +5155,7 @@ Future<void> _disconnectLiveKit() async {
     var initialFriendLoadStarted = false;
     await showModalBottomSheet<void>(
       context: context, isScrollControlled: true,
-      backgroundColor: const Color(0xFF21152F),
+      backgroundColor: const ui.Color(0xFF21152F),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => StatefulBuilder(builder: (context, setSheetState) {
         Future<void> loadFriends() async {
@@ -5227,7 +5227,7 @@ Future<void> _disconnectLiveKit() async {
             child: Column(children: [
               Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.white38, borderRadius: BorderRadius.circular(5))),
               const SizedBox(height: 10),
-              const Text('PK BATTLE', style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900, fontSize: 14)),
+              const Text('PK BATTLE', style: TextStyle(color: ui.Color(0xFFFFE0A0), fontWeight: FontWeight.w900, fontSize: 14)),
               const SizedBox(height: 9),
               Row(children: [
                 Expanded(child: _pkLaunchOption(icon: Icons.people_alt_rounded, title: 'Friend PK', subtitle: 'Choose a friend below', onTap: () {
@@ -5250,7 +5250,7 @@ Future<void> _disconnectLiveKit() async {
                     hintText: 'Find friend by name or ZOONL ID',
                     hintStyle: const TextStyle(color: Colors.white54, fontSize: 11),
                     prefixIcon: const Icon(Icons.search, color: Colors.white60, size: 18),
-                    filled: true, fillColor: const Color(0xFF38284D),
+                    filled: true, fillColor: const ui.Color(0xFF38284D),
                     contentPadding: const EdgeInsets.symmetric(vertical: 7),
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none))),
                 const SizedBox(height: 6),
@@ -5270,7 +5270,7 @@ Future<void> _disconnectLiveKit() async {
                             title: Text(name, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                             subtitle: Text('ZOONL ID: ${friend['zoonl_id'] ?? 'Not set'}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
                             trailing: sendingInvite ? const SizedBox(width: 18,height: 18,child: ZoonlBrandLoader(strokeWidth: 2))
-                              : const Icon(Icons.person_add_alt_1, color: Color(0xFFFFD36A)),
+                              : const Icon(Icons.person_add_alt_1, color: ui.Color(0xFFFFD36A)),
                             onTap: sendingInvite ? null : () => inviteFriend(friend));
                         })),
               ] else ...[
@@ -5327,7 +5327,7 @@ Future<void> _disconnectLiveKit() async {
     return Padding(
       padding: const EdgeInsets.only(top: 7),
       child: Material(
-        color: const Color(0xFF38264C),
+        color: const ui.Color(0xFF38264C),
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
@@ -5337,7 +5337,7 @@ Future<void> _disconnectLiveKit() async {
             child: Row(children: [
               Container(width: 38, height: 38,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFB35DEB), Color(0xFF5A9FE8)]),
+                  gradient: const LinearGradient(colors: [ui.Color(0xFFB35DEB), ui.Color(0xFF5A9FE8)]),
                   borderRadius: BorderRadius.circular(12)),
                 child: Icon(icon, color: Colors.white, size: 21)),
               const SizedBox(width: 11),
@@ -5346,7 +5346,7 @@ Future<void> _disconnectLiveKit() async {
                 const SizedBox(height: 2),
                 Text(subtitle, style: const TextStyle(color: Colors.white70, fontSize: 10)),
               ])),
-              const Icon(Icons.chevron_right_rounded, color: Color(0xFFFFE0A0)),
+              const Icon(Icons.chevron_right_rounded, color: ui.Color(0xFFFFE0A0)),
             ]),
           ),
         ),
@@ -5362,8 +5362,8 @@ Future<void> _disconnectLiveKit() async {
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          backgroundColor: const Color(0xFF141E35),
-          title: const Text('Live Privacy Settings', style: TextStyle(color: Color(0xFFB9AEFF))),
+          backgroundColor: const ui.Color(0xFF141E35),
+          title: const Text('Live Privacy Settings', style: TextStyle(color: ui.Color(0xFFB9AEFF))),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('Private Room', style: TextStyle(color: Colors.white)),
               value: privateValue, onChanged: !_canUsePrivateRooms ? null : (v) => setDialogState(() { privateValue = v; if (v) lockedValue = true; })),
@@ -5398,8 +5398,8 @@ Future<void> _disconnectLiveKit() async {
     final zoonlId = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF141E35),
-        title: const Text('Invite by ZOONL ID', style: TextStyle(color: Color(0xFFB9AEFF))),
+        backgroundColor: const ui.Color(0xFF141E35),
+        title: const Text('Invite by ZOONL ID', style: TextStyle(color: ui.Color(0xFFB9AEFF))),
         content: TextField(controller: controller, keyboardType: TextInputType.number,
           style: const TextStyle(color: Colors.white), decoration: const InputDecoration(labelText: 'Member ZOONL ID')),
         actions: [
@@ -5508,9 +5508,9 @@ Future<void> _disconnectLiveKit() async {
       }
       await showDialog<void>(
         context: context,
-        barrierColor: const Color(0xCC101020),
+        barrierColor: const ui.Color(0xCC101020),
         builder: (dialogContext) => Dialog(
-          backgroundColor: const Color(0xFFF8F4FF),
+          backgroundColor: const ui.Color(0xFFF8F4FF),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -5519,7 +5519,7 @@ Future<void> _disconnectLiveKit() async {
               children: [
                 Text((gift['gift_name'] ?? 'Gift Preview').toString(),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF49336F), fontSize: 18, fontWeight: FontWeight.w900)),
+                  style: const TextStyle(color: ui.Color(0xFF49336F), fontSize: 18, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 12),
                 if (video != null)
                   AspectRatio(
@@ -5528,12 +5528,12 @@ Future<void> _disconnectLiveKit() async {
                   )
                 else if (media.isNotEmpty)
                   SizedBox(height: 230, child: Image.network(media, fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 72, color: Color(0xFF8B64C7))))
+                    errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 72, color: ui.Color(0xFF8B64C7))))
                 else
-                  const SizedBox(height: 180, child: Center(child: Icon(Icons.card_giftcard, size: 72, color: Color(0xFF8B64C7)))),
+                  const SizedBox(height: 180, child: Center(child: Icon(Icons.card_giftcard, size: 72, color: ui.Color(0xFF8B64C7)))),
                 const SizedBox(height: 10),
                 Text('${_formatCompactGiftCoins((gift['coin_price'] as num?)?.toInt() ?? 0)} coins',
-                  style: const TextStyle(color: Color(0xFF7955A8), fontWeight: FontWeight.w800)),
+                  style: const TextStyle(color: ui.Color(0xFF7955A8), fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
                 const SizedBox(height: 10),
                 FilledButton(
@@ -5565,7 +5565,7 @@ Future<void> _disconnectLiveKit() async {
     }
     return showModalBottomSheet<Map<String, dynamic>>(
       context: context,
-      backgroundColor: const Color(0xFF241832),
+      backgroundColor: const ui.Color(0xFF241832),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => SafeArea(child: SizedBox(
@@ -5573,7 +5573,7 @@ Future<void> _disconnectLiveKit() async {
         child: Column(children: [
           const Padding(padding: EdgeInsets.all(14), child: Text(
             'SEND GIFT TO A SEAT',
-            style: TextStyle(color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900))),
+            style: TextStyle(color: ui.Color(0xFFFFE0A0), fontWeight: FontWeight.w900))),
           Expanded(child: ListView.builder(
             itemCount: recipients.length,
             itemBuilder: (_, index) {
@@ -5588,7 +5588,7 @@ Future<void> _disconnectLiveKit() async {
                   style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
                 subtitle: Text('Seat $number • ID ${seat['zoonl_id'] ?? 'Not set'}',
                   style: const TextStyle(color: Colors.white60, fontSize: 10)),
-                trailing: const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFD36A)),
+                trailing: const Icon(Icons.card_giftcard_rounded, color: ui.Color(0xFFFFD36A)),
                 onTap: () => Navigator.pop(sheetContext, <String, dynamic>{
                   'user_id': seat['user_id'].toString(),
                   'display_name': (seat['display_name'] ?? 'ZOONL User').toString(),
@@ -5652,7 +5652,7 @@ Future<void> _disconnectLiveKit() async {
       }
     }
     await showModalBottomSheet<void>(
-      context: context, isScrollControlled: true, backgroundColor: const Color(0xFF70588F),
+      context: context, isScrollControlled: true, backgroundColor: const ui.Color(0xFF70588F),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, setSheetState) {
           const categories = <String>['ALL', 'GENERAL', '3D PREMIUM', 'CLASSIC 25'];
@@ -5725,7 +5725,7 @@ Future<void> _disconnectLiveKit() async {
             height: MediaQuery.of(context).size.height * .78,
             child: Column(children: [
               Padding(padding: const EdgeInsets.all(14), child: Row(children: [
-                Expanded(child: Text('GIFTS FOR ${giftReceiverName.toUpperCase()}', style: const TextStyle(color: Color(0xFFB9AEFF), fontWeight: FontWeight.w900, fontSize: 15))),
+                Expanded(child: Text('GIFTS FOR ${giftReceiverName.toUpperCase()}', style: const TextStyle(color: ui.Color(0xFFB9AEFF), fontWeight: FontWeight.w900, fontSize: 15))),
                 if (_isTrustedOwner)
                   TextButton.icon(
                     onPressed: () => Navigator.of(sheetContext).push<void>(
@@ -5747,9 +5747,9 @@ Future<void> _disconnectLiveKit() async {
                       margin: const EdgeInsets.only(right: 8, bottom: 7),
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(colors: [Color(0xFF8E75B5), Color(0xFF4F8197)]),
+                        gradient: const LinearGradient(colors: [ui.Color(0xFF8E75B5), ui.Color(0xFF4F8197)]),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFF8F7BFF).withOpacity(.55)),
+                        border: Border.all(color: const ui.Color(0xFF8F7BFF).withOpacity(.55)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -5759,7 +5759,7 @@ Future<void> _disconnectLiveKit() async {
                           const SizedBox(height: 4),
                           Text(
                             '${event['event_type'].toString().toUpperCase()} • ${event['status'].toString().toUpperCase()}',
-                            style: const TextStyle(color: Color(0xFFB9AEFF), fontSize: 10, fontWeight: FontWeight.w700),
+                            style: const TextStyle(color: ui.Color(0xFFB9AEFF), fontSize: 10, fontWeight: FontWeight.w700),
                           ),
                           Expanded(child: Text(event['description']?.toString() ?? '',
                             maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -5776,7 +5776,7 @@ Future<void> _disconnectLiveKit() async {
                     style: TextStyle(color: Colors.white60, fontSize: 11)),
                 ),
               Padding(padding: const EdgeInsets.fromLTRB(14, 0, 14, 5), child: Align(alignment: Alignment.centerLeft,
-                child: Text('$category GIFTS • ${visible.length}', style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 11, fontWeight: FontWeight.w900)))),
+                child: Text('$category GIFTS • ${visible.length}', style: const TextStyle(color: ui.Color(0xFFFFE39A), fontSize: 11, fontWeight: FontWeight.w900)))),
               SizedBox(height: 42, child: ListView(scrollDirection: Axis.horizontal, children: categories.map((c) =>
                 Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: ChoiceChip(
                   label: Text(c), selected: category == c, onSelected: (_) => setSheetState(() => category = c),
@@ -5787,9 +5787,9 @@ Future<void> _disconnectLiveKit() async {
                   margin: const EdgeInsets.fromLTRB(12, 2, 12, 6),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF4B367B), Color(0xFF8D5FB4), Color(0xFFB77B9F)]),
+                    gradient: const LinearGradient(colors: [ui.Color(0xFF4B367B), ui.Color(0xFF8D5FB4), ui.Color(0xFFB77B9F)]),
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFFFD98A), width: 1.2),
+                    border: Border.all(color: const ui.Color(0xFFFFD98A), width: 1.2),
                   ),
                   child: Row(children: [
                     SizedBox(width: 76, height: 100,
@@ -5812,7 +5812,7 @@ Future<void> _disconnectLiveKit() async {
                           style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13)),
                         const SizedBox(height: 4),
                         Text('${_formatCompactGiftCoins((selectedGift!['coin_price'] as num?)?.toInt() ?? 0)} coins',
-                          style: const TextStyle(color: Color(0xFFFFE39A), fontWeight: FontWeight.w800, fontSize: 11)),
+                          style: const TextStyle(color: ui.Color(0xFFFFE39A), fontWeight: FontWeight.w800, fontSize: 11)),
                         const SizedBox(height: 3),
                       ],
                     )),
@@ -5841,36 +5841,36 @@ Future<void> _disconnectLiveKit() async {
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
                           gradient: selectedGift?['id'] == gift['id']
-                              ? const LinearGradient(colors: [Color(0xFF7555A6), Color(0xFF3F6D83)])
-                              : const LinearGradient(colors: [Color(0xFF342A54), Color(0xFF202C4C)]),
+                              ? const LinearGradient(colors: [ui.Color(0xFF7555A6), ui.Color(0xFF3F6D83)])
+                              : const LinearGradient(colors: [ui.Color(0xFF342A54), ui.Color(0xFF202C4C)]),
                           borderRadius: BorderRadius.circular(13),
                           border: Border.all(color: selectedGift?['id'] == gift['id']
-                              ? const Color(0xFFFFD98A) : const Color(0xFFB9AEFF).withOpacity(.28), width: selectedGift?['id'] == gift['id'] ? 1.5 : .8)),
+                              ? const ui.Color(0xFFFFD98A) : const ui.Color(0xFFB9AEFF).withOpacity(.28), width: selectedGift?['id'] == gift['id'] ? 1.5 : .8)),
                         child: Column(children: [
                           Expanded(child: Stack(
                             alignment: Alignment.center,
                             children: [
                               if (imageUrl.isNotEmpty && !imageIsVideo)
                                 Image.network(imageUrl, width: 94, height: 94, fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFFFD98A)))
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, size: 42, color: ui.Color(0xFFFFD98A)))
                               else
                                 Container(
                                   width: double.infinity,
                                   decoration: BoxDecoration(
                                     borderRadius: BorderRadius.circular(9),
                                     gradient: const LinearGradient(
-                                      colors: [Color(0xFFB59BD8), Color(0xFF79B4C2)],
+                                      colors: [ui.Color(0xFFB59BD8), ui.Color(0xFF79B4C2)],
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                     ),
                                   ),
-                                  child: const Icon(Icons.card_giftcard, size: 42, color: Color(0xFFFFD98A)),
+                                  child: const Icon(Icons.card_giftcard, size: 42, color: ui.Color(0xFFFFD98A)),
                                 ),
                               if (animationUrl.isNotEmpty)
                                 const Positioned(
                                   right: 2,
                                   bottom: 2,
-                                  child: Icon(Icons.play_circle_fill_rounded, size: 18, color: Color(0xFFFFE39A)),
+                                  child: Icon(Icons.play_circle_fill_rounded, size: 18, color: ui.Color(0xFFFFE39A)),
                                 ),
                             ],
                           )),
@@ -5881,11 +5881,11 @@ Future<void> _disconnectLiveKit() async {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               const Icon(Icons.monetization_on_rounded,
-                                  color: Color(0xFFFFD36A), size: 14),
+                                  color: ui.Color(0xFFFFD36A), size: 14),
                               const SizedBox(width: 3),
                               Text('${gift['coin_price'] ?? 0}',
                                   style: const TextStyle(
-                                      color: Color(0xFFB9AEFF), fontSize: 10)),
+                                      color: ui.Color(0xFFB9AEFF), fontSize: 10)),
                             ],
                           ),
                         ]),
@@ -5905,7 +5905,7 @@ Future<void> _disconnectLiveKit() async {
                     const ZoonlCurrencyIcon(kind: ZoonlCurrencyKind.coins, size: 17),
                     const SizedBox(width: 3),
                     Text(_formatCompactGiftCoins(availableCoins),
-                      style: const TextStyle(color: Color(0xFFFFE39A), fontWeight: FontWeight.w900, fontSize: 12)),
+                      style: const TextStyle(color: ui.Color(0xFFFFE39A), fontWeight: FontWeight.w900, fontSize: 12)),
                   ]),
                 ]),
                 const SizedBox(width: 10),
@@ -6093,8 +6093,8 @@ Future<void> _disconnectLiveKit() async {
         height: 48,
         padding: const EdgeInsets.symmetric(horizontal: 7),
         decoration: BoxDecoration(
-          color: const Color(0xDD38264F),
-          border: Border.all(color: const Color(0x99FFE0A0)),
+          color: const ui.Color(0xDD38264F),
+          border: Border.all(color: const ui.Color(0x99FFE0A0)),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Row(children: [
@@ -6106,11 +6106,11 @@ Future<void> _disconnectLiveKit() async {
           else
             const Padding(
               padding: EdgeInsets.only(right: 7),
-              child: Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFE39A), size: 24),
+              child: Icon(Icons.card_giftcard_rounded, color: ui.Color(0xFFFFE39A), size: 24),
             ),
           Expanded(child: Text('$sender sent $giftName to $receiver • $coins coins',
             maxLines: 2, overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Color(0xFFFFE8B5), fontSize: 9,
+            style: const TextStyle(color: ui.Color(0xFFFFE8B5), fontSize: 9,
               fontWeight: FontWeight.w800))),
         ]),
       ),
@@ -6129,20 +6129,20 @@ Future<void> _disconnectLiveKit() async {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: Color(0x33000000)),
+          const ColoredBox(color: ui.Color(0x33000000)),
           Center(
             child: Container(
               width: MediaQuery.of(context).size.width * .88,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [Color(0xF0201538), Color(0xF07842A7), Color(0xF0201538)],
+                  colors: [ui.Color(0xF0201538), ui.Color(0xF07842A7), ui.Color(0xF0201538)],
                 ),
                 borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: const Color(0xFFFFE39A), width: 2),
+                border: Border.all(color: const ui.Color(0xFFFFE39A), width: 2),
                 boxShadow: const [
-                  BoxShadow(color: Color(0xAA000000), blurRadius: 28, spreadRadius: 5),
-                  BoxShadow(color: Color(0x887D4BFF), blurRadius: 34, spreadRadius: 3),
+                  BoxShadow(color: ui.Color(0xAA000000), blurRadius: 28, spreadRadius: 5),
+                  BoxShadow(color: ui.Color(0x887D4BFF), blurRadius: 34, spreadRadius: 3),
                 ],
               ),
               child: Column(
@@ -6157,12 +6157,12 @@ Future<void> _disconnectLiveKit() async {
                     height: MediaQuery.of(context).size.height * .48,
                     child: image.startsWith('http')
                         ? _LiveGiftMedia(url: image, size: MediaQuery.of(context).size.width * .70)
-                        : const Icon(Icons.card_giftcard_rounded, color: Color(0xFFFFE39A), size: 150),
+                        : const Icon(Icons.card_giftcard_rounded, color: ui.Color(0xFFFFE39A), size: 150),
                   ),
                   const SizedBox(height: 10),
                   Text('$giftName  ×$quantity',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 20, fontWeight: FontWeight.w900)),
+                    style: const TextStyle(color: ui.Color(0xFFFFE39A), fontSize: 20, fontWeight: FontWeight.w900)),
                   const SizedBox(height: 5),
                   Text('${_formatCompactGiftCoins(coins)} COINS',
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800)),
@@ -6265,12 +6265,12 @@ Future<void> _disconnectLiveKit() async {
 
   ColorFilter _filterThumbnailEffect(String filter) {
     final tint = switch (filter) {
-      'Soft Glow' => const Color(0xFFFFD0B0), 'Vivid' => const Color(0xFFFFC85A),
-      'Cinema' => const Color(0xFF6C9FC6), 'Warm' => const Color(0xFFFFA45C),
-      'Sunset' => const Color(0xFFFF806B), 'Cool' => const Color(0xFF70BFFF),
-      'Ice' => const Color(0xFFB8E6FF), 'Rose' => const Color(0xFFFF78B7),
-      'Peach' => const Color(0xFFFFB58D), 'Mint' => const Color(0xFF78D9B2),
-      'Lavender' => const Color(0xFFB69AFF), 'Mono' => const Color(0xFFB8BEC8),
+      'Soft Glow' => const ui.Color(0xFFFFD0B0), 'Vivid' => const ui.Color(0xFFFFC85A),
+      'Cinema' => const ui.Color(0xFF6C9FC6), 'Warm' => const ui.Color(0xFFFFA45C),
+      'Sunset' => const ui.Color(0xFFFF806B), 'Cool' => const ui.Color(0xFF70BFFF),
+      'Ice' => const ui.Color(0xFFB8E6FF), 'Rose' => const ui.Color(0xFFFF78B7),
+      'Peach' => const ui.Color(0xFFFFB58D), 'Mint' => const ui.Color(0xFF78D9B2),
+      'Lavender' => const ui.Color(0xFFB69AFF), 'Mono' => const ui.Color(0xFFB8BEC8),
       _ => Colors.transparent,
     };
     if (filter == 'Mono') {
@@ -6284,14 +6284,14 @@ Future<void> _disconnectLiveKit() async {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(children: [
-        Icon(icon, color: const Color(0xFFE6C47A), size: 22),
+        Icon(icon, color: const ui.Color(0xFFE6C47A), size: 22),
         const SizedBox(width: 9),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700))),
             Text((value * 100).round().toString() + '%', style: const TextStyle(color: Colors.white70, fontSize: 11)),
           ]),
-          Slider(value: value.clamp(0.0, 1.0), onChanged: onChanged, activeColor: const Color(0xFFB65CFF)),
+          Slider(value: value.clamp(0.0, 1.0), onChanged: onChanged, activeColor: const ui.Color(0xFFB65CFF)),
         ])),
       ]),
     );
@@ -6329,7 +6329,7 @@ Future<void> _disconnectLiveKit() async {
                 Center(child: Container(width: 42, height: 4, decoration: BoxDecoration(color: Colors.white30, borderRadius: BorderRadius.circular(8)))),
                 const SizedBox(height: 12),
                 Row(children: [
-                  const Icon(Icons.auto_awesome, color: Color(0xFFE6C47A)),
+                  const Icon(Icons.auto_awesome, color: ui.Color(0xFFE6C47A)),
                   const SizedBox(width: 8),
                   const Expanded(child: Text('ZOONL BEAUTY ENGINE', style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900))),
                   Switch(value: selected != 'Natural' || smoothing > 0 || whitening > 0 || glow > 0,
@@ -6345,7 +6345,7 @@ Future<void> _disconnectLiveKit() async {
                   decoration: BoxDecoration(
                     color: ZoonlTheme.surface,
                     borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: const Color(0x99F0C8FF), width: 1.2),
+                    border: Border.all(color: const ui.Color(0x99F0C8FF), width: 1.2),
                   ),
                   child: Stack(fit: StackFit.expand, children: [
                     if (_isLive && _isHost && _activeVideoTrack() != null)
@@ -6356,11 +6356,11 @@ Future<void> _disconnectLiveKit() async {
                       VideoTrackRenderer(_previewVideoTrack!)
                     else
                       const ColoredBox(
-                        color: Color(0xFF21152F),
-                        child: Center(child: Icon(Icons.face_retouching_natural, color: Color(0xFFE6C47A), size: 48)),
+                        color: ui.Color(0xFF21152F),
+                        child: Center(child: Icon(Icons.face_retouching_natural, color: ui.Color(0xFFE6C47A), size: 48)),
                       ),
                     Positioned(left: 9, bottom: 8, child: DecoratedBox(
-                      decoration: BoxDecoration(color: const Color(0xCC70558E), borderRadius: BorderRadius.circular(8)),
+                      decoration: BoxDecoration(color: const ui.Color(0xCC70558E), borderRadius: BorderRadius.circular(8)),
                       child: Padding(padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                         child: Text('PREVIEW • ' + selected.toUpperCase(),
                           style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900))),
@@ -6370,8 +6370,8 @@ Future<void> _disconnectLiveKit() async {
                 const SizedBox(height: 10),
                 Wrap(spacing: 6, children: tabs.map((item) => ChoiceChip(
                   label: Text(item), selected: tab == item, selectedColor: ZoonlTheme.champagne,
-                  backgroundColor: const Color(0xFF9A80BE),
-                  labelStyle: TextStyle(color: tab == item ? Colors.white : const Color(0xFFF5ECFF)),
+                  backgroundColor: const ui.Color(0xFF9A80BE),
+                  labelStyle: TextStyle(color: tab == item ? Colors.white : const ui.Color(0xFFF5ECFF)),
                   onSelected: saving ? null : (_) => setSheetState(() => tab = item),
                 )).toList()),
                 const SizedBox(height: 10),
@@ -6390,32 +6390,32 @@ Future<void> _disconnectLiveKit() async {
                         final filter = _previewFilters[index];
                         final previewTrack = _previewVideoTrack;
                         final tint = switch (filter.toLowerCase()) {
-                          'Warm' => const Color(0xFFFFA45C), 'Sunset' => const Color(0xFFFF806B),
-                          'Cool' => const Color(0xFF70BFFF), 'Rose' => const Color(0xFFFF78B7),
-                          'Peach' => const Color(0xFFFFB58D), 'Mint' => const Color(0xFF78D9B2),
-                          'Lavender' => const Color(0xFFB69AFF), 'Ice' => const Color(0xFFB8E6FF),
-                          'Vivid' => const Color(0xFFFFC85A), 'Cinema' => const Color(0xFF6C9FC6),
-                          'Mono' => const Color(0xFFB8BEC8), _ => const Color(0xFFE6C47A),
+                          'Warm' => const ui.Color(0xFFFFA45C), 'Sunset' => const ui.Color(0xFFFF806B),
+                          'Cool' => const ui.Color(0xFF70BFFF), 'Rose' => const ui.Color(0xFFFF78B7),
+                          'Peach' => const ui.Color(0xFFFFB58D), 'Mint' => const ui.Color(0xFF78D9B2),
+                          'Lavender' => const ui.Color(0xFFB69AFF), 'Ice' => const ui.Color(0xFFB8E6FF),
+                          'Vivid' => const ui.Color(0xFFFFC85A), 'Cinema' => const ui.Color(0xFF6C9FC6),
+                          'Mono' => const ui.Color(0xFFB8BEC8), _ => const ui.Color(0xFFE6C47A),
                         };
                         final active = selected == filter;
                         return InkWell(
                           onTap: saving ? null : () => setSheetState(() => selected = filter),
                           borderRadius: BorderRadius.circular(13),
                           child: Container(
-                            decoration: BoxDecoration(color: const Color(0xFF21152F), borderRadius: BorderRadius.circular(13),
-                              border: Border.all(color: active ? const Color(0xFFE6C47A) : Colors.white24, width: active ? 2 : 1)),
+                            decoration: BoxDecoration(color: const ui.Color(0xFF21152F), borderRadius: BorderRadius.circular(13),
+                              border: Border.all(color: active ? const ui.Color(0xFFE6C47A) : Colors.white24, width: active ? 2 : 1)),
                             child: Column(children: [
                               Expanded(child: ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(11)),
                                 child: Stack(fit: StackFit.expand, children: [
                                   if (previewTrack != null)
                                     VideoTrackRenderer(previewTrack)
                                   else
-                                    DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [tint, const Color(0xFFA28AC6), const Color(0xFF6A9CAD)])),
+                                    DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(colors: [tint, const ui.Color(0xFFA28AC6), const ui.Color(0xFF6A9CAD)])),
                                       child: const Center(child: Icon(Icons.face_retouching_natural, color: Colors.white, size: 32))),
-                                  if (active) const Positioned(right: 5, top: 5, child: CircleAvatar(radius: 10, backgroundColor: Color(0xFFE6C47A), child: Icon(Icons.check, size: 13, color: Color(0xFF50366F)))),
+                                  if (active) const Positioned(right: 5, top: 5, child: CircleAvatar(radius: 10, backgroundColor: ui.Color(0xFFE6C47A), child: Icon(Icons.check, size: 13, color: ui.Color(0xFF50366F)))),
                                 ]))),
                               Padding(padding: const EdgeInsets.all(6), child: Text(filter, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: TextStyle(color: active ? const Color(0xFFFFD98B) : Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
+                                style: TextStyle(color: active ? const ui.Color(0xFFFFD98B) : Colors.white, fontSize: 10, fontWeight: FontWeight.w800))),
                             ]),
                           ),
                         );
@@ -6442,9 +6442,9 @@ Future<void> _disconnectLiveKit() async {
                             style: TextStyle(color: Colors.white54, fontSize: 11)),
                         ])
                       : Center(child: Container(width: double.infinity, padding: const EdgeInsets.all(22),
-                          decoration: BoxDecoration(color: const Color(0xFF21152F), borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0x66A45BFF))),
+                          decoration: BoxDecoration(color: const ui.Color(0xFF21152F), borderRadius: BorderRadius.circular(18), border: Border.all(color: const ui.Color(0x66A45BFF))),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.face_3, color: Color(0xFFE6C47A), size: 40),
+                            const Icon(Icons.face_3, color: ui.Color(0xFFE6C47A), size: 40),
                             const SizedBox(height: 8),
                             const Text('FACE-TRACKED ACCESSORIES',
                               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
@@ -6524,10 +6524,10 @@ Future<void> _disconnectLiveKit() async {
         lower.contains('unmuted') || lower.contains('completed') ||
         lower.contains('सफल');
     final background = isError
-        ? const Color(0xFFB42332)
+        ? const ui.Color(0xFFB42332)
         : isSuccess
-            ? const Color(0xFF176B4A)
-            : const Color(0xFF244B72);
+            ? const ui.Color(0xFF176B4A)
+            : const ui.Color(0xFF244B72);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
@@ -6557,15 +6557,15 @@ Future<void> _disconnectLiveKit() async {
             height: size,
             padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: const Color(0x553B2858),
+              color: const ui.Color(0x553B2858),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0x99E6D1FF), width: 1),
+              border: Border.all(color: const ui.Color(0x99E6D1FF), width: 1),
               boxShadow: const [
-                BoxShadow(color: Color(0x447D5BA8), blurRadius: 10, offset: Offset(0, 3)),
+                BoxShadow(color: ui.Color(0x447D5BA8), blurRadius: 10, offset: Offset(0, 3)),
               ],
             ),
             child: Image.network(url, fit: BoxFit.contain,
-              errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Color(0xFF7D5CA8), size: 30)),
+              errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: ui.Color(0xFF7D5CA8), size: 30)),
           ),
         ),
         const SizedBox(height: 5),
@@ -6578,7 +6578,7 @@ Future<void> _disconnectLiveKit() async {
     required IconData icon,
     required String label,
     required VoidCallback onTap,
-    Color color = const Color(0xFF8B62B8),
+    ui.Color color = const ui.Color(0xFF8B62B8),
   }) {
     return Column(
       children: [
@@ -6590,7 +6590,7 @@ Future<void> _disconnectLiveKit() async {
             fixedSize: const Size(42, 42),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(15),
-              side: const BorderSide(color: Color(0x99E6D1FF), width: 1),
+              side: const BorderSide(color: ui.Color(0x99E6D1FF), width: 1),
             ),
           ),
         ),        const SizedBox(height: 5),
@@ -6659,9 +6659,9 @@ Future<void> _disconnectLiveKit() async {
         child: SizedBox(width: 180, child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('JOINING LIVE', style: TextStyle(color: Color(0xFFB9AEFF), fontWeight: FontWeight.w900, letterSpacing: 1.4)),
+            Text('JOINING LIVE', style: TextStyle(color: ui.Color(0xFFB9AEFF), fontWeight: FontWeight.w900, letterSpacing: 1.4)),
             SizedBox(height: 12),
-            LinearProgressIndicator(minHeight: 2, color: Color(0xFFB9AEFF)),
+            LinearProgressIndicator(minHeight: 2, color: ui.Color(0xFFB9AEFF)),
           ],
         )),
       );
@@ -6682,7 +6682,7 @@ Future<void> _disconnectLiveKit() async {
         title: const Text(
           'ZOONL LIVE ROOM',
           style: TextStyle(
-            color: Color(0xFFB9AEFF),
+            color: ui.Color(0xFFB9AEFF),
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -6698,17 +6698,17 @@ Future<void> _disconnectLiveKit() async {
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                       decoration: BoxDecoration(
-                        color: const Color(0xEDE9F2FF),
+                        color: const ui.Color(0xEDE9F2FF),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: const Color(0xFF9C7BE8)),
-                        boxShadow: const [BoxShadow(color: Color(0x337B5CC7), blurRadius: 12)],
+                        border: Border.all(color: const ui.Color(0xFF9C7BE8)),
+                        boxShadow: const [BoxShadow(color: ui.Color(0x337B5CC7), blurRadius: 12)],
                       ),
                       child: const Row(mainAxisSize: MainAxisSize.min, children: [
                         SizedBox(width: 13, height: 13,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF7651B5))),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: ui.Color(0xFF7651B5))),
                         SizedBox(width: 8),
                         Text('Restoring live connection…',
-                          style: TextStyle(color: Color(0xFF493568), fontSize: 11, fontWeight: FontWeight.w800)),
+                          style: TextStyle(color: ui.Color(0xFF493568), fontSize: 11, fontWeight: FontWeight.w800)),
                       ]),
                     ),
                   ),
@@ -6733,13 +6733,13 @@ Future<void> _disconnectLiveKit() async {
                           padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 18),
                           decoration: BoxDecoration(
                             gradient: const LinearGradient(
-                              colors: [Color(0xEE7B5AA2), Color(0xF09A6FAD), Color(0xEE548CA0)],
+                              colors: [ui.Color(0xEE7B5AA2), ui.Color(0xF09A6FAD), ui.Color(0xEE548CA0)],
                             ),
                             borderRadius: BorderRadius.circular(24),
-                            border: Border.all(color: const Color(0xFFFFD98B), width: 1.5),
+                            border: Border.all(color: const ui.Color(0xFFFFD98B), width: 1.5),
                             boxShadow: const [
-                              BoxShadow(color: Color(0x88D8A84E), blurRadius: 30, spreadRadius: 4),
-                              BoxShadow(color: Color(0x667B55A8), blurRadius: 24, offset: Offset(0, 12)),
+                              BoxShadow(color: ui.Color(0x88D8A84E), blurRadius: 30, spreadRadius: 4),
+                              BoxShadow(color: ui.Color(0x667B55A8), blurRadius: 24, offset: Offset(0, 12)),
                             ],
                           ),
                           child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -6771,7 +6771,7 @@ Future<void> _disconnectLiveKit() async {
                             const SizedBox(height: 4),
                             Text((_entryBannerEffect ?? 'Standard Entry').toUpperCase(),
                               maxLines: 1, overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: Color(0xFFFFE3A0), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
+                              style: const TextStyle(color: ui.Color(0xFFFFE3A0), fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 1)),
                             const SizedBox(height: 3),
                             const Text('HAS ENTERED THE ROOM', style: TextStyle(color: Colors.white70, fontSize: 9, fontWeight: FontWeight.w800, letterSpacing: 1.5)),
                           ]),
@@ -6795,7 +6795,7 @@ Future<void> _disconnectLiveKit() async {
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: const Color(0xFF1B2844),
+        color: const ui.Color(0xFF1B2844),
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: ZoonlTheme.champagne),
       ),
@@ -6810,7 +6810,7 @@ Future<void> _disconnectLiveKit() async {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(_previewLoading ? Icons.camera : Icons.no_photography,
-                      size: 58, color: const Color(0xFFB9AEFF)),
+                      size: 58, color: const ui.Color(0xFFB9AEFF)),
                   const SizedBox(height: 10),
                   Text(
                     _previewError ?? (_previewLoading ? 'Opening camera...' : 'Camera preview unavailable'),
@@ -6831,7 +6831,7 @@ Future<void> _disconnectLiveKit() async {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xCC70558E),
+                color: const ui.Color(0xCC70558E),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: const Text('PRE-LIVE PREVIEW',
@@ -6844,12 +6844,12 @@ Future<void> _disconnectLiveKit() async {
             child: IconButton.filled(
               onPressed: _previewLoading ? null : _flipPreviewCamera,
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFF26AFC0),
+                backgroundColor: const ui.Color(0xFF26AFC0),
                 foregroundColor: Colors.white,
                 fixedSize: const Size(42, 42),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: Color(0xFFB8F0EC), width: 1),
+                  side: const BorderSide(color: ui.Color(0xFFB8F0EC), width: 1),
                 ),
               ),
               icon: const Icon(Icons.flip_camera_android),
@@ -6881,11 +6881,11 @@ Future<void> _disconnectLiveKit() async {
             child: const Center(child: Icon(Icons.graphic_eq, size: 112, color: Colors.white70)),
           )
         else
-          const ColoredBox(color: Color(0xFF080808)),
+          const ColoredBox(color: ui.Color(0xFF080808)),
         const Positioned.fill(child: IgnorePointer(child: DecoratedBox(
           decoration: BoxDecoration(gradient: LinearGradient(
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0x887C5D9D), Colors.transparent, Color(0xEE57416F)],
+            colors: [ui.Color(0x887C5D9D), Colors.transparent, ui.Color(0xEE57416F)],
             stops: [0, .38, 1]))))),
         Positioned(
           top: MediaQuery.of(context).padding.top + 8,
@@ -6906,22 +6906,22 @@ Future<void> _disconnectLiveKit() async {
                 tooltip: _showPreliveFilters ? 'Hide filters' : 'Open filters',
                 onPressed: _busy ? null : () => setState(() => _showPreliveFilters = !_showPreliveFilters),
                 style: IconButton.styleFrom(
-                  backgroundColor: const Color(0xDD8A67B8),
+                  backgroundColor: const ui.Color(0xDD8A67B8),
                   foregroundColor: Colors.white,
                   fixedSize: const Size(42, 42),
-                  side: const BorderSide(color: Color(0xFFFFD98A), width: 1.2),
+                  side: const BorderSide(color: ui.Color(0xFFFFD98A), width: 1.2),
                 ),
                 icon: const Icon(Icons.face_retouching_natural, size: 21),
               ),
             IconButton.filled(
               onPressed: _previewLoading ? null : _flipPreviewCamera,
               style: IconButton.styleFrom(
-                backgroundColor: const Color(0xFF26AFC0),
+                backgroundColor: const ui.Color(0xFF26AFC0),
                 foregroundColor: Colors.white,
                 fixedSize: const Size(42, 42),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
-                  side: const BorderSide(color: Color(0xFFB8F0EC), width: 1),
+                  side: const BorderSide(color: ui.Color(0xFFB8F0EC), width: 1),
                 ),
               ),
               icon: const Icon(Icons.flip_camera_android),
@@ -6981,8 +6981,8 @@ Future<void> _disconnectLiveKit() async {
                         },
                         icon: Icon(_preliveFilterEnabled ? Icons.visibility : Icons.visibility_off, size: 17),
                         style: IconButton.styleFrom(
-                          backgroundColor: const Color(0xFFE7D5FF),
-                          foregroundColor: const Color(0xFF5C3B85),
+                          backgroundColor: const ui.Color(0xFFE7D5FF),
+                          foregroundColor: const ui.Color(0xFF5C3B85),
                           fixedSize: const Size(36, 36),
                         ),
                       ),
@@ -6998,12 +6998,12 @@ Future<void> _disconnectLiveKit() async {
                           final filter = _previewFilters[index];
                           final active = _previewFilter == filter;
                           final tint = switch (filter) {
-                            'Warm' => const Color(0xFFFFA45C), 'Sunset' => const Color(0xFFFF806B),
-                            'Cool' => const Color(0xFF70BFFF), 'Rose' => const Color(0xFFFF78B7),
-                            'Peach' => const Color(0xFFFFB58D), 'Mint' => const Color(0xFF78D9B2),
-                            'Lavender' => const Color(0xFFB69AFF), 'Ice' => const Color(0xFFB8E6FF),
-                            'Vivid' => const Color(0xFFFFC85A), 'Cinema' => const Color(0xFF6C9FC6),
-                            'Mono' => const Color(0xFFB8BEC8), _ => const Color(0xFFE6C47A),
+                            'Warm' => const ui.Color(0xFFFFA45C), 'Sunset' => const ui.Color(0xFFFF806B),
+                            'Cool' => const ui.Color(0xFF70BFFF), 'Rose' => const ui.Color(0xFFFF78B7),
+                            'Peach' => const ui.Color(0xFFFFB58D), 'Mint' => const ui.Color(0xFF78D9B2),
+                            'Lavender' => const ui.Color(0xFFB69AFF), 'Ice' => const ui.Color(0xFFB8E6FF),
+                            'Vivid' => const ui.Color(0xFFFFC85A), 'Cinema' => const ui.Color(0xFF6C9FC6),
+                            'Mono' => const ui.Color(0xFFB8BEC8), _ => const ui.Color(0xFFE6C47A),
                           };
                           return InkWell(
                             onTap: _busy ? null : () async {
@@ -7022,9 +7022,9 @@ Future<void> _disconnectLiveKit() async {
                             child: Container(
                               width: 76,
                               decoration: BoxDecoration(
-                                color: const Color(0xCC21152F),
+                                color: const ui.Color(0xCC21152F),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: active ? const Color(0xFFE6C47A) : Colors.white24, width: active ? 2 : 1),
+                                border: Border.all(color: active ? const ui.Color(0xFFE6C47A) : Colors.white24, width: active ? 2 : 1),
                               ),
                               clipBehavior: Clip.antiAlias,
                               child: Column(children: [
@@ -7033,11 +7033,11 @@ Future<void> _disconnectLiveKit() async {
                                     VideoTrackRenderer(previewTrack)
                                   else
                                     ColoredBox(color: tint.withOpacity(.45), child: const Icon(Icons.face, color: Colors.white, size: 28)),
-                                  if (active) const Positioned(right: 3, top: 3, child: Icon(Icons.check_circle, color: Color(0xFFE6C47A), size: 15)),
+                                  if (active) const Positioned(right: 3, top: 3, child: Icon(Icons.check_circle, color: ui.Color(0xFFE6C47A), size: 15)),
                                 ]))),
                                 Padding(padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 2),
                                   child: Text(filter, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(color: active ? const Color(0xFFFFD98B) : Colors.white, fontSize: 9, fontWeight: FontWeight.w800))),
+                                    style: TextStyle(color: active ? const ui.Color(0xFFFFD98B) : Colors.white, fontSize: 9, fontWeight: FontWeight.w800))),
                               ]),
                             ),
                           );
@@ -7072,9 +7072,9 @@ Future<void> _disconnectLiveKit() async {
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0xAA171126),
+                      color: const ui.Color(0xAA171126),
                       borderRadius: BorderRadius.circular(15),
-                      border: Border.all(color: const Color(0x88A45BFF)),
+                      border: Border.all(color: const ui.Color(0x88A45BFF)),
                     ),
                     child: Row(children: [
                       ClipRRect(
@@ -7087,12 +7087,12 @@ Future<void> _disconnectLiveKit() async {
                               : (_roomPosterUrl ?? '').isNotEmpty
                                   ? Image.network(_roomPosterUrl!, fit: BoxFit.cover,
                                       errorBuilder: (_, __, ___) => const ColoredBox(
-                                        color: Color(0xFF2B1B40),
-                                        child: Icon(Icons.wallpaper, color: Color(0xFFE6C47A), size: 30),
+                                        color: ui.Color(0xFF2B1B40),
+                                        child: Icon(Icons.wallpaper, color: ui.Color(0xFFE6C47A), size: 30),
                                       ))
                                   : const ColoredBox(
-                                      color: Color(0xFF2B1B40),
-                                      child: Icon(Icons.add_photo_alternate_outlined, color: Color(0xFFE6C47A), size: 30),                                    ),
+                                      color: ui.Color(0xFF2B1B40),
+                                      child: Icon(Icons.add_photo_alternate_outlined, color: ui.Color(0xFFE6C47A), size: 30),                                    ),
                         ),
                       ),
                       const SizedBox(width: 11),
@@ -7109,7 +7109,7 @@ Future<void> _disconnectLiveKit() async {
                           icon: Icon(_roomPosterFile != null || (_roomPosterUrl ?? '').isNotEmpty ? Icons.edit : Icons.upload),
                           label: Text(_posterUploading ? 'UPLOADING…' :
                               (_roomPosterFile != null || (_roomPosterUrl ?? '').isNotEmpty ? 'CHANGE POSTER' : 'ADD POSTER')),
-                          style: TextButton.styleFrom(foregroundColor: const Color(0xFFE6C47A), padding: EdgeInsets.zero),
+                          style: TextButton.styleFrom(foregroundColor: const ui.Color(0xFFE6C47A), padding: EdgeInsets.zero),
                         ),
                       ])),
                     ]),
@@ -7124,9 +7124,9 @@ Future<void> _disconnectLiveKit() async {
                       hintStyle: const TextStyle(color: Colors.white60),
                       counterText: '',
                       filled: true,
-                      fillColor: const Color(0x44000000),
+                      fillColor: const ui.Color(0x44000000),
                       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0x66FFFFFF))),                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0x44FFFFFF))),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: ui.Color(0x66FFFFFF))),                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: ui.Color(0x44FFFFFF))),
                     ),
                   ),
                   SwitchListTile(
@@ -7145,7 +7145,7 @@ Future<void> _disconnectLiveKit() async {
                   Row(children: [
                     IconButton.filled(
                       onPressed: _toggleMicrophone,
-                      style: IconButton.styleFrom(backgroundColor: const Color(0x66FFFFFF), foregroundColor: Colors.white),
+                      style: IconButton.styleFrom(backgroundColor: const ui.Color(0x66FFFFFF), foregroundColor: Colors.white),
                       icon: Icon(_microphoneEnabled ? Icons.mic : Icons.mic_off),
                     ),
                     Expanded(child: Text(_microphoneEnabled ? 'Microphone on' : 'Microphone muted', style: const TextStyle(color: Colors.white70, fontSize: 11))),
@@ -7155,7 +7155,7 @@ Future<void> _disconnectLiveKit() async {
                         onPressed: _busy || (_selectedRoomType == 'video' && _previewVideoTrack == null) ? null : _startLive,
                         icon: _busy ? const SizedBox(width: 16, height: 16, child: ZoonlBrandLoader(strokeWidth: 2)) : const Icon(Icons.wifi_tethering),
                         label: Text(_busy ? 'CONNECTING' : 'GO LIVE'),
-                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFE8D8FF), foregroundColor: const Color(0xFF563D78)),
+                        style: ElevatedButton.styleFrom(backgroundColor: const ui.Color(0xFFE8D8FF), foregroundColor: const ui.Color(0xFF563D78)),
                       ),
                     ),
                   ]),
@@ -7176,10 +7176,10 @@ Future<void> _disconnectLiveKit() async {
         child: Container(
           padding: padding,
           decoration: BoxDecoration(
-            color: const Color(0xCC70558E),
+            color: const ui.Color(0xCC70558E),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0x66FFFFFF)),
-            boxShadow: const [BoxShadow(color: Color(0x557B55A8), blurRadius: 24, offset: Offset(0, 8))],
+            border: Border.all(color: const ui.Color(0x66FFFFFF)),
+            boxShadow: const [BoxShadow(color: ui.Color(0x557B55A8), blurRadius: 24, offset: Offset(0, 8))],
           ),
           child: child,
         ),
@@ -7194,11 +7194,11 @@ Future<void> _disconnectLiveKit() async {
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFFFE6C4) : const Color(0x55FFFFFF),
+          color: selected ? const ui.Color(0xFFFFE6C4) : const ui.Color(0x55FFFFFF),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0x66FFFFFF)),
+          border: Border.all(color: const ui.Color(0x66FFFFFF)),
         ),
-        child: Center(child: Text(label, style: TextStyle(color: const Color(0xFF50366F), fontSize: 10, fontWeight: FontWeight.w900))),
+        child: Center(child: Text(label, style: TextStyle(color: const ui.Color(0xFF50366F), fontSize: 10, fontWeight: FontWeight.w900))),
       ),
     );
   }
@@ -7229,11 +7229,11 @@ Future<void> _disconnectLiveKit() async {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFBDA5E2), Color(0xFF8BC9D8), Color(0xFFE8B7D4)],
+          colors: [ui.Color(0xFFBDA5E2), ui.Color(0xFF8BC9D8), ui.Color(0xFFE8B7D4)],
         ),
       ),
       child: const Center(
-        child: Icon(Icons.videocam_rounded, size: 88, color: Color(0xFF5D477C)),
+        child: Icon(Icons.videocam_rounded, size: 88, color: ui.Color(0xFF5D477C)),
       ),
     );
   }
@@ -7259,10 +7259,10 @@ Future<void> _disconnectLiveKit() async {
       height: 46,
       padding: const EdgeInsets.only(left: 10, right: 3),
       decoration: BoxDecoration(
-        color: const Color(0x553B2858),
+        color: const ui.Color(0x553B2858),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x99E6D1FF), width: 1),
-        boxShadow: const [BoxShadow(color: Color(0x447D5BA8), blurRadius: 10)],
+        border: Border.all(color: const ui.Color(0x99E6D1FF), width: 1),
+        boxShadow: const [BoxShadow(color: ui.Color(0x447D5BA8), blurRadius: 10)],
       ),
       child: Row(children: [
         Expanded(child: TextField(
@@ -7271,14 +7271,14 @@ Future<void> _disconnectLiveKit() async {
           autofocus: true,
           maxLength: 300,
           style: const TextStyle(color: Colors.white, fontSize: 12),
-          cursorColor: const Color(0xFF68E1D5),
+          cursorColor: const ui.Color(0xFF68E1D5),
           decoration: const InputDecoration(
             hintText: 'Message...',
-            hintStyle: TextStyle(color: Color(0xFFDDCFEE), fontSize: 11),
+            hintStyle: TextStyle(color: ui.Color(0xFFDDCFEE), fontSize: 11),
             counterText: '',
             isDense: true,
             filled: true,
-            fillColor: Color(0xFF21172F),
+            fillColor: ui.Color(0xFF21172F),
             border: InputBorder.none,
           ),
           onSubmitted: (_) => _sendMessage(),
@@ -7288,7 +7288,7 @@ Future<void> _disconnectLiveKit() async {
           constraints: const BoxConstraints.tightFor(width: 30, height: 34),
           padding: EdgeInsets.zero,
           onPressed: _sendMessage,
-          icon: const Icon(Icons.send_rounded, size: 17, color: Color(0xFFFFD36A)),
+          icon: const Icon(Icons.send_rounded, size: 17, color: ui.Color(0xFFFFD36A)),
         ),
         IconButton(
           visualDensity: VisualDensity.compact,
@@ -7311,7 +7311,7 @@ Future<void> _disconnectLiveKit() async {
       Positioned.fill(
         child: _selectedRoomType == 'audio'
             ? ColoredBox(
-                color: const Color(0xFF5A4779),
+                color: const ui.Color(0xFF5A4779),
                 child: _AudioRoomThemeBackdrop(
                   themeCode: _audioThemeCode,
                   child: const Center(child: Column(
@@ -7336,9 +7336,9 @@ Future<void> _disconnectLiveKit() async {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  Color(0x227A5A9B),
+                  ui.Color(0x227A5A9B),
                   Colors.transparent,
-                  Color(0x3350386E),
+                  ui.Color(0x3350386E),
                 ],
                 stops: [0, .48, 1],
               ),
@@ -7476,7 +7476,7 @@ Future<void> _disconnectLiveKit() async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: const Color(0xFF302044),
+        backgroundColor: const ui.Color(0xFF302044),
         title: const Text('Remove guest from seat?', style: TextStyle(color: Colors.white)),
         content: Text('Remove $name from this Audio Room seat?',
             style: const TextStyle(color: Colors.white70)),
@@ -7506,7 +7506,7 @@ Future<void> _disconnectLiveKit() async {
     var partner = _audioPartnerSeatsEnabled;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF302044),
+      backgroundColor: const ui.Color(0xFF302044),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
       builder: (sheetContext) => StatefulBuilder(
@@ -7515,7 +7515,7 @@ Future<void> _disconnectLiveKit() async {
             padding: const EdgeInsets.all(18),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('AUDIO SEAT LAYOUT', style: TextStyle(color: Color(0xFFD7C5FF),
+                const Text('AUDIO SEAT LAYOUT', style: TextStyle(color: ui.Color(0xFFD7C5FF),
                   fontWeight: FontWeight.w900, letterSpacing: 1)),
                 const SizedBox(height: 12),
                 const Text('Seat capacity', style: TextStyle(color: Colors.white70)),
@@ -7579,12 +7579,12 @@ Future<void> _disconnectLiveKit() async {
                 height: 50,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFFFD7F2), width: 1.5),
-                  boxShadow: const [BoxShadow(color: Color(0x887D3D91), blurRadius: 7)],
+                  border: Border.all(color: const ui.Color(0xFFFFD7F2), width: 1.5),
+                  boxShadow: const [BoxShadow(color: ui.Color(0x887D3D91), blurRadius: 7)],
                 ),
                 child: ClipOval(
                   child: Image.network(avatarUrl, fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFFB78BCF))),
+                    errorBuilder: (_, __, ___) => const ColoredBox(color: ui.Color(0xFFB78BCF))),
                 ),
               ),
             ),
@@ -7660,7 +7660,7 @@ Future<void> _disconnectLiveKit() async {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: seatAudioActive ? const Color(0xFF75F4D4) : Colors.transparent,
+                    color: seatAudioActive ? const ui.Color(0xFF75F4D4) : Colors.transparent,
                     width: seatAudioActive ? 2.2 : 0,
                   ),
                 ),
@@ -7692,9 +7692,9 @@ Future<void> _disconnectLiveKit() async {
                         Positioned(left: 1, top: 1, child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               decoration: BoxDecoration(
-                color: const Color(0xCC4A3B68),
+                color: const ui.Color(0xCC4A3B68),
                 borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFFB9A6E5), width: .7),
+                border: Border.all(color: const ui.Color(0xFFB9A6E5), width: .7),
               ),
               child: Text('$number', style: const TextStyle(
                 color: Colors.white, fontSize: 8, fontWeight: FontWeight.w900)),
@@ -7703,19 +7703,19 @@ Future<void> _disconnectLiveKit() async {
               Positioned(left: 0, bottom: 0, child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFFFE9A8), Color(0xFFD49A38)]),
+                  gradient: const LinearGradient(colors: [ui.Color(0xFFFFE9A8), ui.Color(0xFFD49A38)]),
                   borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFFFF4D6), width: .6),
+                  border: Border.all(color: const ui.Color(0xFFFFF4D6), width: .6),
                 ),
                 child: Text(seat['prime_badge'].toString().toUpperCase(),
-                  style: const TextStyle(color: Color(0xFF39233F), fontSize: 6, fontWeight: FontWeight.w900)),
+                  style: const TextStyle(color: ui.Color(0xFF39233F), fontSize: 6, fontWeight: FontWeight.w900)),
               )),
             if (active && (seat['is_host_muted'] == true || seat['is_audio_enabled'] == false))
               Positioned(right: 0, top: 0, child: Container(
                 width: 22, height: 22,
-                decoration: BoxDecoration(color: const Color(0xEEB32635), shape: BoxShape.circle,
+                decoration: BoxDecoration(color: const ui.Color(0xEEB32635), shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 1.2),
-                  boxShadow: const [BoxShadow(color: Color(0x99000000), blurRadius: 5)]),
+                  boxShadow: const [BoxShadow(color: ui.Color(0x99000000), blurRadius: 5)]),
                 child: const Icon(Icons.mic_off_rounded, color: Colors.white, size: 13),
               )),
 
@@ -7725,7 +7725,7 @@ Future<void> _disconnectLiveKit() async {
         Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
           style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900,
-            shadows: [Shadow(color: Color(0xDD12091D), blurRadius: 5)])),
+            shadows: [Shadow(color: ui.Color(0xDD12091D), blurRadius: 5)])),
         if (active && _seatGiftOverlays.containsKey(seatUserId))
           Padding(
             padding: const EdgeInsets.only(top: 1),
@@ -7735,12 +7735,12 @@ Future<void> _disconnectLiveKit() async {
               Text(
                 ((_seatGiftOverlays[seatUserId]!['seat_total_coins'] ??
                   _seatGiftOverlays[seatUserId]!['total_coins'] ?? 0).toString()),
-                style: const TextStyle(color: Color(0xFFFFE39A), fontSize: 8, fontWeight: FontWeight.w900),
+                style: const TextStyle(color: ui.Color(0xFFFFE39A), fontSize: 8, fontWeight: FontWeight.w900),
               ),
             ]),
           ),
         if (active && seat['is_audio_enabled'] == false)
-          const Text('MUTED', style: TextStyle(color: Color(0xFFB9A6E5), fontSize: 7, fontWeight: FontWeight.w900)),
+          const Text('MUTED', style: TextStyle(color: ui.Color(0xFFB9A6E5), fontSize: 7, fontWeight: FontWeight.w900)),
         if (_isHost && !hostSeat && active)
           Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(
@@ -7750,7 +7750,7 @@ Future<void> _disconnectLiveKit() async {
               padding: EdgeInsets.zero,
               onPressed: () => _toggleHostGuestMute(seat),
               icon: Icon(seat['is_host_muted'] == true ? Icons.mic_off_rounded : Icons.mic_rounded,
-                color: seat['is_host_muted'] == true ? Colors.redAccent : const Color(0xFF8CEBFF), size: 16),
+                color: seat['is_host_muted'] == true ? Colors.redAccent : const ui.Color(0xFF8CEBFF), size: 16),
             ),
             IconButton(
               tooltip: 'Remove guest from seat',
@@ -7758,7 +7758,7 @@ Future<void> _disconnectLiveKit() async {
               constraints: const BoxConstraints.tightFor(width: 25, height: 24),
               padding: EdgeInsets.zero,
               onPressed: () => _removeAudioGuest(seat),
-              icon: const Icon(Icons.person_remove_alt_1_rounded, color: Color(0xFFFFB2A8), size: 16),
+              icon: const Icon(Icons.person_remove_alt_1_rounded, color: ui.Color(0xFFFFB2A8), size: 16),
             ),
           ]),
 
@@ -7768,9 +7768,9 @@ Future<void> _disconnectLiveKit() async {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0x1A6C568A),
+        color: const ui.Color(0x1A6C568A),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0x22FFE0A0)),
+        border: Border.all(color: const ui.Color(0x22FFE0A0)),
       ),
       child: Column(mainAxisSize: MainAxisSize.min, children: [
         if (_isHost)
@@ -7782,13 +7782,13 @@ Future<void> _disconnectLiveKit() async {
               padding: EdgeInsets.zero,
               tooltip: 'Seat layout',
               onPressed: _showAudioSeatLayoutPicker,
-              icon: const Icon(Icons.tune_rounded, color: Color(0xFFB9A6E5), size: 14),
+              icon: const Icon(Icons.tune_rounded, color: ui.Color(0xFFB9A6E5), size: 14),
             ),
           ),
         if (_audioPartnerSeatsEnabled) ...[
           const SizedBox(height: 2),
           const Text('PARTNER DUO', style: TextStyle(
-            color: Color(0xFFB9A6E5), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
+            color: ui.Color(0xFFB9A6E5), fontSize: 8, fontWeight: FontWeight.w900, letterSpacing: 1.2)),
           const SizedBox(height: 1),
           Row(mainAxisAlignment: MainAxisAlignment.center, children:
             seats.where((seat) => ((seat['seat_number'] as num?)?.toInt() ?? 0) >= 13)
@@ -7798,7 +7798,7 @@ Future<void> _disconnectLiveKit() async {
                 )).toList()),
           const SizedBox(height: 3),
           Container(height: 1, margin: const EdgeInsets.symmetric(horizontal: 22),
-            color: const Color(0x66FFE0A0)),
+            color: const ui.Color(0x66FFE0A0)),
           const SizedBox(height: 3),
         ],
         LayoutBuilder(builder: (context, constraints) {
@@ -7864,7 +7864,7 @@ Future<void> _disconnectLiveKit() async {
       final confirmed = await showModalBottomSheet<bool>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: const Color(0xFF241832),
+        backgroundColor: const ui.Color(0xFF241832),
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
         builder: (sheetContext) => StatefulBuilder(
@@ -7880,7 +7880,7 @@ Future<void> _disconnectLiveKit() async {
                       borderRadius: BorderRadius.circular(5))),
                   const SizedBox(height: 12),
                   const Text('SHARE TO ZOONL FRIENDS',
-                    style: TextStyle(color: Color(0xFFFFE0A0),
+                    style: TextStyle(color: ui.Color(0xFFFFE0A0),
                       fontWeight: FontWeight.w900, fontSize: 14)),
                   const SizedBox(height: 8),
                   Expanded(child: ListView.builder(
@@ -7893,7 +7893,7 @@ Future<void> _disconnectLiveKit() async {
                         friend['username'] ?? 'ZOONL Friend').toString();
                       return CheckboxListTile(
                         value: selected.contains(id),
-                        activeColor: const Color(0xFFB66BE8),
+                        activeColor: const ui.Color(0xFFB66BE8),
                         checkColor: Colors.white,
                         title: Text(name, style: const TextStyle(color: Colors.white)),
                         subtitle: Text('ID ${friend['zoonl_id'] ?? 'Pending'}',
@@ -7959,7 +7959,7 @@ Future<void> _disconnectLiveKit() async {
   Future<void> _showLiveShareSheet() async {
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF241832),
+      backgroundColor: const ui.Color(0xFF241832),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -7971,12 +7971,12 @@ Future<void> _disconnectLiveKit() async {
               style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
           ),
           ListTile(
-            leading: const Icon(Icons.people_alt_rounded, color: Color(0xFFE5C5FF)),
+            leading: const Icon(Icons.people_alt_rounded, color: ui.Color(0xFFE5C5FF)),
             title: const Text('Share to ZOONL Friends', style: TextStyle(color: Colors.white)),
             onTap: () { Navigator.pop(sheetContext); _shareLiveToFriends(); },
           ),
           ListTile(
-            leading: const Icon(Icons.chat_rounded, color: Color(0xFF7FE0B7)),
+            leading: const Icon(Icons.chat_rounded, color: ui.Color(0xFF7FE0B7)),
             title: const Text('WhatsApp Share', style: TextStyle(color: Colors.white)),
             onTap: () { Navigator.pop(sheetContext); _shareLiveToWhatsApp(); },
           ),
@@ -8011,7 +8011,7 @@ Future<void> _disconnectLiveKit() async {
     ];
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFF241832),
+      backgroundColor: const ui.Color(0xFF241832),
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
@@ -8024,13 +8024,13 @@ Future<void> _disconnectLiveKit() async {
                 borderRadius: BorderRadius.circular(5))),
             const SizedBox(height: 12),
             const Text('MORE LIVE TOOLS', style: TextStyle(
-              color: Color(0xFFFFE0A0), fontWeight: FontWeight.w900)),
+              color: ui.Color(0xFFFFE0A0), fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             Flexible(child: ListView(
               shrinkWrap: true,
               children: actions.map((item) => ListTile(
                 dense: true,
-                leading: Icon(item.icon, color: const Color(0xFFE4C8FF)),
+                leading: Icon(item.icon, color: const ui.Color(0xFFE4C8FF)),
                 title: Text(item.title, style: const TextStyle(color: Colors.white)),
                 trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
                 onTap: () {
@@ -8076,7 +8076,7 @@ Future<void> _disconnectLiveKit() async {
           _imageControl(label: _microphoneEnabled ? 'Unmute' : 'Mute',
             assetPath: 'Profile frame live broad/1797410719602.png', size: 40, onTap: _toggleMicrophone),
         _imageControl(label: 'More', assetPath: '3D home design all folder/1797492663947.png', size: 40, onTap: _showMoreToolsSheet),
-        _control(icon: Icons.power_settings_new_rounded, label: 'Leave', color: const Color(0x995D496F), onTap: _leaveViewer),
+        _control(icon: Icons.power_settings_new_rounded, label: 'Leave', color: const ui.Color(0x995D496F), onTap: _leaveViewer),
       ];
     }
     return [
