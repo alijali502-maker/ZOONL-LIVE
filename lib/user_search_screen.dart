@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'public_user_profile_screen.dart';
@@ -194,11 +195,11 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F2FA),
+      backgroundColor: const ui.Color(0xFFF5F2FA),
       appBar: AppBar(
         title: const Text('Search ZOONL Users'),
-        backgroundColor: const Color(0xFFF0EAF8),
-        foregroundColor: const Color(0xFF30264A),
+        backgroundColor: const ui.Color(0xFFF0EAF8),
+        foregroundColor: const ui.Color(0xFF30264A),
         elevation: 0,
       ),
       body: Column(
@@ -217,7 +218,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                   fillColor: Colors.white,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(15),
-                    borderSide: const BorderSide(color: Color(0xFFE2D9EF)),
+                    borderSide: const BorderSide(color: ui.Color(0xFFE2D9EF)),
                   ),
                 ),
               )),
@@ -225,7 +226,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
               IconButton.filled(
                 onPressed: _loading ? null : _search,
                 icon: const Icon(Icons.search),
-                style: IconButton.styleFrom(backgroundColor: const Color(0xFF8057B8)),
+                style: IconButton.styleFrom(backgroundColor: const ui.Color(0xFF8057B8)),
               ),
             ]),
           ),
@@ -238,7 +239,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
             child: _results.isEmpty
               ? Center(child: Text(
                   _query.text.trim().isEmpty ? 'Search by username or official ID.' : 'No matching users found.',
-                  style: const TextStyle(color: Color(0xFF788194)),
+                  style: const TextStyle(color: ui.Color(0xFF788194)),
                 ))
               : ListView.builder(
                   padding: const EdgeInsets.fromLTRB(14, 6, 14, 20),
@@ -252,14 +253,14 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                     final live = p['is_live'] == true;
                                         final membershipCodes = _membershipCodesByUser[uid] ?? const <String>[];
                     final membership = membershipCodes.contains('VVIP') ? 'VVIP' : membershipCodes.contains('SVIP') ? 'SVIP' : membershipCodes.contains('VIP') ? 'VIP' : 'NONE';
-                    final membershipColor = membership == 'VVIP' ? const Color(0xFF9BCBFF) : membership == 'SVIP' ? const Color(0xFFFF3154) : const Color(0xFFE5A83D);
+                    final membershipColor = membership == 'VVIP' ? const ui.Color(0xFF9BCBFF) : membership == 'SVIP' ? const ui.Color(0xFFFF3154) : const ui.Color(0xFFE5A83D);
                     return Card(
                       color: Colors.white,
                       elevation: 1,
                       margin: const EdgeInsets.only(bottom: 9),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(color: Color(0xFFE7DFF0)),
+                        side: const BorderSide(color: ui.Color(0xFFE7DFF0)),
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: InkWell(
@@ -273,18 +274,18 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: membership == 'NONE' ? const Color(0xFF35264D) : membershipColor,
+                                  style: TextStyle(color: membership == 'NONE' ? const ui.Color(0xFF35264D) : membershipColor,
                                     fontSize: 16, fontWeight: FontWeight.w900)),
                                 const SizedBox(height: 4),
                                 Text('@${p['username'] ?? ''} • ID: ${_officialIdsByUser[uid] ?? p['zoonl_id'] ?? '—'}',
                                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Color(0xFF65449A), fontSize: 13, fontWeight: FontWeight.w800)),
+                                  style: const TextStyle(color: ui.Color(0xFF65449A), fontSize: 13, fontWeight: FontWeight.w800)),
                                 const SizedBox(height: 3),
                                 Text(live ? 'LIVE NOW' : online ? 'ONLINE' : 'OFFLINE • ${p['last_seen_at'] == null ? 'time unavailable' : _presenceAge(p['last_seen_at']) + ' ago'}',
-                                  style: TextStyle(color: live ? const Color(0xFFE9234F) : online ? const Color(0xFF159C70) : const Color(0xFF8992A0), fontSize: 10, fontWeight: FontWeight.w900)),
+                                  style: TextStyle(color: live ? const ui.Color(0xFFE9234F) : online ? const ui.Color(0xFF159C70) : const ui.Color(0xFF8992A0), fontSize: 10, fontWeight: FontWeight.w900)),
                               ],
                             )),
-                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF8057B8), size: 26),
+                            const Icon(Icons.chevron_right_rounded, color: ui.Color(0xFF8057B8), size: 26),
                           ]),
                         ),
                       ),
