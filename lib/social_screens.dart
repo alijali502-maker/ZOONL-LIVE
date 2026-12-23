@@ -6,6 +6,7 @@ import 'core/zoonl_theme.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
 import 'widgets/zoonl_official_role_badge.dart';
 import 'features/short_video_screen.dart' as short_video;
+import 'widgets/zoonl_presence_indicator.dart';
 
 class UserSearchScreen extends StatefulWidget {
   const UserSearchScreen({super.key});
@@ -28,21 +29,45 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
     try {
       final raw = await db.rpc('search_zoonl_users', params: {'p_query': term});
       final rows = raw is List ? raw.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+      final ids = rows.map((r) => r['user_id']?.toString() ?? '').where((id) => id.isNotEmpty).toList();
+      if (ids.isNotEmpty) {
+        final profiles = await db.from('user_public_profiles')
+            .select('user_id,created_at,last_seen_at,user_level,wealth_level,talent_level')
+            .inFilter('user_id', ids);
+        final byId = <String, Map<String, dynamic>>{};
+        for (final p in List<Map<String, dynamic>>.from(profiles)) { byId[p['user_id'].toString()] = p; }
+        final rooms = await db.from('live_rooms').select('owner_id')
+            .inFilter('owner_id', ids).eq('is_live', true).eq('is_private', false).eq('is_locked', false);
+        final liveIds = List<Map<String, dynamic>>.from(rooms).map((r) => r['owner_id'].toString()).toSet();
+        for (final row in rows) {
+          final p = byId[row['user_id']?.toString()];
+          if (p != null) {
+            row['registered_at'] = p['created_at'];
+            row['last_seen_at'] = p['last_seen_at'];
+            row['user_level'] = p['user_level'];
+            row['wealth_level'] = p['wealth_level'];
+            row['talent_level'] = p['talent_level'];
+          }
+          final seen = DateTime.tryParse(row['last_seen_at']?.toString() ?? '');
+          row['is_online'] = seen != null && DateTime.now().toUtc().difference(seen.toUtc()) <= const Duration(seconds: 100);
+          row['is_live'] = liveIds.contains(row['user_id']?.toString());
+        }
+      }
       if (mounted) setState(() => results = rows);
     } catch (e) { if (mounted) setState(() => error = 'Search failed: $e'); }
     finally { if (mounted) setState(() => loading = false); }
   }
 
   String presence(Map<String, dynamic> row) {
-    if (row['is_live'] == true) return 'LIVE NOW';
-    if (row['is_online'] == true) return 'Online';
+    if (row['is_live'] == true) return 'LIVE';
+    if (row['is_online'] == true) return 'ONLINE';
     final d = DateTime.tryParse(row['last_seen_at']?.toString() ?? '');
-    if (d == null) return 'Offline';
+    if (d == null) return 'OFFLINE';
     final elapsed = DateTime.now().toUtc().difference(d.toUtc());
-    if (elapsed.inDays > 0) return 'Offline ' + elapsed.inDays.toString() + 'd ago';
-    if (elapsed.inHours > 0) return 'Offline ' + elapsed.inHours.toString() + 'h ago';
-    if (elapsed.inMinutes > 0) return 'Offline ' + elapsed.inMinutes.toString() + 'm ago';
-    return 'Offline just now';
+    if (elapsed.inDays > 0) return 'OFFLINE • ${elapsed.inDays}d ago';
+    if (elapsed.inHours > 0) return 'OFFLINE • ${elapsed.inHours}h ago';
+    if (elapsed.inMinutes > 0) return 'OFFLINE • ${elapsed.inMinutes}m ago';
+    return 'OFFLINE • just now';
   }
 
   @override
@@ -79,12 +104,14 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
             return Material(
               color: Colors.white, borderRadius: BorderRadius.circular(16),
               child: ListTile(
-                leading: CircleAvatar(backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                  child: avatar.startsWith('http') ? null : const Icon(Icons.person)),
+                leading: ZoonlPresenceAvatar(
+                  avatarUrl: avatar, radius: 25,
+                  isLive: row['is_live'] == true, isOnline: row['is_online'] == true,
+                ),
                 title: Text((row['display_name'] ?? row['username'] ?? 'ZOONL User').toString(),
                   style: const TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w800)),
                 subtitle: Text('ID: ' + (row['zoonl_id'] ?? '—').toString() + ' • ' + presence(row),
-                  style: const TextStyle(color: ZoonlTheme.textSecondary)),
+                  style: TextStyle(color: row['is_live'] == true ? const Color(0xFFE9234F) : row['is_online'] == true ? const Color(0xFF159C70) : ZoonlTheme.textSecondary, fontWeight: FontWeight.w700)),
                 trailing: const Icon(Icons.chevron_right, color: ZoonlTheme.champagne),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => PublicUserProfileScreen(initialUser: row))),
