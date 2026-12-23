@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/zoonl_theme.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
 import 'widgets/zoonl_official_role_badge.dart';
+import 'features/short_video_screen.dart' as short_video;
 
 class UserSearchScreen extends StatefulWidget {
   const UserSearchScreen({super.key});
@@ -108,6 +109,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool isPlatformOwner = false;
   Timer? _svipRefreshTimer;
   bool loading = true, busy = false;
+  bool followListsPrivate = false, bagPrivate = false;
+  List<Map<String, dynamic>> publicBag = <Map<String, dynamic>>[];
+  int totalShortLikes = 0;
   String get uid => db.auth.currentUser?.id ?? '';
   String get target => (user['user_id'] ?? widget.initialUser['user_id']).toString();
 
@@ -145,7 +149,38 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         isPlatformOwner = results[2] == true;
         loading = false;
       });
+      await loadPublicSections();
     } catch (_) { if (mounted) setState(() => loading = false); }
+  }
+
+  Future<void> loadPublicSections() async {
+    if (target.isEmpty) return;
+    try {
+      final privacy = await db.from('user_public_profiles')
+          .select('follow_lists_private,bag_is_private').eq('user_id', target).maybeSingle();
+      final connections = await db.rpc('get_public_user_connections', params: {'p_user_id': target});
+      final bag = await db.rpc('get_public_user_bag', params: {'p_user_id': target});
+      var likes = 0;
+      try {
+        final videos = await db.from('short_videos').select('likes_count')
+            .eq('user_id', target).eq('visibility', 'public');
+        for (final row in List<Map<String, dynamic>>.from(videos)) {
+          likes += (row['likes_count'] as num?)?.toInt() ?? 0;
+        }
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        followListsPrivate = privacy?['follow_lists_private'] == true;
+        bagPrivate = privacy?['bag_is_private'] == true;
+        final rows = connections is List ? connections : const [];
+        user['follower_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Followers').length;
+        user['following_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Following').length;
+        user['friend_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Friends').length;
+        publicBag = bag is List ? bag.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+        user['bag_count'] = publicBag.length;
+        totalShortLikes = likes;
+      });
+    } catch (e) { debugPrint('Public profile sections failed to load: $e'); }
   }
 
   void notice(String value) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value))); }
@@ -300,63 +335,87 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   );
 
   Future<void> showConnections(String title) async {
+    if (followListsPrivate) { notice('This user has made their follow lists private.'); return; }
     try {
-      final followerRows = await db.from('user_follows').select('follower_id').eq('following_id', target);
-      final followingRows = await db.from('user_follows').select('following_id').eq('follower_id', target);
-      final followers = List<Map<String, dynamic>>.from(followerRows)
-          .map((r) => r['follower_id'].toString()).toSet();
-      final following = List<Map<String, dynamic>>.from(followingRows)
-          .map((r) => r['following_id'].toString()).toSet();
-      List<String> ids;
-      if (title == 'Followers') {
-        ids = followers.toList();
-      } else if (title == 'Following') {
-        ids = following.toList();
-      } else {
-        ids = followers.intersection(following).toList();
-      }
-      List<Map<String, dynamic>> people = [];
-      if (ids.isNotEmpty) {
-        final raw = await db.from('user_public_profiles')
-            .select('user_id,zoonl_id,username,display_name,avatar_url,bio')
-            .inFilter('user_id', ids);
-        people = List<Map<String, dynamic>>.from(raw);
-      }
+      final raw = await db.rpc('get_public_user_connections', params: {'p_user_id': target});
+      final rows = raw is List ? raw.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+      final people = rows.where((r) => r['relation_type'] == title).toList();
       if (!mounted) return;
       await showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: const Color(0xFF172234),
-        isScrollControlled: true,
-        builder: (sheetContext) => SafeArea(
-          child: SizedBox(
-            height: MediaQuery.of(sheetContext).size.height * .58,
-            child: Column(children: [
-              Padding(padding: const EdgeInsets.all(16), child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800))),
-              Expanded(child: people.isEmpty
-                ? const Center(child: Text('No users in this list yet.', style: TextStyle(color: Colors.white70)))
-                : ListView.builder(itemCount: people.length, itemBuilder: (_, i) {
-                    final person = people[i];
-                    final image = (person['avatar_url'] ?? '').toString();
-                    return ListTile(
-                      leading: CircleAvatar(backgroundImage: image.startsWith('http') ? NetworkImage(image) : null,
-                        child: image.startsWith('http') ? null : const Icon(Icons.person)),
-                      title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white)),
-                      subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: Colors.white60)),
-                      onTap: () {
-                        Navigator.pop(sheetContext);
-                        Navigator.of(context).push(MaterialPageRoute<void>(
-                          builder: (_) => PublicUserProfileScreen(initialUser: person),
-                        ));
-                      },
-                    );
-                  })),
-            ]),
-          ),
-        ),
+        context: context, backgroundColor: const Color(0xFF172234), isScrollControlled: true,
+        builder: (sheetContext) => SafeArea(child: SizedBox(
+          height: MediaQuery.of(sheetContext).size.height * .58,
+          child: Column(children: [
+            Padding(padding: const EdgeInsets.all(16), child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800))),
+            Expanded(child: people.isEmpty
+              ? const Center(child: Text('No users in this list yet.', style: TextStyle(color: Colors.white70)))
+              : ListView.builder(itemCount: people.length, itemBuilder: (_, i) {
+                  final person = people[i], image = (person['avatar_url'] ?? '').toString();
+                  return ListTile(
+                    leading: CircleAvatar(backgroundImage: image.startsWith('http') ? NetworkImage(image) : null,
+                      child: image.startsWith('http') ? null : const Icon(Icons.person)),
+                    title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white)),
+                    subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: Colors.white60)),
+                    onTap: () { Navigator.pop(sheetContext); Navigator.of(context).push(MaterialPageRoute<void>(
+                      builder: (_) => PublicUserProfileScreen(initialUser: person))); },
+                  );
+                })),
+          ]),
+        )),
       );
-    } catch (e) {
-      notice('Could not load this list: $e');
-    }
+    } catch (e) { notice('Could not load this list: $e'); }
+  }
+
+  Widget publicBagSection() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: const Color(0xFF101C2D), borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF30425A))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Icon(Icons.inventory_2_rounded, color: Color(0xFFE0A0EF)),
+          const SizedBox(width: 8),
+          const Expanded(child: Text('3D BAG • ITEMS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900))),
+          Text(bagPrivate ? 'PRIVATE' : publicBag.length.toString(), style: const TextStyle(color: Color(0xFFFFD978), fontWeight: FontWeight.w900)),
+        ]),
+        const SizedBox(height: 12),
+        if (bagPrivate) const ListTile(leading: Icon(Icons.lock_outline, color: Colors.white70),
+          title: Text('This bag is private', style: TextStyle(color: Colors.white70))),
+        if (!bagPrivate && publicBag.isEmpty) const Text('No bag items yet.', style: TextStyle(color: Colors.white60)),
+        if (!bagPrivate && publicBag.isNotEmpty) Wrap(spacing: 10, runSpacing: 10, children: publicBag.map((item) {
+          final media = (item['media_url'] ?? '').toString();
+          final title = (item['item_name'] ?? item['zoonl_item_code'] ?? 'ZOONL Item').toString();
+          return InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
+              backgroundColor: const Color(0xFF172234),
+              title: Text(title, style: const TextStyle(color: Colors.white)),
+              content: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (media.startsWith('http')) Image.network(media, height: 190, fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Colors.white, size: 60))
+                else const Icon(Icons.card_giftcard, color: Colors.white, size: 60),
+                const SizedBox(height: 8),
+                Text((item['item_type'] ?? 'Item').toString(), style: const TextStyle(color: Colors.white70)),
+                if (item['is_equipped'] == true) const Text('EQUIPPED', style: TextStyle(color: Color(0xFFFFD978))),
+              ]),
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
+            )),
+            child: Container(width: 104, padding: const EdgeInsets.all(7),
+              decoration: BoxDecoration(color: const Color(0xFF1B2A40), borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFF40536D))),
+              child: Column(children: [
+                SizedBox(height: 76, width: 90, child: media.startsWith('http')
+                  ? Image.network(media, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Color(0xFFE0A0EF), size: 34))
+                  : const Icon(Icons.card_giftcard, color: Color(0xFFE0A0EF), size: 34)),
+                const SizedBox(height: 5),
+                Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+              ]),
+            ),
+          );
+        }).toList()),
+      ]),
+    );
   }
 
   Widget preview(IconData icon, String label, dynamic value) => Container(
@@ -441,7 +500,12 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                 const Text('Tap offline status to send a gift', style: TextStyle(color: Colors.white38, fontSize: 10)),
               Text('Joined ' + elapsed(user['registered_at']) + ' ago', style: const TextStyle(color: Colors.white54, fontSize: 11)),
               const SizedBox(height: 18),
-              Row(children: [count('Friends', user['friend_count'], () => showConnections('Friends')), count('Followers', user['follower_count'], () => showConnections('Followers')), count('Following', user['following_count'], () => showConnections('Following'))]),
+              Row(children: [
+            count('Friends', user['friend_count'], () => showConnections('Friends')),
+            count('Followers', user['follower_count'], () => showConnections('Followers')),
+            count('Following', user['following_count'], () => showConnections('Following')),
+            count('Likes', totalShortLikes, () {}),
+          ]),
             ]),
           ),
           const SizedBox(height: 14),
@@ -450,6 +514,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             const SizedBox(width: 10),
             Expanded(child: preview(Icons.workspace_premium_outlined, 'Badges', user['badge_count'])),
           ]),
+          const SizedBox(height: 10),
+          publicBagSection(),
           const SizedBox(height: 18),
           if (!own) Row(children: [
             Expanded(child: FilledButton.icon(
@@ -462,6 +528,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             Expanded(child: OutlinedButton.icon(onPressed: openChat, icon: const Icon(Icons.chat_bubble_outline), label: const Text('Chat'),
               style: OutlinedButton.styleFrom(foregroundColor: const Color(0xFF75D9E7), side: const BorderSide(color: Color(0xFF75D9E7)), padding: const EdgeInsets.symmetric(vertical: 14)))),
           ]),
+          const SizedBox(height: 22),
+          const Text('SHORT VIDEOS', style: TextStyle(color: Color(0xFFBFA8F2), fontSize: 15, fontWeight: FontWeight.w900)),
+          short_video.ShortVideoProfileGrid(creatorUserId: target, publicOnly: true),
         ]),
       ),
     );
