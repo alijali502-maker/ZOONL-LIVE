@@ -1717,48 +1717,72 @@ class _LiveScreenState extends State<LiveScreen> {
     setState(() { _previewLoading = true; _previewError = null; });
     LocalVideoTrack? nextTrack;
     ZoonlBeautyTrackProcessor? nextProcessor;
+    var sdkFilters = <Map<String, String>>[];
+    var beautyReady = false;
     try {
       final permission = await Permission.camera.request();
       if (!permission.isGranted) throw StateError('Camera permission is required.');
-      nextProcessor = _createLiveBeautyProcessor();
-      nextTrack = await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
-        cameraPosition: _frontCamera ? CameraPosition.front : CameraPosition.back,
-        maxFrameRate: 24,
-        processor: nextProcessor,
-      ));
-      final sdkFilters = nextProcessor.hasActiveProcessedTrack
-          ? await nextProcessor.loadAvailableFilters()
-          : const <Map<String, String>>[];
-      final filterNames = <String>['Natural', ...sdkFilters.map((item) => item['name']!).where((name) => name.isNotEmpty)];
+
+      // Beauty is an enhancement, not a prerequisite for opening the camera.
+      // If Xmagic cannot create its processing surface on this device, keep
+      // the preview available through the standard LiveKit camera capture.
+      try {
+        nextProcessor = _createLiveBeautyProcessor();
+        nextTrack = await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
+          cameraPosition: _frontCamera ? CameraPosition.front : CameraPosition.back,
+          maxFrameRate: 24,
+          processor: nextProcessor,
+        ));
+        if (!nextProcessor.hasActiveProcessedTrack) {
+          throw StateError(nextProcessor.diagnostic ?? 'Beauty processor did not attach.');
+        }
+        sdkFilters = await nextProcessor.loadAvailableFilters();
+        if (sdkFilters.isEmpty) {
+          throw StateError('Beauty filter catalog is unavailable.');
+        }
+        if (_preliveFilterEnabled && sdkFilters.any((item) => item['name'] == _previewFilter)) {
+          final selectedId = sdkFilters.firstWhere((item) => item['name'] == _previewFilter)['id']!;
+          await nextProcessor.update(
+            look: selectedId,
+            intensity: _filterStrength,
+            smoothing: _beautySmoothing,
+            whitening: _beautyWhitening,
+            glow: _beautyGlow,
+            warmth: _beautyWarmth,
+            lipstick: _beautyLipstick,
+            blush: _beautyBlush,
+            eyeshadow: _beautyEyeshadow,
+            eyeliner: _beautyEyeliner,
+            eyeBrightness: _beautyEyeBrightness,
+          );
+        }
+        beautyReady = true;
+      } catch (beautyError) {
+        debugPrint('ZOONL_PREVIEW_BEAUTY_FALLBACK: $beautyError');
+        try { await nextTrack?.stop(); } catch (_) {}
+        try { nextTrack?.dispose(); } catch (_) {}
+        nextTrack = null;
+        try { await nextProcessor?.dispose(); } catch (_) {}
+        nextProcessor = null;
+        nextTrack = await LocalVideoTrack.createCameraTrack(CameraCaptureOptions(
+          cameraPosition: _frontCamera ? CameraPosition.front : CameraPosition.back,
+          maxFrameRate: 24,
+        ));
+      }
+
+      final filterNames = <String>[
+        'Natural',
+        ...sdkFilters.map((item) => item['name']!).where((name) => name.isNotEmpty),
+      ];
       final filterIds = <String, String>{
         'Natural': '',
-        for (final item in sdkFilters) if (item['name']!.isNotEmpty) item['name']!: item['id']!,
+        for (final item in sdkFilters)
+          if (item['name']!.isNotEmpty) item['name']!: item['id']!,
       };
-      if (_preliveFilterEnabled && filterIds.containsKey(_previewFilter)) {
-        await nextProcessor.update(
-          look: filterIds[_previewFilter]!,
-          intensity: _filterStrength,
-          smoothing: _beautySmoothing,
-          whitening: _beautyWhitening,
-          glow: _beautyGlow,
-          warmth: _beautyWarmth,
-          lipstick: _beautyLipstick,
-          blush: _beautyBlush,
-          eyeshadow: _beautyEyeshadow,
-          eyeliner: _beautyEyeliner,
-          eyeBrightness: _beautyEyeBrightness,
-        );
-      }
-      if (!nextProcessor.hasActiveProcessedTrack) {
-        throw StateError(nextProcessor.diagnostic ?? 'Tencent Xmagic did not attach to the Live camera preview.');
-      }
-      if (sdkFilters.isEmpty) {
-        throw StateError('Tencent Xmagic is active, but its installed S1-07 LUT filter catalog is empty.');
-      }
       if (!mounted || _busy || _isLive || _selectedRoomType != 'video') {
         await nextTrack.stop();
         nextTrack.dispose();
-        await nextProcessor.dispose();
+        await nextProcessor?.dispose();
         return;
       }
       final oldTrack = _previewVideoTrack;
@@ -1767,10 +1791,11 @@ class _LiveScreenState extends State<LiveScreen> {
       _previewBeautyProcessor = nextProcessor;
       _previewFilters = filterNames;
       _previewFilterIdsByName = filterIds;
-      if (!_previewFilters.contains(_previewFilter)) {
+      if (!beautyReady || !_previewFilters.contains(_previewFilter)) {
         _previewFilter = 'Natural';
         _preliveFilterEnabled = false;
       }
+      _previewError = beautyReady ? null : 'Beauty effects are temporarily unavailable. Camera preview is active.';
       nextTrack = null;
       nextProcessor = null;
       if (oldTrack != null) {
@@ -1779,6 +1804,9 @@ class _LiveScreenState extends State<LiveScreen> {
       }
       if (oldProcessor != null) {
         try { await oldProcessor.dispose(); } catch (_) {}
+      }
+      if (!beautyReady && mounted) {
+        _showMessage('Camera preview is active. Beauty effects are temporarily unavailable on this device.');
       }
     } catch (error) {
       try { await nextTrack?.stop(); } catch (_) {}
@@ -2362,23 +2390,10 @@ Future<void> _disconnectLiveKit() async {
         _guestAudioAllowed && _microphoneEnabled,
       );
       if (_selectedRoomType == 'video') {
-        final beautyProcessor = _liveBeautyProcessor ?? _createLiveBeautyProcessor();
-        _liveBeautyProcessor = beautyProcessor;
-        await room.localParticipant?.setCameraEnabled(
-          _guestVideoAllowed && _cameraEnabled,
-          cameraCaptureOptions: CameraCaptureOptions(
-            cameraPosition: _frontLiveCamera
-                ? CameraPosition.front
-                : CameraPosition.back,
-            maxFrameRate: 24,
-            processor: beautyProcessor,
-          ),
+        await _setLiveCameraSafely(
+          room,
+          enabled: _guestVideoAllowed && _cameraEnabled,
         );
-        if (_guestVideoAllowed && _cameraEnabled &&
-            !beautyProcessor.hasActiveProcessedTrack) {
-          throw StateError(beautyProcessor.diagnostic ??
-              'Tencent Xmagic did not attach to the outgoing Live camera track.');
-        }
       }
     }
     _liveKitReconnectAttempts = 0;
@@ -2430,6 +2445,58 @@ Future<void> _disconnectLiveKit() async {
       _liveKitReconnectInFlight = false;
     }
   }
+  Future<void> _setLiveCameraSafely(
+    Room room, {
+    required bool enabled,
+  }) async {
+    final participant = room.localParticipant;
+    if (participant == null) {
+      if (enabled) throw StateError('Live camera participant is not ready.');
+      return;
+    }
+    if (!enabled) {
+      await participant.setCameraEnabled(false);
+      return;
+    }
+
+    ZoonlBeautyTrackProcessor? processor;
+    try {
+      processor = _liveBeautyProcessor ?? _createLiveBeautyProcessor();
+      await participant.setCameraEnabled(
+        true,
+        cameraCaptureOptions: CameraCaptureOptions(
+          cameraPosition: _frontLiveCamera ? CameraPosition.front : CameraPosition.back,
+          maxFrameRate: 24,
+          processor: processor,
+        ),
+      );
+      if (!processor.hasActiveProcessedTrack) {
+        throw StateError(processor.diagnostic ?? 'Beauty processor did not attach to the Live camera.');
+      }
+      _liveBeautyProcessor = processor;
+    } catch (beautyError) {
+      debugPrint('ZOONL_LIVE_BEAUTY_FALLBACK: $beautyError');
+      try { await participant.setCameraEnabled(false); } catch (_) {}
+      if (processor != null) {
+        try { await processor.dispose(); } catch (_) {}
+      }
+      if (identical(_liveBeautyProcessor, processor)) _liveBeautyProcessor = null;
+
+      // Never let an optional beauty SDK failure prevent a standard camera
+      // track from being published to the live room.
+      await participant.setCameraEnabled(
+        true,
+        cameraCaptureOptions: CameraCaptureOptions(
+          cameraPosition: _frontLiveCamera ? CameraPosition.front : CameraPosition.back,
+          maxFrameRate: 24,
+        ),
+      );
+      if (mounted) {
+        _showMessage('Camera is active. Beauty effects are temporarily unavailable.');
+      }
+    }
+  }
+
   Future<void> _refreshViewerPreview() async {
     final room = _lk;
     if (room == null || _loadingViewerPreview) return;
@@ -6002,35 +6069,16 @@ Future<void> _disconnectLiveKit() async {
 
   Future<void> _toggleCamera() async {
     final next = !_cameraEnabled;
-    final participant = _lk?.localParticipant;
-    if (participant == null) return;
-    ZoonlBeautyTrackProcessor? nextProcessor;
+    final room = _lk;
+    if (room == null) return;
     try {
-      if (next) {
-        // Keep the same configured effects state across camera off/on cycles.
-        // LiveKit destroys the active native capture session when disabled;
-        // the processor can initialize it again when the camera is re-enabled.
-        nextProcessor = _liveBeautyProcessor ?? _createLiveBeautyProcessor();
-      }
-      await participant.setCameraEnabled(
-        next,
-        cameraCaptureOptions: next
-            ? CameraCaptureOptions(
-                cameraPosition: _frontLiveCamera
-                    ? CameraPosition.front
-                    : CameraPosition.back,
-                maxFrameRate: 24,
-                processor: nextProcessor,
-              )
-            : null,
+      await _setLiveCameraSafely(
+        room,
+        enabled: next && _guestVideoAllowed,
       );
-      if (next) _liveBeautyProcessor = nextProcessor;
       if (mounted) setState(() => _cameraEnabled = next);
     } catch (error) {
-      if (nextProcessor != null && !identical(nextProcessor, _liveBeautyProcessor)) {
-        try { await nextProcessor.dispose(); } catch (_) {}
-      }
-      _showMessage('Camera बदल नहीं सका: ${_readable(error)}');
+      _showMessage('Camera control failed: ${_readable(error)}');
     }
   }
 
