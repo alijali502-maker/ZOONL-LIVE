@@ -234,15 +234,15 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   }
 
   Widget _peopleSection(String title, List<Map<String, dynamic>> people, bool isPrivate) {
-    return Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900)),
+    return Card(color: const Color(0xFF152338), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF34465E))), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900)), 
       if (isPrivate) const ListTile(leading: Icon(Icons.lock_outline), title: Text('This list is private')),
       if (!isPrivate && people.isEmpty) const Text('No users to show yet'),
       if (!isPrivate) ...people.map((person) => ListTile(
         contentPadding: EdgeInsets.zero,
         leading: CircleAvatar(backgroundImage: (person['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(person['avatar_url'].toString()) : null, child: (person['avatar_url'] ?? '').toString().startsWith('http') ? null : const Icon(Icons.person)),
-        title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString()),
-        subtitle: Text('@' + (person['username'] ?? '').toString()),
+        title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), 
+        subtitle: Text('@' + (person['username'] ?? '').toString(), style: const TextStyle(color: Color(0xFFB9C6D8))),
         trailing: const Icon(Icons.chevron_right_rounded),
         onTap: () => _openListedProfile(person),
       )),
@@ -250,22 +250,22 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   }
 
   Widget _bagSection() {
-    return Card(color: Colors.white, child: InkWell(
+    return Card(color: const Color(0xFF152338), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF34465E))), child: InkWell(
       borderRadius: BorderRadius.circular(14),
       onTap: _bagPrivate ? null : _openPublicBag,
       child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
         Container(width: 54, height: 54,
-          decoration: BoxDecoration(color: const Color(0xFFF3ECFA), borderRadius: BorderRadius.circular(14)),
+          decoration: BoxDecoration(color: const Color(0xFF1E3048), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFF425875))),
           child: Icon(_bagPrivate ? Icons.lock_outline_rounded : Icons.card_giftcard_rounded,
-            color: const Color(0xFF674A8E), size: 29)),
+            color: const Color(0xFFD88BFF), size: 29)),
         const SizedBox(width: 13),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('3D BAG', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1)),
           const SizedBox(height: 4),
           Text(_bagPrivate ? 'This bag is private' : '${_bagItems.length} items • Tap to view',
-            style: const TextStyle(color: Color(0xFF777184), fontSize: 12)),
+            style: const TextStyle(color: Color(0xFFC3CDE0), fontSize: 12)),
         ])),
-        if (!_bagPrivate) const Icon(Icons.chevron_right_rounded, color: Color(0xFF674A8E)),
+        if (!_bagPrivate) const Icon(Icons.chevron_right_rounded, color: Color(0xFFFFD98B)),
       ])),
     ));
   }
@@ -485,11 +485,11 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final membershipCodes = (p['membership_codes'] is List ? (p['membership_codes'] as List).map((e) => e.toString()).toList() : <String>[membership]);
     final memberColor = membershipCodes.contains('VVIP') ? const Color(0xFF9BCBFF) : membershipCodes.contains('SVIP') ? const Color(0xFFFF3154) : const Color(0xFFE5A83D);
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F2FA),
+      backgroundColor: const Color(0xFF091321),
       appBar: AppBar(
         title: const Text('User Profile'),
-        backgroundColor: const Color(0xFFF0EAF8),
-        foregroundColor: const Color(0xFF30264A),
+        backgroundColor: const Color(0xFF101B2D),
+        foregroundColor: const Color(0xFFFFE6A6),
         elevation: 0,
         actions: _isOwner &&
                 (p['zoonl_id'] ?? '').toString() != '10001' &&
@@ -515,7 +515,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFF7F0FF), Color(0xFFE8F8FF), Color(0xFFFFF0F5)],
+            colors: [Color(0xFF07111F), Color(0xFF10243A), Color(0xFF17152B)],
           ),
         ),
         child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -603,11 +603,11 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         Align(alignment: Alignment.centerRight, child: Row(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.fingerprint_rounded, color: Color(0xFF8B62B8), size: 18),
           const SizedBox(width: 5),
-          Text('$_profileVisitCount profile visits', style: const TextStyle(color: Color(0xFF756786), fontSize: 11, fontWeight: FontWeight.w800)),
+          Text('$_profileVisitCount profile visits', style: const TextStyle(color: Color(0xFFD6C8E8), fontSize: 11, fontWeight: FontWeight.w800)),
         ])),
         const SizedBox(height: 6),
-        Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('PROFILE DETAILS', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1)),
+        Card(color: const Color(0xFF152338), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF34465E))), child: Padding(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('PROFILE DETAILS', style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: 1)),
           const SizedBox(height: 12),
           _detail('Username', '@${p['username'] ?? ''}'),
           _detail('Country', (p['country'] ?? 'Not set').toString()),
@@ -620,16 +620,16 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           if ((p['bio'] ?? '').toString().isNotEmpty) _detail('Bio', p['bio'].toString()),
         ]))),
         const SizedBox(height: 14),
-        if (_myId == (p['user_id'] ?? '').toString()) Card(color: Colors.white, child: Column(children: [
-          SwitchListTile(title: const Text('Make Followers and Following private'), value: _followListsPrivate, onChanged: (v) => _setProfilePrivacy('follow_lists_private', v)),
-          SwitchListTile(title: const Text('Make my Bag private'), value: _bagPrivate, onChanged: (v) => _setProfilePrivacy('bag_is_private', v)),
+        if (_myId == (p['user_id'] ?? '').toString()) Card(color: const Color(0xFF152338), child: Column(children: [
+          SwitchListTile(secondary: const Icon(Icons.lock_outline, color: Color(0xFFFFD98B)), title: const Text('Make Followers and Following private', style: TextStyle(color: Colors.white)), subtitle: const Text('Only you can change this setting', style: TextStyle(color: Colors.white60)),  value: _followListsPrivate, onChanged: (v) => _setProfilePrivacy('follow_lists_private', v)),
+          SwitchListTile(secondary: const Icon(Icons.inventory_2_outlined, color: Color(0xFFFFD98B)), title: const Text('Make my Bag private', style: TextStyle(color: Colors.white)),  value: _bagPrivate, onChanged: (v) => _setProfilePrivacy('bag_is_private', v)),
         ])),
         if (_sectionsLoading) const Center(child: CircularProgressIndicator()),
         _peopleSection('FOLLOWERS ($_followersCount)', _followers, _followListsPrivate),
         _peopleSection('FOLLOWING ($_followingCount)', _followingUsers, _followListsPrivate),
         _bagSection(),
         const SizedBox(height: 16),
-        const Align(alignment: Alignment.centerLeft, child: Text('SHORT VIDEOS', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1))),
+        const Align(alignment: Alignment.centerLeft, child: Text('SHORT VIDEOS', style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: 1))),
         short_video.ShortVideoProfileGrid(creatorUserId: (p['user_id'] ?? '').toString(), publicOnly: true),
       ]),
       ),
