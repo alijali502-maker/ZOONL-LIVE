@@ -34,6 +34,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   bool _sectionsLoading = true;
   List<Map<String, dynamic>> _followers = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _followingUsers = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _friendsUsers = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _bagItems = <Map<String, dynamic>>[];
   int _followersCount = 0;
   int _followingCount = 0;
@@ -199,6 +200,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
 
       List<Map<String, dynamic>> followers = <Map<String, dynamic>>[];
       List<Map<String, dynamic>> followingUsers = <Map<String, dynamic>>[];
+      List<Map<String, dynamic>> friendsUsers = <Map<String, dynamic>>[];
       if (!listsPrivate) {
         final ids = {...followerIds, ...followingIds}.toList();
         final rawProfiles = ids.isEmpty ? <dynamic>[] : await Backend.client.from('user_public_profiles')
@@ -213,6 +215,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         }
         followers = followerIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
         followingUsers = followingIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
+        friendsUsers = mutual.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
       }
 
       List<Map<String, dynamic>> bagItems = <Map<String, dynamic>>[];
@@ -228,6 +231,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         _bagPrivate = bagPrivate;
         _followers = followers;
         _followingUsers = followingUsers;
+        _friendsUsers = friendsUsers;
         _bagItems = bagItems;
         _followersCount = followerIds.length;
         _followingCount = followingIds.length;
@@ -645,6 +649,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         if (_sectionsLoading) const Center(child: CircularProgressIndicator()),
         _peopleSection('FOLLOWERS ($_followersCount)', _followers, _followListsPrivate),
         _peopleSection('FOLLOWING ($_followingCount)', _followingUsers, _followListsPrivate),
+        _peopleSection('FRIENDS ($_friendsCount)', _friendsUsers, _followListsPrivate),
         _bagSection(),
         const SizedBox(height: 16),
         const Align(alignment: Alignment.centerLeft, child: Text('SHORT VIDEOS', style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: 1))),
