@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
 import 'core/zoonl_theme.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
 import 'widgets/zoonl_official_role_badge.dart';
@@ -387,31 +388,28 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         if (!bagPrivate && publicBag.isNotEmpty) Wrap(spacing: 10, runSpacing: 10, children: publicBag.map((item) {
           final media = (item['media_url'] ?? '').toString();
           final title = (item['item_name'] ?? item['zoonl_item_code'] ?? 'ZOONL Item').toString();
+          final expiredAt = DateTime.tryParse(item['expires_at']?.toString() ?? '');
+          final expired = expiredAt != null && expiredAt.isBefore(DateTime.now());
+          final isVideo = media.toLowerCase().split('?').first.endsWith('.mp4');
           return InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: () => showDialog<void>(context: context, builder: (ctx) => AlertDialog(
-              backgroundColor: const Color(0xFF172234),
-              title: Text(title, style: const TextStyle(color: Colors.white)),
-              content: Column(mainAxisSize: MainAxisSize.min, children: [
-                if (media.startsWith('http')) Image.network(media, height: 190, fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Colors.white, size: 60))
-                else const Icon(Icons.card_giftcard, color: Colors.white, size: 60),
-                const SizedBox(height: 8),
-                Text((item['item_type'] ?? 'Item').toString(), style: const TextStyle(color: Colors.white70)),
-                if (item['is_equipped'] == true) const Text('EQUIPPED', style: TextStyle(color: Color(0xFFFFD978))),
-              ]),
-              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('CLOSE'))],
-            )),
+            onTap: () => showDialog<void>(context: context, builder: (_) => _PublicBagMediaDialog(
+              title: title, mediaUrl: media, itemType: (item['item_type'] ?? 'Item').toString(),
+              equipped: item['is_equipped'] == true, expired: expired)),
             child: Container(width: 104, padding: const EdgeInsets.all(7),
               decoration: BoxDecoration(color: const Color(0xFF1B2A40), borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFF40536D))),
               child: Column(children: [
-                SizedBox(height: 76, width: 90, child: media.startsWith('http')
-                  ? Image.network(media, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Color(0xFFE0A0EF), size: 34))
-                  : const Icon(Icons.card_giftcard, color: Color(0xFFE0A0EF), size: 34)),
+                SizedBox(height: 76, width: 90, child: isVideo
+                  ? const Icon(Icons.play_circle_fill_rounded, color: Color(0xFFE0A0EF), size: 42)
+                  : media.startsWith('http')
+                    ? Image.network(media, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Color(0xFFE0A0EF), size: 34))
+                    : const Icon(Icons.card_giftcard, color: Color(0xFFE0A0EF), size: 34)),
                 const SizedBox(height: 5),
                 Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, textAlign: TextAlign.center,
                   style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                if (expired) const Text('EXPIRED', style: TextStyle(color: Color(0xFFFFA56B), fontSize: 9, fontWeight: FontWeight.w900))
+                else if (item['is_equipped'] == true) const Text('EQUIPPED', style: TextStyle(color: Color(0xFFFFD978), fontSize: 9, fontWeight: FontWeight.w900)),
               ]),
             ),
           );
@@ -535,6 +533,63 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           short_video.ShortVideoProfileGrid(creatorUserId: target, publicOnly: true),
         ]),
       ),
+    );
+  }
+}
+
+
+class _PublicBagMediaDialog extends StatefulWidget {
+  const _PublicBagMediaDialog({required this.title, required this.mediaUrl, required this.itemType, required this.equipped, required this.expired});
+  final String title, mediaUrl, itemType;
+  final bool equipped, expired;
+  @override
+  State<_PublicBagMediaDialog> createState() => _PublicBagMediaDialogState();
+}
+class _PublicBagMediaDialogState extends State<_PublicBagMediaDialog> {
+  VideoPlayerController? _video;
+  bool _videoFailed = false;
+  @override
+  void initState() {
+    super.initState();
+    final uri = Uri.tryParse(widget.mediaUrl);
+    if (uri != null && uri.path.toLowerCase().endsWith('.mp4')) {
+      final controller = VideoPlayerController.networkUrl(uri);
+      _video = controller;
+      controller.initialize().then((_) {
+        controller.setLooping(true);
+        controller.setVolume(0);
+        if (mounted) setState(() {});
+      }).catchError((_) { if (mounted) setState(() => _videoFailed = true); });
+    }
+  }
+  @override
+  void dispose() { _video?.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) {
+    final video = _video;
+    return AlertDialog(
+      backgroundColor: const Color(0xFF172234),
+      title: Text(widget.title, style: const TextStyle(color: Colors.white)),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        if (video != null && video.value.isInitialized)
+          AspectRatio(aspectRatio: video.value.aspectRatio, child: VideoPlayer(video))
+        else if (widget.mediaUrl.toLowerCase().split('?').first.endsWith('.mp4'))
+          SizedBox(height: 180, child: Center(child: _videoFailed
+            ? const Text('Video preview unavailable', style: TextStyle(color: Colors.white70))
+            : const CircularProgressIndicator()))
+        else if (widget.mediaUrl.startsWith('http'))
+          Image.network(widget.mediaUrl, height: 190, fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard, color: Colors.white, size: 60))
+        else const Icon(Icons.card_giftcard, color: Colors.white, size: 60),
+        if (video != null && video.value.isInitialized)
+          IconButton(onPressed: () => setState(() => video.value.isPlaying ? video.pause() : video.play()),
+            icon: Icon(video.value.isPlaying ? Icons.pause_circle : Icons.play_circle, color: Colors.white, size: 34)),
+        const SizedBox(height: 8),
+        Text(widget.itemType, style: const TextStyle(color: Colors.white70)),
+        if (widget.equipped) const Text('EQUIPPED', style: TextStyle(color: Color(0xFFFFD978))),
+        if (widget.expired) const Text('EXPIRED', style: TextStyle(color: Color(0xFFFFA56B))),
+      ]),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('CLOSE'))],
     );
   }
 }
