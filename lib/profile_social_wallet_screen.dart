@@ -2226,7 +2226,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                             child: avatar.startsWith('http') ? null : const Icon(Icons.person),
                           ),
                           title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white)),
-                          subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: Colors.white60)),
+                          subtitle: Text('@' + (person['username'] ?? 'user').toString(), style: const TextStyle(color: Colors.white60)),
                           onTap: () {
                             Navigator.pop(sheetContext);
                             openZoonlPublicProfile(context, person: person);
