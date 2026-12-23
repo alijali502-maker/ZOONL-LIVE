@@ -880,8 +880,26 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final to = _talentTierRow['gradient_to']?.toString() ?? '#287E91';
     Color color(String value, Color fallback) {
       final hex = value.replaceFirst('#', '');
-      if (!RegExp(r'^[0-9a-fA-F]{6}
-
+      if (hex.length != 6 || int.tryParse(hex, radix: 16) == null) return fallback;
+      return Color(0xFF000000 | int.parse(hex, radix: 16));
+    }
+    final a = color(from, const Color(0xFF7251A5));
+    final b = color(to, const Color(0xFF287E91));
+    final rim = color(_talentTierRow['rim_color']?.toString() ?? '', const Color(0xFFD5B56E));
+    return Tooltip(
+      message: 'Talent Level $level • $tierName',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [a, b]),
+          borderRadius: BorderRadius.circular(9),
+          border: Border.all(color: rim, width: 1.2),
+          boxShadow: [BoxShadow(color: a.withOpacity(0.28), blurRadius: 7)],
+        ),
+        child: Text('TALENT LV $level', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+      ),
+    );
+  }
   Widget _detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(children: [
