@@ -44,6 +44,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   @override
   void initState() {
     super.initState();
+    _loadCanonicalPublicProfile();
     _recordProfileVisit();
     _loadFollowState();
     _loadTopupAgentBadge();
@@ -55,6 +56,23 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       _refreshLiveStatus();
       if (mounted) setState(() => _livePulse = !_livePulse);
     });
+  }
+
+  // Every entry point (Search, Followers, Following and Short Video) resolves
+  // the same canonical public profile row before rendering profile details.
+  Future<void> _loadCanonicalPublicProfile() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty) return;
+    try {
+      final row = await Backend.client.from('user_public_profiles')
+          .select('*').eq('user_id', target).maybeSingle();
+      if (!mounted || row == null) return;
+      setState(() {
+        widget.person.addAll(Map<String, dynamic>.from(row));
+      });
+    } catch (error) {
+      debugPrint('ZOONL_PUBLIC_PROFILE_LOAD: $error');
+    }
   }
 
   Future<void> _recordProfileVisit() async {
