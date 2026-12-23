@@ -4424,17 +4424,31 @@ Future<void> _disconnectLiveKit() async {
     if (choice == null) return;
     if (choice == 'mute') { await _moderateChatUser(targetUserId); return; }
     if (choice == 'invite_admin') {
+      var invitedRole = 'ADMIN';
+      if (isHost) {
+        final selectedRole = await showModalBottomSheet<String>(
+          context: context,
+          backgroundColor: const Color(0xFF171126),
+          builder: (sheetContext) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Padding(padding: EdgeInsets.all(14), child: Text('CHOOSE ROOM ROLE', style: TextStyle(color: Color(0xFFFFE7B0), fontWeight: FontWeight.w900))),
+            ListTile(title: const Text('ADMIN'), subtitle: const Text('Chat mute and room chat moderation'), onTap: () => Navigator.pop(sheetContext,'ADMIN')),
+            ListTile(title: const Text('SUPER ADMIN'), subtitle: const Text('Higher-tier room moderation and Admin invitations'), onTap: () => Navigator.pop(sheetContext,'SUPER_ADMIN')),
+          ])),
+        );
+        if (selectedRole == null) return;
+        invitedRole = selectedRole;
+      }
       final controller = TextEditingController();
       final zoonlId = await showDialog<String>(context: context, builder: (dialogContext) => AlertDialog(
-        title: const Text('Invite room Admin'),
+        title: Text('Invite room ' + invitedRole.replaceAll('_',' ')),
         content: TextField(controller: controller, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'User ZOONL ID')),
         actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')), FilledButton(onPressed: () => Navigator.pop(dialogContext, controller.text.trim()), child: const Text('Send invitation'))],
       ));
       controller.dispose();
       if (zoonlId == null || zoonlId.trim().isEmpty) return;
       try {
-        await _supabase.rpc('request_room_moderator', params: <String,dynamic>{'p_room_id':roomId,'p_target_zoonl_id':zoonlId.trim(),'p_moderator_role':'ADMIN'});
-        _showMessage('Room Admin invitation sent. The user must accept it.');
+        await _supabase.rpc('request_room_moderator', params: <String,dynamic>{'p_room_id':roomId,'p_target_zoonl_id':zoonlId.trim(),'p_moderator_role':invitedRole});
+        _showMessage('Room role invitation sent. The user must accept it.');
       } catch (error) { _showMessage('Invitation failed: ${_readable(error)}'); }
       return;
     }
