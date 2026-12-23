@@ -504,6 +504,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final p = widget.person;
     final name = (p['display_name'] ?? p['username'] ?? 'ZOONL User').toString();
     final avatar = (p['avatar_url'] ?? '').toString();
+    final profileBackground = (p['profile_background_url'] ?? '').toString().trim();
+    final hasProfileBackground = profileBackground.startsWith('http');
     final live = _liveNow;
     final membership = widget.membership;
     final membershipCodes = (p['membership_codes'] is List
@@ -563,10 +565,30 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
+              image: hasProfileBackground
+                  ? DecorationImage(
+                      image: NetworkImage(profileBackground),
+                      fit: BoxFit.cover,
+                      colorFilter: ColorFilter.mode(
+                        Colors.black.withOpacity(.34),
+                        BlendMode.darken,
+                      ),
+                    )
+                  : null,
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color(0xFF1B3554), Color(0xFF18263F), Color(0xFF101B2D)],
+                colors: hasProfileBackground
+                    ? [
+                        const Color(0xFF1B3554).withOpacity(.62),
+                        const Color(0xFF18263F).withOpacity(.68),
+                        const Color(0xFF101B2D).withOpacity(.72),
+                      ]
+                    : const [
+                        Color(0xFF1B3554),
+                        Color(0xFF18263F),
+                        Color(0xFF101B2D),
+                      ],
               ),
               borderRadius: BorderRadius.circular(26),
               border: Border.all(color: const Color(0xFF526783), width: 1.2),
