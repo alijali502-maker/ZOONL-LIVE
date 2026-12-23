@@ -460,7 +460,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               return Column(children: [
                 Text(publicId != null && publicId.trim().isNotEmpty
                     ? 'ID: $publicId  •  ${p['country'] ?? 'Country not set'}'
-                    : (p['country'] ?? 'Country not set').toString(),
+                    : '@${p['username'] ?? ''}  •  ${p['country'] ?? 'Country not set'}',
                   style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
                 if (roleLabel.isNotEmpty)
                   ZoonlOfficialRoleBadge(label: roleLabel, publicId: publicId),
@@ -479,6 +479,12 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               ]),
             ),
             if (p['is_verified'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('VERIFIED', style: TextStyle(color: Color(0xFF8CE7D3), fontWeight: FontWeight.w900, letterSpacing: 1))),
+            const SizedBox(height: 10),
+            Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 7, children: [
+              _levelPill('USER', p['user_level']),
+              _levelPill('WEALTH', p['wealth_level']),
+              _levelPill('TALENT', p['talent_level']),
+            ]),
             const SizedBox(height: 12),
             if (live) SizedBox(width: double.infinity, child: FilledButton.icon(
               onPressed: _openingLive ? null : _openLive,
@@ -539,6 +545,12 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       ),
     );
   }
+
+  Widget _levelPill(String label, dynamic level) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(color: const Color(0xFF4A365F), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFB99AD9))),
+    child: Text(label + ' LV ' + (level ?? 1).toString(), style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 10, fontWeight: FontWeight.w900)),
+  );
 
   Widget _detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
