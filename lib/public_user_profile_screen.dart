@@ -828,9 +828,27 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   ]));
 
   Widget _levelPill(String label, dynamic level) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-    decoration: BoxDecoration(color: const Color(0xFF1C304A), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFD5B56E))),
-    child: Text(label + ' LV ' + (level ?? 1).toString(), style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 10, fontWeight: FontWeight.w900)),
+    padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Color(0xFF6F4B18), Color(0xFFE6B957), Color(0xFF8B6425)],
+      ),
+      borderRadius: BorderRadius.circular(11),
+      border: Border.all(color: const Color(0xFFFFE7A6), width: 1.25),
+      boxShadow: const [
+        BoxShadow(color: Color(0x668E6424), blurRadius: 8, spreadRadius: 1),
+        BoxShadow(color: Color(0x55FFFFFF), blurRadius: 2, offset: Offset(0, -1)),
+      ],
+    ),
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.diamond_rounded, color: Color(0xFFFFF0C2), size: 13),
+      const SizedBox(width: 4),
+      Text(label + ' LV ' + (level ?? 1).toString(),
+        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900,
+          shadows: [Shadow(color: Color(0x99000000), blurRadius: 2)])),
+    ]),
   );
 
   Widget _talentLevelBadge(int level) {
