@@ -11,6 +11,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import '../camera_studio/zoonl_beauty_track_processor.dart';
 import '../event_control_screen.dart';
+import '../public_user_profile_screen.dart';
 import '../streamer_progress_screen.dart';
 import '../core/zoonl_theme.dart';
 import 'package:livekit_client/livekit_client.dart'
@@ -4688,6 +4689,15 @@ Future<void> _disconnectLiveKit() async {
     );
   }
 
+  Future<void> _openLiveChatProfile(String senderId) async {
+    if (senderId.isEmpty) return;
+    try {
+      final row = await _supabase.from('user_public_profiles').select('user_id,zoonl_id,username,display_name,avatar_url,country,bio').eq('user_id',senderId).maybeSingle();
+      if (!mounted || row == null) return;
+      await openZoonlPublicProfile(context, person: Map<String,dynamic>.from(row));
+    } catch (error) { _showMessage('Profile could not be opened: ${_readable(error)}'); }
+  }
+
   Future<void> _followFromLiveChat(String senderId) async {
     final myId = _myId;
     if (myId == null || senderId.isEmpty || senderId == myId || _chatFollowing.contains(senderId)) return;
@@ -4780,7 +4790,7 @@ Future<void> _disconnectLiveKit() async {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
+          InkWell(onTap: () => _openLiveChatProfile(senderId), child: SizedBox(
             width: 30, height: 30,
             child: Stack(
               alignment: Alignment.center,
@@ -4807,7 +4817,7 @@ Future<void> _disconnectLiveKit() async {
                   ),
               ],
             ),
-          ),
+          ),)
           const SizedBox(width: 5),
           Expanded(
             child: Column(
