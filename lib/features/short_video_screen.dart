@@ -3699,6 +3699,8 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   bool _failed = false;
   bool _livePulse = true;
   Timer? _pulseTimer;
+  Timer? _doubleTapHeartTimer;
+  bool _showDoubleTapHeart = false;
   int _engagementIndex = 0;
 
   bool get _isLiveFeed => widget.video['feed_type'] == 'live';
@@ -3901,10 +3903,22 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     }
   }
 
+  void _handleDoubleTapLike() {
+    if (!_isLiveFeed) {
+      if (widget.video['liked_by_me'] != true) widget.onLike();
+      _doubleTapHeartTimer?.cancel();
+      if (mounted) setState(() => _showDoubleTapHeart = true);
+      _doubleTapHeartTimer = Timer(const Duration(milliseconds: 720), () {
+        if (mounted) setState(() => _showDoubleTapHeart = false);
+      });
+    }
+  }
+
   @override
   void dispose() {
     ShortVideoScreen.studioAudioSuppressed.removeListener(_handleStudioAudioSuppression);
     _pulseTimer?.cancel();
+    _doubleTapHeartTimer?.cancel();
     _controller?.dispose();
     unawaited(_disconnectLivePreview());
     super.dispose();
@@ -3934,6 +3948,9 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     final createdAt = DateTime.tryParse(widget.video['created_at']?.toString() ?? '')?.toLocal();
     final ageLabel = createdAt == null ? '' : _shortAgeLabel(DateTime.now().difference(createdAt));
     final soundAvatar = (widget.video['sound_creator_avatar'] ?? avatar).toString();
+    final soundUrl = (widget.video['sound_track_url'] ?? '').toString().trim();
+    final soundTitle = (widget.video['sound_track_title'] ?? '').toString().trim();
+    final hasSound = soundUrl.isNotEmpty || soundTitle.isNotEmpty;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: const BoxDecoration(color: Color(0xFF090812)),
@@ -3979,10 +3996,16 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               else if (widget.active) { _controller!.play(); }
               setState(() {});
             },
+            onDoubleTap: _handleDoubleTapLike,
             child: FittedBox(fit: BoxFit.cover, child: SizedBox(
               width: _controller!.value.size.width, height: _controller!.value.size.height,
               child: VideoPlayer(_controller!))),
           ),
+        if (_showDoubleTapHeart)
+          const IgnorePointer(child: Center(
+            child: Icon(Icons.favorite_rounded, color: Color(0xFFFF315F), size: 104,
+              shadows: [Shadow(color: Color(0x99FFFFFF), blurRadius: 16)]),
+          )),
         if (_isLiveFeed)
           Positioned(left: 14, top: 54, child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -4162,15 +4185,15 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                 width: 43,
                 height: 39,
                 decoration: BoxDecoration(
-                  color: liked ? const Color(0xCC5A3D78) : const Color(0x24FFFFFF),
+                  color: liked ? const Color(0xE6FFC6D8) : const Color(0x24FFFFFF),
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: liked ? const Color(0xFFFFB5C5) : const Color(0xCCFFFFFF),
+                    color: liked ? const Color(0xFFFF7FA5) : const Color(0xCCFFFFFF),
                     width: 1.15,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: liked ? const Color(0x66FF315F) : const Color(0x448B9BCB),
+                      color: liked ? const Color(0x99FF6F9B) : const Color(0x448B9BCB),
                       blurRadius: 9,
                       offset: const Offset(0, 3),
                     ),
@@ -4264,7 +4287,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
             Text('$saveCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
           ],
           const SizedBox(height: 15),
-          if ((widget.video['sound_track_url']?.toString() ?? '').isNotEmpty)
+          if (hasSound)
             Padding(
               padding: const EdgeInsets.only(top: 12),
               child: InkWell(
