@@ -220,7 +220,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                   style: TextStyle(color: membership == 'NONE' ? const Color(0xFF35264D) : membershipColor,
                                     fontSize: 16, fontWeight: FontWeight.w900)),
                                 const SizedBox(height: 4),
-                                Text(_officialIdsByUser.containsKey(uid) ? 'ID: ${_officialIdsByUser[uid]}' : '@${p['username'] ?? ''}',
+                                Text('@${p['username'] ?? ''} • ID: ${_officialIdsByUser[uid] ?? p['zoonl_id'] ?? '—'}',
                                   maxLines: 1, overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: Color(0xFF65449A), fontSize: 13, fontWeight: FontWeight.w800)),
                               ],
