@@ -322,19 +322,44 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   }
 
   Widget _peopleSection(String title, List<Map<String, dynamic>> people, bool isPrivate) {
-    return Card(color: const Color(0xFF152338), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF34465E))), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(title, style: const TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900)), 
-      if (isPrivate) const ListTile(leading: Icon(Icons.lock_outline, color: Color(0xFFFFD98B)), title: Text('This list is private', style: TextStyle(color: Colors.white70))),
-      if (!isPrivate && people.isEmpty) const Text('No users to show yet', style: TextStyle(color: Color(0xFFB9C6D8))),
-      if (!isPrivate) ...people.map((person) => ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: CircleAvatar(backgroundImage: (person['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(person['avatar_url'].toString()) : null, child: (person['avatar_url'] ?? '').toString().startsWith('http') ? null : const Icon(Icons.person)),
-        title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)), 
-        subtitle: Text('@' + (person['username'] ?? '').toString(), style: const TextStyle(color: Color(0xFFB9C6D8))),
-        trailing: const Icon(Icons.chevron_right_rounded),
-        onTap: () => _openListedProfile(person),
-      )),
-    ])));
+    return Card(
+      color: const Color(0xFF152338),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18),
+        side: const BorderSide(color: Color(0xFF34465E))),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: false,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+          childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+          iconColor: const Color(0xFFD88BFF),
+          collapsedIconColor: const Color(0xFFD88BFF),
+          title: Text(title, style: const TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900)),
+          children: [
+            if (isPrivate)
+              const ListTile(leading: Icon(Icons.lock_outline, color: Color(0xFFFFD98B)),
+                title: Text('This list is private', style: TextStyle(color: Colors.white70))),
+            if (!isPrivate && people.isEmpty)
+              const Padding(padding: EdgeInsets.symmetric(vertical: 10),
+                child: Text('No users to show yet', style: TextStyle(color: Color(0xFFB9C6D8)))),
+            if (!isPrivate) ...people.map((person) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: CircleAvatar(
+                backgroundImage: (person['avatar_url'] ?? '').toString().startsWith('http')
+                  ? NetworkImage(person['avatar_url'].toString()) : null,
+                child: (person['avatar_url'] ?? '').toString().startsWith('http')
+                  ? null : const Icon(Icons.person)),
+              title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              subtitle: Text('@' + (person['username'] ?? '').toString(),
+                style: const TextStyle(color: Color(0xFFB9C6D8))),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => _openListedProfile(person),
+            )),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _bagSection() {
@@ -713,8 +738,6 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                       padding: const EdgeInsets.only(top: 8),
                       child: ZoonlOfficialRoleBadge(label: roleLabel, publicId: rolePublicId),
                     ),
-                  if (roleLabel.isEmpty && publicId.isNotEmpty)
-                    Text('ZOONL ID: $publicId', style: const TextStyle(color: Color(0xFFB9C6D8), fontSize: 11)),
                 ]);
               }),
               if (membershipCodes.any((code) => code != 'NONE'))
