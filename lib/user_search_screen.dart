@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'public_user_profile_screen.dart';
@@ -12,6 +13,7 @@ class UserSearchScreen extends StatefulWidget {
 
 class _UserSearchScreenState extends State<UserSearchScreen> {
   final TextEditingController _query = TextEditingController();
+  Timer? _presenceTimer;
   List<Map<String, dynamic>> _results = [];
   bool _loading = false;
   String? _error;
@@ -20,7 +22,39 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   final Map<String, String> _officialIdsByUser = <String, String>{};
 
   @override
+  void initState() {
+    super.initState();
+    _presenceTimer = Timer.periodic(const Duration(seconds: 20), (_) => _refreshSearchPresence());
+  }
+
+  Future<void> _refreshSearchPresence() async {
+    final ids = _results.map((p) => (p['user_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+    if (ids.isEmpty) return;
+    try {
+      final profiles = await Backend.client.from('user_public_profiles')
+          .select('user_id,last_seen_at').inFilter('user_id', ids);
+      final seenById = <String, String?>{};
+      for (final row in List<Map<String, dynamic>>.from(profiles)) { seenById[row['user_id'].toString()] = row['last_seen_at']?.toString(); }
+      final rooms = await Backend.client.from('live_rooms').select('owner_id')
+          .inFilter('owner_id', ids).eq('is_live', true).eq('is_private', false).eq('is_locked', false);
+      final liveIds = List<Map<String, dynamic>>.from(rooms).map((r) => r['owner_id'].toString()).toSet();
+      if (!mounted) return;
+      setState(() {
+        for (final person in _results) {
+          final id = person['user_id']?.toString() ?? '';
+          final seen = seenById[id];
+          person['last_seen_at'] = seen;
+          final d = DateTime.tryParse(seen ?? '');
+          person['is_online'] = d != null && DateTime.now().toUtc().difference(d.toUtc()) <= const Duration(seconds: 100);
+          person['is_live'] = liveIds.contains(id);
+        }
+      });
+    } catch (_) {}
+  }
+
+  @override
   void dispose() {
+    _presenceTimer?.cancel();
     _query.dispose();
     super.dispose();
   }
