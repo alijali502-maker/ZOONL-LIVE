@@ -4817,7 +4817,7 @@ Future<void> _disconnectLiveKit() async {
                   ),
               ],
             ),
-          ),)
+          )),
           const SizedBox(width: 5),
           Expanded(
             child: Column(
