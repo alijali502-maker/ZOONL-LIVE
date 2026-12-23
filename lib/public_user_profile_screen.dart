@@ -299,11 +299,12 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       builder: (sheetContext) => DraggableScrollableSheet(
         initialChildSize: .68, minChildSize: .38, maxChildSize: .92,
         builder: (context, controller) => Container(
-          decoration: const BoxDecoration(color: Color(0xFFF8F4FC),
+          decoration: const BoxDecoration(color: Color(0xFF101D30),
+            border: Border(top: BorderSide(color: Color(0xFF526783), width: 1.2)),
             borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
           child: Column(children: [
             const SizedBox(height: 10),
-            Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFFBDB2C8), borderRadius: BorderRadius.circular(4))),
+            Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFF7186A3), borderRadius: BorderRadius.circular(4))),
             Padding(padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
               child: Row(children: [
                 const Icon(Icons.card_giftcard_rounded, color: Color(0xFF674A8E)),
@@ -323,11 +324,11 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                     final media = (item['media_url'] ?? '').toString();
                     return Container(
                       padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: const Color(0xFFE2D8ED))),
+                      decoration: BoxDecoration(color: const Color(0xFF192B43), borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFF425875))),
                       child: Column(children: [
                         Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(12),
-                          child: Container(width: double.infinity, color: const Color(0xFFF3ECFA),
+                          child: Container(width: double.infinity, color: const Color(0xFF213650),
                             child: media.startsWith('http')
                               ? Image.network(media, fit: BoxFit.contain,
                                   errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, size: 42))
@@ -509,7 +510,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF091321),
       appBar: AppBar(
-        title: const Text('User Profile'),
+        title: const Text('User Profile', style: TextStyle(color: Color(0xFFFFE6A6), fontWeight: FontWeight.w900)),
         backgroundColor: const Color(0xFF101B2D),
         foregroundColor: const Color(0xFFFFE6A6),
         elevation: 0,
