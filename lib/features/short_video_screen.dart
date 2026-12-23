@@ -4288,7 +4288,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
               curve: Curves.easeInOut,
               transform: Matrix4.translationValues(0, authorIsLive ? (_livePulse ? -3.5 : 3.5) : 0, 0),
               child: InkWell(
-                onTap: authorIsLive ? _enterLive : widget.onOpenProfile,
+                onTap: null, // Avatar is a presence indicator here; profile/live navigation stays on its dedicated controls.
                 borderRadius: BorderRadius.circular(30),
                 child: ZoonlPresenceAvatar(avatarUrl: avatar, radius: 23, isLive: authorIsLive),
               ),
