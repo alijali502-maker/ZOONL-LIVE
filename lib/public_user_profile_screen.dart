@@ -35,6 +35,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   List<Map<String, dynamic>> _followers = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _followingUsers = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> _bagItems = <Map<String, dynamic>>[];
+  int _followersCount = 0;
+  int _followingCount = 0;
+  int _friendsCount = 0;
 
   String get _myId => Backend.currentUserId ?? '';
 
@@ -148,15 +151,21 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           .select('follow_lists_private,bag_is_private').eq('user_id', target).maybeSingle();
       final listsPrivate = privacy?['follow_lists_private'] == true;
       final bagPrivate = privacy?['bag_is_private'] == true;
+
+      // Counts are always calculated from relationship rows, even when list visibility is private.
+      final edges = await Backend.client.from('user_follows')
+          .select('follower_id,following_id')
+          .or('follower_id.eq.$target,following_id.eq.$target');
+      final rows = edges is List ? edges.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+      final followerIds = rows.where((e) => e['following_id']?.toString() == target)
+          .map((e) => e['follower_id'].toString()).toSet().toList();
+      final followingIds = rows.where((e) => e['follower_id']?.toString() == target)
+          .map((e) => e['following_id'].toString()).toSet().toList();
+      final mutual = followerIds.toSet().intersection(followingIds.toSet());
+
       List<Map<String, dynamic>> followers = <Map<String, dynamic>>[];
       List<Map<String, dynamic>> followingUsers = <Map<String, dynamic>>[];
       if (!listsPrivate) {
-        final edges = await Backend.client.from('user_follows')
-            .select('follower_id,following_id')
-            .or('follower_id.eq.$target,following_id.eq.$target');
-        final rows = edges is List ? edges.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
-        final followerIds = rows.where((e) => e['following_id']?.toString() == target).map((e) => e['follower_id'].toString()).toSet().toList();
-        final followingIds = rows.where((e) => e['follower_id']?.toString() == target).map((e) => e['following_id'].toString()).toSet().toList();
         final ids = {...followerIds, ...followingIds}.toList();
         final rawProfiles = ids.isEmpty ? <dynamic>[] : await Backend.client.from('user_public_profiles')
             .select('user_id,zoonl_id,username,display_name,avatar_url,country,bio,user_level,wealth_level,talent_level,is_verified')
@@ -171,6 +180,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         followers = followerIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
         followingUsers = followingIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
       }
+
       List<Map<String, dynamic>> bagItems = <Map<String, dynamic>>[];
       if (!bagPrivate) {
         try {
@@ -185,6 +195,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         _followers = followers;
         _followingUsers = followingUsers;
         _bagItems = bagItems;
+        _followersCount = followerIds.length;
+        _followingCount = followingIds.length;
+        _friendsCount = mutual.length;
         _sectionsLoading = false;
       });
     } catch (_) {
@@ -221,22 +234,80 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   }
 
   Widget _bagSection() {
-    return Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('3D BAG', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1)),
-      const SizedBox(height: 10),
-      if (_bagPrivate) const ListTile(leading: Icon(Icons.lock_outline), title: Text('This bag is private')),
-      if (!_bagPrivate && _bagItems.isEmpty) const Text('No bag items to show'),
-      if (!_bagPrivate && _bagItems.isNotEmpty) Wrap(spacing: 10, runSpacing: 10, children: _bagItems.map((item) {
-        final media = (item['media_url'] ?? '').toString();
-        return SizedBox(width: 104, child: Column(children: [
-          Container(height: 100, width: 100, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: const Color(0xFFF3ECFA), borderRadius: BorderRadius.circular(14)),
-            child: media.startsWith('http') ? Image.network(media, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, size: 38)) : const Icon(Icons.card_giftcard_rounded, size: 38)),
-          const SizedBox(height: 5),
-          Text((item['item_name'] ?? item['zoonl_item_code'] ?? 'Item').toString(), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
-          if (item['is_equipped'] == true) const Text('EQUIPPED', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
-        ]));
-      }).toList()),
-    ])));
+    return Card(color: Colors.white, child: InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: _bagPrivate ? null : _openPublicBag,
+      child: Padding(padding: const EdgeInsets.all(14), child: Row(children: [
+        Container(width: 54, height: 54,
+          decoration: BoxDecoration(color: const Color(0xFFF3ECFA), borderRadius: BorderRadius.circular(14)),
+          child: Icon(_bagPrivate ? Icons.lock_outline_rounded : Icons.card_giftcard_rounded,
+            color: const Color(0xFF674A8E), size: 29)),
+        const SizedBox(width: 13),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('3D BAG', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const SizedBox(height: 4),
+          Text(_bagPrivate ? 'This bag is private' : '${_bagItems.length} items • Tap to view',
+            style: const TextStyle(color: Color(0xFF777184), fontSize: 12)),
+        ])),
+        if (!_bagPrivate) const Icon(Icons.chevron_right_rounded, color: Color(0xFF674A8E)),
+      ])),
+    ));
+  }
+
+  void _openPublicBag() {
+    if (_bagPrivate) return;
+    showModalBottomSheet<void>(
+      context: context, isScrollControlled: true, backgroundColor: Colors.transparent,
+      builder: (sheetContext) => DraggableScrollableSheet(
+        initialChildSize: .68, minChildSize: .38, maxChildSize: .92,
+        builder: (context, controller) => Container(
+          decoration: const BoxDecoration(color: Color(0xFFF8F4FC),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+          child: Column(children: [
+            const SizedBox(height: 10),
+            Container(width: 42, height: 4, decoration: BoxDecoration(color: const Color(0xFFBDB2C8), borderRadius: BorderRadius.circular(4))),
+            Padding(padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+              child: Row(children: [
+                const Icon(Icons.card_giftcard_rounded, color: Color(0xFF674A8E)),
+                const SizedBox(width: 9),
+                const Expanded(child: Text('3D BAG • ITEMS', style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF35264D)))),
+                Text('${_bagItems.length}', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF674A8E))),
+              ])),
+            Expanded(child: _bagItems.isEmpty
+              ? const Center(child: Text('No bag items to show'))
+              : GridView.builder(
+                  controller: controller, padding: const EdgeInsets.all(16),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2, crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: .82),
+                  itemCount: _bagItems.length,
+                  itemBuilder: (context, index) {
+                    final item = _bagItems[index];
+                    final media = (item['media_url'] ?? '').toString();
+                    return Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2D8ED))),
+                      child: Column(children: [
+                        Expanded(child: ClipRRect(borderRadius: BorderRadius.circular(12),
+                          child: Container(width: double.infinity, color: const Color(0xFFF3ECFA),
+                            child: media.startsWith('http')
+                              ? Image.network(media, fit: BoxFit.contain,
+                                  errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, size: 42))
+                              : const Icon(Icons.card_giftcard_rounded, size: 42)))),
+                        const SizedBox(height: 8),
+                        Text((item['item_name'] ?? item['zoonl_item_code'] ?? 'Item').toString(),
+                          textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF35264D))),
+                        if (item['is_equipped'] == true)
+                          const Text('EQUIPPED', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF9B6A19))),
+                      ]),
+                    );
+                  },
+                )),
+          ]),
+        ),
+      ),
+    );
   }
 
   Future<void> _loadOwnerModerationAccess() async {
@@ -538,8 +609,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           SwitchListTile(title: const Text('Make my Bag private'), value: _bagPrivate, onChanged: (v) => _setProfilePrivacy('bag_is_private', v)),
         ])),
         if (_sectionsLoading) const Center(child: CircularProgressIndicator()),
-        _peopleSection('FOLLOWERS (' + (p['follower_count'] ?? _followers.length).toString() + ')', _followers, _followListsPrivate),
-        _peopleSection('FOLLOWING (' + (p['following_count'] ?? _followingUsers.length).toString() + ')', _followingUsers, _followListsPrivate),
+        _peopleSection('FOLLOWERS ($_followersCount)', _followers, _followListsPrivate),
+        _peopleSection('FOLLOWING ($_followingCount)', _followingUsers, _followListsPrivate),
         _bagSection(),
         const SizedBox(height: 16),
         const Align(alignment: Alignment.centerLeft, child: Text('SHORT VIDEOS', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1))),
