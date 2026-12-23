@@ -160,7 +160,7 @@ begin
  select * into v_room from public.live_rooms where id=p_room_id for update;
  if not found then raise exception 'ROOM_NOT_FOUND'; end if;
  if v_room.owner_id<>auth.uid() then raise exception 'HOST_ONLY'; end if;
- if p_target_user_id=v_room.owner_id then raise exception 'CANNOT_REMOVE_HOST';
+ if p_target_user_id=v_room.owner_id then raise exception 'CANNOT_REMOVE_HOST'; end if;
  delete from public.room_moderators where room_id=p_room_id and user_id=p_target_user_id;
  update public.room_moderator_requests set status='REVOKED',responded_at=now()
  where room_id=p_room_id and target_user_id=p_target_user_id and status in ('PENDING','ACCEPTED');
@@ -202,7 +202,7 @@ begin
  if not v_is_host then
    if upper(coalesce(v_role,'')) not in ('SUPER_ADMIN','SUPER ADMIN') then raise exception 'SUPER_ADMIN_REQUIRED'; end if;
    if v_actor_tier<1 then raise exception 'SVIP_REQUIRED_FOR_ROOM_MODERATION'; end if;
-   if v_target_tier>v_actor_tier then raise exception 'TARGET_TIER_PROTECTED';
+   if v_target_tier>v_actor_tier or v_target_tier=2 then raise exception 'TARGET_TIER_PROTECTED'; end if;
    if exists(select 1 from public.room_moderators where room_id=p_room_id and user_id=p_target_user_id) then
      raise exception 'HOST_MUST_REMOVE_ADMIN_ROLE_FIRST';
    end if;
