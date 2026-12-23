@@ -2479,9 +2479,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       'username': video['author_username'] ?? '',
       'avatar_url': video['author_avatar'] ?? '',
     };
-    Navigator.of(context).push<void>(MaterialPageRoute<void>(
-      builder: (_) => PublicUserProfileScreen(person: person, membership: 'NONE'),
-    ));
+    openZoonlPublicProfile(context, person: person, membership: 'NONE');
   }
 
   void _openCreatorMessage(Map<String, dynamic> video) {
