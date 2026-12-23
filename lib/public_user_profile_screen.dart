@@ -351,9 +351,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                   : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
                   : '';
               return Column(children: [
-                // The account's ZOONL ID is canonical and must never be
-                // replaced by a separate official agency / top-up public ID.
-                Text('ID: ${p['zoonl_id'] ?? 'N/A'}  •  ${p['country'] ?? 'Country not set'}',
+                Text(publicId != null
+                    ? 'ID: $publicId  •  ${p['country'] ?? 'Country not set'}'
+                    : 'ZOONL ID  ${p['zoonl_id'] ?? 'N/A'}',
                   style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
                 if (roleLabel.isNotEmpty)
                   ZoonlOfficialRoleBadge(label: roleLabel, publicId: publicId),
