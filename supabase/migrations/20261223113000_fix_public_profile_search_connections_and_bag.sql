@@ -22,8 +22,8 @@ as $function$
     (select count(*) from public.user_follows f where f.follower_id=upp.user_id),
     (select count(*) from public.user_follows f where f.follower_id=upp.user_id
       and exists(select 1 from public.user_follows rf where rf.follower_id=f.following_id and rf.following_id=upp.user_id)),
-    (select count(*) from public.zoonl_live_user_baggage b where b.user_id=upp.user_id and b.project_name='ZOONL LIVE' and (b.expires_at is null or b.expires_at>now())),
-    (select count(*) from public.zoonl_live_user_baggage b where b.user_id=upp.user_id and b.project_name='ZOONL LIVE' and b.item_type='ID_BADGE' and (b.expires_at is null or b.expires_at>now())),
+    (select count(*) from public.zoonl_live_user_baggage b where b.user_id=upp.user_id and b.project_name='ZOONL LIVE'),
+    (select count(*) from public.zoonl_live_user_baggage b where b.user_id=upp.user_id and b.project_name='ZOONL LIVE' and b.item_type='ID_BADGE' ),
     exists(select 1 from public.user_follows f where f.follower_id=auth.uid() and f.following_id=upp.user_id),
     exists(select 1 from public.user_follows f where f.follower_id=upp.user_id and f.following_id=auth.uid()),
     (exists(select 1 from public.user_follows f where f.follower_id=auth.uid() and f.following_id=upp.user_id)
@@ -76,7 +76,7 @@ as $$
   join public.zoonl_live_cosmetics c on c.project_name=b.project_name and c.zoonl_item_code=b.zoonl_item_code
   left join public.user_public_profiles upp on upp.user_id=p_user_id
   where auth.uid() is not null and b.user_id=p_user_id and b.project_name='ZOONL LIVE'
-    and (b.expires_at is null or b.expires_at>now())
+   
     and (p_user_id=auth.uid() or coalesce(upp.bag_is_private,false)=false)
   order by b.is_equipped desc,b.created_at desc;
 $$;
