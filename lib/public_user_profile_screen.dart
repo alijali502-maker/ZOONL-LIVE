@@ -6,6 +6,7 @@ import 'features/short_video_screen.dart' as short_video;
 import 'private_inbox_screen.dart';
 import 'widgets/zoonl_official_role_badge.dart';
 import 'widgets/zoonl_presence_indicator.dart';
+import 'widgets/zoonl_user_level_sticker.dart';
 
 class PublicUserProfileScreen extends StatefulWidget {
   const PublicUserProfileScreen({super.key, required this.person, required this.membership});
@@ -505,14 +506,31 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final avatar = (p['avatar_url'] ?? '').toString();
     final live = _liveNow;
     final membership = widget.membership;
-    final membershipCodes = (p['membership_codes'] is List ? (p['membership_codes'] as List).map((e) => e.toString()).toList() : <String>[membership]);
-    final memberColor = membershipCodes.contains('VVIP') ? const Color(0xFF9BCBFF) : membershipCodes.contains('SVIP') ? const Color(0xFFFF3154) : const Color(0xFFE5A83D);
+    final membershipCodes = (p['membership_codes'] is List
+        ? (p['membership_codes'] as List).map((e) => e.toString()).toList()
+        : <String>[membership]);
+    final memberColor = membershipCodes.contains('VVIP')
+        ? const Color(0xFFBCEBFF)
+        : membershipCodes.contains('SVIP')
+            ? const Color(0xFFFFA8B8)
+            : const Color(0xFFFFE1A2);
+    final userLevel = (p['user_level'] as num?)?.toInt() ?? 1;
+    final wealthLevel = (p['wealth_level'] as num?)?.toInt() ?? 1;
+    final talentLevel = (p['talent_level'] as num?)?.toInt() ?? 1;
+    final accountCreated = DateTime.tryParse(
+      (p['registered_at'] ?? p['created_at'] ?? '').toString(),
+    )?.toLocal().toString().split(' ').first ?? 'Date unavailable';
+    final publicId = (p['official_topup_id'] ?? p['official_admin_id'] ??
+        p['official_agency_id'] ?? p['zoonl_id'] ?? '').toString();
     return Scaffold(
       backgroundColor: const Color(0xFF091321),
       appBar: AppBar(
-        title: const Text('User Profile', style: TextStyle(color: Color(0xFFFFE6A6), fontWeight: FontWeight.w900)),
+        title: const Text('ZOONL PROFILE', style: TextStyle(
+          color: Color(0xFFFFE1A2), fontWeight: FontWeight.w900,
+          letterSpacing: 1.2,
+        )),
         backgroundColor: const Color(0xFF101B2D),
-        foregroundColor: const Color(0xFFFFE6A6),
+        foregroundColor: const Color(0xFFFFE1A2),
         elevation: 0,
         actions: _isOwner &&
                 (p['zoonl_id'] ?? '').toString() != '10001' &&
@@ -542,123 +560,168 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           ),
         ),
         child: ListView(padding: const EdgeInsets.all(16), children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF10233D), Color(0xFF1B2944), Color(0xFF0D192B)]),
-            borderRadius: BorderRadius.circular(22), border: Border.all(color: const Color(0xFF526783))),
-          child: Column(children: [
-            ZoonlPresenceAvatar(
-              avatarUrl: avatar, radius: 48, isLive: live,
-              isOnline: !live && p['is_online'] == true,
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF1B3554), Color(0xFF18263F), Color(0xFF101B2D)],
+              ),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: const Color(0xFF526783), width: 1.2),
+              boxShadow: const [BoxShadow(color: Color(0x332A4A72), blurRadius: 18, offset: Offset(0, 7))],
             ),
-            const SizedBox(height: 10),
-            Text(name, textAlign: TextAlign.center, style: TextStyle(color: memberColor, fontSize: 21, fontWeight: FontWeight.w900, shadows: [Shadow(color: memberColor.withOpacity(.65), blurRadius: 12), Shadow(color: memberColor.withOpacity(.25), blurRadius: 22)])),
-            const SizedBox(height: 4),
-            Builder(builder: (context) {
-              final admin = _officialRoleBadges['admin'] is Map
-                  ? Map<String, dynamic>.from(_officialRoleBadges['admin']) : <String, dynamic>{};
-              final agency = _officialRoleBadges['agency'] is Map
-                  ? Map<String, dynamic>.from(_officialRoleBadges['agency']) : <String, dynamic>{};
-              final publicId = _topupBadge?['official_topup_id']?.toString()
-                  ?? admin['public_id']?.toString()
-                  ?? agency['public_id']?.toString();
-              final roleLabel = _topupBadge != null
-                  ? 'ZOONL LIVE • OFFICIAL TOP-UP AGENT'
-                  : admin.isNotEmpty ? (admin['label'] ?? 'ZOONL LIVE • OFFICIAL ADMIN').toString()
-                  : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
-                  : '';
-              return Column(children: [
-                Text(publicId != null && publicId.trim().isNotEmpty
-                    ? 'ID: $publicId  •  ${p['country'] ?? 'Country not set'}'
-                    : '@${p['username'] ?? ''}  •  ${p['country'] ?? 'Country not set'}',
-                  style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
-                if (roleLabel.isNotEmpty)
-                  ZoonlOfficialRoleBadge(label: roleLabel, publicId: publicId),
-              ]);
-            }),
-            if (membershipCodes.any((code) => code != 'NONE')) Padding(
-              padding: const EdgeInsets.only(top: 9),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                if (membershipCodes.contains('VVIP'))
-                  Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 50, height: 50, fit: BoxFit.contain)
-                else if (membershipCodes.contains('SVIP'))
-                  Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 48, height: 48, fit: BoxFit.contain)
-                else if (membershipCodes.contains('VIP'))
-                  const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5A83D), size: 38),
-                Text('${membershipCodes.where((code) => code != 'NONE').join(' + ')} MEMBER', style: TextStyle(color: memberColor, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 1)),
+            child: Column(children: [
+              ZoonlPresenceAvatar(
+                avatarUrl: avatar, radius: 58, isLive: live,
+                isOnline: !live && p['is_online'] == true,
+              ),
+              const SizedBox(height: 12),
+              Text(name, textAlign: TextAlign.center, style: TextStyle(
+                color: memberColor, fontSize: 25, fontWeight: FontWeight.w900,
+                shadows: [Shadow(color: memberColor.withOpacity(.55), blurRadius: 13)],
+              )),
+              const SizedBox(height: 7),
+              Builder(builder: (context) {
+                final admin = _officialRoleBadges['admin'] is Map
+                    ? Map<String, dynamic>.from(_officialRoleBadges['admin']) : <String, dynamic>{};
+                final agency = _officialRoleBadges['agency'] is Map
+                    ? Map<String, dynamic>.from(_officialRoleBadges['agency']) : <String, dynamic>{};
+                final rolePublicId = _topupBadge?['official_topup_id']?.toString()
+                    ?? admin['public_id']?.toString()
+                    ?? agency['public_id']?.toString();
+                final roleLabel = _topupBadge != null
+                    ? 'ZOONL LIVE • OFFICIAL TOP-UP AGENT'
+                    : admin.isNotEmpty ? (admin['label'] ?? 'ZOONL LIVE • OFFICIAL ADMIN').toString()
+                    : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
+                    : '';
+                return Column(children: [
+                  Text(
+                    rolePublicId != null && rolePublicId.trim().isNotEmpty
+                        ? 'ID: $rolePublicId  •  ${p['country'] ?? 'Country not set'}'
+                        : '@${p['username'] ?? ''}  •  ${p['country'] ?? 'Country not set'}',
+                    style: const TextStyle(color: Color(0xFFF4EFFA), fontWeight: FontWeight.w800),
+                    textAlign: TextAlign.center,
+                  ),
+                  if (roleLabel.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: ZoonlOfficialRoleBadge(label: roleLabel, publicId: rolePublicId),
+                    ),
+                  if (roleLabel.isEmpty && publicId.isNotEmpty)
+                    Text('ZOONL ID: $publicId', style: const TextStyle(color: Color(0xFFB9C6D8), fontSize: 11)),
+                ]);
+              }),
+              if (membershipCodes.any((code) => code != 'NONE'))
+                Padding(
+                  padding: const EdgeInsets.only(top: 9),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                    if (membershipCodes.contains('VVIP'))
+                      Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 48, height: 48, fit: BoxFit.contain)
+                    else if (membershipCodes.contains('SVIP'))
+                      Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 44, height: 44, fit: BoxFit.contain)
+                    else if (membershipCodes.contains('VIP'))
+                      const Icon(Icons.workspace_premium_rounded, color: Color(0xFFFFD98B), size: 38),
+                    Text('${membershipCodes.where((code) => code != 'NONE').join(' + ')} MEMBER',
+                      style: TextStyle(color: memberColor, fontSize: 12, fontWeight: FontWeight.w900)),
+                  ]),
+                ),
+              const SizedBox(height: 10),
+              Wrap(
+                alignment: WrapAlignment.center, spacing: 8, runSpacing: 8,
+                children: [
+                  ZoonlUserLevelSticker(level: userLevel, row: <String, dynamic>{'level': userLevel}, compact: true),
+                  _levelPill('WEALTH', wealthLevel),
+                  ZoonlUserLevelSticker(level: talentLevel, row: <String, dynamic>{'level': talentLevel}, compact: true),
+                  if ((p['vip_tier'] ?? '').toString().isNotEmpty)
+                    _levelPill('VIP', p['vip_tier']),
+                  if (p['is_verified'] == true)
+                    const Icon(Icons.verified_rounded, color: Color(0xFF55D8C1), size: 28),
+                ],
+              ),
+              const SizedBox(height: 10),
+              if (live)
+                SizedBox(width: double.infinity, child: FilledButton.icon(
+                  onPressed: _openingLive ? null : _openLive,
+                  icon: const Icon(Icons.live_tv_rounded),
+                  label: Text(_openingLive ? 'Opening Live...' : 'JOIN LIVE NOW'),
+                  style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE84462), foregroundColor: Colors.white),
+                )),
+              if (_myId.isNotEmpty && (p['user_id'] ?? '').toString() != _myId) ...[
+                const SizedBox(height: 9),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(
+                    onPressed: _followBusy ? null : _toggleFollow,
+                    icon: Icon(_following ? Icons.check_circle : Icons.person_add_alt_1),
+                    label: Text(_following ? 'FOLLOWING' : 'FOLLOW'),
+                    style: OutlinedButton.styleFrom(foregroundColor: memberColor, side: BorderSide(color: memberColor)),
+                  )),
+                  const SizedBox(width: 9),
+                  Expanded(child: FilledButton.icon(
+                    onPressed: _openChat,
+                    icon: const Icon(Icons.chat_bubble_rounded),
+                    label: const Text('CHAT'),
+                    style: FilledButton.styleFrom(backgroundColor: const Color(0xFFFFC05C), foregroundColor: const Color(0xFF24172D)),
+                  )),
+                ]),
+              ],
+              const SizedBox(height: 17),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+                _profileStat('Friends', _friendsCount),
+                _profileStat('Followers', _followersCount),
+                _profileStat('Following', _followingCount),
+                _profileStat('Likes', (p['short_likes_count'] ?? p['total_short_likes'] ?? 0)),
               ]),
-            ),
-            if (p['is_verified'] == true) const Padding(padding: EdgeInsets.only(top: 6), child: Text('VERIFIED', style: TextStyle(color: Color(0xFF8CE7D3), fontWeight: FontWeight.w900, letterSpacing: 1))),
-            const SizedBox(height: 10),
-            Wrap(alignment: WrapAlignment.center, spacing: 7, runSpacing: 7, children: [
-              _levelPill('USER', p['user_level']),
-              _levelPill('WEALTH', p['wealth_level']),
-              _levelPill('TALENT', p['talent_level']),
             ]),
-            const SizedBox(height: 12),
-            if (live) SizedBox(width: double.infinity, child: FilledButton.icon(
-              onPressed: _openingLive ? null : _openLive,
-              icon: const Icon(Icons.live_tv_rounded),
-              label: Text(_openingLive ? 'Opening Live...' : 'JOIN LIVE NOW'),
-              style: FilledButton.styleFrom(backgroundColor: const Color(0xFFE84462), foregroundColor: Colors.white))),
-            if (_myId.isNotEmpty && (p['user_id'] ?? '').toString() != _myId) ...[
-              const SizedBox(height: 9),
-              Row(children: [
-                Expanded(child: OutlinedButton.icon(
-                  onPressed: _followBusy ? null : _toggleFollow,
-                  icon: Icon(_following ? Icons.check_circle : Icons.person_add_alt_1),
-                  label: Text(_following ? 'FOLLOWING' : 'FOLLOW'),
-                  style: OutlinedButton.styleFrom(foregroundColor: memberColor, side: BorderSide(color: memberColor)),
-                )),
-                const SizedBox(width: 8),
-                Expanded(child: FilledButton.icon(
-                  onPressed: _openChat,
-                  icon: const Icon(Icons.chat_bubble_rounded),
-                  label: const Text('CHAT'),
-                  style: FilledButton.styleFrom(backgroundColor: memberColor, foregroundColor: const Color(0xFF21152F)),
-                )),
-              ]),
-            ],
-          ]),
-        ),
-        const SizedBox(height: 8),
-        Align(alignment: Alignment.centerRight, child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.fingerprint_rounded, color: Color(0xFFD88BFF), size: 18),
-          const SizedBox(width: 5),
-          Text('$_profileVisitCount profile visits', style: const TextStyle(color: Color(0xFFD6C8E8), fontSize: 11, fontWeight: FontWeight.w800)),
-        ])),
-        const SizedBox(height: 6),
-        Card(color: const Color(0xFF152338), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF34465E))), child: Padding(padding: const EdgeInsets.all(15), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('PROFILE DETAILS', style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: 1)),
-          const SizedBox(height: 12),
-          _detail('Username', '@${p['username'] ?? ''}'),
-          _detail('Country', (p['country'] ?? 'Not set').toString()),
-          _detail('User Level', (p['user_level'] ?? 1).toString()),
-          _detail('Wealth Level', (p['wealth_level'] ?? 1).toString()),
-          _detail('Talent Level', (p['talent_level'] ?? 1).toString()),
-          _detail('Account created', DateTime.tryParse(p['registered_at']?.toString() ?? '')?.toLocal().toString().split(' ').first ?? 'Date unavailable'),
-          ZoonlPresencePulse(isLive: live, isOnline: p['is_online'] == true,
-            lastSeenAt: p['last_seen_at']?.toString(), liveEndedAt: _lastLiveEndedAt),
-          if ((p['bio'] ?? '').toString().isNotEmpty) _detail('Bio', p['bio'].toString()),
-        ]))),
-        const SizedBox(height: 14),
-        if (_myId == (p['user_id'] ?? '').toString()) Card(color: const Color(0xFF152338), child: Column(children: [
-          SwitchListTile(secondary: const Icon(Icons.lock_outline, color: Color(0xFFFFD98B)), title: const Text('Make Followers and Following private', style: TextStyle(color: Colors.white)), subtitle: const Text('Only you can change this setting', style: TextStyle(color: Colors.white60)),  value: _followListsPrivate, onChanged: (v) => _setProfilePrivacy('follow_lists_private', v)),
-          SwitchListTile(secondary: const Icon(Icons.inventory_2_outlined, color: Color(0xFFFFD98B)), title: const Text('Make my Bag private', style: TextStyle(color: Colors.white)),  value: _bagPrivate, onChanged: (v) => _setProfilePrivacy('bag_is_private', v)),
-        ])),
-        if (_sectionsLoading) const Center(child: CircularProgressIndicator()),
-        _peopleSection('FOLLOWERS ($_followersCount)', _followers, _followListsPrivate),
-        _peopleSection('FOLLOWING ($_followingCount)', _followingUsers, _followListsPrivate),
-        _peopleSection('FRIENDS ($_friendsCount)', _friendsUsers, _followListsPrivate),
-        _bagSection(),
-        const SizedBox(height: 16),
-        const Align(alignment: Alignment.centerLeft, child: Text('SHORT VIDEOS', style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: 1))),
-        short_video.ShortVideoProfileGrid(creatorUserId: (p['user_id'] ?? '').toString(), publicOnly: true),
-      ]),
+          ),
+          const SizedBox(height: 8),
+          Align(alignment: Alignment.centerRight, child: Row(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.fingerprint_rounded, color: Color(0xFFD88BFF), size: 18),
+            const SizedBox(width: 5),
+            Text('$_profileVisitCount profile visits', style: const TextStyle(color: Color(0xFFD6C8E8), fontSize: 11, fontWeight: FontWeight.w800)),
+          ])),
+          const SizedBox(height: 6),
+          Card(
+            color: const Color(0xFF152338),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: Color(0xFF34465E))),
+            child: Padding(padding: const EdgeInsets.all(17), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('PROFILE DETAILS', style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: 1)),
+              const SizedBox(height: 12),
+              _detail('Username', '@${p['username'] ?? ''}'),
+              _detail('Country', (p['country'] ?? 'Not set').toString()),
+              _detail('User Level', userLevel.toString()),
+              _detail('Wealth Level', wealthLevel.toString()),
+              _detail('Talent Level', talentLevel.toString()),
+              _detail('Account created', accountCreated),
+              ZoonlPresencePulse(isLive: live, isOnline: p['is_online'] == true,
+                lastSeenAt: p['last_seen_at']?.toString(), liveEndedAt: _lastLiveEndedAt),
+              if ((p['bio'] ?? '').toString().isNotEmpty) _detail('Bio', p['bio'].toString()),
+            ])),
+          ),
+          const SizedBox(height: 14),
+          if (_myId == (p['user_id'] ?? '').toString()) Card(color: const Color(0xFF152338), child: Column(children: [
+            SwitchListTile(secondary: const Icon(Icons.lock_outline, color: Color(0xFFFFD98B)), title: const Text('Make Followers and Following private', style: TextStyle(color: Colors.white)), subtitle: const Text('Only you can change this setting', style: TextStyle(color: Colors.white60)), value: _followListsPrivate, onChanged: (v) => _setProfilePrivacy('follow_lists_private', v)),
+            SwitchListTile(secondary: const Icon(Icons.inventory_2_outlined, color: Color(0xFFFFD98B)), title: const Text('Make my Bag private', style: TextStyle(color: Colors.white)), value: _bagPrivate, onChanged: (v) => _setProfilePrivacy('bag_is_private', v)),
+          ])),
+          if (_sectionsLoading) const Center(child: CircularProgressIndicator()),
+          _peopleSection('FOLLOWERS ($_followersCount)', _followers, _followListsPrivate),
+          _peopleSection('FOLLOWING ($_followingCount)', _followingUsers, _followListsPrivate),
+          _peopleSection('FRIENDS ($_friendsCount)', _friendsUsers, _followListsPrivate),
+          _bagSection(),
+          const SizedBox(height: 16),
+          const Align(alignment: Alignment.centerLeft, child: Text('SHORT VIDEOS', style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: 1))),
+          short_video.ShortVideoProfileGrid(creatorUserId: (p['user_id'] ?? '').toString(), publicOnly: true),
+        ]),
       ),
     );
   }
+
+  Widget _profileStat(String label, dynamic value) => Expanded(child: Column(children: [
+    Text('${value ?? 0}', style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w900)),
+    const SizedBox(height: 4),
+    Text(label, textAlign: TextAlign.center, style: const TextStyle(color: Color(0xFFB9C6D8), fontSize: 11)),
+  ]));
 
   Widget _levelPill(String label, dynamic level) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
