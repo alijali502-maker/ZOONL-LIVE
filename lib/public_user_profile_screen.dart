@@ -27,6 +27,12 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   Timer? _liveRefreshTimer;
   Map<String, dynamic>? _topupBadge;
   Map<String, dynamic> _officialRoleBadges = <String, dynamic>{};
+  bool _followListsPrivate = false;
+  bool _bagPrivate = false;
+  bool _sectionsLoading = true;
+  List<Map<String, dynamic>> _followers = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _followingUsers = <Map<String, dynamic>>[];
+  List<Map<String, dynamic>> _bagItems = <Map<String, dynamic>>[];
 
   String get _myId => Backend.currentUserId ?? '';
 
@@ -38,6 +44,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     _loadFollowState();
     _loadTopupAgentBadge();
     _loadOfficialRoleBadges();
+    _loadPublicSections();
     _loadOwnerModerationAccess();
     _refreshLiveStatus();
     _liveRefreshTimer = Timer.periodic(const Duration(seconds: 8), (_) {
@@ -108,6 +115,81 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           ? Map<String, dynamic>.from(result)
           : <String, dynamic>{});
     } catch (_) {}
+  }
+
+
+  Future<void> _loadPublicSections() async {
+    final target = (widget.person['user_id'] ?? '').toString();
+    if (target.isEmpty) return;
+    try {
+      final privacy = await Backend.client.from('user_public_profiles').select('follow_lists_private,bag_is_private').eq('user_id', target).maybeSingle();
+      final edges = await Backend.client.from('user_follows').select('follower_id,following_id').or('follower_id.eq.$target,following_id.eq.$target');
+      final rows = edges is List ? edges.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+      final followerIds = rows.where((e) => e['following_id']?.toString() == target).map((e) => e['follower_id'].toString()).toSet().toList();
+      final followingIds = rows.where((e) => e['follower_id']?.toString() == target).map((e) => e['following_id'].toString()).toSet().toList();
+      final ids = {...followerIds, ...followingIds}.toList();
+      final rawProfiles = ids.isEmpty ? <dynamic>[] : await Backend.client.from('user_public_profiles').select('user_id,zoonl_id,username,display_name,avatar_url,country,bio,user_level,wealth_level,talent_level,is_verified').inFilter('user_id', ids);
+      final byId = <String, Map<String, dynamic>>{};
+      if (rawProfiles is List) { for (final row in rawProfiles) { final person = Map<String, dynamic>.from(row as Map); byId[person['user_id'].toString()] = person; } }
+      final listsPrivate = privacy?['follow_lists_private'] == true;
+      final bagPrivate = privacy?['bag_is_private'] == true;
+      final rawBag = bagPrivate ? <dynamic>[] : await Backend.client.rpc('get_public_user_bag', params: {'p_user_id': target});
+      if (!mounted) return;
+      setState(() {
+        _followListsPrivate = listsPrivate; _bagPrivate = bagPrivate;
+        _followers = listsPrivate ? [] : followerIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
+        _followingUsers = listsPrivate ? [] : followingIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
+        _bagItems = rawBag is List ? rawBag.map((e) => Map<String, dynamic>.from(e as Map)).toList() : [];
+        _sectionsLoading = false;
+      });
+    } catch (_) { if (mounted) setState(() => _sectionsLoading = false); }
+  }
+
+  Future<void> _setProfilePrivacy(String field, bool value) async {
+    if (_myId.isEmpty || (widget.person['user_id'] ?? '').toString() != _myId) return;
+    try {
+      await Backend.client.from('user_public_profiles').update({field: value}).eq('user_id', _myId);
+      await _loadPublicSections();
+    } catch (e) { if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Privacy setting could not be saved: $e'))); }
+  }
+
+  void _openListedProfile(Map<String, dynamic> person) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PublicUserProfileScreen(person: person, membership: 'NONE')));
+  }
+
+  Widget _peopleSection(String title, List<Map<String, dynamic>> people, bool isPrivate) {
+    return Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900)),
+      if (isPrivate) const ListTile(leading: Icon(Icons.lock_outline), title: Text('This list is private')),
+      if (!isPrivate && people.isEmpty) const Text('No users to show yet'),
+      if (!isPrivate) ...people.map((person) => ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: CircleAvatar(backgroundImage: (person['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(person['avatar_url'].toString()) : null, child: (person['avatar_url'] ?? '').toString().startsWith('http') ? null : const Icon(Icons.person)),
+        title: Text((person['display_name'] ?? person['username'] ?? 'ZOONL User').toString()),
+        subtitle: Text('@' + (person['username'] ?? '').toString()),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: () => _openListedProfile(person),
+      )),
+    ])));
+  }
+
+  Widget _bagSection() {
+    return Card(color: Colors.white, child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('3D BAG', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1)),
+      const SizedBox(height: 10),
+      if (_bagPrivate) const ListTile(leading: Icon(Icons.lock_outline), title: Text('This bag is private')),
+      if (!_bagPrivate && _bagItems.isEmpty) const Text('No bag items to show'),
+      if (!_bagPrivate && _bagItems.isNotEmpty) Wrap(spacing: 10, runSpacing: 10, children: _bagItems.map((item) {
+        final media = (item['media_url'] ?? '').toString();
+        return SizedBox(width: 104, child: Column(children: [
+          Container(height: 100, width: 100, clipBehavior: Clip.antiAlias, decoration: BoxDecoration(color: const Color(0xFFF3ECFA), borderRadius: BorderRadius.circular(14)),
+            child: media.startsWith('http') ? Image.network(media, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.card_giftcard_rounded, size: 38)) : const Icon(Icons.card_giftcard_rounded, size: 38)),
+          const SizedBox(height: 5),
+          Text((item['item_name'] ?? item['zoonl_item_code'] ?? 'Item').toString(), textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis),
+          if (item['is_equipped'] == true) const Text('EQUIPPED', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w900)),
+        ]));
+      }).toList()),
+    ])));
   }
 
   Future<void> _loadOwnerModerationAccess() async {
@@ -417,13 +499,16 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
           if ((p['bio'] ?? '').toString().isNotEmpty) _detail('Bio', p['bio'].toString()),
         ]))),
         const SizedBox(height: 14),
-        Card(color: Colors.white, child: Padding(padding: const EdgeInsets.symmetric(vertical: 15), child: Row(children: [
-          _stat('Followers', p['follower_count']), _stat('Following', p['following_count']), _stat('Friends', p['friend_count'])]))),
-        const SizedBox(height: 12),
-        Card(color: Colors.white, child: Padding(padding: const EdgeInsets.symmetric(vertical: 15), child: Row(children: [
-          _stat('Bags', p['bag_count']), _stat('Badges', p['badge_count'])]))),
+        if (_myId == (p['user_id'] ?? '').toString()) Card(color: Colors.white, child: Column(children: [
+          SwitchListTile(title: const Text('Make Followers and Following private'), value: _followListsPrivate, onChanged: (v) => _setProfilePrivacy('follow_lists_private', v)),
+          SwitchListTile(title: const Text('Make my Bag private'), value: _bagPrivate, onChanged: (v) => _setProfilePrivacy('bag_is_private', v)),
+        ])),
+        if (_sectionsLoading) const Center(child: CircularProgressIndicator()),
+        _peopleSection('FOLLOWERS (' + (p['follower_count'] ?? _followers.length).toString() + ')', _followers, _followListsPrivate),
+        _peopleSection('FOLLOWING (' + (p['following_count'] ?? _followingUsers.length).toString() + ')', _followingUsers, _followListsPrivate),
+        _bagSection(),
         const SizedBox(height: 16),
-        const Align(alignment: Alignment.centerLeft, child: Text('VIDEOS', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1))),
+        const Align(alignment: Alignment.centerLeft, child: Text('SHORT VIDEOS', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1))),
         short_video.ShortVideoProfileGrid(creatorUserId: (p['user_id'] ?? '').toString(), publicOnly: true),
       ]),
       ),
