@@ -3952,6 +3952,7 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
     final soundTitle = (widget.video['sound_track_title'] ?? '').toString().trim();
     // Every playable Short gets a visible sound disc: older posts may predate
     // reusable-audio metadata, but their right-side sound control must not vanish.
+    // The disc remains visible independently of the optional sound title label.
     final hasSound = soundUrl.isNotEmpty || soundTitle.isNotEmpty || (!_isPhoto && !_isLiveFeed);
     return Container(
       clipBehavior: Clip.antiAlias,
