@@ -233,6 +233,7 @@ class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop>
           widget.child,
         ],
       ),
+      ),
     );
   }
 }
@@ -948,8 +949,10 @@ class _LiveScreenState extends State<LiveScreen> {
     if (_isHost) unawaited(_loadMyLevel());
     if (_isHost) unawaited(_loadAudioThemeCatalog());
     if (_selectedRoomType == 'audio') unawaited(_loadSeatEmojis());
+    // Realtime seat/request events are the fast path; this slower snapshot
+    // remains as a safety net for missed events and providers that drop sockets.
     _guestPoller = Timer.periodic(
-      const Duration(seconds: 3),
+      const Duration(seconds: 8),
       (_) => _refreshGuestState(),
     );
   }
@@ -4017,6 +4020,50 @@ Future<void> _disconnectLiveKit() async {
             }
           },
         )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'room_guest_seats',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => unawaited(_refreshGuestState()),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'room_guest_seats',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => unawaited(_refreshGuestState()),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'room_guest_call_requests',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => unawaited(_refreshGuestState()),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'room_guest_call_requests',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'room_id',
+            value: roomId,
+          ),
+          callback: (_) => unawaited(_refreshGuestState()),
+        )
         .subscribe((status, [error]) {
           final state = status.toString().toLowerCase();
           if (!mounted || _roomId != roomId || !_isLive || _realtimeRecoveryPaused) return;
@@ -6392,7 +6439,14 @@ Future<void> _disconnectLiveKit() async {
       );
     }
 
-    return Scaffold(
+    return PopScope<void>(
+      canPop: !_isLive,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && _isLive) {
+          _showMessage('Use the Leave or End Live control to exit this room safely.');
+        }
+      },
+      child: Scaffold(
       backgroundColor: Colors.transparent,
       appBar: _isLive ? null : AppBar(
         backgroundColor: Colors.transparent,
