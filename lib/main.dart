@@ -910,6 +910,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
         ],
       ),
       bottomNavigationBar: isShortVideoFullScreen ? null : _buildBottomBar(),
+      ),
     );
   }
 
@@ -1617,7 +1618,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             ],
           ),
         ),
-      ),
       ),
     );
   }
