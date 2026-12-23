@@ -1931,7 +1931,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             .eq('sound_source_video_id', sourceId)
             .eq('visibility', 'public')
             .order('created_at', ascending: false)
-            .limit(60);
+            .limit(1000);
         history = List<Map<String, dynamic>>.from(rows);
       } else {
         final rows = await _db.from('short_videos')
@@ -1939,7 +1939,7 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
             .eq('sound_track_title', title)
             .eq('visibility', 'public')
             .order('created_at', ascending: false)
-            .limit(60);
+            .limit(1000);
         history = List<Map<String, dynamic>>.from(rows);
       }
       if (!history.any((row) => row['id']?.toString() == video['id']?.toString())) {
@@ -2028,6 +2028,13 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                               : elapsed.inDays < 1 ? '${elapsed.inHours}h'
                               : '${elapsed.inDays}d';
                           return ListTile(
+                            onTap: () => _openCreatorProfile(<String, dynamic>{
+                              ...item,
+                              'author_name': name,
+                              'author_avatar': avatar,
+                              'author_username': profile['username'] ?? '',
+                              'author_zoonl_id': profile['zoonl_id'] ?? '',
+                            }),
                             leading: CircleAvatar(
                               backgroundColor: const Color(0xFFEDE4F5),
                               backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
@@ -3771,15 +3778,39 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
   Future<void> _syncPlayback() async {
     final controller = _controller;
     if (controller == null || !controller.value.isInitialized) return;
+    final shouldPlay = widget.active && !ShortVideoScreen.studioAudioSuppressed.value;
     try {
-      if (widget.active && !ShortVideoScreen.studioAudioSuppressed.value) {
+      if (shouldPlay) {
         await controller.setVolume(1);
         await controller.play();
+        // Some devices briefly reject play() while the previous page releases
+        // its decoder. Retry once against the same active controller.
+        if (mounted && widget.active && identical(_controller, controller) &&
+            !controller.value.isPlaying) {
+          await Future<void>.delayed(const Duration(milliseconds: 220));
+          if (mounted && widget.active && identical(_controller, controller)) {
+            await controller.play();
+          }
+        }
       } else {
         await controller.setVolume(0);
         await controller.pause();
       }
-    } catch (_) {}
+    } catch (error) {
+      debugPrint('ZOONL_SHORT_PLAYBACK: $error');
+      if (shouldPlay && mounted && widget.active &&
+          identical(_controller, controller)) {
+        try {
+          await Future<void>.delayed(const Duration(milliseconds: 350));
+          if (mounted && widget.active && identical(_controller, controller)) {
+            await controller.setVolume(1);
+            await controller.play();
+          }
+        } catch (retryError) {
+          debugPrint('ZOONL_SHORT_PLAYBACK_RETRY: $retryError');
+        }
+      }
+    }
   }
 
   Future<void> _enterLive() async {
@@ -3997,8 +4028,15 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
         else if (_controller != null)
           GestureDetector(
             onTap: () {
-              if (_controller!.value.isPlaying) { _controller!.pause(); }
-              else if (widget.active) { _controller!.play(); }
+              final controller = _controller;
+              if (controller == null || !controller.value.isInitialized) return;
+              if (controller.value.isPlaying) {
+                unawaited(controller.pause().then((_) {
+                  if (mounted) setState(() {});
+                }));
+              } else if (widget.active) {
+                unawaited(_syncPlayback());
+              }
               setState(() {});
             },
             onDoubleTap: _handleDoubleTapLike,
