@@ -170,29 +170,18 @@ class TencentBeautyFrameProcessor private constructor(
 
             val latch = CountDownLatch(1)
             val outputRef = AtomicReference<VideoFrame?>()
-            val colorFallbackRef = AtomicReference<VideoFrame?>()
             val errorRef = AtomicReference<Throwable?>()
             val abandoned = AtomicBoolean(false)
             handler.post {
                 var produced: VideoFrame? = null
-                var colorFallback: VideoFrame? = null
                 try {
                     applyInputOrientation(frame.rotation)
                     uploadAndRenderYuv(yBytes, uBytes, vBytes, width, height)
-                    // ZOONL-authored colour looks are rendered in our own GPU
-                    // shader before Tencent. Keep this colour-corrected frame as
-                    // a safe fallback if Xmagic's face model takes longer than
-                    // one camera frame interval.
-                    val colorResult = readTextureToI420(inputTexture, width, height)
-                    colorFallback = VideoFrame(colorResult, frame.rotation, frame.timestampNs)
-                    if (abandoned.get()) {
-                        colorFallback?.release()
-                        colorFallback = null
-                    } else {
-                        colorFallbackRef.set(colorFallback)
-                        colorFallback = null
-                        if (abandoned.get()) colorFallbackRef.getAndSet(null)?.release()
-                    }
+                    // Keep the frame on the GPU through Tencent Xmagic. The old
+                    // colour-only fallback forced a full GPU-to-CPU readback
+                    // before face processing and a second readback afterwards.
+                    // That extra conversion consumed the real-time budget and
+                    // caused many frames to skip face retouch on mid-range phones.
                     val processedTexture = api?.process(inputTexture, width, height)
                         ?: throw IllegalStateException("Tencent Xmagic texture processor is unavailable.")
                     val result = readTextureToI420(processedTexture, width, height)
@@ -209,33 +198,28 @@ class TencentBeautyFrameProcessor private constructor(
                 } catch (error: Throwable) {
                     errorRef.set(error)
                 } finally {
-                    colorFallback?.release()
                     produced?.release()
                     latch.countDown()
                 }
             }
-            // Xmagic can exceed real-time on mid-range phones. Return a fresh,
-            // colour-corrected frame rather than the untouched camera frame or
-            // a stale cached image; the preview remains live and selected looks
-            // still visibly apply while face retouch catches up.
-            if (!latch.await(28, TimeUnit.MILLISECONDS)) {
+            // Allow almost one 24-fps frame interval for the real face effect.
+            // If the SDK still misses the deadline, keep the camera responsive
+            // by returning the current source frame, never a stale frame or a
+            // colour-only image that falsely suggests face beauty was applied.
+            if (!latch.await(40, TimeUnit.MILLISECONDS)) {
                 abandoned.set(true)
                 outputRef.getAndSet(null)?.release()
                 deferredFrameCleanup = true
                 handler.post { busy.set(false) }
-                val fallback = colorFallbackRef.getAndSet(null)
-                lastError = "Tencent face processing exceeded 28 ms; ZOONL GPU colour look retained."
-                return fallback ?: frame
+                lastError = "Tencent face processing exceeded 40 ms; current source frame passed through."
+                return frame
             }
             val nativeError = errorRef.get()
             if (nativeError != null) {
-                val fallback = colorFallbackRef.getAndSet(null)
-                lastError = "Tencent face processing failed; ZOONL colour look is active: ${nativeError.message}"
+                lastError = "Tencent face processing failed; current source frame passed through: ${nativeError.message}"
                 Log.w(TAG, lastError ?: "Tencent face processing failed", nativeError)
-                if (fallback != null) return fallback
-                throw nativeError
+                return frame
             }
-            colorFallbackRef.getAndSet(null)?.release()
             val output = outputRef.get() ?: return frame
             lastError = null
             return output
