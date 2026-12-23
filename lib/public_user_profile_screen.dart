@@ -28,6 +28,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   int _profileVisitCount = 0;
   Timer? _liveRefreshTimer;
   String? _lastLiveEndedAt;
+  String _profileFrameUrl = '';
   Map<String, dynamic>? _topupBadge;
   Map<String, dynamic> _officialRoleBadges = <String, dynamic>{};
   bool _followListsPrivate = false;
@@ -69,8 +70,31 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       final row = await Backend.client.from('user_public_profiles')
           .select('*').eq('user_id', target).maybeSingle();
       if (!mounted || row == null) return;
+      var frameUrl = '';
+      try {
+        final visuals = await Backend.client
+            .from('user_profile_visuals')
+            .select('effect:profile_visual_effect_catalog(media_url,effect_type)')
+            .eq('user_id', target)
+            .eq('is_enabled', true);
+        for (final visual in List<Map<String, dynamic>>.from(visuals)) {
+          final effect = visual['effect'];
+          if (effect is Map &&
+              (effect['effect_type'] ?? '').toString() == 'PROFILE_THEME_FRAME') {
+            final candidate = (effect['media_url'] ?? '').toString().trim();
+            if (candidate.startsWith('http')) {
+              frameUrl = candidate;
+              break;
+            }
+          }
+        }
+      } catch (error) {
+        debugPrint('ZOONL_PUBLIC_PROFILE_FRAME_LOAD: $error');
+      }
+      if (!mounted) return;
       setState(() {
         widget.person.addAll(Map<String, dynamic>.from(row));
+        _profileFrameUrl = frameUrl;
       });
     } catch (error) {
       debugPrint('ZOONL_PUBLIC_PROFILE_LOAD: $error');
@@ -595,9 +619,24 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               boxShadow: const [BoxShadow(color: Color(0x332A4A72), blurRadius: 18, offset: Offset(0, 7))],
             ),
             child: Column(children: [
-              ZoonlPresenceAvatar(
-                avatarUrl: avatar, radius: 58, isLive: live,
-                isOnline: !live && p['is_online'] == true,
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  ZoonlPresenceAvatar(
+                    avatarUrl: avatar, radius: 58, isLive: live,
+                    isOnline: !live && p['is_online'] == true,
+                  ),
+                  if (_profileFrameUrl.isNotEmpty)
+                    IgnorePointer(
+                      child: Image.network(
+                        _profileFrameUrl,
+                        width: 148,
+                        height: 148,
+                        fit: BoxFit.contain,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 12),
               Text(name, textAlign: TextAlign.center, style: TextStyle(
