@@ -171,8 +171,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       } catch (_) {}
       if (!mounted) return;
       setState(() {
-        followListsPrivate = privacy?['follow_lists_private'] == true;
-        bagPrivate = privacy?['bag_is_private'] == true;
+        followListsPrivate = target != uid && privacy?['follow_lists_private'] == true;
+        bagPrivate = target != uid && privacy?['bag_is_private'] == true;
         final rows = connections is List ? connections : const [];
         if (!followListsPrivate) {
           user['follower_count'] = rows.where((r) => r is Map && r['relation_type'] == 'Followers').length;
@@ -504,7 +504,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             count('Friends', user['friend_count'], () => showConnections('Friends')),
             count('Followers', user['follower_count'], () => showConnections('Followers')),
             count('Following', user['following_count'], () => showConnections('Following')),
-            count('Likes', totalShortLikes, () {}),
+            count('Likes', totalShortLikes, () => notice('Public short videos have $totalShortLikes likes.')),
           ]),
             ]),
           ),
