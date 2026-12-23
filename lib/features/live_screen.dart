@@ -233,7 +233,6 @@ class _AudioRoomThemeBackdropState extends State<_AudioRoomThemeBackdrop>
           widget.child,
         ],
       ),
-      ),
     );
   }
 }
@@ -6555,6 +6554,7 @@ Future<void> _disconnectLiveKit() async {
               ),
           ],
         ) : SafeArea(child: body),
+      ),
     );
   }
 
