@@ -128,7 +128,7 @@ begin
  if not v_is_host and not v_global then
    if v_actor_tier=0 then raise exception 'SVIP_REQUIRED_FOR_ROOM_MODERATION'; end if;
    if upper(v_role) not in ('ADMIN','SUPER_ADMIN','SUPER ADMIN') then raise exception 'INVALID_ROOM_ROLE'; end if;
-   if v_target_tier>v_actor_tier then raise exception 'TARGET_TIER_PROTECTED'; end if;
+   if v_target_tier>v_actor_tier or v_target_tier=2 then raise exception 'TARGET_TIER_PROTECTED'; end if;
    if upper(v_role) in ('ADMIN') and v_target_tier>0 then
      -- Normal Admin is chat-only and cannot moderate SVIP/VVIP members.
      raise exception 'ROOM_ADMIN_CANNOT_MODERATE_PREMIUM_MEMBER';
