@@ -16,6 +16,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   String? _error;
   final Set<String> _busy = {};
   final Map<String, List<String>> _membershipCodesByUser = <String, List<String>>{};
+  final Map<String, String> _officialIdsByUser = <String, String>{};
 
   @override
   void dispose() {
@@ -40,6 +41,16 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
       );
       final rows = raw is List ? raw.map(_map).toList() : <Map<String, dynamic>>[];
       final ids = rows.map((p) => (p['user_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+      final officialRows = ids.isEmpty ? const [] : await Backend.client.rpc(
+        'get_public_profile_search_ids', params: <String, dynamic>{'p_user_ids': ids});
+      final officialIdsByUser = <String, String>{};
+      if (officialRows is List) {
+        for (final row in officialRows) {
+          if (row is Map && (row['public_id'] ?? '').toString().isNotEmpty) {
+            officialIdsByUser[row['user_id'].toString()] = row['public_id'].toString();
+          }
+        }
+      }
       final badgeRows = ids.isEmpty ? const [] : await Backend.client.rpc(
         'get_public_membership_badges', params: <String, dynamic>{'p_user_ids': ids});
       final membershipCodesByUser = <String, List<String>>{};
@@ -63,6 +74,9 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
         _membershipCodesByUser
           ..clear()
           ..addAll(membershipCodesByUser);
+        _officialIdsByUser
+          ..clear()
+          ..addAll(officialIdsByUser);
         _loading = false;
       });
     } catch (e) {
@@ -206,7 +220,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                   style: TextStyle(color: membership == 'NONE' ? const Color(0xFF35264D) : membershipColor,
                                     fontSize: 16, fontWeight: FontWeight.w900)),
                                 const SizedBox(height: 4),
-                                Text('@${p['username'] ?? ''}',
+                                Text(_officialIdsByUser.containsKey(uid) ? 'ID: ${_officialIdsByUser[uid]}' : '@${p['username'] ?? ''}',
                                   maxLines: 1, overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: Color(0xFF65449A), fontSize: 13, fontWeight: FontWeight.w800)),
                               ],
