@@ -9,9 +9,9 @@ class RoomManagementCenterScreen extends StatefulWidget {
 }
 class _RoomManagementCenterScreenState extends State<RoomManagementCenterScreen> with SingleTickerProviderStateMixin {
   final db=Supabase.instance.client;
-  late final TabController tabs=TabController(length:4,vsync:this);
+  late final TabController tabs=TabController(length:5,vsync:this);
   bool loading=true; String? error;
-  List<Map<String,dynamic>> blacklist=[], incoming=[], admins=[], kicked=[];
+  List<Map<String,dynamic>> blacklist=[], incoming=[], admins=[], kicked=[], invitations=[];
   String get uid=>db.auth.currentUser?.id??'';
   @override void initState(){super.initState();_load();}
   @override void dispose(){tabs.dispose();super.dispose();}
@@ -26,11 +26,11 @@ class _RoomManagementCenterScreenState extends State<RoomManagementCenterScreen>
         restrictions=List<Map<String,dynamic>>.from(await db.from('live_room_member_restrictions').select('id,room_id,target_user_id,restriction_type,created_by,created_at,expires_at').inFilter('room_id',roomIds).order('created_at',ascending:false));
         roles=List<Map<String,dynamic>>.from(await db.from('room_moderators').select('room_id,user_id,moderator_role').inFilter('room_id',roomIds));
       }
-      final inbound=List<Map<String,dynamic>>.from(await db.from('live_room_member_restrictions').select('id,room_id,created_by,created_at').eq('target_user_id',uid).eq('restriction_type','BLACKLIST').order('created_at',ascending:false));
+      final inbound=List<Map<String,dynamic>>.from(await db.from('live_room_member_restrictions').select('id,room_id,created_by,created_at').eq('target_user_id',uid).eq('restriction_type','BLACKLIST').order('created_at',ascending:false));\n      final pending=List<Map<String,dynamic>>.from(await db.from('room_moderator_requests').select('id,room_id,requested_by,target_user_id,moderator_role,status,created_at').eq('target_user_id',uid).eq('status','PENDING').order('created_at',ascending:false));
       final mine=restrictions.where((r)=>r['created_by']==uid&&r['restriction_type']=='BLACKLIST').toList();
       final kicks=restrictions.where((r)=>r['created_by']==uid&&r['restriction_type']=='KICK').toList();
       final ids=<String>{};
-      for(final r in [...mine,...kicks,...inbound,...roles]){final id=(r['target_user_id']??r['created_by']??r['user_id']??'').toString();if(id.isNotEmpty&&id!=uid)ids.add(id);}
+      for(final r in [...mine,...kicks,...inbound,...roles,...pending]){final id=(r['target_user_id']??r['created_by']??r['user_id']??'').toString();if(id.isNotEmpty&&id!=uid)ids.add(id);}
       final people=ids.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('user_public_profiles').select('user_id,zoonl_id,username,display_name,avatar_url').inFilter('user_id',ids.toList()));
       final byId={for(final p in people)p['user_id'].toString():p};
       String roomName(dynamic id)=>owned.firstWhere((r)=>r['id'].toString()==id.toString(),orElse:()=>{'room_name':'Live room'})['room_name'].toString();
@@ -40,13 +40,20 @@ class _RoomManagementCenterScreenState extends State<RoomManagementCenterScreen>
         blacklist=mine.map((r)=>mapRow(r,'target_user_id')).toList();
         kicked=kicks.map((r)=>mapRow(r,'target_user_id')).toList();
         admins=roles.map((r)=>mapRow(r,'user_id')).toList();
-        incoming=inbound.map((r)=>{...r,'person':byId[(r['created_by']??'').toString()]??<String,dynamic>{},'room_name':'A Live room'}).toList();
+        incoming=inbound.map((r)=>{...r,'person':byId[(r['created_by']??'').toString()]??<String,dynamic>{},'room_name':'A Live room'}).toList();\n        invitations=pending.map((r)=>{...r,'person':byId[(r['requested_by']??'').toString()]??<String,dynamic>{},'room_name':roomName(r['room_id'])}).toList();
         loading=false;error=null;
       });
     }catch(e){if(mounted)setState(()=>{error=e.toString();loading=false;});}
   }
   void _notice(String s){ScaffoldMessenger.of(context).showSnackBar(SnackBar(content:Text(s)));}
   void _profile(Map<String,dynamic> p){if((p['user_id']??'').toString().isNotEmpty)openZoonlPublicProfile(context,person:p);}
+  Future<void> _respondInvitation(Map<String,dynamic> row,bool accept) async {
+    try {
+      await db.rpc('respond_room_moderator_request',params:{'p_request_id':row['id'],'p_accept':accept});
+      await _load();
+      _notice(accept?'Room Admin invitation accepted.':'Room Admin invitation rejected.');
+    } catch(e) {_notice('Invitation response failed: '+e.toString());}
+  }
   Future<void> _unblacklist(Map<String,dynamic> r) async {
     try{await db.rpc('moderate_live_room_member',params:{'p_room_id':r['room_id'],'p_target_user_id':r['target_user_id'],'p_action':'UNBLACKLIST','p_duration_minutes':null,'p_reason':'Removed by room host'});await _load();_notice('User removed from room blacklist.');}
     catch(e){_notice('Unblacklist failed: '+e.toString());}
@@ -76,7 +83,7 @@ class _RoomManagementCenterScreenState extends State<RoomManagementCenterScreen>
   }
   @override Widget build(BuildContext context)=>Scaffold(
     backgroundColor:const Color(0xFFF5F2FA),
-    appBar:AppBar(title:const Text('Room Management Center'),backgroundColor:const Color(0xFFF0EAF8),foregroundColor:const Color(0xFF30264A),bottom:TabBar(controller:tabs,isScrollable:true,labelColor:const Color(0xFF7046B5),unselectedLabelColor:Colors.black54,tabs:const[Tab(text:'My blacklist'),Tab(text:'Blacklisted me'),Tab(text:'Room Admins'),Tab(text:'Kicked users')])),
+    appBar:AppBar(title:const Text('Room Management Center'),backgroundColor:const Color(0xFFF0EAF8),foregroundColor:const Color(0xFF30264A),bottom:TabBar(controller:tabs,isScrollable:true,labelColor:const Color(0xFF7046B5),unselectedLabelColor:Colors.black54,tabs:const[Tab(text:'My blacklist'),Tab(text:'Blacklisted me'),Tab(text:'Room Admins'),Tab(text:'Kicked users'),Tab(text:'Invitations')])),
     body:loading?const Center(child:CircularProgressIndicator()):error!=null?Center(child:Padding(padding:const EdgeInsets.all(20),child:Text('Could not load room records: '+error!))):TabBarView(controller:tabs,children:[
       _list(blacklist,'{room} • BLACKLISTED',removable:true),
       _list(incoming,'Blacklisted you • {room}'),
