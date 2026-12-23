@@ -696,3 +696,5 @@ jobs:
           path: dist/ZOONL-LIVE-v1.0.7-${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 7
+
+# Public profile bag privacy and relationship count validation: 2026-12-23.
