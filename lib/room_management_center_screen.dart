@@ -30,7 +30,7 @@ class _RoomManagementCenterScreenState extends State<RoomManagementCenterScreen>
       final mine=restrictions.where((r)=>r['created_by']==uid&&r['restriction_type']=='BLACKLIST').toList();
       final kicks=restrictions.where((r)=>r['created_by']==uid&&r['restriction_type']=='KICK').toList();
       final ids=<String>{};
-      for(final r in [...mine,...kicks,...inbound,...roles,...pending]){final id=(r['target_user_id']??r['created_by']??r['user_id']??'').toString();if(id.isNotEmpty&&id!=uid)ids.add(id);}
+      for(final r in [...mine,...kicks,...inbound,...roles,...pending]){final id=(r['target_user_id']??r['created_by']??r['requested_by']??r['user_id']??'').toString();if(id.isNotEmpty&&id!=uid)ids.add(id);}
       final people=ids.isEmpty?<Map<String,dynamic>>[]:List<Map<String,dynamic>>.from(await db.from('user_public_profiles').select('user_id,zoonl_id,username,display_name,avatar_url').inFilter('user_id',ids.toList()));
       final byId={for(final p in people)p['user_id'].toString():p};
       String roomName(dynamic id)=>owned.firstWhere((r)=>r['id'].toString()==id.toString(),orElse:()=>{'room_name':'Live room'})['room_name'].toString();
