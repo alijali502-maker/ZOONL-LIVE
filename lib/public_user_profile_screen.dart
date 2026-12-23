@@ -44,7 +44,6 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _liveNow = widget.person['is_live'] == true;
     _recordProfileVisit();
     _loadFollowState();
     _loadTopupAgentBadge();
@@ -80,7 +79,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         Backend.client.from('user_public_profiles').select('created_at,last_seen_at')
             .eq('user_id', target).maybeSingle(),
         Backend.client.from('live_rooms').select('id')
-            .eq('owner_id', target).eq('is_live', true).eq('is_private', false).eq('is_locked', false)
+            .eq('owner_id', target).eq('is_live', true)
             .order('created_at', ascending: false).limit(1),
         Backend.client.from('live_rooms').select('id')
             .eq('owner_id', target).order('created_at', ascending: false).limit(12),
