@@ -105,14 +105,6 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
     }
   }
 
-  Widget _count(String label, dynamic value) => Column(
-    children: [
-      Text('${value ?? 0}', style: const TextStyle(
-        color: Color(0xFF35264D), fontWeight: FontWeight.w800, fontSize: 15,
-      )),
-      Text(label, style: const TextStyle(color: Color(0xFF788194), fontSize: 10)),
-    ],
-  );
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +126,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _search(),
                 decoration: InputDecoration(
-                  hintText: 'Enter ZOONL ID or username',
+                  hintText: 'Search by username or official ID',
                   prefixIcon: const Icon(Icons.search),
                   filled: true,
                   fillColor: Colors.white,
@@ -160,7 +152,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
           Expanded(
             child: _results.isEmpty
               ? Center(child: Text(
-                  _query.text.trim().isEmpty ? 'Search by ZOONL ID or username.' : 'No matching users found.',
+                  _query.text.trim().isEmpty ? 'Search by username or official ID.' : 'No matching users found.',
                   style: const TextStyle(color: Color(0xFF788194)),
                 ))
               : ListView.builder(
@@ -173,26 +165,26 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                     final name = (p['display_name'] ?? p['username'] ?? 'ZOONL User').toString();
                     final online = p['is_online'] == true;
                     final live = p['is_live'] == true;
-                    final following = p['is_following'] == true;
-                    final mutual = p['is_friend'] == true;
-                    final membershipCodes = _membershipCodesByUser[uid] ?? const <String>[];
+                                        final membershipCodes = _membershipCodesByUser[uid] ?? const <String>[];
                     final membership = membershipCodes.contains('VVIP') ? 'VVIP' : membershipCodes.contains('SVIP') ? 'SVIP' : membershipCodes.contains('VIP') ? 'VIP' : 'NONE';
                     final membershipColor = membership == 'VVIP' ? const Color(0xFF9BCBFF) : membership == 'SVIP' ? const Color(0xFFFF3154) : const Color(0xFFE5A83D);
                     return Card(
                       color: Colors.white,
                       elevation: 1,
-                      margin: const EdgeInsets.only(bottom: 10),
+                      margin: const EdgeInsets.only(bottom: 9),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(17),
+                        borderRadius: BorderRadius.circular(16),
                         side: const BorderSide(color: Color(0xFFE7DFF0)),
                       ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(13),
-                        child: Column(children: [
-                          Row(children: [
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        onTap: () => _openUserProfile(p, membership),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                          child: Row(children: [
                             Stack(children: [
                               CircleAvatar(
-                                radius: 27,
+                                radius: 29,
                                 backgroundColor: const Color(0xFFEDE5F7),
                                 backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
                                 child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF8057B8)),
@@ -206,58 +198,22 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                 ),
                               )),
                             ]),
-                            const SizedBox(width: 11),
+                            const SizedBox(width: 13),
                             Expanded(child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: membership == 'NONE' ? const Color(0xFF35264D) : membershipColor, fontWeight: FontWeight.w900,
-                                    shadows: membership == 'NONE' ? null : [Shadow(color: membershipColor.withOpacity(.35), blurRadius: 7)])),
-                                if (membership != 'NONE') Padding(
-                                  padding: const EdgeInsets.only(top: 3),
-                                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                    if (membershipCodes.contains('VVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796897553566.png', width: 29, height: 29, fit: BoxFit.contain),
-                                    if (membershipCodes.contains('SVIP')) Image.network('https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/SVIP/1796898010630.png', width: 27, height: 27, fit: BoxFit.contain),
-                                    if (membershipCodes.contains('VIP')) const Icon(Icons.workspace_premium_rounded, color: Color(0xFFE5A83D), size: 24),
-                                    Text(' ${membershipCodes.join(' + ')} MEMBER', style: TextStyle(color: membershipColor, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: .8)),
-                                  ]),
-                                ),
-                                TextButton(
-                                  onPressed: () => _openUserProfile(p, membership),
-                                  style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap, alignment: Alignment.centerLeft),
-                                  child: Text('@${p['username'] ?? ''}  •  ID ${p['zoonl_id'] ?? 'N/A'}  ›',
-                                    style: const TextStyle(color: Color(0xFF65449A), fontSize: 12, fontWeight: FontWeight.w900)),
-                                ),
-                                Text('${p['country'] ?? 'Country unavailable'}  •  User Level ${p['user_level'] ?? 1}  •  Wealth ${p['wealth_level'] ?? 1}  •  Talent ${p['talent_level'] ?? 1}  •  ${live ? 'LIVE' : online ? 'ONLINE' : 'OFFLINE'}',
-                                  style: TextStyle(color: live ? const Color(0xFFE84462) : const Color(0xFF788194), fontSize: 11, fontWeight: FontWeight.w700)),
+                                  style: TextStyle(color: membership == 'NONE' ? const Color(0xFF35264D) : membershipColor,
+                                    fontSize: 16, fontWeight: FontWeight.w900)),
+                                const SizedBox(height: 4),
+                                Text('@${p['username'] ?? ''}',
+                                  maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Color(0xFF65449A), fontSize: 13, fontWeight: FontWeight.w800)),
                               ],
                             )),
-                            if (mutual) const Icon(Icons.people_alt_rounded, color: Color(0xFF25A77B), size: 22),
+                            const Icon(Icons.chevron_right_rounded, color: Color(0xFF8057B8), size: 26),
                           ]),
-                          const Divider(height: 18),
-                          Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
-                            _count('Followers', p['follower_count']),
-                            _count('Following', p['following_count']),
-                            _count('Friends', p['friend_count']),
-                            _count('Bags', p['bag_count']),
-                            _count('Badges', p['badge_count']),
-                          ]),
-                          const SizedBox(height: 10),
-                          Row(children: [
-                            Expanded(child: OutlinedButton.icon(
-                              onPressed: _busy.contains(uid) ? null : () => _toggleFollow(p),
-                              icon: Icon(following ? Icons.check : Icons.person_add_alt_1),
-                              label: Text(following ? 'Following' : 'Follow'),
-                            )),
-                            const SizedBox(width: 8),
-                            Expanded(child: FilledButton.icon(
-                              onPressed: () => _openUserProfile(p, membership),
-                              icon: const Icon(Icons.person_search_rounded),
-                              label: const Text('View Profile'),
-                              style: FilledButton.styleFrom(backgroundColor: const Color(0xFF8057B8)),
-                            )),
-                          ]),
-                        ]),
+                        ),
                       ),
                     );
                   },
