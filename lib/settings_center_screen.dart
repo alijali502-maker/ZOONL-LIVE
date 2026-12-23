@@ -4,6 +4,7 @@ import 'auth_service.dart';
 import 'core/backend.dart';
 import 'profile_edit_screen.dart';
 import 'role_portals_screen.dart';
+import 'room_management_center_screen.dart';
 
 const Color _cream = Color(0xFFF5F2FA);
 const Color _panel = Color(0xFFFFFFFF);
@@ -300,6 +301,9 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
                 ),
               ),
             ),
+          ]),
+          _section('Room management', [
+            _tile(Icons.admin_panel_settings_outlined, 'Room Management Center', 'My blacklist, users who blacklisted me, room Admins and kicked users', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RoomManagementCenterScreen()))),
           ]),
           _section('Security', [
             _tile(Icons.password, 'Change password', 'Update the password for this account', _changePassword),
