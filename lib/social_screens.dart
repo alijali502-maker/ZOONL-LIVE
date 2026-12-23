@@ -343,6 +343,16 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     ),
   );
 
+  Widget _friendInfoPill(String label, Color color) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+    decoration: BoxDecoration(
+      color: color.withOpacity(.18),
+      borderRadius: BorderRadius.circular(7),
+      border: Border.all(color: color.withOpacity(.7), width: .7),
+    ),
+    child: Text(label, style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w900)),
+  );
+
   Future<void> showConnections(String title) async {
     if (followListsPrivate) { notice('This user has made their follow lists private.'); return; }
     try {
@@ -375,7 +385,29 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white))),
                       if (title == 'Friends') ...[const SizedBox(width: 6), _friendStatusMark(size: 16)],
                     ]),
-                    subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: Colors.white60)),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('ID: ' + (person['zoonl_id'] ?? '').toString(),
+                          style: const TextStyle(color: Colors.white60)),
+                        const SizedBox(height: 5),
+                        Wrap(spacing: 5, runSpacing: 4, children: [
+                          _friendInfoPill('Lv ${person['user_level'] ?? 1}', const Color(0xFF18BFA9)),
+                          _friendInfoPill('W ${person['wealth_level'] ?? 1}', const Color(0xFF8A5CE6)),
+                          _friendInfoPill('T ${person['talent_level'] ?? 1}', const Color(0xFFE59A28)),
+                        ]),
+                        const SizedBox(height: 3),
+                        Text(
+                          person['is_online'] == true
+                              ? 'Online'
+                              : 'Offline • ' + elapsed(person['last_seen_at']) + ' ago',
+                          style: TextStyle(
+                            color: person['is_online'] == true ? const Color(0xFF55D6A4) : Colors.white54,
+                            fontSize: 11,
+                          ),
+                        ),
+                      ],
+                    ),
                     onTap: () { Navigator.pop(sheetContext); Navigator.of(context).push(MaterialPageRoute<void>(
                       builder: (_) => PublicUserProfileScreen(initialUser: person))); },
                   );
