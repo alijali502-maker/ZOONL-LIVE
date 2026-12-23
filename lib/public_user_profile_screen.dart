@@ -236,8 +236,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   Widget _peopleSection(String title, List<Map<String, dynamic>> people, bool isPrivate) {
     return Card(color: const Color(0xFF152338), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: const BorderSide(color: Color(0xFF34465E))), child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(title, style: const TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900)), 
-      if (isPrivate) const ListTile(leading: Icon(Icons.lock_outline), title: Text('This list is private')),
-      if (!isPrivate && people.isEmpty) const Text('No users to show yet'),
+      if (isPrivate) const ListTile(leading: Icon(Icons.lock_outline, color: Color(0xFFFFD98B)), title: Text('This list is private', style: TextStyle(color: Colors.white70))),
+      if (!isPrivate && people.isEmpty) const Text('No users to show yet', style: TextStyle(color: Color(0xFFB9C6D8))),
       if (!isPrivate) ...people.map((person) => ListTile(
         contentPadding: EdgeInsets.zero,
         leading: CircleAvatar(backgroundImage: (person['avatar_url'] ?? '').toString().startsWith('http') ? NetworkImage(person['avatar_url'].toString()) : null, child: (person['avatar_url'] ?? '').toString().startsWith('http') ? null : const Icon(Icons.person)),
@@ -260,7 +260,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
             color: const Color(0xFFD88BFF), size: 29)),
         const SizedBox(width: 13),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('3D BAG', style: TextStyle(color: Color(0xFF674A8E), fontWeight: FontWeight.w900, letterSpacing: 1)),
+          const Text('3D BAG', style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, letterSpacing: 1)),
           const SizedBox(height: 4),
           Text(_bagPrivate ? 'This bag is private' : '${_bagItems.length} items • Tap to view',
             style: const TextStyle(color: Color(0xFFC3CDE0), fontSize: 12)),
@@ -601,7 +601,7 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
         ),
         const SizedBox(height: 8),
         Align(alignment: Alignment.centerRight, child: Row(mainAxisSize: MainAxisSize.min, children: [
-          const Icon(Icons.fingerprint_rounded, color: Color(0xFF8B62B8), size: 18),
+          const Icon(Icons.fingerprint_rounded, color: Color(0xFFD88BFF), size: 18),
           const SizedBox(width: 5),
           Text('$_profileVisitCount profile visits', style: const TextStyle(color: Color(0xFFD6C8E8), fontSize: 11, fontWeight: FontWeight.w800)),
         ])),
@@ -645,8 +645,8 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   Widget _detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
     child: Row(children: [
-      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Color(0xFF82788F), fontSize: 12))),
-      Expanded(child: Text(value, style: const TextStyle(color: Color(0xFF342748), fontSize: 13, fontWeight: FontWeight.w800))),
+      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Color(0xFFB9C6D8), fontSize: 12))),
+      Expanded(child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800))),
     ]),
   );
 }
