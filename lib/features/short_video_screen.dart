@@ -4283,20 +4283,20 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
                     border: Border.all(color: Colors.white, width: 1.6),
                     boxShadow: const [BoxShadow(color: Color(0x665D3DA0), blurRadius: 10, offset: Offset(0, 3))],
                   ),
-                  child: AnimatedRotation(
-                    turns: _livePulse ? .25 : 0,
-                    duration: const Duration(milliseconds: 900),
-                    child: Stack(alignment: Alignment.center, children: [
-                      const CircleAvatar(radius: 20, backgroundColor: Color(0xFF241A35)),
-                      CircleAvatar(
-                        radius: 16,
-                        backgroundColor: const Color(0xFF7658D6),
-                        backgroundImage: soundAvatar.startsWith('http') ? NetworkImage(soundAvatar) : null,
-                        child: soundAvatar.startsWith('http') ? null : const Icon(Icons.music_note_rounded, color: Colors.white, size: 18),
-                      ),
-                    ]),
-                  ),
                   child: Stack(alignment: Alignment.center, children: [
+                    AnimatedRotation(
+                      turns: _livePulse ? .25 : 0,
+                      duration: const Duration(milliseconds: 900),
+                      child: Stack(alignment: Alignment.center, children: [
+                        const CircleAvatar(radius: 20, backgroundColor: Color(0xFF241A35)),
+                        CircleAvatar(
+                          radius: 16,
+                          backgroundColor: const Color(0xFF7658D6),
+                          backgroundImage: soundAvatar.startsWith('http') ? NetworkImage(soundAvatar) : null,
+                          child: soundAvatar.startsWith('http') ? null : const Icon(Icons.music_note_rounded, color: Colors.white, size: 18),
+                        ),
+                      ]),
+                    ),
                     const Positioned(
                       right: 3, bottom: 3,
                       child: CircleAvatar(radius: 5, backgroundColor: Color(0xFFFFD58A),
