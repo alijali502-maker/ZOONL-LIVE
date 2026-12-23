@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/backend.dart';
 import 'public_user_profile_screen.dart';
+import 'widgets/zoonl_presence_indicator.dart';
 
 class UserSearchScreen extends StatefulWidget {
   const UserSearchScreen({super.key});
@@ -41,6 +42,29 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
       );
       final rows = raw is List ? raw.map(_map).toList() : <Map<String, dynamic>>[];
       final ids = rows.map((p) => (p['user_id'] ?? '').toString()).where((id) => id.isNotEmpty).toList();
+      if (ids.isNotEmpty) {
+        final presenceRows = await Backend.client.from('user_public_profiles')
+            .select('user_id,created_at,last_seen_at,user_level,wealth_level,talent_level')
+            .inFilter('user_id', ids);
+        final presenceById = <String, Map<String, dynamic>>{};
+        for (final row in List<Map<String, dynamic>>.from(presenceRows)) { presenceById[row['user_id'].toString()] = row; }
+        final liveRows = await Backend.client.from('live_rooms').select('owner_id')
+            .inFilter('owner_id', ids).eq('is_live', true).eq('is_private', false).eq('is_locked', false);
+        final liveIds = List<Map<String, dynamic>>.from(liveRows).map((r) => r['owner_id'].toString()).toSet();
+        for (final person in rows) {
+          final p = presenceById[person['user_id']?.toString()];
+          if (p != null) {
+            person['registered_at'] = p['created_at'];
+            person['last_seen_at'] = p['last_seen_at'];
+            person['user_level'] = p['user_level'];
+            person['wealth_level'] = p['wealth_level'];
+            person['talent_level'] = p['talent_level'];
+          }
+          final seen = DateTime.tryParse(person['last_seen_at']?.toString() ?? '');
+          person['is_online'] = seen != null && DateTime.now().toUtc().difference(seen.toUtc()) <= const Duration(seconds: 100);
+          person['is_live'] = liveIds.contains(person['user_id']?.toString());
+        }
+      }
       final officialRows = ids.isEmpty ? const [] : await Backend.client.rpc(
         'get_public_profile_search_ids', params: <String, dynamic>{'p_user_ids': ids});
       final officialIdsByUser = <String, String>{};
@@ -196,22 +220,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                           child: Row(children: [
-                            Stack(children: [
-                              CircleAvatar(
-                                radius: 29,
-                                backgroundColor: const Color(0xFFEDE5F7),
-                                backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
-                                child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF8057B8)),
-                              ),
-                              Positioned(right: 0, bottom: 0, child: Container(
-                                width: 12, height: 12,
-                                decoration: BoxDecoration(
-                                  color: live ? const Color(0xFFE84462) : online ? const Color(0xFF26B879) : const Color(0xFF9AA2AF),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: Colors.white, width: 2),
-                                ),
-                              )),
-                            ]),
+                            ZoonlPresenceAvatar(avatarUrl: avatar, radius: 29, isLive: live, isOnline: online),
                             const SizedBox(width: 13),
                             Expanded(child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
