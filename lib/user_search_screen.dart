@@ -62,6 +62,16 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
   Map<String, dynamic> _map(dynamic value) =>
       value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
 
+  String _presenceAge(dynamic raw) {
+    final date = DateTime.tryParse(raw?.toString() ?? '');
+    if (date == null) return 'time unavailable';
+    final age = DateTime.now().toUtc().difference(date.toUtc());
+    if (age.inDays > 0) return '${age.inDays}d';
+    if (age.inHours > 0) return '${age.inHours}h';
+    if (age.inMinutes > 0) return '${age.inMinutes}m';
+    return '${age.inSeconds}s';
+  }
+
   Future<void> _search() async {
     final value = _query.text.trim();
     if (value.isEmpty) {
@@ -266,6 +276,9 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                                 Text('@${p['username'] ?? ''} • ID: ${_officialIdsByUser[uid] ?? p['zoonl_id'] ?? '—'}',
                                   maxLines: 1, overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(color: Color(0xFF65449A), fontSize: 13, fontWeight: FontWeight.w800)),
+                                const SizedBox(height: 3),
+                                Text(live ? 'LIVE NOW' : online ? 'ONLINE' : 'OFFLINE • ${p['last_seen_at'] == null ? 'time unavailable' : _presenceAge(p['last_seen_at']) + ' ago'}',
+                                  style: TextStyle(color: live ? const Color(0xFFE9234F) : online ? const Color(0xFF159C70) : const Color(0xFF8992A0), fontSize: 10, fontWeight: FontWeight.w900)),
                               ],
                             )),
                             const Icon(Icons.chevron_right_rounded, color: Color(0xFF8057B8), size: 26),
