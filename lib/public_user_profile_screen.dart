@@ -351,8 +351,10 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
                   : agency.isNotEmpty ? 'ZOONL LIVE • ${agency['agency_name'] ?? 'OFFICIAL AGENCY'}'
                   : '';
               return Column(children: [
-                Text((p['country'] ?? 'Country not set').toString(),
-                  style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 13, fontWeight: FontWeight.w800)),
+                Text(publicId != null && publicId.trim().isNotEmpty
+                    ? 'ID: $publicId  •  ${p['country'] ?? 'Country not set'}'
+                    : (p['country'] ?? 'Country not set').toString(),
+                  style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 14, fontWeight: FontWeight.w900)),
                 if (roleLabel.isNotEmpty)
                   ZoonlOfficialRoleBadge(label: roleLabel, publicId: publicId),
               ]);
