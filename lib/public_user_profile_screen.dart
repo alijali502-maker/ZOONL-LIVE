@@ -47,6 +47,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
   Timer? _liveRefreshTimer;
   String? _lastLiveEndedAt;
   String _profileFrameUrl = '';
+  Map<String, dynamic> _userLevelRow = <String, dynamic>{};
+  Map<String, dynamic> _talentLevelRow = <String, dynamic>{};
+  Map<String, dynamic> _talentTierRow = <String, dynamic>{};
   Map<String, dynamic>? _topupBadge;
   Map<String, dynamic> _officialRoleBadges = <String, dynamic>{};
   bool _followListsPrivate = false;
@@ -109,10 +112,30 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
       } catch (error) {
         debugPrint('ZOONL_PUBLIC_PROFILE_FRAME_LOAD: $error');
       }
+      final userLevel = (row['user_level'] as num?)?.toInt() ?? 1;
+      final talentLevel = (row['talent_level'] as num?)?.toInt() ?? 1;
+      Map<String, dynamic> userLevelRow = <String, dynamic>{};
+      Map<String, dynamic> talentLevelRow = <String, dynamic>{};
+      Map<String, dynamic> talentTierRow = <String, dynamic>{};
+      try {
+        final level = await Backend.client.from('user_levels').select().eq('level', userLevel).maybeSingle();
+        if (level != null) userLevelRow = Map<String, dynamic>.from(level);
+      } catch (error) { debugPrint('ZOONL_PUBLIC_USER_LEVEL_DESIGN: $error'); }
+      try {
+        final talent = await Backend.client.from('talent_levels').select('level,tier,required_exp,required_coins').eq('level', talentLevel).maybeSingle();
+        if (talent != null) {
+          talentLevelRow = Map<String, dynamic>.from(talent);
+          final tier = await Backend.client.from('talent_tiers').select().eq('tier', talent['tier'] ?? 1).maybeSingle();
+          if (tier != null) talentTierRow = Map<String, dynamic>.from(tier);
+        }
+      } catch (error) { debugPrint('ZOONL_PUBLIC_TALENT_DESIGN: $error'); }
       if (!mounted) return;
       setState(() {
         widget.person.addAll(Map<String, dynamic>.from(row));
         _profileFrameUrl = frameUrl;
+        _userLevelRow = userLevelRow;
+        _talentLevelRow = talentLevelRow;
+        _talentTierRow = talentTierRow;
       });
     } catch (error) {
       debugPrint('ZOONL_PUBLIC_PROFILE_LOAD: $error');
@@ -710,9 +733,9 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
               Wrap(
                 alignment: WrapAlignment.center, spacing: 8, runSpacing: 8,
                 children: [
-                  ZoonlUserLevelSticker(level: userLevel, row: <String, dynamic>{'level': userLevel}, compact: true),
+                  ZoonlUserLevelSticker(level: userLevel, row: _userLevelRow, compact: true),
                   _levelPill('WEALTH', wealthLevel),
-                  ZoonlUserLevelSticker(level: talentLevel, row: <String, dynamic>{'level': talentLevel}, compact: true),
+                  _talentLevelBadge(talentLevel),
                   if ((p['vip_tier'] ?? '').toString().isNotEmpty)
                     _levelPill('VIP', p['vip_tier']),
                   if (p['is_verified'] == true)
@@ -807,6 +830,36 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     decoration: BoxDecoration(color: const Color(0xFF1C304A), borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFD5B56E))),
     child: Text(label + ' LV ' + (level ?? 1).toString(), style: const TextStyle(color: Color(0xFFFFE4AC), fontSize: 10, fontWeight: FontWeight.w900)),
   );
+
+  Widget _talentLevelBadge(int level) {
+    final tierName = (_talentTierRow['name'] ?? 'TALENT').toString();
+    final from = _talentTierRow['gradient_from']?.toString() ?? '#7251A5';
+    final to = _talentTierRow['gradient_to']?.toString() ?? '#287E91';
+    Color color(String value, Color fallback) {
+      final hex = value.replaceFirst('#', '');
+      if (!RegExp(r'^[0-9a-fA-F]{6}
+
+  Widget _detail(String label, String value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(children: [
+      SizedBox(width: 112, child: Text(label, style: const TextStyle(color: Color(0xFFB9C6D8), fontSize: 12))),
+      Expanded(child: Text(value, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800))),
+    ]),
+  );
+}
+).hasMatch(hex)) return fallback;
+      return Color(0xFF000000 | int.parse(hex, radix: 16));
+    }
+    final a = color(from, const Color(0xFF7251A5));
+    final b = color(to, const Color(0xFF287E91));
+    return Tooltip(message: 'Talent Level $level • $tierName', child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(gradient: LinearGradient(colors: [a, b]), borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: color(_talentTierRow['rim_color']?.toString() ?? '', const Color(0xFFD5B56E)), width: 1.2),
+        boxShadow: [BoxShadow(color: a.withOpacity(.28), blurRadius: 7)]),
+      child: Text('TALENT LV $level', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w900)),
+    ));
+  }
 
   Widget _detail(String label, String value) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 5),
