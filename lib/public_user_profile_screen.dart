@@ -122,27 +122,52 @@ class _PublicUserProfileScreenState extends State<PublicUserProfileScreen> {
     final target = (widget.person['user_id'] ?? '').toString();
     if (target.isEmpty) return;
     try {
-      final privacy = await Backend.client.from('user_public_profiles').select('follow_lists_private,bag_is_private').eq('user_id', target).maybeSingle();
-      final edges = await Backend.client.from('user_follows').select('follower_id,following_id').or('follower_id.eq.$target,following_id.eq.$target');
-      final rows = edges is List ? edges.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
-      final followerIds = rows.where((e) => e['following_id']?.toString() == target).map((e) => e['follower_id'].toString()).toSet().toList();
-      final followingIds = rows.where((e) => e['follower_id']?.toString() == target).map((e) => e['following_id'].toString()).toSet().toList();
-      final ids = {...followerIds, ...followingIds}.toList();
-      final rawProfiles = ids.isEmpty ? <dynamic>[] : await Backend.client.from('user_public_profiles').select('user_id,zoonl_id,username,display_name,avatar_url,country,bio,user_level,wealth_level,talent_level,is_verified').inFilter('user_id', ids);
-      final byId = <String, Map<String, dynamic>>{};
-      if (rawProfiles is List) { for (final row in rawProfiles) { final person = Map<String, dynamic>.from(row as Map); byId[person['user_id'].toString()] = person; } }
+      final privacy = await Backend.client.from('user_public_profiles')
+          .select('follow_lists_private,bag_is_private').eq('user_id', target).maybeSingle();
       final listsPrivate = privacy?['follow_lists_private'] == true;
       final bagPrivate = privacy?['bag_is_private'] == true;
-      final rawBag = bagPrivate ? <dynamic>[] : await Backend.client.rpc('get_public_user_bag', params: {'p_user_id': target});
+      List<Map<String, dynamic>> followers = <Map<String, dynamic>>[];
+      List<Map<String, dynamic>> followingUsers = <Map<String, dynamic>>[];
+      if (!listsPrivate) {
+        final edges = await Backend.client.from('user_follows')
+            .select('follower_id,following_id')
+            .or('follower_id.eq.$target,following_id.eq.$target');
+        final rows = edges is List ? edges.map((e) => Map<String, dynamic>.from(e as Map)).toList() : <Map<String, dynamic>>[];
+        final followerIds = rows.where((e) => e['following_id']?.toString() == target).map((e) => e['follower_id'].toString()).toSet().toList();
+        final followingIds = rows.where((e) => e['follower_id']?.toString() == target).map((e) => e['following_id'].toString()).toSet().toList();
+        final ids = {...followerIds, ...followingIds}.toList();
+        final rawProfiles = ids.isEmpty ? <dynamic>[] : await Backend.client.from('user_public_profiles')
+            .select('user_id,zoonl_id,username,display_name,avatar_url,country,bio,user_level,wealth_level,talent_level,is_verified')
+            .inFilter('user_id', ids);
+        final byId = <String, Map<String, dynamic>>{};
+        if (rawProfiles is List) {
+          for (final row in rawProfiles) {
+            final person = Map<String, dynamic>.from(row as Map);
+            byId[person['user_id'].toString()] = person;
+          }
+        }
+        followers = followerIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
+        followingUsers = followingIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
+      }
+      List<Map<String, dynamic>> bagItems = <Map<String, dynamic>>[];
+      if (!bagPrivate) {
+        try {
+          final rawBag = await Backend.client.rpc('get_public_user_bag', params: {'p_user_id': target});
+          if (rawBag is List) bagItems = rawBag.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        } catch (_) {}
+      }
       if (!mounted) return;
       setState(() {
-        _followListsPrivate = listsPrivate; _bagPrivate = bagPrivate;
-        _followers = listsPrivate ? [] : followerIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
-        _followingUsers = listsPrivate ? [] : followingIds.map((id) => byId[id]).whereType<Map<String, dynamic>>().toList();
-        _bagItems = rawBag is List ? rawBag.map((e) => Map<String, dynamic>.from(e as Map)).toList() : [];
+        _followListsPrivate = listsPrivate;
+        _bagPrivate = bagPrivate;
+        _followers = followers;
+        _followingUsers = followingUsers;
+        _bagItems = bagItems;
         _sectionsLoading = false;
       });
-    } catch (_) { if (mounted) setState(() => _sectionsLoading = false); }
+    } catch (_) {
+      if (mounted) setState(() => _sectionsLoading = false);
+    }
   }
 
   Future<void> _setProfilePrivacy(String field, bool value) async {
