@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'profile_edit_screen.dart';
 import 'svip_store_screen.dart';
 import 'social_screens.dart';
+import 'public_user_profile_screen.dart';
 import 'features/short_video_screen.dart' as short_video;
 import 'core/zoonl_theme.dart';
 import 'agency_host_portals_screen.dart';
@@ -2228,9 +2229,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                           subtitle: Text('ID: ' + (person['zoonl_id'] ?? '').toString(), style: const TextStyle(color: Colors.white60)),
                           onTap: () {
                             Navigator.pop(sheetContext);
-                            Navigator.of(context).push(MaterialPageRoute<void>(
-                              builder: (_) => PublicUserProfileScreen(initialUser: person),
-                            ));
+                            openZoonlPublicProfile(context, person: person);
                           },
                         );
                       },
