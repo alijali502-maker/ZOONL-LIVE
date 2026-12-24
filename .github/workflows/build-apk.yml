@@ -318,40 +318,60 @@ jobs:
           print("Configured the Maven Central mirror in Gradle plugin and dependency repositories.")
           PY
 
-      - name: Install the supplied ZOONL LIVE launcher logo
+      - name: Install ZOONL LIVE launcher logo (offline-safe)
         run: |
           set -euo pipefail
           python3 -m pip install --quiet pillow
-          curl --fail --location --retry 3 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg' --output /tmp/zoonl-live-logo.png
+          # Supabase Storage can be quota-limited. A launcher icon must not
+          # prevent a real APK build, so use the supplied logo when reachable
+          # and create a branded fallback only for the launcher icon otherwise.
+          if ! curl --fail --location --retry 2 --connect-timeout 10 --max-time 45 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg' --output /tmp/zoonl-live-logo.png; then
+            echo "Supabase logo fetch unavailable; generating offline ZOONL launcher mark."
+            rm -f /tmp/zoonl-live-logo.png
+          fi
           python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image
+          from PIL import Image, ImageDraw, ImageFont
 
-          source = Image.open('/tmp/zoonl-live-logo.png').convert('RGBA')
-          if source.width < 64 or source.height < 64:
-              raise SystemExit('Downloaded ZOONL logo is unexpectedly small.')
+          logo_path = Path('/tmp/zoonl-live-logo.png')
+          if logo_path.exists():
+              source = Image.open(logo_path).convert('RGBA')
+              if source.width < 64 or source.height < 64:
+                  raise SystemExit('Downloaded ZOONL logo is unexpectedly small.')
+          else:
+              source = Image.new('RGBA', (432, 432), (12, 48, 73, 255))
+              draw = ImageDraw.Draw(source)
+              draw.ellipse((28, 28, 404, 404), outline=(48, 210, 203, 255), width=18)
+              draw.ellipse((58, 58, 374, 374), outline=(255, 185, 72, 255), width=7)
+              try:
+                  font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 170)
+              except OSError:
+                  font = ImageFont.load_default()
+              label = 'Z'
+              bounds = draw.textbbox((0, 0), label, font=font)
+              draw.text(((432-(bounds[2]-bounds[0]))/2, (432-(bounds[3]-bounds[1]))/2-bounds[1]), label, font=font, fill=(255,255,255,255), stroke_width=2, stroke_fill=(17,126,153,255))
           res = Path('android/app/src/main/res')
           foreground = Image.new('RGBA', (432, 432), (0, 0, 0, 0))
-          logo = source.copy()
-          logo.thumbnail((288, 288), Image.Resampling.LANCZOS)
-          foreground.alpha_composite(logo, ((432-logo.width)//2, (432-logo.height)//2))
+          mark = source.copy()
+          mark.thumbnail((340, 340), Image.Resampling.LANCZOS)
+          foreground.alpha_composite(mark, ((432-mark.width)//2, (432-mark.height)//2))
           (res / 'drawable-nodpi').mkdir(parents=True, exist_ok=True)
           foreground.save(res / 'drawable-nodpi/zoonl_live_launcher_foreground.png')
           for density, size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
               folder = res / f'mipmap-{density}'
               folder.mkdir(parents=True, exist_ok=True)
-              canvas = Image.new('RGBA', (size, size), (7, 21, 34, 255))
-              mark = source.copy()
-              mark.thumbnail((int(size*.78), int(size*.78)), Image.Resampling.LANCZOS)
-              canvas.alpha_composite(mark, ((size-mark.width)//2, (size-mark.height)//2))
+              canvas = Image.new('RGBA', (size, size), (12, 48, 73, 255))
+              icon = source.copy()
+              icon.thumbnail((int(size*.82), int(size*.82)), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(icon, ((size-icon.width)//2, (size-icon.height)//2))
               canvas.save(folder / 'ic_launcher.png')
               canvas.save(folder / 'ic_launcher_round.png')
           adaptive = res / 'mipmap-anydpi-v26'
           adaptive.mkdir(parents=True, exist_ok=True)
-          xml = '''<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@android:color/black" />\n    <foreground android:drawable="@drawable/zoonl_live_launcher_foreground" />\n</adaptive-icon>\n'''
+          xml = '''<?xml version="1.0" encoding="utf-8"?>\\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n    <background android:drawable="@android:color/black" />\\n    <foreground android:drawable="@drawable/zoonl_live_launcher_foreground" />\\n</adaptive-icon>\\n'''
           (adaptive / 'ic_launcher.xml').write_text(xml)
           (adaptive / 'ic_launcher_round.xml').write_text(xml)
-          print(f'Installed supplied ZOONL logo ({source.width}x{source.height}) as Android launcher icon.')
+          print('Installed ZOONL launcher icon; Supabase availability did not gate the build.')
           PY
 
       - name: Add Android Internet Permission
