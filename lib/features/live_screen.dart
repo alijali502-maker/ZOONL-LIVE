@@ -4240,12 +4240,14 @@ Future<void> _disconnectLiveKit() async {
       Map<String, dynamic>? effect;
       if (code.isNotEmpty) {
         effect = await _supabase.from('zoonl_live_cosmetics')
-            .select('zoonl_item_name,media_url,color_theme_hex')
+            .select('zoonl_item_name,media_url,sound_url,color_theme_hex')
             .eq('project_name', 'ZOONL LIVE')
             .eq('zoonl_item_code', code)
             .maybeSingle();
       }
       if (!mounted) return;
+      final entrySoundUrl = _resolveGiftAssetUrl(effect?['sound_url']);
+      if (entrySoundUrl.isNotEmpty) unawaited(_playGiftSound(entrySoundUrl));
       _entryBannerTimer?.cancel();
       setState(() {
         final displayName = privateProfile?['display_name']?.toString().trim() ?? '';
@@ -6124,7 +6126,7 @@ Future<void> _disconnectLiveKit() async {
 
   Widget _liveGiftBanner() {
     final gift = _giftBanner ?? <String, dynamic>{};
-    final image = (gift['image_url'] ?? gift['media_url'] ?? '').toString().trim();
+    final image = (gift['media_url'] ?? gift['image_url'] ?? '').toString().trim();
     final sender = (gift['sender_name'] ?? 'Viewer').toString();
     final receiver = (gift['receiver_name'] ?? 'Host').toString();
     final giftName = (gift['gift_name'] ?? 'ZOONL LIVE Gift').toString();
