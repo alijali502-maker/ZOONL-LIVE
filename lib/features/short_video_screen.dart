@@ -3608,7 +3608,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
           PageView.builder(
             controller: _feedPager,
             scrollDirection: Axis.vertical,
-            allowImplicitScrolling: true,
+            // Do not build adjacent feed pages for implicit scrolling.
+            // Each extra tile can initialize a full network video download.
+            allowImplicitScrolling: false,
             itemCount: _feed.length,
             onPageChanged: _onFeedPageChanged,
             itemBuilder: (context, index) {
@@ -3617,7 +3619,9 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                 key: ValueKey(video['id']),
                 video: video,
                 active: index == _activeFeedIndex,
-                preload: index == _activeFeedIndex || index == _activeFeedIndex + 1,
+                // Initialize only the visible video. Preloading the next
+                // full-resolution MP4 caused large repeated egress on small feeds.
+                preload: index == _activeFeedIndex,
                 canDelete: video['user_id']?.toString() == _userId,
                 onLike: () => _toggleLike(video),
                 onComments: () => _openComments(video),
