@@ -368,7 +368,14 @@ jobs:
               canvas.save(folder / 'ic_launcher_round.png')
           adaptive = res / 'mipmap-anydpi-v26'
           adaptive.mkdir(parents=True, exist_ok=True)
-          xml = '''<?xml version="1.0" encoding="utf-8"?>\\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\\n    <background android:drawable="@android:color/black" />\\n    <foreground android:drawable="@drawable/zoonl_live_launcher_foreground" />\\n</adaptive-icon>\\n'''
+          xml = "\\n".join([
+              '<?xml version="1.0" encoding="utf-8"?>',
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">',
+              '    <background android:drawable="@android:color/black" />',
+              '    <foreground android:drawable="@drawable/zoonl_live_launcher_foreground" />',
+              '</adaptive-icon>',
+              ''
+          ])
           (adaptive / 'ic_launcher.xml').write_text(xml)
           (adaptive / 'ic_launcher_round.xml').write_text(xml)
           print('Installed ZOONL launcher icon; Supabase availability did not gate the build.')
