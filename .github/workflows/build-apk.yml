@@ -322,13 +322,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --quiet pillow
-          # Supabase Storage can be quota-limited. A launcher icon must not
-          # prevent a real APK build, so use the supplied logo when reachable
-          # and create a branded fallback only for the launcher icon otherwise.
-          if ! curl --fail --location --retry 2 --connect-timeout 10 --max-time 45 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg' --output /tmp/zoonl-live-logo.png; then
-            echo "Supabase logo fetch unavailable; generating offline ZOONL launcher mark."
-            rm -f /tmp/zoonl-live-logo.png
-          fi
+          # Keep launcher icon generation fully local. Do not contact Supabase
+          # during app-only builds; use the deterministic branded fallback.
+          rm -f /tmp/zoonl-live-logo.png
           python3 - <<'PY'
           from pathlib import Path
           from PIL import Image, ImageDraw, ImageFont
@@ -368,7 +364,7 @@ jobs:
               canvas.save(folder / 'ic_launcher_round.png')
           adaptive = res / 'mipmap-anydpi-v26'
           adaptive.mkdir(parents=True, exist_ok=True)
-          xml = "\\n".join([
+          xml = "\n".join([
               '<?xml version="1.0" encoding="utf-8"?>',
               '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">',
               '    <background android:drawable="@android:color/black" />',
