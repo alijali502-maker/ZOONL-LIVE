@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 import 'package:flutter/material.dart';
 import 'widgets/zoonl_user_level_sticker.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -290,7 +291,7 @@ Widget _liveRoomShowcase() {
       appBar: AppBar(backgroundColor: _appBar, foregroundColor: Colors.white,
         title: const Text('USER LEVEL 1–100', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Colors.white)),
         actions: [IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded))]),
-      body: _loading ? Center(child: CircularProgressIndicator(color: _gold))
+      body: _loading ? Center(child: ZoonlBrandLoader(color: _gold))
         : _error != null ? Center(child: Padding(padding: const EdgeInsets.all(24),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.cloud_off_rounded, color: Colors.orangeAccent, size: 34),

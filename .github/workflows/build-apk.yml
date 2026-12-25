@@ -1,3 +1,7 @@
+# Rebuild using the current repository secrets when this workflow is triggered.
+# Profile update validation run: 2026-12-23.
+# Public profile search, social lists, bag media and creator videos validation: 2026-12-23.
+# Animated online/live presence, last-live timing and immutable account-created date validation: 2026-12-23.
 
 name: Build ZOONL LIVE APK
 
@@ -16,12 +20,13 @@ on:
       - fix/profile-level-sticker-integrated-3d-20261208
       - fix/nav-3d-on-1252-base
       - feature/earning-diamonds-system-20261209
+      - feature/daily-star-auto-engine-20261211
 
 permissions:
   contents: read
 
 concurrency:
-  group: zoonl-live-${{ github.ref }}
+  group: zoonl-live-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -52,40 +57,324 @@ jobs:
           flutter create --platforms=android --project-name zoonl_live --org com.zoonllive /tmp/zoonl-live-scaffold
           cp -R /tmp/zoonl-live-scaffold/android "$GITHUB_WORKSPACE/android"
 
-      - name: Install the supplied ZOONL LIVE launcher logo
+      - name: Configure Tencent Beauty license for Android BuildConfig
+        env:
+          TENCENT_BEAUTY_LICENSE_KEY: ${{ secrets.TENCENT_BEAUTY_LICENSE_KEY }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          key = os.environ.get("TENCENT_BEAUTY_LICENSE_KEY", "")
+          if not key.strip():
+              raise SystemExit("TENCENT_BEAUTY_LICENSE_KEY GitHub Actions secret is missing.")
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          if "buildFeatures {" not in source:
+              source = source.replace("android {", "android {\n    buildFeatures { buildConfig = true }", 1)
+          if "TENCENT_BEAUTY_LICENSE_URL" not in source:
+              block = """
+          defaultConfig {
+              buildConfigField("String", "TENCENT_BEAUTY_LICENSE_URL", "\\"https://1567101158.sdk-license.com/license/v2/1567101158_1/v_cube.license\\"")
+              buildConfigField("String", "TENCENT_BEAUTY_LICENSE_KEY", """ + json.dumps('"' + key + '"') + """)
+          }
+          """
+              source = source.replace("defaultConfig {", block + "\n        defaultConfig {", 1)
+          path.write_text(source)
+          print("Configured Tencent Beauty license URL and secret BuildConfig field without logging the secret.")
+          PY
+
+      - name: Install ZOONL native Android camera pipeline
+        run: |
+          set -euo pipefail
+          native_dir="android/app/src/main/kotlin/com/zoonllive/zoonl_live"
+          mkdir -p "$native_dir"
+          cp tool/android/MainActivity.kt "$native_dir/MainActivity.kt"
+          cp tool/android/TencentBeautyFrameProcessor.kt "$native_dir/TencentBeautyFrameProcessor.kt"
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          dependencies = [
+              'implementation("com.google.mediapipe:tasks-vision:1.4.0")',
+              # Tencent S1-07 is imported from the official SDK ZIP as a local AAR.
+              'implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar"))))',
+              'implementation("com.google.code.gson:gson:2.8.2")',
+              'implementation("com.tencent.tav:libpag:4.4.24-noffavc")',
+              # Match flutter_webrtc 1.4.0's Android WebRTC artifact so native
+              # Kotlin code can resolve org.webrtc.VideoFrame and VideoProcessor.
+              'implementation("io.github.webrtc-sdk:android:144.7559.01")',
+          ]
+          for dependency in dependencies:
+              if dependency not in source:
+                  marker = "dependencies {"
+                  if marker in source:
+                      source = source.replace(marker, marker + "\n    " + dependency, 1)
+                  else:
+                      source = source.rstrip() + "\n\ndependencies {\n    " + dependency + "\n}\n"
+          path.write_text(source)
+          print("Installed MediaPipe Tasks Vision 1.4.0 and the matching flutter_webrtc 1.4.0 Android WebRTC artifact.")
+          PY
+
+      - name: Install Tencent S1-07 lens and motion resources
+        run: |
+          set -euo pipefail
+          sdk_zip=/tmp/tencent-xmagic-s1-07.zip
+          sdk_root=/tmp/tencent-xmagic-s1-07
+          assets=android/app/src/main/assets
+          app_libs=android/app/libs
+          app_jni=android/app/src/main/jniLibs
+          mkdir -p "$sdk_root" "$assets" "$app_libs" "$app_jni"
+          curl --fail --location --retry 3 \
+            'https://mediacloud-76607.gzc.vod.tencent-cloud.com/TencentEffect/Android/latest/xmagic_S1-07_android_latest.zip' \
+            --output "$sdk_zip"
+          unzip -q "$sdk_zip" -d "$sdk_root"
+          # Tencent's official Android package ships Xmagic as local AAR files.
+          mapfile -t aar_files < <(find "$sdk_root" -type f -name '*.aar' -print)
+          if [ "${#aar_files[@]}" -eq 0 ]; then
+            echo "Tencent S1-07 archive contains no Android AAR files."
+            find "$sdk_root" -maxdepth 5 -type f | sort | head -200
+            exit 1
+          fi
+          rm -f "$app_libs"/*.aar
+          for aar in "${aar_files[@]}"; do cp "$aar" "$app_libs/"; done
+          # Extract native libraries for the supported Android ABIs.
+          while IFS= read -r so; do
+            rel="${so#"$sdk_root"/}"
+            abi="$(printf '%s' "$rel" | grep -oE 'arm64-v8a|armeabi-v7a|x86_64|x86' | head -1 || true)"
+            if [ -n "$abi" ]; then
+              mkdir -p "$app_jni/$abi"
+              cp "$so" "$app_jni/$abi/"
+            fi
+          done < <(find "$sdk_root" -type f -name '*.so' -print)
+          # Android AAR files are ZIP containers and may themselves contain
+          # jni/<abi>/*.so. Extract those native libraries before scanning the
+          # optional SDK resource ZIPs.
+          aar_unpack=/tmp/tencent-xmagic-aar-unpack
+          rm -rf "$aar_unpack"
+          mkdir -p "$aar_unpack"
+          for aar in "${aar_files[@]}"; do
+            rm -rf "$aar_unpack"/*
+            unzip -oq "$aar" -d "$aar_unpack"
+            while IFS= read -r so; do
+              rel="${so#"$aar_unpack"/}"
+              abi="$(printf '%s' "$rel" | grep -oE 'arm64-v8a|armeabi-v7a|x86_64|x86' | head -1 || true)"
+              if [ -n "$abi" ]; then
+                mkdir -p "$app_jni/$abi"
+                cp "$so" "$app_jni/$abi/"
+              fi
+            done < <(find "$aar_unpack" -type f -name '*.so' -print)
+          done
+          # The current Tencent S1-07 archive nests additional ABI libraries inside
+          # SDK/*.zip. Inspect every nested ZIP,
+          # extract only native .so files, and place them under Android ABI dirs.
+          native_unpack=/tmp/tencent-xmagic-native-unpack
+          rm -rf "$native_unpack"
+          mkdir -p "$native_unpack"
+          while IFS= read -r archive; do
+            rm -rf "$native_unpack"/*
+            if ! unzip -oq "$archive" -d "$native_unpack" 2>/dev/null; then
+              continue
+            fi
+            while IFS= read -r so; do
+              rel="${so#"$native_unpack"/}"
+              abi="$(printf '%s' "$rel" | grep -oE 'arm64-v8a|armeabi-v7a|x86_64|x86' | head -1 || true)"
+              if [ -z "$abi" ]; then
+                continue
+              fi
+              mkdir -p "$app_jni/$abi"
+              cp "$so" "$app_jni/$abi/"
+            done < <(find "$native_unpack" -type f -name '*.so' -print)
+          done < <(find "$sdk_root" -type f -name '*.zip' -print)
+          if ! find "$app_jni" -type f -name '*.so' -print -quit | grep -q .; then
+            echo "Tencent S1-07 AAR and nested SDK archives contain no usable native .so libraries."
+            find "$sdk_root" -type f \( -name '*.aar' -o -name '*.zip' \) -print
+            exit 1
+          fi
+          find_dir() {
+            find "$sdk_root" -type d -name "$1" -print -quit
+          }
+          sdk_assets="$(find_dir assets)"
+          if [ -n "$sdk_assets" ]; then
+            cp -a "$sdk_assets/." "$assets/"
+          fi
+          lut_dir="$(find_dir lut)"
+          motion_dir="$(find_dir MotionRes)"
+          if [ -z "$lut_dir" ] || [ -z "$motion_dir" ]; then
+            echo "Tencent S1-07 archive is missing its required lut or MotionRes resources."
+            find "$sdk_root" -maxdepth 5 -type d | sort | head -200
+            exit 1
+          fi
+          rm -rf "$assets/lut" "$assets/MotionRes"
+          cp -a "$lut_dir" "$assets/lut"
+          cp -a "$motion_dir" "$assets/MotionRes"
+          for resource in Light3DPlugin LightBodyPlugin LightCore LightHandPlugin LightSegmentPlugin; do
+            source_dir="$(find_dir "$resource")"
+            if [ -n "$source_dir" ]; then
+              rm -rf "$assets/$resource"
+              cp -a "$source_dir" "$assets/$resource"
+            fi
+          done
+          test -n "$(find "$assets/lut" -type f -print -quit)"
+          test -n "$(find "$assets/MotionRes" -type f -print -quit)"
+          # Keep all optional S1-07 beauty/makeup/panel resource directories
+          # from the official package. The native processor copies these to
+          # filesDir before initializing Xmagic.
+          for resource in images beauty_panel panel_icon; do
+            if [ -d "$assets/$resource" ]; then
+              echo "Staged Tencent S1-07 resource directory: $resource"
+            fi
+          done
+          echo "Installed Tencent S1-07 LUT, motion, beauty and panel resources into Android app assets."
+          
+      - name: Verify Tencent Xmagic AAR API and SDK version
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, os, subprocess, zipfile
+          aars = glob.glob('android/app/libs/*.aar')
+          if not aars:
+              raise SystemExit('Tencent AAR missing after SDK staging.')
+          found = False
+          for aar in aars:
+              with zipfile.ZipFile(aar) as bundle:
+                  nested = [name for name in bundle.namelist() if name.endswith('classes.jar')]
+                  for name in nested:
+                      jar_path = '/tmp/tencent-xmagic-classes.jar'
+                      with open(jar_path, 'wb') as out:
+                          out.write(bundle.read(name))
+                      listing = subprocess.check_output(['jar', 'tf', jar_path], text=True)
+                      candidates = [line.replace('/', '.')[:-6] for line in listing.splitlines()
+                                    if line.endswith('/XmagicApi.class') or line == 'XmagicApi.class']
+                      for class_name in candidates:
+                          found = True
+                          print('Tencent AAR:', os.path.basename(aar))
+                          print('Xmagic API class:', class_name)
+                          output = subprocess.check_output(['javap', '-classpath', jar_path, class_name], text=True)
+                          required = ['process(', 'setEffect(', 'onDestroy(', 'onResume(', 'onPause(']
+                          missing = [method for method in required if method not in output]
+                          print(output)
+                          if missing:
+                              raise SystemExit('Tencent Xmagic API is missing expected methods: ' + ', '.join(missing))
+          if not found:
+              raise SystemExit('Could not locate XmagicApi.class in Tencent AAR classes.jar files.')
+          PY
+
+      - name: Inspect Tencent license and effect API signatures
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import glob, os, subprocess, zipfile
+          keywords = ('TELicenseCheck', 'XmagicConstant', 'XmagicResParser')
+          found = set()
+          for aar in glob.glob('android/app/libs/*.aar'):
+              with zipfile.ZipFile(aar) as bundle:
+                  for name in bundle.namelist():
+                      if not name.endswith('classes.jar'):
+                          continue
+                      jar_path = '/tmp/tencent-api-inspect.jar'
+                      with open(jar_path, 'wb') as out:
+                          out.write(bundle.read(name))
+                      listing = subprocess.check_output(['jar', 'tf', jar_path], text=True)
+                      classes = [line[:-6].replace('/', '.') for line in listing.splitlines() if line.endswith('.class')]
+                      for class_name in classes:
+                          if not any(key in class_name for key in keywords) or class_name in found:
+                              continue
+                          found.add(class_name)
+                          print('Tencent API class:', class_name)
+                          try:
+                              output = subprocess.check_output(['javap', '-classpath', jar_path, '-p', class_name], text=True, stderr=subprocess.STDOUT)
+                              print(output)
+                          except subprocess.CalledProcessError as error:
+                              print(error.output)
+          if not found:
+              raise SystemExit('No Tencent license or effect API classes found in AAR files.')
+          PY
+
+      - name: Add Maven Central mirror for transient rate limits
+        run: |
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+
+          mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2") }'
+          for name in ("android/settings.gradle.kts", "android/build.gradle.kts"):
+              path = Path(name)
+              if not path.exists():
+                  continue
+              source = path.read_text()
+              matches = list(re.finditer(r"repositories\s*\{", source))
+              for match in reversed(matches):
+                  insert_at = match.end()
+                  close_at = source.find("}", insert_at)
+                  if close_at < 0:
+                      continue
+                  if mirror not in source[insert_at:close_at]:
+                      source = source[:insert_at] + "\n        " + mirror + source[insert_at:]
+              if "mavenCentral()" in source and mirror not in source:
+                  source = source.replace("mavenCentral()", mirror + "\n        mavenCentral()")
+              path.write_text(source)
+          print("Configured the Maven Central mirror in Gradle plugin and dependency repositories.")
+          PY
+
+      - name: Install ZOONL LIVE launcher logo (offline-safe)
         run: |
           set -euo pipefail
           python3 -m pip install --quiet pillow
-          curl --fail --location --retry 3 'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg' --output /tmp/zoonl-live-logo.png
+          # Keep launcher icon generation fully local. Do not contact Supabase
+          # during app-only builds; use the deterministic branded fallback.
+          rm -f /tmp/zoonl-live-logo.png
           python3 - <<'PY'
           from pathlib import Path
-          from PIL import Image
+          from PIL import Image, ImageDraw, ImageFont
 
-          source = Image.open('/tmp/zoonl-live-logo.png').convert('RGBA')
-          if source.width < 64 or source.height < 64:
-              raise SystemExit('Downloaded ZOONL logo is unexpectedly small.')
+          logo_path = Path('/tmp/zoonl-live-logo.png')
+          if logo_path.exists():
+              source = Image.open(logo_path).convert('RGBA')
+              if source.width < 64 or source.height < 64:
+                  raise SystemExit('Downloaded ZOONL logo is unexpectedly small.')
+          else:
+              source = Image.new('RGBA', (432, 432), (12, 48, 73, 255))
+              draw = ImageDraw.Draw(source)
+              draw.ellipse((28, 28, 404, 404), outline=(48, 210, 203, 255), width=18)
+              draw.ellipse((58, 58, 374, 374), outline=(255, 185, 72, 255), width=7)
+              try:
+                  font = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 170)
+              except OSError:
+                  font = ImageFont.load_default()
+              label = 'Z'
+              bounds = draw.textbbox((0, 0), label, font=font)
+              draw.text(((432-(bounds[2]-bounds[0]))/2, (432-(bounds[3]-bounds[1]))/2-bounds[1]), label, font=font, fill=(255,255,255,255), stroke_width=2, stroke_fill=(17,126,153,255))
           res = Path('android/app/src/main/res')
           foreground = Image.new('RGBA', (432, 432), (0, 0, 0, 0))
-          logo = source.copy()
-          logo.thumbnail((288, 288), Image.Resampling.LANCZOS)
-          foreground.alpha_composite(logo, ((432-logo.width)//2, (432-logo.height)//2))
+          mark = source.copy()
+          mark.thumbnail((340, 340), Image.Resampling.LANCZOS)
+          foreground.alpha_composite(mark, ((432-mark.width)//2, (432-mark.height)//2))
           (res / 'drawable-nodpi').mkdir(parents=True, exist_ok=True)
           foreground.save(res / 'drawable-nodpi/zoonl_live_launcher_foreground.png')
           for density, size in [('mdpi',48),('hdpi',72),('xhdpi',96),('xxhdpi',144),('xxxhdpi',192)]:
               folder = res / f'mipmap-{density}'
               folder.mkdir(parents=True, exist_ok=True)
-              canvas = Image.new('RGBA', (size, size), (7, 21, 34, 255))
-              mark = source.copy()
-              mark.thumbnail((int(size*.78), int(size*.78)), Image.Resampling.LANCZOS)
-              canvas.alpha_composite(mark, ((size-mark.width)//2, (size-mark.height)//2))
+              canvas = Image.new('RGBA', (size, size), (12, 48, 73, 255))
+              icon = source.copy()
+              icon.thumbnail((int(size*.82), int(size*.82)), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(icon, ((size-icon.width)//2, (size-icon.height)//2))
               canvas.save(folder / 'ic_launcher.png')
               canvas.save(folder / 'ic_launcher_round.png')
           adaptive = res / 'mipmap-anydpi-v26'
           adaptive.mkdir(parents=True, exist_ok=True)
-          xml = '''<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n    <background android:drawable="@android:color/black" />\n    <foreground android:drawable="@drawable/zoonl_live_launcher_foreground" />\n</adaptive-icon>\n'''
+          xml = "\n".join([
+              '<?xml version="1.0" encoding="utf-8"?>',
+              '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">',
+              '    <background android:drawable="@android:color/black" />',
+              '    <foreground android:drawable="@drawable/zoonl_live_launcher_foreground" />',
+              '</adaptive-icon>',
+              ''
+          ])
           (adaptive / 'ic_launcher.xml').write_text(xml)
           (adaptive / 'ic_launcher_round.xml').write_text(xml)
-          print(f'Installed supplied ZOONL logo ({source.width}x{source.height}) as Android launcher icon.')
+          print('Installed ZOONL launcher icon; Supabase availability did not gate the build.')
           PY
 
       - name: Add Android Internet Permission
@@ -166,51 +455,188 @@ jobs:
           additions = [
               "-dontwarn com.google.mediapipe.proto.CalculatorProfileProto$CalculatorProfile",
               "-dontwarn com.google.mediapipe.proto.GraphTemplateProto$CalculatorGraphTemplate",
+              "-dontwarn javax.xml.stream.**",
+              "-keep class com.google.mediapipe.tasks.vision.facelandmarker.** { *; }",
+              "-keep class com.google.mediapipe.framework.image.** { *; }",
+              # MediaPipe loads generated protobuf descriptors reflectively. R8 must
+              # preserve generated message class names and field names, including
+              # fields such as platform_for used by the FaceLandmarker graph.
+              "-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }",
+              "-keep class * extends com.google.protobuf.GeneratedMessageV3 { *; }",
+              # MediaPipe Graph uses Flogger stack-based caller discovery.
+              # Preserve it so R8 cannot obfuscate the caller class (M2.c).
+              "-keep class com.google.common.flogger.** { *; }",
+              # Preserve MediaPipe/protobuf reflective metadata in release APKs.
+              "-keep class com.google.mediapipe.** { *; }",
+              "-dontwarn com.google.mediapipe.**",
+              "-keep class com.google.protobuf.** { *; }",
+              "-dontwarn com.google.protobuf.**",
+              # Tencent Effect JNI entry points are resolved reflectively.
+              "-keep class com.tencent.xmagic.** { *; }",
+              "-keep class org.light.** { *; }",
+              "-keep class org.libpag.** { *; }",
+              "-keep class org.extra.** { *; }",
+              "-keep class com.gyailib.** { *; }",
+              "-keep class com.tencent.cloud.iai.lib.** { *; }",
+              "-keep class com.tencent.beacon.** { *; }",
+              "-keep class com.tencent.qimei.** { *; }",
+              "-keep class androidx.exifinterface.** { *; }",
+              "-keepattributes SourceFile,LineNumberTable,EnclosingMethod,InnerClasses",
           ]
           for rule in additions:
               if rule not in existing.splitlines():
                   existing += rule + "\n"
           rules.write_text(existing)
-          print("Added narrowly scoped R8 rules for optional MediaPipe profiler/template proto classes.")
+          print("Added MediaPipe, protobuf, and Flogger R8 keep rules for release Graph initialization.")
           PY
 
-      - name: Configure Model Viewer Android requirements
+      - name: Configure MediaPipe Vision Android minimum SDK
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/build.gradle.kts")
           if p.exists():
               s = p.read_text()
-              s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 24")
+              s = s.replace("minSdk = flutter.minSdkVersion", "minSdk = 28")
               p.write_text(s)
           else:
               p = Path("android/app/build.gradle")
               if p.exists():
                   s = p.read_text()
-                  s = s.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 24")
+                  s = s.replace("minSdkVersion flutter.minSdkVersion", "minSdkVersion 28")
                   p.write_text(s)
-          print("Model Viewer Android minSdk configured.")
+          print("MediaPipe Vision Android minSdk configured to API 28.")
           PY
 
-      - name: Exclude duplicate LiveKit and UTD noise AAR
+      - name: Preserve LiveKit audio noise dependency
         run: |
           python3 - <<'PY'
           from pathlib import Path
 
           p = Path("android/app/build.gradle.kts")
-          s = p.read_text()
-          marker = 'exclude(group = "io.livekit", module = "noise")'
-          if marker not in s:
-              s += "\nconfigurations.configureEach {\n    " + marker + "\n}\n"
-          p.write_text(s)
-          print("Kept one byte-identical noise AAR to avoid duplicate Android classes.")
+          source = p.read_text()
+          exclusion = 'exclude(group = "io.livekit", module = "noise")'
+          if exclusion in source:
+              source = source.replace(exclusion, "")
+              source = source.replace(
+                  "configurations.configureEach {\n    \n}\n",
+                  "",
+              )
+              p.write_text(source)
+          print("Preserved LiveKit's required io.livekit:noise:2.0.0 audio analyzer dependency.")
           PY
+
+      - name: Resolve duplicate LiteRT native GPU library
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          path = Path("android/app/build.gradle.kts")
+          source = path.read_text()
+          if "libtensorflowlite_gpu_jni.so" not in source:
+              block = """
+          packaging {
+              jniLibs {
+                  pickFirsts += "**/libtensorflowlite_gpu_jni.so"
+              }
+          }
+          """
+              anchor = "\nandroid {"
+              if anchor not in source:
+                  raise SystemExit("Android Gradle configuration block was not found.")
+              source = source.replace(anchor, anchor + block, 1)
+              path.write_text(source)
+          print("Configured Gradle to package one copy of the shared LiteRT GPU JNI library.")
+          PY
+
+      - name: Install official Tencent S1-07 beauty panel resources
+        run: |
+          set -euo pipefail
+          panel_repo=/tmp/tencent-effect-flutter-panel
+          git clone --filter=blob:none https://github.com/Tencent-RTC/TencentEffect_Flutter.git "$panel_repo"
+          git -C "$panel_repo" checkout d229e275f05404d12bd8e3d56a94d9b44e15d334
+          source_dir="$panel_repo/demo/assets/beauty_panel"
+          test -s "$source_dir/index.json"
+          test -d "$source_dir/panel_json"
+          test -d "$source_dir/panel_icon"
+          for json in beauty.json beauty_image.json shape.json beauty_body.json lut.json beauty_makeup.json beauty_template.json motions.json; do
+            test -s "$source_dir/panel_json/$json" || { echo "Missing Tencent S1-07 panel JSON: $json"; exit 1; }
+          done
+          mkdir -p assets
+          rm -rf assets/beauty_panel
+          cp -a "$source_dir" assets/beauty_panel
+          echo "Staged full Tencent S1-07 panel JSON and all nested panel icons."
 
       - name: Clean project
         run: flutter clean
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Ensure native video editor Kotlin Android plugin is applied
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.parse import unquote, urlparse
+
+          config_path = Path(".dart_tool/package_config.json")
+          if not config_path.is_file():
+              raise SystemExit("Flutter package configuration was not generated.")
+          packages = json.loads(config_path.read_text())["packages"]
+          package = next((item for item in packages if item["name"] == "native_video_editor"), None)
+          if package is None:
+              raise SystemExit("native_video_editor is missing from Flutter package configuration.")
+          root_uri = package["rootUri"]
+          parsed = urlparse(root_uri)
+          if parsed.scheme == "file":
+              package_root = Path(unquote(parsed.path))
+          else:
+              package_root = (config_path.parent / unquote(root_uri)).resolve()
+          target = package_root / "android" / "build.gradle.kts"
+          if not target.is_file():
+              raise SystemExit(f"native_video_editor Android Gradle file is missing: {target}")
+          content = target.read_text()
+          marker = 'id("org.jetbrains.kotlin.android")'
+          if marker not in content:
+              if "plugins {" not in content:
+                  raise SystemExit("native_video_editor Gradle plugins block was not found.")
+              content = content.replace("plugins {", 'plugins {\n    ' + marker, 1)
+              target.write_text(content)
+          print(f"Applied Kotlin Android plugin to {target}")
+          PY
+
+      - name: Install ZOONL native Short-video export shader
+        run: python3 tool/patch_native_video_editor_beauty.py
+
+      - name: Keep Tencent Flutter panel UI on the app's single S1-07 native SDK
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.parse import unquote, urlparse
+
+          config_path = Path(".dart_tool/package_config.json")
+          packages = json.loads(config_path.read_text())["packages"]
+          package = next((item for item in packages if item["name"] == "tencent_effect_flutter"), None)
+          if package is None:
+              raise SystemExit("tencent_effect_flutter package was not resolved.")
+          root_uri = package["rootUri"]
+          parsed = urlparse(root_uri)
+          if parsed.scheme == "file":
+              package_root = Path(unquote(parsed.path))
+          else:
+              package_root = (config_path.parent / unquote(root_uri)).resolve()
+          gradle = package_root / "android" / "build.gradle"
+          source = gradle.read_text()
+          dependency = next((line for line in source.splitlines() if line.strip().startswith('implementation "com.tencent.mediacloud:TencentEffect_')), None)
+          if dependency:
+              source = source.replace(dependency, dependency.replace("implementation ", "compileOnly ", 1), 1)
+              gradle.write_text(source)
+          elif not any(line.strip().startswith('compileOnly "com.tencent.mediacloud:TencentEffect_') for line in source.splitlines()):
+              raise SystemExit("Tencent Flutter panel SDK dependency declaration changed unexpectedly.")
+          print("Tencent panel UI will use the app's staged S1-07 AAR, avoiding a second Xmagic engine.")
+          PY
 
       - name: Analyze Flutter sources
         run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
@@ -232,17 +658,68 @@ jobs:
           EOF
 
       - name: Build release APK
-        run: flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }}
+        if: "!contains(github.event.head_commit.message, '[skip-apk]')"
+        run: |
+          set -euo pipefail
+          export GRADLE_OPTS="${GRADLE_OPTS:-} -Dorg.gradle.internal.http.connectionTimeout=120000 -Dorg.gradle.internal.http.socketTimeout=120000"
+          BUILD_COMMAND=(flutter build apk --release -t lib/app_entry.dart --build-name=1.0.7 --build-number=${{ github.run_number }} --target-platform android-arm,android-arm64)
+          for attempt in 1 2; do
+            echo "APK build attempt $attempt of 2"
+            if "${BUILD_COMMAND[@]}"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 1 ]; then
+              echo "Gradle dependency download failed; waiting 60 seconds before one controlled retry."
+              sleep 60
+            fi
+          done
+          echo "APK build failed after the controlled retry."
+          exit 1
+
+      - name: Verify full Tencent S1-07 panel is packaged in APK
+        if: "!contains(github.event.head_commit.message, '[skip-apk]')"
+        run: |
+          python3 - <<'PY'
+          import glob, zipfile
+          apk_path = "build/app/outputs/flutter-apk/app-release.apk"
+          required = [
+              "assets/flutter_assets/assets/beauty_panel/index.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty_image.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/shape.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty_body.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/lut.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty_makeup.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/beauty_template.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_json/motions.json",
+              "assets/flutter_assets/assets/beauty_panel/panel_icon/beauty/beauty_smooth/beauty_smooth_1.png",
+          ]
+          with zipfile.ZipFile(apk_path) as apk:
+              names = set(apk.namelist())
+              missing = [item for item in required if item not in names]
+              if missing:
+                  raise SystemExit("Tencent S1-07 panel resources missing from APK: " + ", ".join(missing))
+              count = sum(1 for name in names if name.startswith("assets/flutter_assets/assets/beauty_panel/"))
+              if count < 200:
+                  raise SystemExit(f"Only {count} Tencent panel assets packaged; expected full panel JSON and icons.")
+              print(f"Verified {count} Tencent S1-07 panel assets in release APK.")
+          PY
 
       - name: Give APK an explicit versioned filename
+        if: "!contains(github.event.head_commit.message, '[skip-apk]')"
         run: |
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/ZOONL-LIVE-v1.0.7-${{ github.run_number }}.apk
 
       - name: Upload APK
+        if: "!contains(github.event.head_commit.message, '[skip-apk]')"
         uses: actions/upload-artifact@v4
         with:
           name: ZOONL-LIVE-v1.0.7-${{ github.run_number }}
           path: dist/ZOONL-LIVE-v1.0.7-${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 7
+
+# Public profile bag privacy and relationship count validation: 2026-12-23.
+
+# Profile LIVE status must match a fresh active broadcast heartbeat: 2026-12-23.

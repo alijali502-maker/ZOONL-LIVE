@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -88,7 +89,7 @@ class _StreamerProgressScreenState extends State<StreamerProgressScreen> {
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: ZoonlBrandLoader())
           : _error != null
               ? Center(child: Padding(
                   padding: const EdgeInsets.all(20),

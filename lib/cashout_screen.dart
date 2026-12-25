@@ -117,6 +117,13 @@ class _CashOutScreenState extends State<CashOutScreen> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(value)));
   }
 
+  String _processingTarget(dynamic value) {
+    final due = DateTime.tryParse((value ?? '').toString());
+    if (due == null) return 'Processing target: within 24 hours';
+    final local = due.toLocal();
+    return '24-hour target: ${local.day.toString().padLeft(2, '0')}/${local.month.toString().padLeft(2, '0')}/${local.year} ${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
+  }
+
   String _errorMessage(String code) {
     switch (code) {
       case 'PASSWORD_NOT_SET': return 'Create your Cash Out password first.';
@@ -124,7 +131,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
       case 'PASSWORD_LENGTH': return 'Use a password between 8 and 64 characters.';
       case 'PASSWORD_LOCKED': return 'Password entry is temporarily locked. Try again later.';
       case 'INVALID_PASSWORD': return 'Cash Out password is incorrect.';
-      case 'APPROVED_ADULT_HOST_REQUIRED': return 'Approved adult ID verification and Owner-approved Host registration are required.';
+      case 'APPROVED_ADULT_HOST_REQUIRED': return 'Approved 18+ ID verification and Owner-approved Host registration or Host Agency ownership are required.';
       case 'VALID_DAYS_REQUIREMENT_NOT_MET': return 'Your monthly Valid Days requirement is not complete yet.';
       case 'MINIMUM_CASHOUT_NOT_MET': return 'The minimum Cash Out is USD 50 equivalent.';
       case 'INSUFFICIENT_DIAMONDS': return 'Your Diamond balance is not enough for this conversion.';
@@ -228,7 +235,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
         _provider.clear();
         _country.clear();
         _phone.clear();
-        _message('Withdrawal request submitted. Status: Pending Owner review.');
+        _message('Request submitted. 1% fee: ${result['fee_amount'] ?? 0} $_withdrawCurrency • Net payout: ${result['net_amount'] ?? 0} $_withdrawCurrency. Pending Owner review.');
         await _load();
       }
     } catch (e) {
@@ -293,7 +300,8 @@ class _CashOutScreenState extends State<CashOutScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final adultApproved = _dashboard['adult_host_approved'] == true;
+    final cashoutEligible = _dashboard['cashout_eligible'] == true;
+    final hostConversionAllowed = _dashboard['host_conversion_allowed'] == true;
     final hasPassword = _dashboard['has_password'] == true;
     final diamonds = (_dashboard['diamonds_balance'] as num?)?.toInt() ?? 0;
     final minDiamonds = (_dashboard['minimum_cashout_diamonds'] as num?)?.toInt() ?? 0;
@@ -304,10 +312,22 @@ class _CashOutScreenState extends State<CashOutScreen> {
     final previewDiamonds = int.tryParse(_diamonds.text.trim()) ?? 0;
     final previewUsd = previewDiamonds / diamondsPerUsd;
     final previewCurrency = usdPerUnit <= 0 ? 0.0 : previewUsd / usdPerUnit;
+    final withdrawalGross = double.tryParse(_withdrawAmount.text.trim()) ?? 0.0;
+    final withdrawalFee = (withdrawalGross * 0.01 * 100).round() / 100;
+    final withdrawalNet = (withdrawalGross - withdrawalFee).clamp(0.0, double.infinity);
     final agency = _dashboard['agency'] is Map ? Map<String, dynamic>.from(_dashboard['agency'] as Map) : null;
+    final walletUsdValue = _wallets.fold<double>(0, (sum, wallet) {
+      final code = (wallet['currency_code'] ?? '').toString();
+      final rateRows = _rates.where((rate) => rate['currency_code'] == code).toList();
+      final usdPerUnit = rateRows.isEmpty
+          ? 0.0
+          : (rateRows.first['usd_per_unit'] as num?)?.toDouble() ?? 0.0;
+      final balance = (wallet['balance'] as num?)?.toDouble() ?? 0.0;
+      return sum + balance * usdPerUnit;
+    });
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Cash Out & Withdrawal'),
+        title: const Text('Wallet & Cash Out'),
         actions: [IconButton(onPressed: _loading || _busy ? null : _load, icon: const Icon(Icons.refresh))],
       ),
       body: _loading
@@ -322,8 +342,18 @@ class _CashOutScreenState extends State<CashOutScreen> {
                     child: ListTile(
                       leading: const Icon(Icons.diamond, color: Color(0xFF8B5CF6), size: 34),
                       title: const Text('Available Diamonds', style: TextStyle(fontWeight: FontWeight.w800)),
-                      subtitle: Text('$minUsd minimum • $minDiamonds Diamonds required'),
+                      subtitle: Text('$minUsd minimum • $minDiamonds Diamonds required\nEstimated value: \$${(diamonds / (diamondsPerUsd <= 0 ? 100 : diamondsPerUsd)).toStringAsFixed(2)} USD'),
                       trailing: Text('$diamonds', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 19, color: Color(0xFF8B5CF6))),
+                    ),
+                  ),
+                  Card(
+                    color: Colors.white.withOpacity(.96),
+                    child: ListTile(
+                      leading: const Icon(Icons.account_balance_wallet_rounded, color: Color(0xFF168A79), size: 32),
+                      title: const Text('AVAILABLE WALLET BALANCE', style: TextStyle(fontWeight: FontWeight.w900)),
+                      subtitle: Text('Combined USD value of your enabled currency wallets'),
+                      trailing: Text('\$${walletUsdValue.toStringAsFixed(2)}',
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: Color(0xFF168A79))),
                     ),
                   ),
                   Card(
@@ -336,12 +366,12 @@ class _CashOutScreenState extends State<CashOutScreen> {
                   ),
                   if (_error != null)
                     Card(child: ListTile(title: const Text('Cash Out data could not load'), subtitle: Text(_error!))),
-                  if (!adultApproved) ...[
+                  if (!cashoutEligible) ...[
                     Card(
                       child: ListTile(
                         leading: const Icon(Icons.lock_outline, color: Colors.orange),
                         title: const Text('Adult Host Verification Required'),
-                        subtitle: const Text('Cash Out is available only after approved 18+ ID verification and Owner-approved Host registration.'),
+                        subtitle: const Text('Cash Out requires approved 18+ ID verification and either Owner-approved Host registration or approved Host Agency ownership.'),
                       ),
                     ),
                   ] else if (!hasPassword) ...[
@@ -356,6 +386,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       label: Text(_busy ? 'Please wait…' : 'Create Cash Out Password'),
                     ),
                   ] else ...[
+                    if (hostConversionAllowed) ...[
                     _section('CONVERT DIAMONDS TO CURRENCY WALLET'),
                     const Text('The conversion moves Diamonds into your selected currency wallet. It does not send money to a bank or payment provider.', style: TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
@@ -390,6 +421,13 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       icon: const Icon(Icons.lock_reset),
                       label: Text(_dashboard['password_reset_requested_at'] == null ? 'Forgot Cash Out password?' : 'Password reset request sent'),
                     ),
+                    ],
+                    if (!hostConversionAllowed)
+                      const Card(child: ListTile(
+                        leading: Icon(Icons.verified_user_outlined, color: Color(0xFF168A79)),
+                        title: Text('Agency commission wallet'),
+                        subtitle: Text('Approved agency commission is credited directly to this currency wallet. You can request withdrawal from the balance below.'),
+                      )),
                     _section('CURRENCY WALLETS'),
                     if (_wallets.isEmpty)
                       const Card(child: ListTile(title: Text('No converted currency balance yet.')))
@@ -412,10 +450,19 @@ class _CashOutScreenState extends State<CashOutScreen> {
                           trailing: Text((tx['amount'] ?? 0).toString(), style: const TextStyle(fontWeight: FontWeight.w900)),
                         )),
                     _section('REQUEST FINAL WITHDRAWAL'),
-                    const Text('Final withdrawal requests also require at least USD 50 equivalent. Enter the payout destination. These details are stored privately and are visible only to you and the authorized Owner reviewer.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+                    const Text('Submit a withdrawal request any time. The processing target is within 24 hours. The amount is reserved while the Owner reviews the request; it is not marked paid until the real payout is completed.', style: TextStyle(fontSize: 12, color: Colors.black54)),
                     const SizedBox(height: 8),
                     _currencySelector(value: _withdrawCurrency, options: _wallets, onChanged: (v) => setState(() => _withdrawCurrency = v ?? _withdrawCurrency), label: 'Currency wallet'),
-                    _field(_withdrawAmount, 'Withdrawal amount', keyboard: const TextInputType.numberWithOptions(decimal: true)),
+                    _field(_withdrawAmount, 'Withdrawal amount', keyboard: const TextInputType.numberWithOptions(decimal: true), onChanged: (_) => setState(() {})),
+                    Card(
+                      color: Colors.white.withOpacity(.96),
+                      child: Column(children: [
+                        ListTile(title: const Text('Withdrawal amount'), trailing: Text('${withdrawalGross.toStringAsFixed(2)} $_withdrawCurrency')),
+                        ListTile(title: const Text('Withdrawal fee (1%)'), trailing: Text('-${withdrawalFee.toStringAsFixed(2)} $_withdrawCurrency', style: const TextStyle(color: Colors.redAccent))),
+                        const Divider(height: 1),
+                        ListTile(title: const Text('Estimated net payout', style: TextStyle(fontWeight: FontWeight.w900)), trailing: Text('${withdrawalNet.toStringAsFixed(2)} $_withdrawCurrency', style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF168A79)))),
+                      ]),
+                    ),
                     DropdownButtonFormField<String>(
                       value: _payoutMethod,
                       decoration: InputDecoration(labelText: 'Payout method', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
@@ -450,7 +497,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       },
                     ),
                     _field(_phone, 'Contact phone (optional)', keyboard: TextInputType.phone),
-                    _field(_password, 'Cash Out password', secret: true),
+                    if (!hostConversionAllowed) _field(_password, 'Cash Out password', secret: true),
                     FilledButton.icon(
                       onPressed: _busy || _wallets.isEmpty ? null : _requestWithdrawal,
                       icon: const Icon(Icons.send),
@@ -465,7 +512,7 @@ class _CashOutScreenState extends State<CashOutScreen> {
                       Card(child: ListTile(
                         leading: const Icon(Icons.receipt_long_outlined, color: Color(0xFF8B5CF6)),
                         title: Text('${row['amount'] ?? 0} ${row['currency'] ?? ''} • ${(row['request_status'] ?? 'pending').toString().toUpperCase()}'),
-                        subtitle: Text('${row['payout_method'] ?? ''} • ${(row['created_at'] ?? '').toString().split('T').first}'),
+                        subtitle: Text('Fee: ${row['fee_amount'] ?? 0} ${row['currency'] ?? ''} (${row['fee_percent'] ?? 1}%) • Net: ${row['net_amount'] ?? row['amount'] ?? 0} ${row['currency'] ?? ''}\n${row['payout_method'] ?? ''} • ${(row['created_at'] ?? '').toString().split('T').first}\n${_processingTarget(row['processing_due_at'])}'),
                         trailing: row['provider_reference'] == null ? null : const Icon(Icons.verified, color: Colors.green),
                       )),
                   const SizedBox(height: 14),

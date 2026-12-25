@@ -49,14 +49,14 @@ Deno.serve(async (req: Request) => {
       return json({ error: "not a call participant" }, 403);
     }
 
-    const first = call.caller_id < call.callee_id ? call.caller_id : call.callee_id;
-    const second = call.caller_id < call.callee_id ? call.callee_id : call.caller_id;
-    const { data: friendship } = await admin
+    const { data: friendship, error: friendshipError } = await admin
       .from("friendships")
       .select("id")
-      .eq("user_one", first)
-      .eq("user_two", second)
+      .or(
+        `and(user_one.eq.${call.caller_id},user_two.eq.${call.callee_id}),and(user_one.eq.${call.callee_id},user_two.eq.${call.caller_id})`,
+      )
       .maybeSingle();
+    if (friendshipError) return json({ error: "friendship lookup failed" }, 500);
     if (!friendship) return json({ error: "friends only" }, 403);
 
     const { data: block } = await admin

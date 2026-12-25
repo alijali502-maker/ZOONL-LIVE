@@ -27,8 +27,12 @@ class Backend {
     await Supabase.initialize(
       url: supabaseUrl.trim(),
       anonKey: supabaseAnonKey.trim(),
-      authOptions: const FlutterAuthClientOptions(
+      authOptions: FlutterAuthClientOptions(
         authFlowType: AuthFlowType.pkce,
+        detectSessionInUri: true,
+        // Only the registered ZOONL OAuth callback may be exchanged as an auth session.
+        detectSessionInUriPredicate: (uri) =>
+            uri.scheme == 'zoonllive' && uri.host == 'login-callback',
       ),
     );
   }

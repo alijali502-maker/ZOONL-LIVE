@@ -4,7 +4,7 @@ publish_to: 'none'
 version: 1.0.6+851
 
 environment:
-  sdk: ^3.6.0
+  sdk: ^3.8.0
 
 dependencies:
   flutter:
@@ -12,26 +12,66 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   flutter_svg: ^2.0.10+1
+  flutter_svga: 0.0.12
+  archive: 4.4.0
   supabase_flutter: ^2.9.0
   url_launcher: ^6.3.2
+  share_plus: ^10.1.4
+  cross_file: ^0.3.5+2
+  tusc: ^4.0.0
   livekit_client: 2.8.1
   flutter_webrtc: 1.4.0
   flutter_dotenv: ^5.2.1
   permission_handler: ^11.3.1
   video_player: ^2.9.2
   just_audio: ^0.9.42
+  gal: ^2.3.3
+  flutter_ringtone_player: ^4.0.0+4
+  flutter_tts: ^4.2.3
   image_picker: ^1.1.2
+  country_picker: ^2.0.28
   record: ^6.0.0
   path_provider: ^2.1.5
+  tencent_effect_flutter:
+    git:
+      url: https://github.com/Tencent-RTC/TencentEffect_Flutter.git
+      ref: d229e275f05404d12bd8e3d56a94d9b44e15d334
+  native_video_editor:
+    git:
+      url: https://github.com/MuhammadFahad0/native_video_editor.git
+      ref: master
+  file_picker: ^10.3.10
+  pdf: ^3.11.3
+  printing: ^5.14.3
   camera: ^0.11.0+2
   model_viewer_plus: ^1.9.3
-  utd_media_client: 2.14.1
-  utd_video_effects_kit: 0.16.2
+
+dependency_overrides:
+  # image 4.11.0 uses ZLibDecoder.decodeLazy, added after archive 4.0.9.
+  archive: 4.4.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
 
+TencentEffect:
+  te_sub_spec: 'S1-07'
+
 flutter:
   uses-material-design: true
+  assets:
+    - assets/beauty_panel/
+    - assets/beauty_panel/panel_json/
+    - assets/beauty_panel/panel_icon/beauty/
+    - assets/beauty_panel/panel_icon/beauty/beauty_smooth/
+    - assets/beauty_panel/panel_icon/beauty/eyes_makeup/
+    - assets/beauty_panel/panel_icon/beauty/kouhong/
+    - assets/beauty_panel/panel_icon/beauty/liti/
+    - assets/beauty_panel/panel_icon/beauty/saihong/
+    - assets/beauty_panel/panel_icon/beauty_body/
+    - assets/beauty_panel/panel_icon/beauty_template/
+    - assets/beauty_panel/panel_icon/light_makeup_icon/
+    - assets/beauty_panel/panel_icon/lut_icon/
+    - assets/beauty_panel/panel_icon/makeup_icon/
+    - assets/beauty_panel/panel_icon/motions_icon/

@@ -1,8 +1,16 @@
+import 'core/zoonl_brand_loader.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/backend.dart';
 import 'features/live_screen.dart';
+import 'widgets/zoonl_official_role_badge.dart';
 import 'role_portals_screen.dart';
+import 'profile_social_wallet_screen.dart' show ProfileSocialWalletScreen;
+import 'widgets/zoonl_topup_offer_banner.dart';
+import 'svga_effects_test_lab_screen.dart';
 
 class FeatureHubScreen extends StatefulWidget {
   const FeatureHubScreen({super.key});
@@ -30,11 +38,79 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   Map<String, dynamic> _profile = {};
   List<Map<String, dynamic>> _rooms = [];
   List<Map<String, dynamic>> _gifts = [];
+  Timer? _dailyStarResetTimer;
+  RealtimeChannel? _dailyStarChannel;
 
   @override
   void initState() {
     super.initState();
     _loadDashboard();
+    _scheduleDailyStarReset();
+    _dailyStarChannel = Backend.client
+        .channel('home-daily-star-${DateTime.now().microsecondsSinceEpoch}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.insert,
+          schema: 'public',
+          table: 'broadcaster_daily_stars',
+          callback: (_) => unawaited(_refreshDailyStarRows()),
+        )
+        .onPostgresChanges(
+          event: PostgresChangeEvent.update,
+          schema: 'public',
+          table: 'broadcaster_daily_stars',
+          callback: (_) => unawaited(_refreshDailyStarRows()),
+        )
+        .subscribe();
+  }
+
+  void _scheduleDailyStarReset() {
+    _dailyStarResetTimer?.cancel();
+    final now = DateTime.now().toUtc();
+    final nextMidnight = DateTime.utc(now.year, now.month, now.day + 1);
+    _dailyStarResetTimer = Timer(nextMidnight.difference(now) + const Duration(seconds: 1), () async {
+      if (!mounted) return;
+      await _refreshDailyStarRows();
+      _scheduleDailyStarReset();
+    });
+  }
+
+  Future<void> _refreshDailyStarRows() async {
+    final ownerIds = _rooms
+        .map((room) => room['owner_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet()
+        .toList();
+    if (ownerIds.isEmpty) return;
+    try {
+      final todayUtc = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+      final rows = await Backend.client
+          .from('broadcaster_daily_stars')
+          .select('broadcaster_id,total_coins,current_star')
+          .eq('day_utc', todayUtc)
+          .inFilter('broadcaster_id', ownerIds);
+      final byHost = <String, Map<String, dynamic>>{};
+      for (final row in _rows(rows)) {
+        byHost[row['broadcaster_id'].toString()] = row;
+      }
+      if (!mounted) return;
+      setState(() {
+        for (final room in _rooms) {
+          final star = byHost[room['owner_id']?.toString()] ?? <String, dynamic>{};
+          room['daily_star'] = (star['current_star'] as num?)?.toInt() ?? 0;
+          room['daily_star_coins'] = (star['total_coins'] as num?)?.toInt() ?? 0;
+        }
+      });
+    } catch (_) {
+      // Home discovery remains usable if the daily rollover read is unavailable.
+    }
+  }
+
+  @override
+  void dispose() {
+    _dailyStarResetTimer?.cancel();
+    final channel = _dailyStarChannel;
+    if (channel != null) unawaited(Backend.client.removeChannel(channel).then<void>((_) {}));
+    super.dispose();
   }
 
   Map<String, dynamic> _map(dynamic value) {
@@ -44,6 +120,15 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
     }
     return <String, dynamic>{};
   }
+
+  // Supplied small Star badges shared with the live-room Star system.
+  String _dailyStarBadgeFile(int star) => switch (star.clamp(1, 5).toInt()) {
+    1 => 'Room star/1796936987508.png',
+    2 => 'Room star/1796936991702.png',
+    3 => 'Room star/1796936999923.png',
+    4 => 'Room star/1796937232074.png',
+    _ => 'Room star/1796937003763.png',
+  };
 
   List<Map<String, dynamic>> _rows(dynamic raw) {
     if (raw is! List) return <Map<String, dynamic>>[];
@@ -117,14 +202,31 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         }
       } catch (_) {}
 
-      final roomRows = await Backend.client
-          .from('live_rooms')
-          .select('id, owner_id, room_name, room_type, viewer_count, is_private, is_locked')
-          .eq('is_live', true)
-          .eq('is_private', false)
-          .eq('is_locked', false)
-          .order('created_at', ascending: false)
-          .limit(30);
+      // A room is discoverable only while its server heartbeat is fresh.
+      // This prevents an old is_live=true row from keeping a closed room online.
+      final heartbeatCutoff = DateTime.now().toUtc()
+          .subtract(const Duration(seconds: 90)).toIso8601String();
+      final sessionRows = await Backend.client
+          .from('room_live_sessions')
+          .select('room_id')
+          .eq('session_status', 'live')
+          .gte('last_heartbeat_at', heartbeatCutoff);
+      final activeRoomIds = _rows(sessionRows)
+          .map((row) => row['room_id']?.toString() ?? '')
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      final roomRows = activeRoomIds.isEmpty
+          ? <dynamic>[]
+          : await Backend.client
+              .from('live_rooms')
+              .select('id, owner_id, room_name, room_type, viewer_count, is_private, is_locked')
+              .eq('is_live', true)
+              .eq('is_private', false)
+              .eq('is_locked', false)
+              .inFilter('id', activeRoomIds)
+              .order('created_at', ascending: false)
+              .limit(30);
       final rooms = _rows(roomRows);
       final ownerIds = rooms
           .map((room) => room['owner_id']?.toString() ?? '')
@@ -134,6 +236,39 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
 
       final hostProfiles = <String, Map<String, dynamic>>{};
       final publicIds = <String, String>{};
+      final ownerFlags = <String, bool>{};
+      final dailyStarsByHost = <String, Map<String, dynamic>>{};
+      if (ownerIds.isNotEmpty) {
+        final ownerChecks = await Future.wait<MapEntry<String, bool>>(
+          ownerIds.map((id) async {
+            try {
+              final trusted = await Backend.client.rpc(
+                'is_zoonl_owner_user',
+                params: <String, dynamic>{'p_user_id': id},
+              ) == true;
+              return MapEntry<String, bool>(id, trusted);
+            } catch (_) {
+              return MapEntry<String, bool>(id, false);
+            }
+          }),
+        );
+        for (final entry in ownerChecks) {
+          ownerFlags[entry.key] = entry.value;
+        }
+        try {
+          final todayUtc = DateTime.now().toUtc().toIso8601String().substring(0, 10);
+          final starRows = await Backend.client
+              .from('broadcaster_daily_stars')
+              .select('broadcaster_id,total_coins,current_star')
+              .eq('day_utc', todayUtc)
+              .inFilter('broadcaster_id', ownerIds);
+          for (final row in _rows(starRows)) {
+            dailyStarsByHost[row['broadcaster_id'].toString()] = row;
+          }
+        } catch (_) {
+          // Home live discovery stays available if daily star data is unavailable.
+        }
+      }
       if (ownerIds.isNotEmpty) {
         try {
           final rows = await Backend.client
@@ -160,6 +295,10 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
         room['host_name'] = (host['display_name'] ?? host['username'] ?? room['room_name'] ?? 'ZOONL Host').toString();
         room['host_avatar'] = (host['avatar_url'] ?? '').toString();
         room['host_zoonl_id'] = publicIds[ownerKey] ?? (host['username'] ?? '').toString();
+        room['host_is_owner'] = ownerFlags[ownerKey] == true;
+        final star = dailyStarsByHost[ownerKey] ?? <String, dynamic>{};
+        room['daily_star'] = (star['current_star'] as num?)?.toInt() ?? 0;
+        room['daily_star_coins'] = (star['total_coins'] as num?)?.toInt() ?? 0;
       }
 
       List<Map<String, dynamic>> gifts = <Map<String, dynamic>>[];
@@ -204,6 +343,37 @@ class _FeatureHubScreenState extends State<FeatureHubScreen> {
   }
 
 Future<void> _joinRoom(Map<String, dynamic> room) async {
+    final roomId = room['id']?.toString() ?? '';
+    if (roomId.isEmpty) return;
+    final cutoff = DateTime.now().toUtc()
+        .subtract(const Duration(seconds: 90)).toIso8601String();
+    try {
+      final session = await Backend.client
+          .from('room_live_sessions')
+          .select('id')
+          .eq('room_id', roomId)
+          .eq('session_status', 'live')
+          .gte('last_heartbeat_at', cutoff)
+          .limit(1);
+      final currentRoom = await Backend.client
+          .from('live_rooms')
+          .select('id')
+          .eq('id', roomId)
+          .eq('is_live', true)
+          .maybeSingle();
+      if (session is! List || session.isEmpty || currentRoom == null) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('This live room has ended.')),
+        );
+        await _loadDashboard();
+        return;
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Live status could not be verified. Try again.')),
+      );
+      return;
+    }
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
         builder: (_) => LiveScreen(
@@ -268,7 +438,24 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                 'Join a host who is broadcasting now.',
                 style: TextStyle(color: Color(0xFF766A83), fontSize: 13),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              ZoonlTopupOfferBanner(
+                home: true,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const ProfileSocialWalletScreen(openTopupOnStart: true),
+                )),
+              ),
+              const SizedBox(height: 6),
+              _portalButton(
+                icon: Icons.auto_awesome_rounded,
+                title: 'SVGA Animation Test Lab',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ZoonlSvgaTestLabScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
               if (_canSeeAdminPortal) ...[
                 _portalButton(
                   icon: Icons.admin_panel_settings_rounded,
@@ -284,7 +471,7 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
               if (_loading)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 54),
-                  child: Center(child: CircularProgressIndicator(color: Color(0xFF8A58D6))),
+                  child: Center(child: ZoonlBrandLoader(color: Color(0xFF8A58D6))),
                 )
               else if (_error != null)
                 Container(
@@ -334,6 +521,8 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                   final avatar = (room['host_avatar'] ?? '').toString();
                   final hostName = (room['host_name'] ?? 'ZOONL Host').toString();
                   final zoonlId = (room['host_zoonl_id'] ?? '').toString();
+                  final dailyStar = ((room['daily_star'] as num?)?.toInt() ?? 0).clamp(0, 5).toInt();
+                  final dailyStarCoins = (room['daily_star_coins'] as num?)?.toInt() ?? 0;
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 12),
                     child: Material(
@@ -380,20 +569,59 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                                   children: [
                                     Text(hostName, maxLines: 1, overflow: TextOverflow.ellipsis,
                                       style: const TextStyle(color: Color(0xFF38264A), fontSize: 15, fontWeight: FontWeight.w800)),
+                                    if (room['host_is_owner'] == true)
+                                      ZoonlOfficialRoleBadge(label: 'PLATFORM OWNER', publicId: zoonlId),
                                     const SizedBox(height: 4),
                                     Text(
                                       zoonlId.isEmpty ? 'ZOONL ID unavailable' : 'ZOONL ID: $zoonlId',
                                       style: const TextStyle(color: Color(0xFF81758B), fontSize: 11, fontWeight: FontWeight.w600),
                                     ),
+                                    if (dailyStar > 0) ...[
+                                      const SizedBox(height: 4),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Image.network(
+                                            Backend.client.storage.from('zoonl-live-cosmetics').getPublicUrl(_dailyStarBadgeFile(dailyStar)),
+                                            width: 86,
+                                            height: 34,
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Flexible(
+                                            child: Text('$dailyStar Star • $dailyStarCoins coins today',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(color: Color(0xFF8B6B2E), fontSize: 9, fontWeight: FontWeight.w800)),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
                                     const SizedBox(height: 5),
                                     Text(
-                                      '${audio ? 'AUDIO LIVE' : 'VIDEO LIVE'}  •  ${room['viewer_count'] ?? 0} watching',
+                                      'LIVE  •  ${room['viewer_count'] ?? 0} watching',
                                       style: const TextStyle(color: Color(0xFF9A5BC4), fontSize: 10, fontWeight: FontWeight.w800),
                                     ),
                                   ],
                                 ),
                               ),
-                              const Icon(Icons.play_circle_fill_rounded, color: Color(0xFF55BFAF), size: 34),
+                              Container(
+                                 padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                                 decoration: BoxDecoration(
+                                   color: const Color(0xFFFFE9EF),
+                                   borderRadius: BorderRadius.circular(20),
+                                   border: Border.all(color: const Color(0xFFF3A1B6)),
+                                 ),
+                                 child: const Row(
+                                   mainAxisSize: MainAxisSize.min,
+                                   children: [
+                                     Icon(Icons.circle, color: Color(0xFFEF476F), size: 9),
+                                     SizedBox(width: 5),
+                                     Text('LIVE', style: TextStyle(color: Color(0xFFD52E58), fontSize: 11, fontWeight: FontWeight.w900)),
+                                   ],
+                                 ),
+                               ),
                             ],
                           ),
                         ),

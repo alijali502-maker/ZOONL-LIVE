@@ -1,3 +1,4 @@
+import 'core/zoonl_brand_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -237,7 +238,7 @@ class _EventControlScreenState extends State<EventControlScreen> {
               ),
             if (_loading) const Center(child: Padding(
               padding: EdgeInsets.all(24),
-              child: CircularProgressIndicator(),
+              child: ZoonlBrandLoader(),
             )),
             if (_error != null) Text('Events could not be loaded: $_error'),
             if (!_loading && _error == null && _events.isEmpty)

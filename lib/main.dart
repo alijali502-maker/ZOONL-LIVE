@@ -2,19 +2,25 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemNavigator;
+import 'package:livekit_client/livekit_client.dart' as livekit;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType;
 
 import 'app_entry.dart' as entry;
 import 'core/app_config.dart';
 import 'core/backend.dart';
 import 'core/zoonl_theme.dart';
 import 'profile_edit_screen.dart';
-import 'profile_social_wallet_screen.dart';
+import 'profile_social_wallet_screen.dart' show ProfileSocialWalletScreen;
+import 'cashout_screen.dart';
 import 'feature_hub_screen.dart';
 import 'settings_center_screen.dart';
 import 'user_search_screen.dart';
 import 'svip_store_screen.dart';
 import 'features/live_screen.dart';
 import 'private_inbox_screen.dart';
+import 'features/short_video_screen.dart';
+import 'support_ai_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -701,6 +707,9 @@ class ZoonlMainShell extends StatefulWidget {
 class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObserver {
   final ZoonlStore store = ZoonlStore.instance;
   Timer? _presenceTimer;
+  bool _restrictionLoading = true;
+  bool _accountRestricted = false;
+  String? _restrictionReason;
 
   int topTabIndex = 0;
   int bottomIndex = 0;
@@ -713,6 +722,30 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     store.addListener(_onStoreChanged);
     _startPresenceHeartbeat();
     _touchPresence();
+    _checkAccountRestriction();
+  }
+
+  Future<void> _checkAccountRestriction() async {
+    final uid = Backend.currentUserId;
+    if (uid == null) {
+      if (mounted) setState(() => _restrictionLoading = false);
+      return;
+    }
+    try {
+      final row = await Backend.client
+          .from('zoonl_user_restrictions')
+          .select('is_active,reason')
+          .eq('user_id', uid)
+          .maybeSingle();
+      if (!mounted) return;
+      setState(() {
+        _accountRestricted = row?['is_active'] == true;
+        _restrictionReason = row?['reason']?.toString();
+        _restrictionLoading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _restrictionLoading = false);
+    }
   }
 
   void _startPresenceHeartbeat() {
@@ -734,6 +767,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     if (state == AppLifecycleState.resumed) {
       _startPresenceHeartbeat();
       _touchPresence();
+      _checkAccountRestriction();
     } else if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
         state == AppLifecycleState.detached) {
@@ -750,53 +784,133 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     super.dispose();
   }
 
+  Future<void> _handleSystemBack() async {
+    // Back inside Short Video must never expose the authentication/email page.
+    // First return to the app's For You surface; a second back asks whether
+    // the user really wants to leave the app. Logout remains a separate action.
+    if (bottomIndex != 0 || topTabIndex != 0) {
+      if (!mounted) return;
+      setState(() {
+        bottomIndex = 0;
+        topTabIndex = 0;
+      });
+      return;
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Exit ZOONL LIVE?'),
+        content: const Text('Do you want to leave the app? You will remain signed in.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('STAY'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('EXIT APP'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true) await SystemNavigator.pop();
+  }
+
   void _onStoreChanged() {
     if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    final Map<String, dynamic>? welcome =
-        store.pendingNewIdWelcome;
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: Stack(
-        children: <Widget>[
-          SafeArea(
+    if (_restrictionLoading && Backend.currentUserId != null) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFFFF7FC),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+    if (_accountRestricted) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFFFF7FC),
+        appBar: AppBar(title: const Text('ZOONL LIVE Account Status')),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
             child: Column(
-              children: <Widget>[
-                _buildModeBanner(),
-                if (store.activeGlobalGiftBanner != null)
-                  _buildGlobalGiftBanner(
-                    store.activeGlobalGiftBanner!,
-                  ),
-                if (bottomIndex == 0) _buildTopActionBar(),
-                if (bottomIndex == 0) _buildTopSectionTabs(),
-                Expanded(
-                  child: ZoonlCompleteBody(
-                    topTabIndex: topTabIndex,
-                    bottomIndex: bottomIndex,
-                    onSwitchToLive: () {
-                      setState(() {
-                        bottomIndex = 0;
-                        topTabIndex = 2;
-                      });
-                    },
-                  ),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_outline_rounded, size: 54, color: Color(0xFF7652A1)),
+                const SizedBox(height: 14),
+                const Text(
+                  'ACCOUNT PERMANENTLY RESTRICTED',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  (_restrictionReason ?? '').trim().isEmpty
+                      ? 'Your account access has been restricted by ZOONL LIVE moderation.'
+                      : 'Reason: $_restrictionReason',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                const Text(
+                  'If you believe this is an error, contact official ZOONL LIVE support.',
+                  textAlign: TextAlign.center,
                 ),
               ],
             ),
           ),
-          Positioned(
-            right: 12,
-            bottom: 110,
-            child: _buildFloatingAdminFriendBubble(),
-          ),
+        ),
+      );
+    }
+    final Map<String, dynamic>? welcome = store.pendingNewIdWelcome;
+    final isShortVideoFullScreen = bottomIndex == 0 && topTabIndex == 1;
+    final completeBody = ZoonlCompleteBody(
+      topTabIndex: topTabIndex,
+      bottomIndex: bottomIndex,
+      onSwitchToLive: () {
+        setState(() {
+          bottomIndex = 0;
+          topTabIndex = 2;
+        });
+      },
+      onExitShortVideo: () {
+        setState(() {
+          bottomIndex = 0;
+          topTabIndex = 0;
+        });
+      },
+    );
+
+    return PopScope<void>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) unawaited(_handleSystemBack());
+      },
+      child: Scaffold(
+      backgroundColor: const Color(0xFFFFF7FC),
+      body: Stack(
+        children: <Widget>[
+          if (isShortVideoFullScreen)
+            Positioned.fill(child: completeBody)
+          else
+            SafeArea(
+              child: Column(
+                children: <Widget>[
+                  _buildModeBanner(),
+                  if (store.activeGlobalGiftBanner != null)
+                    _buildGlobalGiftBanner(store.activeGlobalGiftBanner!),
+                  if (bottomIndex == 0 && topTabIndex != 1) _buildTopActionBar(),
+                  if (bottomIndex == 0 && topTabIndex != 1) _buildTopSectionTabs(),
+                  Expanded(child: completeBody),
+                ],
+              ),
+            ),
           if (welcome != null) _buildNewIdWelcomeOverlay(welcome),
         ],
       ),
-      bottomNavigationBar: _buildBottomBar(),
+      bottomNavigationBar: isShortVideoFullScreen ? null : _buildBottomBar(),
+      ),
     );
   }
 
@@ -899,6 +1013,16 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               MaterialPageRoute<void>(builder: (_) => const UserSearchScreen()),
             ),
           ),
+          if (bottomIndex == 0 && topTabIndex == 0)
+            actionButton(
+              tooltip: 'Create Short',
+              icon: Icons.add_rounded,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const ShortVideoScreen(startInStudio: true),
+                ),
+              ),
+            ),
           actionButton(
             tooltip: 'Settings',
             icon: Icons.settings_rounded,
@@ -914,17 +1038,31 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 
   Widget _buildTopSectionTabs() {
     const List<Map<String, String>> sections = <Map<String, String>>[
-      <String, String>{'label': 'Home', 'image': '1796823230748.png'},
-      <String, String>{'label': 'Short Video', 'image': '1796822898850.png'},
+      <String, String>{'label': 'For You', 'image': '1797492670489.png'},
+      <String, String>{'label': 'Following', 'image': '1797492650608.png'},
       <String, String>{'label': 'Live', 'image': '1796890838897.png'},
       <String, String>{'label': 'PK', 'image': '1796822922687.png'},
       <String, String>{'label': 'Audio', 'image': '1796822822924.png'},
     ];
 
-    return SizedBox(
-      height: 92,
+    return Container(
+      height: 80,
+      margin: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFF4EAFB), Color(0xFFE5F5F6), Color(0xFFF8EAF1)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(19),
+        border: Border.all(color: const Color(0xFFD6C6E8), width: 1.1),
+        boxShadow: const [
+          BoxShadow(color: Color(0x332D1B49), blurRadius: 15, offset: Offset(0, 5)),
+          BoxShadow(color: Color(0x88FFFFFF), blurRadius: 5, offset: Offset(0, -2)),
+        ],
+      ),
       child: ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
         scrollDirection: Axis.horizontal,
         itemCount: 6,
         separatorBuilder: (_, __) => const SizedBox(width: 5),
@@ -935,17 +1073,34 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
               onTap: () => setState(() => topTabIndex = 5),
               borderRadius: BorderRadius.circular(14),
               child: SizedBox(
-                width: 68,
+                width: 64,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: <Widget>[
-                    const SizedBox(
-                      width: 54,
-                      height: 54,
-                      child: Icon(
-                        Icons.workspace_premium_rounded,
-                        size: 43,
-                        color: Color(0xFFFFD36E),
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFFF0B8), Color(0xFFD79A35), Color(0xFF6F4315)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(15),
+                        border: Border.all(color: const Color(0xFFFFE7A0), width: 1.2),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x66D79A35), blurRadius: 9, offset: Offset(0, 3)),
+                        ],
+                      ),
+                      child: const Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.diamond_rounded, size: 21, color: Color(0xFF57340F)),
+                          Text('VVIP', style: TextStyle(
+                            color: Color(0xFF57340F), fontSize: 9, height: 1,
+                            fontWeight: FontWeight.w900, letterSpacing: .8,
+                          )),
+                        ],
                       ),
                     ),
                     Text(
@@ -953,8 +1108,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                       maxLines: 1,
                       style: TextStyle(
                         color: active
-                            ? const Color(0xFFFFD36E)
-                            : const Color(0xFFE8D8B4),
+                            ? const Color(0xFF68458C)
+                            : const Color(0xFF594C70),
                         fontSize: 10,
                         fontWeight: FontWeight.w800,
                       ),
@@ -980,13 +1135,13 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             onTap: () => setState(() => topTabIndex = index),
             borderRadius: BorderRadius.circular(14),
             child: SizedBox(
-              width: 68,
+              width: 64,
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   SizedBox(
-                    width: 58,
-                    height: 58,
+                    width: 49,
+                    height: 49,
                     child: Image.network(
                       '$_cosmetics3dBase${section['image']}',
                       fit: BoxFit.contain,
@@ -1003,8 +1158,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: active
-                          ? const Color(0xFFFFD36E)
-                          : const Color(0xFFE8EEF2),
+                          ? const Color(0xFF68458C)
+                          : const Color(0xFF594C70),
                       fontSize: 10,
                       fontWeight: active ? FontWeight.w900 : FontWeight.w600,
                     ),
@@ -1015,7 +1170,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                       width: 25,
                       height: 2,
                       decoration: BoxDecoration(
-                        color: const Color(0xFF4BC2B0),
+                        color: const Color(0xFF72BFC0),
                         borderRadius: BorderRadius.circular(4),
                       ),
                     ),
@@ -1024,129 +1179,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _buildFloatingAdminFriendBubble() {
-    final List<Map<String, dynamic>> liveTargets =
-        <Map<String, dynamic>>[
-      ...store.adminAssignedStreamers.where(
-        (Map<String, dynamic> item) => item['isLive'] == true,
-      ),
-      ...store.friendsList.where(
-        (Map<String, dynamic> item) => item['isLive'] == true,
-      ),
-    ];
-
-    return GestureDetector(
-      onTap: () {
-        showModalBottomSheet<void>(
-          context: context,
-          backgroundColor: const Color(0xFFFFFFFF),
-          builder: (_) {
-            return Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  const Text(
-                    'Admin Streamers & Friends Live Now',
-                    style: TextStyle(
-                      color: Color(0xFF8B5CF6),
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  if (liveTargets.isEmpty)
-                    const Text(
-                      'No live friends or assigned streamers.',
-                      style: TextStyle(color: Colors.white70),
-                    )
-                  else
-                    ...liveTargets.map(
-                      (Map<String, dynamic> item) {
-                        return ListTile(
-                          leading: const CircleAvatar(
-                            backgroundColor: Color(0xFF35C6D0),
-                            child: Icon(
-                              Icons.live_tv,
-                              color: Colors.white,
-                            ),
-                          ),
-                          title: Text(
-                            '${item['name']} (ID: ${item['id']})',
-                            style: const TextStyle(
-                              color: Colors.white,
-                            ),
-                          ),
-                          subtitle: const Text(
-                            'LIVE NOW',
-                            style: TextStyle(
-                              color: Color(0xFF00E676),
-                            ),
-                          ),
-                          onTap: () {
-                            Navigator.pop(context);
-                            setState(() {
-                              bottomIndex = 0;
-                              topTabIndex = 2;
-                            });
-                          },
-                        );
-                      },
-                    ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-      child: Container(
-        width: 48,
-        height: 48,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            colors: <Color>[
-              Color(0xFF8B5CF6),
-              Color(0xFF35C6D0),
-            ],
-          ),
-          boxShadow: <BoxShadow>[
-            BoxShadow(
-              color: Color(0x557B68A0),
-              blurRadius: 8,
-            ),
-          ],
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: <Widget>[
-            const Icon(Icons.radar, color: Colors.white),
-            if (liveTargets.isNotEmpty)
-              Positioned(
-                top: 4,
-                right: 4,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: const BoxDecoration(
-                    color: Colors.redAccent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    '${liveTargets.length}',
-                    style: const TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }
@@ -1324,7 +1356,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 ? const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: <Color>[Color(0xFF7899A9), Color(0xFF4A687A)],
+                    colors: <Color>[Color(0xFFEBDDF7), Color(0xFFD8EAF0)],
                   )
                 : null,
             border: selected
@@ -1333,7 +1365,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
             boxShadow: selected
                 ? const <BoxShadow>[
                     BoxShadow(
-                      color: Color(0x4476D9CA),
+                      color: Color(0x557D64A8),
                       blurRadius: 7,
                       offset: Offset(0, 2),
                     ),
@@ -1352,8 +1384,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                   fallbackIcon,
                   size: 22,
                   color: selected
-                      ? const Color(0xFFFFE6A6)
-                      : const Color(0xFFF0F6F8),
+                      ? const Color(0xFF55377B)
+                      : const Color(0xFF526477),
                 ),
               ),
               const SizedBox(height: 1),
@@ -1364,10 +1396,13 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 style: TextStyle(
                   fontSize: 9.0,
                   height: 1.05,
-                  color: selected
-                      ? const Color(0xFFFFE6A6)
-                      : const Color(0xFFF2F7F9),
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                  foreground: Paint()..shader = const LinearGradient(
+                    colors: <Color>[
+                      Color(0xFF563A80),
+                      Color(0xFF287C83),
+                    ],
+                  ).createShader(const Rect.fromLTWH(0, 0, 70, 14)),
+                  fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
                 ),
               ),
             ],
@@ -1396,9 +1431,9 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: <Color>[
-                    Color(0xFF607D8B),
-                    Color(0xFF405B6D),
-                    Color(0xFF2B4051),
+                    Color(0xFFF5EAF8),
+                    Color(0xFFE5F0F5),
+                    Color(0xFFE8E4F3),
                   ],
                 ),
                 borderRadius: const BorderRadius.vertical(
@@ -1409,12 +1444,12 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 ),
                 boxShadow: const <BoxShadow>[
                   BoxShadow(
-                    color: Color(0x44000000),
-                    blurRadius: 13,
-                    offset: Offset(0, -3),
+                    color: Color(0x332D1B49),
+                    blurRadius: 15,
+                    offset: Offset(0, -4),
                   ),
                   BoxShadow(
-                    color: Color(0x337CE2D4),
+                    color: Color(0x66FFFFFF),
                     blurRadius: 12,
                     spreadRadius: -2,
                   ),
@@ -1445,13 +1480,14 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                       topTabIndex = 1;
                     }),
                   ),
+                  _centerLiveItem(),
                   _bottomDesignItem(
                     imageName: '1796823194239.png',
                     label: 'Message',
                     destination: 1,
                     fallbackIcon: Icons.mail_outline,
                   ),
-                  const SizedBox(width: 58),
+
                   _bottomDesignItem(
                     imageName: '1796823275709.png',
                     label: 'Support',
@@ -1473,66 +1509,54 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                 ],
               ),
             ),
-            Positioned(
-              top: 0,
-              child: GestureDetector(
-                onTap: _openCenterLiveStartSheet,
-                child: Container(
-                  width: 58,
-                  height: 58,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: <Color>[
-                        Color(0xFFFFF0C2),
-                        Color(0xFFE4C77E),
-                        Color(0xFF76D9CA),
-                      ],
-                    ),
-                    border: Border.all(
-                      color: const Color(0xFFFFF8E5),
-                      width: 1.7,
-                    ),
-                    boxShadow: const <BoxShadow>[
-                      BoxShadow(
-                        color: Color(0x55000000),
-                        blurRadius: 10,
-                        offset: Offset(0, 4),
-                      ),
-                      BoxShadow(
-                        color: Color(0x5576D9CA),
-                        blurRadius: 13,
-                        spreadRadius: 1,
-                      ),
-                    ],
+
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _centerLiveItem() {
+    return Expanded(
+      child: InkWell(
+        onTap: _openCenterLiveStartSheet,
+        borderRadius: BorderRadius.circular(18),
+        child: SizedBox(
+          height: 66,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 49,
+                height: 49,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFFFFE8A8), Color(0xFF55D7C7), Color(0xFF7650B6)],
                   ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF496777),
-                      border: Border.all(
-                        color: const Color(0xFFE8D49A),
-                        width: 1,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: Image.network(
-                      '${_cosmetics3dBase}1796823242642.png',
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.videocam_rounded,
-                        color: Color(0xFFFFE6A6),
-                        size: 29,
-                      ),
-                    ),
+                  border: Border.all(color: const Color(0xFFFFF2C7), width: 1.4),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0xAA28163D), blurRadius: 9, offset: Offset(0, 3)),
+                    BoxShadow(color: Color(0x8875E9D8), blurRadius: 8, spreadRadius: 1),
+                  ],
+                ),
+                child: ClipOval(
+                  child: Image.network(
+                    'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_tab_live.jpeg.png',
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => const Icon(Icons.videocam_rounded, color: Colors.white, size: 28),
                   ),
                 ),
               ),
-            ),
-          ],
+              const Text('LIVE', style: TextStyle(
+                color: Color(0xFFFFE7A4), fontSize: 8, fontWeight: FontWeight.w900,
+                letterSpacing: .7, shadows: [Shadow(color: Colors.black, blurRadius: 4)],
+              )),
+            ],
+          ),
         ),
       ),
     );
@@ -1541,97 +1565,60 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
   void _openCenterLiveStartSheet() {
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: const Color(0xFFF7F2FF),
-      builder: (BuildContext sheetContext) {
-        return Padding(
-          padding: const EdgeInsets.all(16),
+      backgroundColor: const Color(0xFF302044),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              const Text(
-                'Start Broadcast Mode',
-                style: TextStyle(
-                  color: Color(0xFF8B5CF6),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
+            children: [
+              const Text('START BROADCAST',
+                style: TextStyle(color: Color(0xFFFFD98B), fontWeight: FontWeight.w900, fontSize: 16)),
               const SizedBox(height: 12),
               ListTile(
-                leading: const Icon(
-                  Icons.live_tv,
-                  color: Color(0xFF8B5CF6),
-                ),
-                title: const Text('Video Live'),
-                subtitle: const Text(
-                  'Owner or approved Host (18+)',
-                ),
+                leading: const Icon(Icons.videocam_rounded, color: Color(0xFFFFD98B), size: 30),
+                title: const Text('Video Live', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                subtitle: const Text('Start your live camera broadcast', style: TextStyle(color: Colors.white60, fontSize: 11)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   if (!store.canStartLive()) {
-                    _showMessage(
-                      'Live के लिए Owner या approved Host status जरूरी है।',
-                    );
+                    _showMessage('Live शुरू करने के लिए Owner या approved Host status जरूरी है।');
                     return;
                   }
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LiveScreen(
-                        userName: store.currentUser['name']?.toString() ?? 'ZOONL User',
-                        userId: store.currentUser['id']?.toString() ?? '',
-                      ),
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => LiveScreen(
+                      userName: store.currentUser['name']?.toString() ?? 'ZOONL User',
+                      userId: store.currentUser['id']?.toString() ?? '',
                     ),
-                  );
+                  ));
                 },
               ),
               ListTile(
-                leading: const Icon(
-                  Icons.graphic_eq,
-                  color: Color(0xFF35C6D0),
-                ),
-                title: const Text('Audio Room'),
-                subtitle: const Text(
-                  'Audio room seats and call requests',
-                ),
+                leading: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF55D7C7), size: 30),
+                title: const Text('Audio Room', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                subtitle: const Text('Start an audio broadcast with seats', style: TextStyle(color: Colors.white60, fontSize: 11)),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   if (!store.canStartLive()) {
-                    _showMessage(
-                      'Live ke liye Level 5 ya verified streamer status chahiye.',
-                    );
+                    _showMessage('Audio Room शुरू करने के लिए Owner या approved Host status जरूरी है।');
                     return;
                   }
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => LiveScreen(
-                        userName: store.currentUser['name']?.toString() ?? 'ZOONL User',
-                        userId: store.currentUser['id']?.toString() ?? '',
-                        roomType: 'audio',
-                      ),
+                  Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => LiveScreen(
+                      userName: store.currentUser['name']?.toString() ?? 'ZOONL User',
+                      userId: store.currentUser['id']?.toString() ?? '',
+                      roomType: 'audio',
                     ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(
-                  Icons.vpn_key,
-                  color: Colors.amberAccent,
-                ),
-                title: const Text('Private Room'),
-                subtitle: const Text(
-                  'Secure server key and invitation required',
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  _showMessage(
-                    'Private Room needs secure server integration.',
-                  );
+                  ));
                 },
               ),
             ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -1647,12 +1634,14 @@ class ZoonlCompleteBody extends StatefulWidget {
   final int topTabIndex;
   final int bottomIndex;
   final VoidCallback onSwitchToLive;
+  final VoidCallback onExitShortVideo;
 
   const ZoonlCompleteBody({
     super.key,
     required this.topTabIndex,
     required this.bottomIndex,
     required this.onSwitchToLive,
+    required this.onExitShortVideo,
   });
 
   @override
@@ -1665,6 +1654,8 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
   String selectedVideoFilter = 'VIP Velvet Glow';
   bool recordingShort = false;
+  int _activePkFeedIndex = 0;
+  Future<List<Map<String, dynamic>>>? _pkBattlesFuture;
 
   final TextEditingController shortCaptionCtrl =
       TextEditingController();
@@ -1697,47 +1688,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       TextEditingController();
 
   bool registrationSubmitted = false;
-  bool aiExpanded = false;
-  bool femaleVoiceEnabled = true;
 
-  String selectedAiAnswer =
-      'ZOONL LIVE Support. Select a topic below.';
-
-  final List<Map<String, String>> aiQuickPrompts =
-      <Map<String, String>>[
-    <String, String>{
-      'q': '65% Earning & payout rule',
-      'a': 'Streamer earnings must be calculated from verified server-side gift transactions. Real payouts require an approved server ledger.',
-    },
-    <String, String>{
-      'q': 'Direct Hosting vs Agency registration',
-      'a': 'Direct hosting and agency registration require server-side application review and approval.',
-    },
-    <String, String>{
-      'q': 'Level 1 vs Level 5 Live rule',
-      'a': 'Verified Streamers may qualify at Level 1. Normal accounts need the configured minimum level.',
-    },
-    <String, String>{
-      'q': 'Admin Mute & Blacklist rule',
-      'a': 'Room moderation permissions must be checked against trusted server-side room roles.',
-    },
-    <String, String>{
-      'q': 'Private Room',
-      'a': 'Private rooms require server-generated access keys, invitations and server-side validation.',
-    },
-    <String, String>{
-      'q': 'Crown / Demon and Color Star',
-      'a': 'Stars and streamer crown levels are calculated from verified coin activity.',
-    },
-    <String, String>{
-      'q': 'New ID trial',
-      'a': 'Trial rewards must have an expiry and must not create real Coins or wallet credit.',
-    },
-    <String, String>{
-      'q': 'Owner permanent ban',
-      'a': 'Owner actions require a trusted server-side Owner role. A public account ID is not authorization.',
-    },
-  ];
 
   @override
   void dispose() {
@@ -1774,11 +1725,11 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
     switch (widget.topTabIndex) {
       case 0:
-        return const FeatureHubScreen();
+        return const ShortVideoScreen();
       case 1:
-        return _buildShortVideoSection();
+        return ShortVideoScreen(followingOnly: true, onExitFullScreen: widget.onExitShortVideo);
       case 2:
-        return _buildLiveSection();
+        return const ShortVideoScreen(liveOnly: true);
       case 3:
         return _buildPkSection();
       case 4:
@@ -1788,768 +1739,320 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
     }
   }
 
-  Widget _buildShortVideoSection() {
-    const List<String> filters = <String>[
-      'VIP Velvet Glow',
-      'Golden Rose LUT',
-      'Neon Cyber',
-      'Soft Porcelain',
-    ];
+  Widget _buildShortVideoSection() => const ShortVideoScreen();
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title: 'Short Video Studio (Filter • Record • Post)',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Wrap(
-                spacing: 8,
-                children: filters.map((String filter) {
-                  return ChoiceChip(
-                    label: Text(filter),
-                    selected: selectedVideoFilter == filter,
-                    onSelected: (_) {
-                      setState(() {
-                        selectedVideoFilter = filter;
-                      });
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: shortCaptionCtrl,
-                decoration: const InputDecoration(
-                  hintText: 'Video caption...',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  ElevatedButton.icon(
-                    onPressed: () {
-                      setState(() {
-                        recordingShort = !recordingShort;
-                      });
-                      _showMessage(
-                        'Camera recording requires camera integration.',
-                      );
-                    },
-                    icon: Icon(
-                      recordingShort
-                          ? Icons.stop
-                          : Icons.fiber_manual_record,
-                    ),
-                    label: Text(
-                      recordingShort
-                          ? 'Stop Recording'
-                          : 'Record Video',
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        if (store.isLiveMode) {
-                          _showMessage(
-                            'Short upload requires the production storage service.',
-                          );
-                          return;
-                        }
-
-                        final String caption =
-                            shortCaptionCtrl.text.trim();
-
-                        store.shortVideos.insert(
-                          0,
-                          <String, dynamic>{
-                            'id':
-                                'TEST-SV-${DateTime.now().millisecondsSinceEpoch}',
-                            'author':
-                                store.currentUser['name'] ?? 'Test User',
-                            'authorId':
-                                store.currentUser['id'] ?? '',
-                            'caption': caption.isEmpty
-                                ? 'Test short video'
-                                : caption,
-                            'filter': selectedVideoFilter,
-                            'likes': 0,
-                            'mode': 'TEST',
-                          },
-                        );
-
-                        shortCaptionCtrl.clear();
-                        store.refresh();
-                        _showMessage('Short added in TEST mode.');
-                      },
-                      icon: const Icon(Icons.cloud_upload),
-                      label: const Text('Post Short'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (store.shortVideos.isEmpty)
-          _emptyState(
-            'No short videos yet',
-            'Uploaded videos will appear here.',
-          ),
-        ...store.shortVideos.map((Map<String, dynamic> video) {
-          return _luxuryCard(
-            title:
-                '${video['author']} • Filter: ${video['filter']}',
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: <Widget>[
-                Expanded(child: Text('${video['caption']}')),
-                TextButton.icon(
-                  onPressed: () {
-                    if (store.isLiveMode) {
-                      _showMessage(
-                        'Likes require the production backend.',
-                      );
-                      return;
-                    }
-                    video['likes'] =
-                        ((video['likes'] as num?)?.toInt() ?? 0) + 1;
-                    store.refresh();
-                  },
-                  icon: const Icon(
-                    Icons.favorite,
-                    color: Colors.pinkAccent,
-                  ),
-                  label: Text('${video['likes']}'),
-                ),
-              ],
-            ),
-          );
-        }),
-      ],
-    );
-  }
-
-  Widget _buildLiveSection() {
-    final Map<String, dynamic>? activeStreamer =
-        _findStreamer('VIDEO');
-
-    if (activeStreamer == null) {
-      return _emptyState(
-        'No video streamer available',
-        'Live streamers will appear here when supplied by the server or added to the TEST session.',
-      );
-    }
-
-    final Map<String, dynamic> crownInfo =
-        store.resolveStreamerCrownOrDemon(
-      (activeStreamer['receivedCoins'] as num?)?.toInt() ?? 0,
-    );
-
-    final Map<String, dynamic> starInfo = store.resolveColorStar(
-      (store.currentUser['sentCoins'] as num?)?.toInt() ?? 0,
-    );
-
-    final List<dynamic> allGifters =
-        (activeStreamer['giftersHistory'] as List<dynamic>?) ??
-            <dynamic>[];
-
-    final List<dynamic> filteredGifters = allGifters
-        .where(
-          (dynamic gifter) =>
-              gifter is Map && gifter['period'] == historyPeriod,
-        )
+  Future<List<Map<String, dynamic>>> _loadActiveRooms(String roomType) async {
+    final cutoff = DateTime.now().toUtc()
+        .subtract(const Duration(seconds: 90)).toIso8601String();
+    final sessions = await Backend.client
+        .from('room_live_sessions')
+        .select('room_id')
+        .eq('session_status', 'live')
+        .gte('last_heartbeat_at', cutoff);
+    final ids = (sessions as List)
+        .map((row) => (row as Map)['room_id']?.toString() ?? '')
+        .where((id) => id.isNotEmpty)
+        .toSet()
         .toList();
+    if (ids.isEmpty) return <Map<String, dynamic>>[];
+    final rows = await Backend.client
+        .from('live_rooms')
+        .select('id,owner_id,room_name,room_type,viewer_count,is_private,is_locked,poster_url')
+        .eq('is_live', true)
+        .eq('room_type', roomType)
+        .eq('is_private', false)
+        .eq('is_locked', false)
+        .inFilter('id', ids)
+        .order('created_at', ascending: false)
+        .limit(30);
+    return (rows as List)
+        .map((row) => Map<String, dynamic>.from(row as Map))
+        .toList();
+  }
 
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title:
-              '${activeStreamer['name']} (ID: ${activeStreamer['userId']}) • ${crownInfo['title']}',
-          trailing: _buildThreeDotModerationButton(
-            activeStreamer,
-            activeStreamer['userId'].toString(),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Wrap(
-                spacing: 6,
-                children: <String>[
-                  'DAILY',
-                  'WEEKLY',
-                  'MONTHLY',
-                ].map((String period) {
-                  return ChoiceChip(
-                    label: Text(period),
-                    selected: historyPeriod == period,
-                    onSelected: (_) {
-                      setState(() => historyPeriod = period);
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Top 10 & All Senders ($historyPeriod): '
-                '${filteredGifters.take(10).map((dynamic g) => '${g['name']} (${g['coins']})').join(', ')}',
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: Color(0xFF8B5CF6),
-                ),
-              ),
-              const Divider(height: 18),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    flex: 2,
-                    child: Container(
-                      height: 170,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEAF5FF),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: const Color(0xFF8B5CF6),
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisAlignment:
-                            MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          Text(
-                            'Streamer Live (${camMuted ? "Cam Off" : "Cam On"} • ${micMuted ? "Mic Off" : "Mic On"})',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          Text('Color Star: ${starInfo['label']}'),
-                          Row(
-                            mainAxisAlignment:
-                                MainAxisAlignment.spaceEvenly,
-                            children: <Widget>[
-                              IconButton(
-                                icon: Icon(
-                                  micMuted
-                                      ? Icons.mic_off
-                                      : Icons.mic,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    micMuted = !micMuted;
-                                  });
-                                },
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  camMuted
-                                      ? Icons.videocam_off
-                                      : Icons.videocam,
-                                ),
-                                onPressed: () {
-                                  setState(() {
-                                    camMuted = !camMuted;
-                                  });
-                                },
-                              ),
-                              Switch(
-                                value:
-                                    activeStreamer['videoCallOpen'] == true,
-                                onChanged: (bool value) {
-                                  if (store.isLiveMode) {
-                                    _showMessage(
-                                      'Call settings require server authorization.',
-                                    );
-                                    return;
-                                  }
-                                  activeStreamer['videoCallOpen'] = value;
-                                  store.refresh();
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+  Widget _activeRoomList(String roomType) {
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _loadActiveRooms(roomType),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _emptyState('Live rooms unavailable', 'Please refresh and try again.');
+        }
+        final rooms = snapshot.data ?? <Map<String, dynamic>>[];
+        if (rooms.isEmpty) {
+          return _emptyState(
+            roomType == 'audio' ? 'No active audio rooms' : 'No one is live right now',
+            'Only currently active rooms appear here.',
+          );
+        }
+        return ListView(
+          padding: const EdgeInsets.all(12),
+          children: rooms.map((room) {
+            final roomId = room['id'].toString();
+            final title = (room['room_name'] ?? 'ZOONL LIVE').toString();
+            final count = (room['viewer_count'] as num?)?.toInt() ?? 0;
+            return InkWell(
+              onTap: () => Navigator.of(context).push<void>(
+                MaterialPageRoute<void>(
+                  builder: (_) => LiveScreen(
+                    userName: (store.currentUser['name'] ?? 'ZOONL User').toString(),
+                    userId: (store.currentUser['id'] ?? '').toString(),
+                    joinRoomId: roomId,
+                    roomType: roomType,
                   ),
-                  const SizedBox(width: 8),
-                  if (activeStreamer['videoCallOpen'] == true)
-                    Expanded(
-                      flex: 1,
-                      child: Container(
-                        height: 170,
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF7F2FF),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: const Color(0xFF35C6D0),
-                          ),
-                        ),
-                        child: Column(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
-                          children: <Widget>[
-                            const Text(
-                              'Side Guest',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: Colors.white70,
-                              ),
-                            ),
-                            Text(
-                              '${activeStreamer['guestName'] ?? 'No Guest'}',
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 12,
-                              ),
-                            ),
-                            DropdownButton<String>(
-                              isExpanded: true,
-                              value: <String>['VIDEO', 'AUDIO']
-                                      .contains(
-                                activeStreamer['guestCallMode'],
-                              )
-                                  ? activeStreamer['guestCallMode']
-                                      as String
-                                  : 'VIDEO',
-                              items: const <DropdownMenuItem<String>>[
-                                DropdownMenuItem<String>(
-                                  value: 'VIDEO',
-                                  child: Text('Video Call'),
-                                ),
-                                DropdownMenuItem<String>(
-                                  value: 'AUDIO',
-                                  child: Text('Audio Call'),
-                                ),
-                              ],
-                              onChanged: (String? value) {
-                                if (value == null ||
-                                    store.isLiveMode) {
-                                  return;
-                                }
-                                activeStreamer['guestCallMode'] = value;
-                                store.refresh();
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'VIP Beauty Filter Controls',
-                style: TextStyle(
-                  color: Color(0xFF8B5CF6),
-                  fontWeight: FontWeight.bold,
                 ),
               ),
-              Slider(
-                value: skinSmooth,
-                onChanged: (double value) {
-                  setState(() => skinSmooth = value);
-                },
+              borderRadius: BorderRadius.circular(16),
+              child: _luxuryCard(
+                title: title,
+                child: Row(
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(13),
+                      child: SizedBox(
+                        width: 66,
+                        height: 66,
+                        child: (room['poster_url'] ?? '').toString().startsWith('http')
+                            ? Image.network(
+                                room['poster_url'].toString(),
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  decoration: const BoxDecoration(
+                                    gradient: LinearGradient(colors: [Color(0xFFDCCBFA), Color(0xFFC6EBF5)]),
+                                  ),
+                                  child: Icon(roomType == 'audio' ? Icons.headphones_rounded : Icons.videocam_rounded,
+                                      color: const Color(0xFF72519B), size: 30),
+                                ),
+                              )
+                            : Container(
+                                decoration: const BoxDecoration(
+                                  gradient: LinearGradient(colors: [Color(0xFFDCCBFA), Color(0xFFC6EBF5)]),
+                                ),
+                                child: Icon(roomType == 'audio' ? Icons.headphones_rounded : Icons.videocam_rounded,
+                                    color: const Color(0xFF72519B), size: 30),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text('$count viewers', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    const Icon(Icons.circle, color: Colors.redAccent, size: 9),
+                    const SizedBox(width: 5),
+                    const Text('LIVE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+                  ],
+                ),
               ),
-              Slider(
-                value: faceSize,
-                onChanged: (double value) {
-                  setState(() => faceSize = value);
-                },
-              ),
-              Slider(
-                value: eyeSize,
-                onChanged: (double value) {
-                  setState(() => eyeSize = value);
-                },
-              ),
-              Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  Chip(label: Text('Lens: $eyeLens')),
-                  Chip(label: Text('Eye Color: $eyeColor')),
-                  Chip(label: Text('Makeup: $makeupPreset')),
-                ],
-              ),
-              const SizedBox(height: 8),
-              _buildGiftControls(activeStreamer),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildGiftControls(Map<String, dynamic> streamer) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        const Text(
-          'Original Gift System',
-          style: TextStyle(
-            color: Color(0xFF8B5CF6),
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text('Available Coins: ${store.currentUser['coins'] ?? 0}'),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: <Widget>[
-            _giftButton(streamer, 'Golden Rose', 100),
-            _giftButton(streamer, 'Golden Heart', 300),
-            _giftButton(streamer, 'Diamond Heart', 1500),
-            _giftButton(streamer, 'Royal Castle', 85000),
-          ],
-        ),
-        if (store.isLiveMode)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text(
-              'LIVE MODE: Gifts require a verified server transaction. No local balance will be changed.',
-              style: TextStyle(
-                color: Colors.orangeAccent,
-                fontSize: 11,
-              ),
-            ),
-          )
-        else
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Text(
-              'TEST MODE: Gift transactions update only this test session.',
-              style: TextStyle(
-                color: Color(0xFF8B5CF6),
-                fontSize: 11,
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _giftButton(
-    Map<String, dynamic> streamer,
-    String giftName,
-    int coins,
-  ) {
-    return OutlinedButton(
-      onPressed: () async {
-        if (!store.isLiveMode) {
-          final bool sent = store.sendGift(
-            streamer: streamer,
-            giftName: giftName,
-            giftCoins: coins,
-          );
-          _showMessage(
-            sent
-                ? '$giftName sent in TEST mode.'
-                : 'Insufficient test Coins or invalid test session.',
-          );
-          return;
-        }
-
-        final String roomId = (streamer['roomId'] ?? '').toString();
-        if (roomId.isEmpty) {
-          _showMessage('This streamer has no active Supabase live room.');
-          return;
-        }
-
-        try {
-          final gift = await Backend.client
-              .from('gifts')
-              .select('id, coin_price')
-              .eq('gift_name', giftName)
-              .eq('is_active', true)
-              .maybeSingle();
-
-          if (gift == null) {
-            _showMessage('$giftName is not in the active Supabase gift catalog.');
-            return;
-          }
-
-          final result = await Backend.client.rpc(
-            'send_live_gift',
-            params: <String, dynamic>{
-              'p_gift_id': gift['id'],
-              'p_room_id': roomId,
-              'p_quantity': 1,
-            },
-          );
-
-          final wallet = await Backend.client
-              .from('wallets')
-              .select('coins, diamonds')
-              .eq('user_id', Backend.currentUserId!)
-              .maybeSingle();
-
-          if (wallet != null) {
-            store.currentUser['coins'] =
-                (wallet['coins'] as num?)?.toInt() ?? 0;
-            store.currentUser['diamonds'] =
-                (wallet['diamonds'] as num?)?.toInt() ?? 0;
-            store.refresh();
-          }
-          _showMessage('$giftName sent successfully from the Supabase wallet.');
-        } catch (error) {
-          _showMessage('Gift failed: $error');
-        }
+            );
+          }).toList(),
+        );
       },
-      child: Text('$giftName • $coins'),
+    );
+  }
+
+  Widget _buildLiveSection() => _activeRoomList('video');
+
+  Future<List<Map<String, dynamic>>> _loadActivePkBattles() async {
+    // Home PK is a live feed, not match history or an invitation queue.
+    final rows = await Backend.client
+        .from('pk_battles')
+        .select('id,battle_type,battle_status,duration_minutes,max_participants,started_at')
+        .inFilter('battle_status', <String>['active', 'live', 'started'])
+        .not('started_at', 'is', null)
+        .order('started_at', ascending: false)
+        .limit(20);
+    final battles = <Map<String, dynamic>>[];
+    for (final raw in rows as List) {
+      final battle = Map<String, dynamic>.from(raw as Map);
+      final battleId = (battle['id'] as num?)?.toInt();
+      if (battleId == null) continue;
+      final participantRows = await Backend.client
+          .from('pk_participants')
+          .select('user_id,team_number,score')
+          .eq('battle_id', battleId)
+          .order('team_number')
+          .order('joined_at');
+      final participants = (participantRows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      if (participants.length < 2) continue;
+      final userIds = participants
+          .map((row) => (row['user_id'] ?? '').toString())
+          .where((id) => id.isNotEmpty)
+          .toSet()
+          .toList();
+      if (userIds.length < 2) continue;
+      final profileRows = await Backend.client
+          .from('user_public_profiles')
+          .select('user_id,display_name,username,avatar_url,zoonl_id')
+          .inFilter('user_id', userIds);
+      final profiles = <String, Map<String, dynamic>>{
+        for (final row in profileRows as List)
+          (row['user_id'] ?? '').toString(): Map<String, dynamic>.from(row as Map),
+      };
+      final roomRows = await Backend.client
+          .from('live_rooms')
+          .select('id,owner_id,room_name,viewer_count')
+          .inFilter('owner_id', userIds)
+          .eq('is_live', true)
+          .eq('room_type', 'video')
+          .eq('is_private', false)
+          .eq('is_locked', false)
+          .order('created_at', ascending: false);
+      final rooms = (roomRows as List)
+          .map((row) => Map<String, dynamic>.from(row as Map))
+          .toList();
+      if (rooms.isEmpty) continue;
+      battle['participants'] = participants;
+      battle['profiles'] = profiles;
+      battle['live_rooms'] = rooms;
+      battles.add(battle);
+    }
+    return battles;
+  }
+
+  Future<void> _openPkLiveRoom(Map<String, dynamic> battle) async {
+    final rooms = (battle['live_rooms'] as List? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    if (rooms.isEmpty || !mounted) return;
+    final room = rooms.first;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => LiveScreen(
+          userName: (store.currentUser['name'] ?? 'ZOONL User').toString(),
+          userId: (store.currentUser['id'] ?? '').toString(),
+          joinRoomId: room['id'].toString(),
+          roomType: 'video',
+          initialPkBattleId: (battle['id'] as num).toInt(),
+        ),
+      ),
     );
   }
 
   Widget _buildPkSection() {
-    final int slots = pkModeSelected == '6P'
-        ? 6
-        : pkModeSelected == '4GRID'
-            ? 4
-            : pkModeSelected == '3P'
-                ? 3
-                : 2;
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title: 'PK Battle Arena',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Wrap(
-                spacing: 8,
-                children: <String>[
-                  '6P',
-                  '3P',
-                  '2P',
-                  'TRAIN',
-                  '4GRID',
-                ].map((String mode) {
-                  return ChoiceChip(
-                    label: Text(mode),
-                    selected: pkModeSelected == mode,
-                    onSelected: (_) {
-                      setState(() => pkModeSelected = mode);
-                    },
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 10),
-              Text('Selected PK Mode: $pkModeSelected'),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: List<Widget>.generate(slots, (int index) {
-                  return Container(
-                    width: 140,
-                    height: 80,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF5FF),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFF8B5CF6),
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _pkBattlesFuture ??= _loadActivePkBattles(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return _emptyState(
+            'PK status unavailable',
+            'Active PK battles could not be checked. Please refresh.',
+          );
+        }
+        final battles = snapshot.data ?? <Map<String, dynamic>>[];
+        if (battles.isEmpty) {
+          return _emptyState(
+            'No active PK battle',
+            'Only started matches with live participants appear here. Waiting rooms and old matches stay hidden.',
+          );
+        }
+        return RefreshIndicator(
+          onRefresh: () async {
+            final next = _loadActivePkBattles();
+            if (mounted) setState(() => _pkBattlesFuture = next);
+            await next;
+          },
+          child: PageView.builder(
+            scrollDirection: Axis.vertical,
+            itemCount: battles.length,
+            onPageChanged: (index) => setState(() => _activePkFeedIndex = index),
+            itemBuilder: (context, index) {
+              final battle = battles[index];
+              final type = (battle['battle_type'] ?? 'PK').toString();
+              final duration = (battle['duration_minutes'] as num?)?.toInt() ?? 0;
+              final participants = (battle['participants'] as List? ?? const [])
+                  .whereType<Map<String, dynamic>>()
+                  .toList();
+              final profiles = (battle['profiles'] as Map?)?.cast<String, Map<String, dynamic>>() ??
+                  <String, Map<String, dynamic>>{};
+              final rooms = (battle['live_rooms'] as List? ?? const [])
+                  .whereType<Map<String, dynamic>>()
+                  .toList();
+              final room = rooms.first;
+              final roomOwner = (room['owner_id'] ?? '').toString();
+              final roomProfile = profiles[roomOwner] ?? const <String, dynamic>{};
+              final ownerName = (roomProfile['display_name'] ?? roomProfile['username'] ?? 'ZOONL LIVE').toString();
+              final ownerAvatar = (roomProfile['avatar_url'] ?? '').toString();
+              final teamOne = participants.where((p) => (p['team_number'] as num?)?.toInt() == 1).toList();
+              final teamTwo = participants.where((p) => (p['team_number'] as num?)?.toInt() == 2).toList();
+              Widget playerFace(Map<String, dynamic> participant) {
+                final uid = (participant['user_id'] ?? '').toString();
+                final profile = profiles[uid] ?? const <String, dynamic>{};
+                final avatar = (profile['avatar_url'] ?? '').toString();
+                final name = (profile['display_name'] ?? profile['username'] ?? 'ZOONL User').toString();
+                return Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  CircleAvatar(
+                    radius: 29,
+                    backgroundColor: const Color(0xFFE8DDF8),
+                    backgroundImage: avatar.startsWith('http') ? NetworkImage(avatar) : null,
+                    child: avatar.startsWith('http') ? null : const Icon(Icons.person, color: Color(0xFF72519B)),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900)),
+                ]));
+              }
+              return InkWell(
+                onTap: () => _openPkLiveRoom(battle),
+                borderRadius: BorderRadius.circular(20),
+                child: _luxuryCard(
+                  title: 'LIVE PK BATTLE • $type',
+                  child: Column(children: [
+                    _PkBattleLivePreview(
+                      battleId: (battle['id'] as num).toInt(),
+                      roomId: room['id'].toString(),
+                      participants: participants,
+                      profiles: profiles,
+                      active: index == _activePkFeedIndex,
+                    ),
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      if (teamOne.isNotEmpty) playerFace(teamOne.first),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 8),
+                        child: Text('VS', style: TextStyle(color: Color(0xFFB04B9D), fontWeight: FontWeight.w900, fontSize: 17)),
                       ),
-                    ),
-                    child: Text(
-                      'Slot ${index + 1} ($pkModeSelected)',
-                    ),
-                  );
-                }),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'PK invitations, live score sync and participant connections require the live-room service.',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
+                      if (teamTwo.isNotEmpty) playerFace(teamTwo.first),
+                    ]),
+                    const SizedBox(height: 9),
+                    Row(children: [
+                      if (ownerAvatar.startsWith('http'))
+                        CircleAvatar(radius: 12, backgroundImage: NetworkImage(ownerAvatar))
+                      else
+                        const CircleAvatar(radius: 12, child: Icon(Icons.person, size: 14)),
+                      const SizedBox(width: 7),
+                      Expanded(child: Text(ownerName + ' • ' + (room['viewer_count'] ?? 0).toString() + ' viewers',
+                        maxLines: 1, overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700))),
+                      const Icon(Icons.circle, color: Colors.redAccent, size: 9),
+                      const SizedBox(width: 5),
+                      const Text('LIVE', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w900)),
+                    ]),
+                    const SizedBox(height: 6),
+                    Row(children: [
+                      Expanded(child: Text(teamOne.length.toString() + ' on Team 1',
+                        style: const TextStyle(fontSize: 9, color: Colors.black54))),
+                      Expanded(child: Text(teamTwo.length.toString() + ' on Team 2', textAlign: TextAlign.end,
+                        style: const TextStyle(fontSize: 9, color: Colors.black54))),
+                    ]),
+                    const SizedBox(height: 5),
+                    Text(duration > 0 ? duration.toString() + ' min match • Tap to enter live room' : 'Tap to enter live room',
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFF7654A0))),
+                  ]),
                 ),
-              ),
-            ],
+              );
+            },
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 
-  Widget _buildAudioSection() {
-    final Map<String, dynamic>? audioRoom =
-        _findStreamer('AUDIO');
-
-    if (audioRoom == null) {
-      return _emptyState(
-        'No audio room available',
-        'Audio rooms will appear here when supplied by the server or added to a TEST session.',
-      );
-    }
-
-    final List<Map<String, dynamic>> seats =
-        (audioRoom['seats'] as List<dynamic>? ?? <dynamic>[])
-            .whereType<Map>()
-            .map(
-              (Map seat) => Map<String, dynamic>.from(seat),
-            )
-            .toList();
-
-    final List<dynamic> requests =
-        audioRoom['pendingCallRequests'] as List<dynamic>? ??
-            <dynamic>[];
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title:
-              '${audioRoom['name']} • Audio Room (${seats.length} Seats)',
-          trailing: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              IconButton(
-                icon: const Icon(
-                  Icons.add_circle,
-                  color: Color(0xFF8B5CF6),
-                ),
-                onPressed: () {
-                  if (store.isLiveMode) {
-                    _showMessage(
-                      'Audio seat changes require server authorization.',
-                    );
-                    return;
-                  }
-                  audioRoom['plusOpen'] =
-                      audioRoom['plusOpen'] != true;
-                  store.refresh();
-                },
-              ),
-              IconButton(
-                icon: const Icon(
-                  Icons.phone_in_talk,
-                  color: Color(0xFF00E676),
-                ),
-                onPressed: () {
-                  if (store.isLiveMode) {
-                    _showMessage(
-                      'Call requests require the live-room service.',
-                    );
-                    return;
-                  }
-                  audioRoom['callRequestOpen'] =
-                      audioRoom['callRequestOpen'] != true;
-                  store.refresh();
-                },
-              ),
-            ],
-          ),
-          child: Column(
-            children: <Widget>[
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate:
-                    const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 4,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                ),
-                itemCount: seats.length,
-                itemBuilder: (_, int index) {
-                  final Map<String, dynamic> seat = seats[index];
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF5FF),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.white24),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: <Widget>[
-                        const Icon(
-                          Icons.headset_mic,
-                          color: Color(0xFF8B5CF6),
-                        ),
-                        Text(
-                          'Seat ${seat['seat']}',
-                          style: const TextStyle(fontSize: 11),
-                        ),
-                        Text(
-                          '${seat['name']}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 10),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 10),
-              ...requests.map((dynamic request) {
-                if (request is! Map) {
-                  return const SizedBox.shrink();
-                }
-
-                return ListTile(
-                  title: Text(
-                    'Call Join Request: ${request['name']}',
-                  ),
-                  trailing: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      IconButton(
-                        icon: const Icon(
-                          Icons.check_circle,
-                          color: Colors.greenAccent,
-                        ),
-                        onPressed: () {
-                          if (store.isLiveMode) {
-                            _showMessage(
-                              'Accepting a call requires server verification.',
-                            );
-                            return;
-                          }
-                          final List<dynamic> current =
-                              audioRoom['pendingCallRequests']
-                                  as List<dynamic>;
-                          current.remove(request);
-                          _showMessage(
-                            'TEST request accepted locally.',
-                          );
-                          store.refresh();
-                        },
-                      ),
-                      IconButton(
-                        icon: const Icon(
-                          Icons.cancel,
-                          color: Colors.redAccent,
-                        ),
-                        onPressed: () {
-                          if (store.isLiveMode) return;
-                          (audioRoom['pendingCallRequests']
-                                  as List<dynamic>)
-                              .remove(request);
-                          store.refresh();
-                        },
-                      ),
-                    ],
-                  ),
-                );
-              }),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
+  Widget _buildAudioSection() => _activeRoomList('audio');
 
   Widget _buildVipHubSection() {
     return ListView(
@@ -2638,356 +2141,17 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
   }
 
   Widget _buildWalletAndEarningScreen() {
-    final int nowDay = DateTime.now().day;
-    final bool inPayoutWindow = nowDay >= 1 && nowDay <= 5;
-
-    final int coins =
-        (store.currentUser['coins'] as num?)?.toInt() ?? 0;
-    final double walletBalance =
-        (store.currentUser['walletBalance'] as num?)?.toDouble() ??
-            0.0;
-
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        _luxuryCard(
-          title: 'Wallet & 65% Streamer Earning',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFFF3C4), Color(0xFFFFD978)],
-                  ),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFD69A28)),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Image.network(
-                      'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/3d_icon_wallet.jpeg.png',
-                      width: 34,
-                      height: 34,
-                      fit: BoxFit.contain,
-                      errorBuilder: (_, __, ___) => const Icon(
-                        Icons.monetization_on_rounded,
-                        color: Color(0xFF8A570B),
-                        size: 27,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Text('$coins',
-                        style: const TextStyle(
-                          color: Color(0xFF49300C),
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                        )),
-                    const SizedBox(width: 7),
-                    const Text('COINS',
-                        style: TextStyle(
-                          color: Color(0xFF80520D),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 11,
-                        )),
-                  ],
-                ),
-              ),
-              Text(
-                'Streamer Wallet Balance: \$'
-                '${walletBalance.toStringAsFixed(2)}',
-              ),
-              Text(
-                inPayoutWindow
-                    ? 'Payout Window Open (1–5)'
-                    : 'Payout window: monthly, from day 1 to day 5.',
-                style: const TextStyle(
-                  color: Color(0xFF8B5CF6),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                store.isTestMode
-                    ? 'TEST MODE: This balance is test-session data only.'
-                    : 'LIVE MODE: Balance and payout must come from the verified server ledger.',
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: Colors.white60,
-                ),
-              ),
-              if (store.isTestMode) ...<Widget>[
-                const Divider(height: 20),
-                const Text(
-                  'Add test Coins for Gift System checks',
-                  style: TextStyle(
-                    color: Color(0xFF8B5CF6),
-                  ),
-                ),
-                Wrap(
-                  spacing: 8,
-                  children: <Widget>[
-                    OutlinedButton(
-                      onPressed: () {
-                        store.addTestCoins(1000);
-                        _showMessage('1,000 test Coins added.');
-                      },
-                      child: const Text('+1,000 TEST'),
-                    ),
-                    OutlinedButton(
-                      onPressed: () {
-                        store.addTestCoins(10000);
-                        _showMessage('10,000 test Coins added.');
-                      },
-                      child: const Text('+10,000 TEST'),
-                    ),
-                    OutlinedButton(
-                      onPressed: () {
-                        store.addTestCoins(200000);
-                        _showMessage('200,000 test Coins added.');
-                      },
-                      child: const Text('+200,000 TEST'),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-        _luxuryCard(
-          title: 'Earning Folder — Direct / Agency Registration',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              DropdownButtonFormField<String>(
-                initialValue: kycCountry,
-                items: const <String>[
-                  'Pakistan',
-                  'UAE',
-                  'Saudi Arabia',
-                  'India',
-                  'Other',
-                ].map((String country) {
-                  return DropdownMenuItem<String>(
-                    value: country,
-                    child: Text(country),
-                  );
-                }).toList(),
-                onChanged: (String? value) {
-                  setState(() {
-                    kycCountry = value ?? 'Pakistan';
-                  });
-                },
-                decoration: const InputDecoration(
-                  labelText: 'Country',
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'KYC document submission is handled through the secure verification service.',
-              ),
-              Wrap(
-                spacing: 8,
-                children: <Widget>[
-                  OutlinedButton(
-                    onPressed: () => _showMessage(
-                      'Secure document upload service is required.',
-                    ),
-                    child: Text(
-                      kycFrontUploaded
-                          ? 'Front ID ✓'
-                          : 'Upload ID Front',
-                    ),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => _showMessage(
-                      'Secure document upload service is required.',
-                    ),
-                    child: Text(
-                      kycBackUploaded
-                          ? 'Back ID ✓'
-                          : 'Upload ID Back',
-                    ),
-                  ),
-                  OutlinedButton(
-                    onPressed: () => _showMessage(
-                      'Secure document upload service is required.',
-                    ),
-                    child: Text(
-                      kycCardSelfieUploaded
-                          ? 'Photo ✓'
-                          : 'Upload Required Photo',
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: payoutAccountCtrl,
-                enabled: !registrationSubmitted,
-                decoration: const InputDecoration(
-                  labelText: 'Payout Account',
-                ),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: agencyTrackCtrl,
-                enabled: !registrationSubmitted,
-                decoration: const InputDecoration(
-                  labelText: 'Optional Agency / Track Number',
-                ),
-              ),
-              const SizedBox(height: 10),
-              ElevatedButton(
-                onPressed: registrationSubmitted
-                    ? null
-                    : () {
-                        if (store.isLiveMode) {
-                          _showMessage(
-                            'KYC submission requires the secure server service.',
-                          );
-                          return;
-                        }
-                        if (payoutAccountCtrl.text.trim().isEmpty) {
-                          _showMessage(
-                            'Enter a payout account for this TEST form.',
-                          );
-                          return;
-                        }
-                        _showMessage(
-                          'TEST form is not submitted to a real KYC service.',
-                        );
-                      },
-                child: Text(
-                  registrationSubmitted
-                      ? 'Registration Submitted'
-                      : 'Submit Registration',
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
+    // The bottom Wallet tab uses the verified server wallet and cash-out flow.
+    // Coins remain in Top Up; this screen shows earned value and withdrawal status.
+    return const CashOutScreen();
   }
 
   Widget _buildSupportAiScreen() {
-    return ListView(
-      padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        GestureDetector(
-          onTap: () {
-            setState(() => aiExpanded = !aiExpanded);
-          },
-          child: Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFEAF5FF),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: const Color(0xFF8B5CF6),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    Row(
-                      children: <Widget>[
-                        const Icon(
-                          Icons.smart_toy,
-                          color: Color(0xFF8B5CF6),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          aiExpanded
-                              ? 'ZOONL AI Assistant'
-                              : 'AI Support (Tap to Open)',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Icon(
-                      aiExpanded
-                          ? Icons.expand_less
-                          : Icons.expand_more,
-                    ),
-                  ],
-                ),
-                if (aiExpanded) ...<Widget>[
-                  const SizedBox(height: 10),
-                  Row(
-                    children: <Widget>[
-                      const Text('Female Voice: '),
-                      Switch(
-                        value: femaleVoiceEnabled,
-                        onChanged: (bool value) {
-                          setState(() {
-                            femaleVoiceEnabled = value;
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                  Text(
-                    selectedAiAnswer,
-                    style: const TextStyle(color: Colors.white),
-                  ),
-                  const SizedBox(height: 10),
-                  ...aiQuickPrompts.map(
-                    (Map<String, String> item) {
-                      return ListTile(
-                        dense: true,
-                        title: Text(item['q'] ?? ''),
-                        trailing: const Icon(
-                          Icons.volume_up,
-                          size: 18,
-                          color: Color(0xFF8B5CF6),
-                        ),
-                        onTap: () {
-                          setState(() {
-                            selectedAiAnswer = item['a'] ?? '';
-                          });
-                        },
-                      );
-                    },
-                  ),
-                  const Text(
-                    'Voice playback requires voice-service integration.',
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _luxuryCard(
-          title: 'Support Team Contacts',
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Text('Support Email: ${store.supportEmail}'),
-              Text('Support Contact: ${store.supportContact}'),
-              Text(
-                'Official Hosting Email: ${store.officialHostingEmail}',
-              ),
-              Text(
-                'Official Hosting Contact: ${store.officialHostingContact}',
-              ),
-            ],
-          ),
-        ),
-      ],
+    return ZoonlSupportAiScreen(
+      supportEmail: store.supportEmail,
+      supportContact: store.supportContact,
+      hostingEmail: store.officialHostingEmail,
+      hostingContact: store.officialHostingContact,
     );
   }
 
@@ -3147,5 +2311,257 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         ],
       ),
     );
+  }
+}
+
+class _PkBattleLivePreview extends StatefulWidget {
+  const _PkBattleLivePreview({
+    required this.battleId,
+    required this.roomId,
+    required this.participants,
+    required this.profiles,
+    required this.active,
+  });
+
+  final int battleId;
+  final String roomId;
+  final List<Map<String, dynamic>> participants;
+  final Map<String, Map<String, dynamic>> profiles;
+  final bool active;
+
+  @override
+  State<_PkBattleLivePreview> createState() => _PkBattleLivePreviewState();
+}
+
+class _PkBattleLivePreviewState extends State<_PkBattleLivePreview> {
+  livekit.Room? _room;
+  final Map<String, livekit.RemoteVideoTrack> _tracks = <String, livekit.RemoteVideoTrack>{};
+  bool _connecting = false;
+  String? _error;
+  dynamic _scoreChannel;
+  late List<Map<String, dynamic>> _liveParticipants;
+
+  @override
+  void initState() {
+    super.initState();
+    _liveParticipants = widget.participants.map((p) => Map<String, dynamic>.from(p)).toList();
+    if (widget.active) {
+      unawaited(_connect());
+      unawaited(_subscribeScores());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _PkBattleLivePreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active == widget.active) return;
+    if (widget.active) {
+      unawaited(_connect());
+      unawaited(_subscribeScores());
+    } else {
+      unawaited(_disconnect());
+      unawaited(_unsubscribeScores());
+    }
+  }
+
+  Future<void> _subscribeScores() async {
+    if (_scoreChannel != null) return;
+    final channel = Backend.client.channel('pk_preview_scores_${widget.battleId}')
+      .onPostgresChanges(
+        event: PostgresChangeEvent.update,
+        schema: 'public', table: 'pk_participants',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'battle_id', value: widget.battleId),
+        callback: (_) => unawaited(_refreshScores()),
+      )
+      .onPostgresChanges(
+        event: PostgresChangeEvent.insert,
+        schema: 'public', table: 'pk_participants',
+        filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'battle_id', value: widget.battleId),
+        callback: (_) => unawaited(_refreshScores()),
+      );
+    _scoreChannel = channel;
+    await channel.subscribe();
+  }
+
+  Future<void> _refreshScores() async {
+    try {
+      final rows = await Backend.client.from('pk_participants')
+          .select('user_id,team_number,score').eq('battle_id', widget.battleId);
+      if (!mounted || !widget.active) return;
+      setState(() => _liveParticipants = List<Map<String, dynamic>>.from(
+          (rows as List).map((row) => Map<String, dynamic>.from(row as Map))));
+    } catch (error) {
+      debugPrint('ZOONL_PK_SCORE_PREVIEW: $error');
+    }
+  }
+
+  Future<void> _unsubscribeScores() async {
+    final channel = _scoreChannel;
+    _scoreChannel = null;
+    if (channel != null) {
+      try { await Backend.client.removeChannel(channel); } catch (_) {}
+    }
+  }
+
+  void _onRoomChanged() {
+    final room = _room;
+    if (room == null) return;
+    for (final participant in room.remoteParticipants.values) {
+      for (final publication in participant.videoTrackPublications) {
+        if (!publication.subscribed) unawaited(publication.subscribe());
+      }
+      for (final publication in participant.audioTrackPublications) {
+        if (!publication.subscribed) unawaited(publication.subscribe());
+      }
+    }
+    final next = <String, livekit.RemoteVideoTrack>{};
+    for (final participant in room.remoteParticipants.values) {
+      for (final publication in participant.videoTrackPublications) {
+        final track = publication.track;
+        if (publication.subscribed && track != null) {
+          next[participant.identity] = track;
+        }
+      }
+    }
+    if (mounted) setState(() {
+      _tracks
+        ..clear()
+        ..addAll(next);
+    });
+  }
+
+  Future<void> _connect() async {
+    if (!widget.active || _room != null || _connecting || !mounted) return;
+    _connecting = true;
+    try {
+      final response = await Backend.client.functions.invoke(
+        'livekit-token',
+        body: <String, dynamic>{
+          'pk_battle_id': widget.battleId,
+          'watch_room_id': widget.roomId,
+        },
+      );
+      if (!mounted || !widget.active) return;
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final room = livekit.Room();
+      _room = room;
+      room.addListener(_onRoomChanged);
+      await room.connect(
+        data['url'] as String,
+        data['token'] as String,
+        roomOptions: const livekit.RoomOptions(adaptiveStream: true, dynacast: true),
+      );
+      _onRoomChanged();
+      if (mounted) setState(() => _error = null);
+    } catch (error) {
+      debugPrint('ZOONL_PK_PREVIEW: $error');
+      await _disconnect();
+      if (mounted) setState(() => _error = 'Live preview reconnecting');
+    } finally {
+      _connecting = false;
+    }
+  }
+
+  Future<void> _disconnect() async {
+    final room = _room;
+    _room = null;
+    _tracks.clear();
+    if (room != null) {
+      room.removeListener(_onRoomChanged);
+      try { await room.disconnect(); } catch (_) {}
+      room.dispose();
+    }
+    if (mounted) setState(() {});
+  }
+
+  livekit.RemoteVideoTrack? _trackFor(String userId) => _tracks[userId];
+
+  Widget _playerTile(Map<String, dynamic> participant) {
+    final userId = (participant['user_id'] ?? '').toString();
+    final profile = widget.profiles[userId] ?? const <String, dynamic>{};
+    final avatar = (profile['avatar_url'] ?? '').toString();
+    final name = (profile['display_name'] ?? profile['username'] ?? 'ZOONL Player').toString();
+    final track = _trackFor(userId);
+    return Expanded(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(fit: StackFit.expand, children: [
+          if (track != null)
+            livekit.VideoTrackRenderer(track, fit: livekit.VideoViewFit.cover)
+          else
+            ColoredBox(
+              color: const Color(0xFF21172F),
+              child: Stack(fit: StackFit.expand, children: [
+                if (avatar.startsWith('http'))
+                  Image.network(avatar, fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                Center(child: _connecting
+                    ? const CircularProgressIndicator(color: Color(0xFFFFD98A))
+                    : const Icon(Icons.videocam_off_rounded, color: Colors.white60, size: 30)),
+              ]),
+            ),
+          Positioned(left: 6, right: 6, bottom: 6, child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            decoration: BoxDecoration(color: const Color(0xBB140F20), borderRadius: BorderRadius.circular(10)),
+            child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w900)),
+          )),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    unawaited(_unsubscribeScores());
+    final room = _room;
+    _room = null;
+    if (room != null) {
+      room.removeListener(_onRoomChanged);
+      unawaited(room.disconnect());
+      room.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final teamOne = _liveParticipants.where((p) => (p['team_number'] as num?)?.toInt() == 1).toList();
+    final teamTwo = _liveParticipants.where((p) => (p['team_number'] as num?)?.toInt() == 2).toList();
+    final left = teamOne.isNotEmpty ? teamOne.first : (_liveParticipants.isNotEmpty ? _liveParticipants.first : null);
+    final right = teamTwo.isNotEmpty ? teamTwo.first : (_liveParticipants.length > 1 ? _liveParticipants[1] : null);
+    final scoreOne = teamOne.fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
+    final scoreTwo = teamTwo.fold<int>(0, (sum, p) => sum + ((p['score'] as num?)?.toInt() ?? 0));
+    return Column(children: [
+      AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Row(children: [
+          if (left != null) _playerTile(left) else const Expanded(child: ColoredBox(color: Color(0xFF21172F))),
+          const SizedBox(width: 3),
+          if (right != null) _playerTile(right) else const Expanded(child: ColoredBox(color: Color(0xFF21172F))),
+        ]),
+      ),
+      const SizedBox(height: 5),
+      Row(children: [
+        Text(scoreOne.toString(), style: const TextStyle(color: Color(0xFF8CDBFF), fontWeight: FontWeight.w900, fontSize: 12)),
+        const SizedBox(width: 8),
+        Expanded(child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: LinearProgressIndicator(
+            minHeight: 7,
+            value: (scoreOne + scoreTwo) == 0 ? .5 : scoreOne / (scoreOne + scoreTwo),
+            backgroundColor: const Color(0xFFFF7196),
+            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF65C9FF)),
+          ),
+        )),
+        const SizedBox(width: 8),
+        Text(scoreTwo.toString(), style: const TextStyle(color: Color(0xFFFF9BB3), fontWeight: FontWeight.w900, fontSize: 12)),
+        const SizedBox(width: 8),
+        const Text('LIVE PK', style: TextStyle(color: Color(0xFFE9234F), fontWeight: FontWeight.w900, fontSize: 9)),
+      ]),
+      if (_error != null)
+        Align(alignment: Alignment.centerLeft, child: Text(_error!,
+          style: const TextStyle(color: Colors.white54, fontSize: 9))),
+    ]);
   }
 }

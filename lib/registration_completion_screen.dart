@@ -1,6 +1,8 @@
+import 'core/zoonl_brand_loader.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:country_picker/country_picker.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -23,12 +25,15 @@ class RegistrationCompletionScreen extends StatefulWidget {
 
 class _RegistrationCompletionScreenState
     extends State<RegistrationCompletionScreen> {
-  late final TextEditingController _name;
+  late final TextEditingController _displayName;
+  late final TextEditingController _firstName;
+  late final TextEditingController _lastName;
   late final TextEditingController _country;
   late final TextEditingController _dateOfBirth;
   final ImagePicker _imagePicker = ImagePicker();
 
   String? _countryCode;
+  String? _callingCode;
   String? _gender;
   Uint8List? _avatarBytes;
   String? _avatarExtension;
@@ -42,12 +47,26 @@ class _RegistrationCompletionScreenState
   void initState() {
     super.initState();
     final metadata = widget.user.userMetadata ?? <String, dynamic>{};
-    _name = TextEditingController(
-      text: (widget.initialProfile['display_name'] ??
-              metadata['full_name'] ??
-              metadata['name'] ??
-              widget.user.email?.split('@').first ??
-              '')
+    final fullName = (widget.initialProfile['display_name'] ??
+            metadata['display_name'] ??
+            metadata['full_name'] ??
+            metadata['name'] ??
+            widget.user.email?.split('@').first ??
+            '')
+        .toString()
+        .trim();
+    final nameParts = fullName.split(RegExp(r'\s+')).where((part) => part.isNotEmpty).toList();
+    _displayName = TextEditingController(text: fullName);
+    _firstName = TextEditingController(
+      text: (widget.initialProfile['first_name'] ??
+              metadata['first_name'] ??
+              (nameParts.isNotEmpty ? nameParts.first : ''))
+          .toString(),
+    );
+    _lastName = TextEditingController(
+      text: (widget.initialProfile['last_name'] ??
+              metadata['last_name'] ??
+              (nameParts.length > 1 ? nameParts.skip(1).join(' ') : ''))
           .toString(),
     );
     _country = TextEditingController(
@@ -59,6 +78,18 @@ class _RegistrationCompletionScreenState
         ?.toString()
         .trim()
         .toUpperCase();
+    _callingCode = (widget.initialProfile['calling_code'] ??
+            metadata['calling_code'])
+        ?.toString()
+        .trim();
+    if ((_callingCode == null || _callingCode!.isEmpty) &&
+        _countryCode != null &&
+        _countryCode!.isNotEmpty) {
+      final parsedCountry = CountryParser.tryParseCountryCode(_countryCode!);
+      if (parsedCountry != null) {
+        _callingCode = '+${parsedCountry.phoneCode}';
+      }
+    }
     _dateOfBirth = TextEditingController(
       text: (widget.initialProfile['date_of_birth'] ??
               metadata['date_of_birth'] ??
@@ -79,7 +110,9 @@ class _RegistrationCompletionScreenState
 
   @override
   void dispose() {
-    _name.dispose();
+    _displayName.dispose();
+    _firstName.dispose();
+    _lastName.dispose();
     _country.dispose();
     _dateOfBirth.dispose();
     super.dispose();
@@ -116,6 +149,8 @@ class _RegistrationCompletionScreenState
           _country.text = countryName;
         }
         _countryCode = code;
+        final country = CountryParser.tryParseCountryCode(code);
+        _callingCode = country == null ? null : '+${country.phoneCode}';
       });
     } catch (error) {
       if (!mounted) return;
@@ -124,6 +159,33 @@ class _RegistrationCompletionScreenState
       });
     } finally {
       if (mounted) setState(() => _detectingCountry = false);
+    }
+  }
+
+  void _pickCountry() {
+    if (_saving) return;
+    showCountryPicker(
+      context: context,
+      showPhoneCode: true,
+      favorite: const ['AE', 'IN', 'PK', 'GB', 'US'],
+      onSelect: (country) {
+        if (!mounted) return;
+        setState(() {
+          _country.text = country.name;
+          _countryCode = country.countryCode;
+          _callingCode = '+${country.phoneCode}';
+          _countryError = null;
+        });
+      },
+    );
+  }
+
+  Future<void> _backToLogin() async {
+    if (_saving) return;
+    try {
+      await _supabase.auth.signOut();
+    } catch (error) {
+      _show('Could not return to Login: $error');
     }
   }
 
@@ -187,7 +249,7 @@ class _RegistrationCompletionScreenState
     final current = DateTime.tryParse(_dateOfBirth.text);
     final picked = await showDatePicker(
       context: context,
-      initialDate: current ?? DateTime(now.year - 18, now.month, now.day),
+      initialDate: current ?? now,
       firstDate: DateTime(1900),
       lastDate: now,
       helpText: 'SELECT DATE OF BIRTH',
@@ -228,12 +290,14 @@ class _RegistrationCompletionScreenState
 
   Future<void> _save() async {
     if (_saving) return;
-    if (_name.text.trim().isEmpty ||
+    if (_displayName.text.trim().isEmpty ||
+        _firstName.text.trim().isEmpty ||
+        _lastName.text.trim().isEmpty ||
         _country.text.trim().isEmpty ||
         (_countryCode == null || _countryCode!.isEmpty) ||
         _dateOfBirth.text.isEmpty ||
         (_gender != 'Male' && _gender != 'Female')) {
-      _show('Name, detected Country, Date of Birth and Gender are required.');
+      _show('Username, First Name, Last Name, detected Country, Date of Birth and Gender are required.');
       return;
     }
 
@@ -241,9 +305,13 @@ class _RegistrationCompletionScreenState
     try {
       final avatarUrl = await _uploadAvatar();
       final updates = <String, dynamic>{
-        'display_name': _name.text.trim(),
+        'first_name': _firstName.text.trim(),
+        'last_name': _lastName.text.trim(),
+        'display_name': _displayName.text.trim(),
         'country': _country.text.trim(),
         'country_code': _countryCode,
+        if (_callingCode != null && _callingCode!.isNotEmpty)
+          'calling_code': _callingCode,
         'date_of_birth': _dateOfBirth.text,
         'gender': _gender,
         'registration_completed': true,
@@ -288,6 +356,17 @@ class _RegistrationCompletionScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: _saving ? null : _backToLogin,
+                      icon: const Icon(Icons.arrow_back),
+                      label: const Text('Back to Login'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: const Color(0xFF8B352F),
+                      ),
+                    ),
+                  ),
                   const Text(
                     'Complete Your ZOONL Profile',
                     textAlign: TextAlign.center,
@@ -371,39 +450,63 @@ class _RegistrationCompletionScreenState
                   ),
                   const SizedBox(height: 24),
                   TextField(
-                    controller: _name,
+                    controller: _displayName,
                     textCapitalization: TextCapitalization.words,
                     style: const TextStyle(color: Color(0xFF4C302C)),
-                    decoration: _decoration('Choose Your Display Name', Icons.person_outline),
+                    decoration: _decoration('Username / Display Name', Icons.badge_outlined),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _firstName,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(color: Color(0xFF4C302C)),
+                    decoration: _decoration('First Name', Icons.person_outline),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: _lastName,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(color: Color(0xFF4C302C)),
+                    decoration: _decoration('Last Name', Icons.person_outline),
                   ),
                   const SizedBox(height: 14),
-                  InputDecorator(
-                    decoration: _decoration('Detected Country', Icons.public),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _country.text.isEmpty
-                                ? (_detectingCountry ? 'Detecting country…' : 'Country not detected')
-                                : _country.text,
-                            style: const TextStyle(color: Color(0xFF4C302C)),
-                          ),
+                  InkWell(
+                    onTap: _saving ? null : _pickCountry,
+                    borderRadius: BorderRadius.circular(15),
+                    child: InputDecorator(
+                      decoration: _decoration('Country', Icons.public).copyWith(
+                        suffixIcon: const Icon(
+                          Icons.arrow_drop_down,
+                          color: Color(0xFF8B352F),
                         ),
-                        if (_detectingCountry)
-                          const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        else if (_countryCode == null || _countryCode!.isEmpty)
-                          IconButton(
-                            onPressed: _saving ? null : _detectCountry,
-                            icon: const Icon(Icons.refresh),
-                            tooltip: 'Retry country detection',
-                          )
-                        else
-                          const Icon(Icons.lock_outline, color: Color(0xFF8B352F)),
-                      ],
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              _country.text.isEmpty
+                                  ? 'Search and select your country'
+                                  : '${_country.text}  ${_callingCode ?? ''}',
+                              style: TextStyle(
+                                color: _country.text.isEmpty
+                                    ? const Color(0xFF9B8A85)
+                                    : const Color(0xFF4C302C),
+                              ),
+                            ),
+                          ),
+                          if (_detectingCountry)
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: ZoonlBrandLoader(strokeWidth: 2),
+                            )
+                          else
+                            const Icon(
+                              Icons.search,
+                              color: Color(0xFF8B352F),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                   if (_countryError != null) ...[
@@ -414,9 +517,19 @@ class _RegistrationCompletionScreenState
                     ),
                   ],
                   const SizedBox(height: 6),
-                  const Text(
-                    'Country is detected from your network and cannot be changed.',
-                    style: TextStyle(color: Color(0xFF8B7772), fontSize: 12),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Country may be detected automatically, or selected manually.',
+                          style: TextStyle(color: Color(0xFF8B7772), fontSize: 12),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _saving || _detectingCountry ? null : _detectCountry,
+                        child: const Text('Retry detection'),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
                   InkWell(
@@ -452,8 +565,7 @@ class _RegistrationCompletionScreenState
                     height: 52,
                     child: ElevatedButton(
                       onPressed: _saving ||
-                              _detectingCountry ||
-                              _country.text.isEmpty ||
+                              _country.text.trim().isEmpty ||
                               _countryCode == null ||
                               _countryCode!.isEmpty
                           ? null
@@ -463,7 +575,7 @@ class _RegistrationCompletionScreenState
                         foregroundColor: Colors.white,
                       ),
                       child: _saving
-                          ? const CircularProgressIndicator(color: Colors.white)
+                          ? const ZoonlBrandLoader(color: Colors.white)
                           : const Text(
                               'SAVE PROFILE & CONTINUE',
                               style: TextStyle(fontWeight: FontWeight.w800),

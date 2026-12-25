@@ -1,5 +1,8 @@
+import 'core/zoonl_brand_loader.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:country_picker/country_picker.dart';
+import 'auth_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
@@ -19,8 +22,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   // IMPORTANT: यह deep link आपके app के setup से मेल खाना चाहिए
   // (AndroidManifest / Info.plist) और Supabase Dashboard ->
   // Authentication -> URL Configuration -> Redirect URLs में add होना चाहिए।
-  static const String _mobileRedirect =
-      'zoonllive://login-callback/';
+  static const String _mobileRedirect = AuthService.mobileRedirectUri;
 
   String? get _redirectTo => kIsWeb ? null : _mobileRedirect;
 
@@ -28,6 +30,47 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _detectCountryForPhone();
+  }
+
+  Future<void> _detectCountryForPhone() async {
+    try {
+      final response = await _supabase.functions.invoke('zoonl-detect-country');
+      final payload = response.data;
+      if (payload is! Map) return;
+      final code = payload['country_code']?.toString().trim().toUpperCase() ?? '';
+      final country = CountryParser.tryParseCountryCode(code);
+      if (country == null || !mounted) return;
+      setState(() {
+        _selectedCountry = country;
+        _countryIsoCode = country.countryCode;
+        _country.text = country.name;
+        _countryCode.text = '+${country.phoneCode}';
+        _countryAutoDetected = true;
+      });
+    } catch (_) {
+      // Keep the country picker available when IP-based detection is unavailable.
+    }
+  }
+
+  void _chooseCountry() {
+    if (_register && _countryAutoDetected) {
+      _show('Your detected country is locked for this new account.');
+      return;
+    }
+    showCountryPicker(
+      context: context,
+      showPhoneCode: true,
+      favorite: const ['AE', 'IN', 'PK', 'GB', 'US'],
+      onSelect: (country) {
+        setState(() {
+          _selectedCountry = country;
+          _countryIsoCode = country.countryCode;
+          _country.text = country.name;
+          _countryCode.text = '+${country.phoneCode}';
+        });
+      },
+    );
   }
 
   @override
@@ -46,10 +89,17 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   final _email = TextEditingController();
   final _password = TextEditingController();
-  final _name = TextEditingController();
+  final _confirmPassword = TextEditingController();
+  final _displayName = TextEditingController();
+  final _firstName = TextEditingController();
+  final _lastName = TextEditingController();
   final _country = TextEditingController();
   final _dateOfBirth = TextEditingController();
   String? _gender;
+  String _countryIsoCode = 'AE';
+  bool _countryAutoDetected = false;
+  Country _selectedCountry = CountryParser.parseCountryCode('AE');
+  OtpChannel _phoneChannel = OtpChannel.sms;
   final _phone = TextEditingController();
   final _otp = TextEditingController();
   final _countryCode = TextEditingController(text: '+971');
@@ -88,12 +138,20 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
 
   bool _validateRegistrationDetails() {
     if (!_register) return true;
-    if (_name.text.trim().isEmpty) {
-      _show('Full Name भरें।');
+    if (_displayName.text.trim().isEmpty) {
+      _show('Username / Display Name भरें।');
       return false;
     }
-    if (_country.text.trim().isEmpty) {
-      _show('Country भरें।');
+    if (_firstName.text.trim().isEmpty) {
+      _show('First Name भरें।');
+      return false;
+    }
+    if (_lastName.text.trim().isEmpty) {
+      _show('Last Name भरें।');
+      return false;
+    }
+    if (_country.text.trim().isEmpty || _countryIsoCode.isEmpty) {
+      _show('Country select होने का इंतज़ार करें या country चुनें।');
       return false;
     }
     if (_dateOfBirth.text.isEmpty) {
@@ -107,22 +165,29 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     return true;
   }
 
-  Map<String, dynamic> _registrationMetadata() => {
-        if (_name.text.trim().isNotEmpty)
-          'display_name': _name.text.trim(),
-        if (_register) ...{
-          'country': _country.text.trim(),
-          'date_of_birth': _dateOfBirth.text,
-          'gender': _gender,
-          'calling_code': _normalizedCountryCode,
-        },
-      };
+  Map<String, dynamic> _registrationMetadata() {
+    final displayName = _displayName.text.trim();
+    final firstName = _firstName.text.trim();
+    final lastName = _lastName.text.trim();
+    return {
+      if (displayName.isNotEmpty) 'display_name': displayName,
+      if (firstName.isNotEmpty) 'first_name': firstName,
+      if (lastName.isNotEmpty) 'last_name': lastName,
+      if (_register) ...{
+        'country': _selectedCountry.name,
+        'country_code': _countryIsoCode,
+        'calling_code': _normalizedCountryCode,
+        'date_of_birth': _dateOfBirth.text,
+        'gender': _gender,
+      },
+    };
+  }
 
   Future<void> _pickDateOfBirth() async {
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime(now.year - 18, now.month, now.day),
+      initialDate: now,
       firstDate: DateTime(1900),
       lastDate: now,
       helpText: 'SELECT DATE OF BIRTH',
@@ -141,12 +206,26 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
-          controller: _country,
+          controller: _displayName,
           textCapitalization: TextCapitalization.words,
           style: const TextStyle(color: Color(0xFF2D2140)),
-          decoration: _input('Country', Icons.public),
+          decoration: _input('Username / Display Name', Icons.badge_outlined),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _firstName,
+          textCapitalization: TextCapitalization.words,
+          style: const TextStyle(color: Color(0xFF2D2140)),
+          decoration: _input('First Name', Icons.person_outline),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _lastName,
+          textCapitalization: TextCapitalization.words,
+          style: const TextStyle(color: Color(0xFF2D2140)),
+          decoration: _input('Last Name', Icons.person_outline),
+        ),
+        const SizedBox(height: 12),
         InkWell(
           onTap: _loading ? null : _pickDateOfBirth,
           borderRadius: BorderRadius.circular(15),
@@ -155,12 +234,14 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
             child: Text(
               _dateOfBirth.text.isEmpty ? 'Select date' : _dateOfBirth.text,
               style: TextStyle(
-                color: _dateOfBirth.text.isEmpty ? const Color(0xFF8A7B99) : const Color(0xFF2D2140),
+                color: _dateOfBirth.text.isEmpty
+                    ? const Color(0xFF8A7B99)
+                    : const Color(0xFF2D2140),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           value: _gender,
           dropdownColor: const Color(0xFFFFFFFF),
@@ -219,6 +300,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     try {
       final email = _email.text.trim().toLowerCase();
       final password = _password.text;
+      if (_register && password != _confirmPassword.text) {
+        _show('दोनों Password एक जैसे होने चाहिए।');
+        return;
+      }
 
       if (_register) {
         final result = await _supabase.auth.signUp(
@@ -291,12 +376,15 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       await _supabase.auth.signInWithOtp(
         phone: _fullPhone,
         shouldCreateUser: _register,
+        channel: _phoneChannel,
         data: _registrationMetadata(),
       );
 
       if (!mounted) return;
       setState(() => _otpSent = true);
-      _show('OTP भेजने का अनुरोध सफल हुआ। SMS जाँचें।');
+      _show(_phoneChannel == OtpChannel.whatsapp
+          ? 'WhatsApp OTP भेजा गया। अपना WhatsApp जाँचें।'
+          : 'SMS OTP भेजा गया। अपना SMS जाँचें।');
     } on AuthException catch (error) {
       final message = error.message.toLowerCase();
 
@@ -367,7 +455,8 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       );
 
       if (!launched) {
-        _show('Google sign-in page नहीं खुला। Internet और Google login settings जाँचें।');
+        final providerName = provider == OAuthProvider.google ? 'Google' : 'Facebook';
+        _show('$providerName sign-in page नहीं खुला। Internet और provider settings जाँचें।');
       } else if (!kIsWeb) {
         // Keep the button locked while the external browser owns the OAuth flow.
         // Re-enable it only after Android returns to this app.
@@ -455,27 +544,88 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _logoBanner() {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: AspectRatio(
-            aspectRatio: 1.45,
-            child: Image.network(
-              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/avatars/1796504036285.jpg',
-              fit: BoxFit.contain,
-              alignment: Alignment.center,
-              filterQuality: FilterQuality.high,
-              errorBuilder: (context, error, stackTrace) => const Center(
-                child: Icon(Icons.live_tv_rounded,
-                    color: Color(0xFF8B5CF6), size: 76),
-              ),
+
+  Widget _authProviderRow() {
+    ButtonStyle style(Color foreground) => OutlinedButton.styleFrom(
+      foregroundColor: foreground,
+      backgroundColor: const Color(0xF7FFFFFF),
+      side: const BorderSide(color: Color(0xFFE5E7EB)),
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      textStyle: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800),
+    );
+    return Row(
+      children: [
+        Expanded(child: OutlinedButton(
+          onPressed: _loading ? null : () => _socialLogin(OAuthProvider.google),
+          style: style(const Color(0xFF263238)),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            ShaderMask(
+              shaderCallback: (bounds) => LinearGradient(
+                colors: [Color(0xFF4285F4), Color(0xFF34A853), Color(0xFFFBBC05), Color(0xFFEA4335)],
+              ).createShader(bounds),
+              child: Text('G', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
             ),
+            SizedBox(width: 5),
+            Text('Google', maxLines: 1),
+          ]),
+        )),
+        const SizedBox(width: 6),
+        Expanded(child: OutlinedButton.icon(
+          onPressed: _loading ? null : () => _socialLogin(OAuthProvider.facebook),
+          icon: const Icon(Icons.facebook, size: 18, color: Color(0xFF1877F2)),
+          label: const Text('Facebook', maxLines: 1),
+          style: style(const Color(0xFF263238)),
+        )),
+        const SizedBox(width: 6),
+        Expanded(child: OutlinedButton(
+          onPressed: _loading ? null : () {
+            setState(() {
+              _phoneMode = true;
+              _phoneChannel = OtpChannel.whatsapp;
+              _otpSent = false;
+            });
+          },
+          style: style(const Color(0xFF176B3A)),
+          child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(Icons.chat_rounded, size: 16, color: Color(0xFF25D366)),
+            SizedBox(width: 4),
+            Text('WhatsApp', maxLines: 1),
+          ]),
+        )),
+      ],
+    );
+  }
+
+  Widget _methodSelector() {
+    return Row(
+      children: [
+        Expanded(
+          child: OutlinedButton(
+            onPressed: _loading ? null : () => setState(() => _phoneMode = false),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: !_phoneMode ? const Color(0xFF684B91) : Colors.transparent,
+              side: const BorderSide(color: Color(0xFFDCCFF4)),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+            child: const Text('Email'),
           ),
         ),
-      ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton(
+            onPressed: _loading ? null : () => setState(() => _phoneMode = true),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              backgroundColor: _phoneMode ? const Color(0xFF684B91) : Colors.transparent,
+              side: const BorderSide(color: Color(0xFFDCCFF4)),
+              padding: const EdgeInsets.symmetric(vertical: 13),
+            ),
+            child: const Text('Mobile'),
+          ),
+        ),
+      ],
     );
   }
 
@@ -536,7 +686,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                   _hidePassword
                       ? Icons.visibility_off
                       : Icons.visibility,
-                  color: Colors.white70,
+                  color: const Color(0xFF5D477C),
                 ),
               ),
             ),
@@ -544,6 +694,19 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 ? null
                 : 'Password कम से कम 6 characters का रखें',
           ),
+          if (_register) ...[
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _confirmPassword,
+              obscureText: _hidePassword,
+              autofillHints: const [AutofillHints.newPassword],
+              style: const TextStyle(color: Color(0xFF2D2140)),
+              decoration: _input('Confirm Password', Icons.lock_reset_rounded),
+              validator: (value) => (value ?? '').isNotEmpty
+                  ? ((value ?? '') == _password.text ? null : 'Password match नहीं हुआ')
+                  : 'Password दोबारा भरें',
+            ),
+          ],
           if (!_register)
             Align(
               alignment: Alignment.centerRight,
@@ -570,25 +733,58 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (!_otpSent) ...[
-          if (_register) ...[
-            TextField(
-              controller: _name,
-              textCapitalization: TextCapitalization.words,
-              style: const TextStyle(color: Color(0xFF2D2140)),
-              decoration: _input('Full Name', Icons.person_outline),
-            ),
-            const SizedBox(height: 16),
-            _registrationFields(),
-          ],
+          Row(
+            children: [
+              Expanded(
+                child: ChoiceChip(
+                  label: const Text('SMS OTP'),
+                  selected: _phoneChannel == OtpChannel.sms,
+                  onSelected: _loading
+                      ? null
+                      : (_) => setState(() => _phoneChannel = OtpChannel.sms),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: ChoiceChip(
+                  label: const Text('WhatsApp OTP'),
+                  selected: _phoneChannel == OtpChannel.whatsapp,
+                  onSelected: _loading
+                      ? null
+                      : (_) => setState(() => _phoneChannel = OtpChannel.whatsapp),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (_register) _registrationFields(),
           Row(
             children: [
               SizedBox(
-                width: 105,
-                child: TextField(
-                  controller: _countryCode,
-                  keyboardType: TextInputType.phone,
-                  style: const TextStyle(color: Color(0xFF2D2140)),
-                  decoration: _input('Code', Icons.flag),
+                width: 124,
+                height: 56,
+                child: OutlinedButton(
+                  onPressed: _loading || (_register && _countryAutoDetected)
+                      ? null
+                      : _chooseCountry,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: const Color(0xFF2D2140),
+                    backgroundColor: const Color(0xFFF7F2FF),
+                    side: const BorderSide(color: Color(0xFFDCCFF4)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                  child: FittedBox(
+                    child: Row(
+                      children: [
+                        Text(_selectedCountry.flagEmoji),
+                        const SizedBox(width: 5),
+                        Text('+${_selectedCountry.phoneCode}'),
+                        const Icon(Icons.arrow_drop_down),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(width: 10),
@@ -596,23 +792,23 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 child: TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,
-                  autofillHints: const [
-                    AutofillHints.telephoneNumber,
-                  ],
+                  autofillHints: const [AutofillHints.telephoneNumber],
                   style: const TextStyle(color: Color(0xFF2D2140)),
-                  decoration: _input(
-                    'Mobile Number',
-                    Icons.phone_android,
-                  ),
+                  decoration: _input('Mobile Number', Icons.phone_android),
                 ),
               ),
             ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'Detected country: ${_selectedCountry.name}',
+            style: const TextStyle(color: Colors.white70, fontSize: 12),
           ),
           const SizedBox(height: 18),
           _primaryButton('SEND OTP', _sendPhoneOtp),
         ] else ...[
           Text(
-            'OTP भेजा गया: $_fullPhone',
+            'OTP sent to $_fullPhone via ${_phoneChannel == OtpChannel.whatsapp ? 'WhatsApp' : 'SMS'}',
             style: const TextStyle(color: Colors.white70),
           ),
           const SizedBox(height: 15),
@@ -651,44 +847,55 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   }
 
   Widget _primaryButton(String label, VoidCallback action) {
-    return SizedBox(
-      height: 54,
-      child: ElevatedButton(
-        onPressed: _loading ? null : action,
-        style: ElevatedButton.styleFrom(
-          backgroundColor: const Color(0x00000000),
-          foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(15),
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 228),
+        child: SizedBox(
+          height: 54,
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: _loading ? null : action,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF684B91),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: const BorderSide(color: Color(0xFFF0C5FF), width: 1.5),
+              ),
+              elevation: 7,
+              shadowColor: const Color(0x887D58B4),
+            ),
+            child: _loading
+                ? const SizedBox(
+                    height: 22,
+                    width: 22,
+                    child: ZoonlBrandLoader(
+                      strokeWidth: 2.4,
+                      color: Colors.white,
+                    ),
+                  )
+                : Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Image.network(
+                        'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
+                        width: 214,
+                        height: 48,
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                      Text(label, style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.1,
+                        shadows: [Shadow(color: Color(0xAA321044), blurRadius: 8)],
+                      )),
+                    ],
+                  ),
           ),
         ),
-        child: _loading
-            ? const SizedBox(
-                height: 22,
-                width: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2.4,
-                  color: Colors.white,
-                ),
-              )
-            : Stack(
-                alignment: Alignment.center,
-                children: [
-                  Image.network(
-                    'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
-                    width: double.infinity,
-                    height: 54,
-                    fit: BoxFit.fill,
-                    errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                  ),
-                  Text(label, style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.1,
-                    shadows: [Shadow(color: Color(0xAA321044), blurRadius: 8)],
-                  )),
-                ],
-              ),
       ),
     );
   }
@@ -697,7 +904,10 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   void dispose() {
     _email.dispose();
     _password.dispose();
-    _name.dispose();
+    _confirmPassword.dispose();
+    _displayName.dispose();
+    _firstName.dispose();
+    _lastName.dispose();
     _country.dispose();
     _dateOfBirth.dispose();
     _phone.dispose();
@@ -710,85 +920,79 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: const Color(0xFF171022),
       body: Stack(
         fit: StackFit.expand,
         children: [
-          const ColoredBox(color: Color(0x55000712)),
-          SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const SizedBox(height: 22),
-                  const SizedBox(height: 20),
-                  if (_phoneMode) _phoneForm() else _emailForm(),
-                  const SizedBox(height: 14),
-                  TextButton(
-                    onPressed: _loading
-                        ? null
-                        : () {
-                            setState(() {
-                              _register = !_register;
-                              _password.clear();
-                              _otp.clear();
-                              _otpSent = false;
-                            });
-                          },
-                    child: Text(
-                      _register
-                          ? 'Already registered? Login'
-                          : 'New user? Create an account',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Color(0xFFE8D29A),
-                      ),
-                    ),
+          Image.network(
+            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Login%20profile/1797339966720.jpg',
+            fit: BoxFit.cover,
+            alignment: Alignment.center,
+            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF171022)),
+          ),
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x00000000), Color(0x110A0712), Color(0x660A0712)],
+                    stops: [0.38, 0.62, 1],
                   ),
-                  const SizedBox(height: 12),
-                  const Row(
-                    children: [
-                      Expanded(
-                        child: Divider(color: Color(0xFFDCCFF4)),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.symmetric(horizontal: 12),
-                        child: Text(
-                          'OR CONTINUE WITH',
-                          style: TextStyle(
-                            color: Colors.white54,
-                            fontSize: 10,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Divider(color: Color(0xFFDCCFF4)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  _socialButton(
-                    'Continue with Google',
-                    Icons.g_mobiledata,
-                    OAuthProvider.google,
-                  ),
-                  const SizedBox(height: 10),
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Your permanent ZOONL ID is assigned by the secure registration system.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white54,
-                      fontSize: 12,
-                      height: 1.5,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
+          SafeArea(
+            child: Align(
+              alignment: Alignment.bottomCenter,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _authProviderRow(),
+                        const SizedBox(height: 10),
+                        _methodSelector(),
+                        const SizedBox(height: 12),
+                        if (_phoneMode) _phoneForm() else _emailForm(),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: _loading
+                              ? null
+                              : () {
+                                  setState(() {
+                                    _register = !_register;
+                                    _password.clear();
+                                    _confirmPassword.clear();
+                                    _otp.clear();
+                                    _otpSent = false;
+                                  });
+                                },
+                          child: Text(
+                            _register
+                                ? 'Already have an account? Sign in'
+                                : 'New here? Create an account',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: Color(0xFF7DE4DA), fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        const Text(
+                          'Your permanent ZOONL ID is assigned by the secure registration system.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.35),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),

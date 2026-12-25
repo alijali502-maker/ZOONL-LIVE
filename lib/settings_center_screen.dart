@@ -3,6 +3,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_service.dart';
 import 'core/backend.dart';
 import 'profile_edit_screen.dart';
+import 'role_portals_screen.dart';
+import 'room_management_center_screen.dart';
 
 const Color _cream = Color(0xFFF5F2FA);
 const Color _panel = Color(0xFFFFFFFF);
@@ -59,11 +61,65 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
 
   Future<void> _link(OAuthProvider provider) async {
     try {
-      await AuthService.linkIdentity(provider, redirectTo: 'zoonllive://login-callback');
+      await AuthService.linkIdentity(provider, redirectTo: AuthService.mobileRedirectUri);
       _notice('Continue with the provider to finish linking your account.');
     } catch (e) { _notice('Account linking failed: $e'); }
   }
 
+  Future<void> _linkWhatsAppNumber() async {
+    final phoneController = TextEditingController();
+    final phone = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Link WhatsApp number'),
+        content: TextField(
+          controller: phoneController,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(labelText: 'Phone number with country code', hintText: '+971501234567'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, phoneController.text.trim()), child: const Text('Send code')),
+        ],
+      ),
+    );
+    phoneController.dispose();
+    if (phone == null) return;
+    final normalizedPhone = phone.replaceAll(' ', '').replaceAll('-', '').replaceAll('(', '').replaceAll(')', '');
+    final digits = normalizedPhone.startsWith('+') ? normalizedPhone.substring(1) : '';
+    if (digits.length < 7 || digits.length > 15 || digits.split('').any((c) => int.tryParse(c) == null)) {
+      _notice('Enter the full phone number with country code, for example +971501234567.');
+      return;
+    }
+    final otpController = TextEditingController();
+    try {
+      await db.rpc('zoonl_prepare_phone_change', params: {'p_phone': normalizedPhone});
+      await db.auth.updateUser(UserAttributes(phone: normalizedPhone));
+      if (!mounted) return;
+      _notice('Verification code sent by SMS. Enter it to link this number.');
+      final otp = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Verify phone number'),
+          content: TextField(controller: otpController, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'SMS verification code')),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, otpController.text.trim()), child: const Text('Verify')),
+          ],
+        ),
+      );
+      if (otp == null || otp.isEmpty) return;
+      await db.auth.verifyOTP(phone: normalizedPhone, token: otp, type: OtpType.phoneChange);
+      await db.rpc('zoonl_finish_phone_change', params: {'p_phone': normalizedPhone});
+      await db.auth.getUser();
+      await _load();
+      _notice('Number linked. You can choose WhatsApp OTP at login when WhatsApp delivery is enabled.');
+    } catch (e) {
+      _notice('Could not link this number: ' + e.toString());
+    } finally {
+      otpController.dispose();
+    }
+  }
   Future<void> _unlink(UserIdentity identity) async {
     if (identities.length < 2) { _notice('Keep at least one sign-in method linked.'); return; }
     final yes = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
@@ -176,8 +232,15 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
       ],
     ));
     if (confirmed != true) return;
-    try { await Backend.logout(); }
-    catch (e) { _notice('Logout failed: $e'); }
+    try {
+      await Backend.logout();
+      if (!mounted) return;
+      // Settings is pushed above the auth gate. Pop back to the root after
+      // sign-out so the Login screen appears immediately, without a second Back.
+      Navigator.of(context, rootNavigator: true).popUntil((route) => route.isFirst);
+    } catch (e) {
+      _notice('Logout failed: $e');
+    }
   }
 
   Widget _section(String title, List<Widget> children) => Container(
@@ -218,13 +281,29 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
             _tile(Icons.person_outline, 'Profile information', 'Photo, display name, country and bio', () => Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const ProfileEditScreen()))),
             _tile(Icons.link, 'Link Google account', 'Connect another supported sign-in method', () => _link(OAuthProvider.google)),
             _tile(Icons.facebook, 'Link Facebook account', 'Connect Facebook sign-in', () => _link(OAuthProvider.facebook)),
+            _tile(Icons.chat_bubble_outline, 'Link WhatsApp number', user?.phone?.isNotEmpty == true ? 'Linked: ' + user!.phone! : 'Verify by SMS, then use WhatsApp OTP at login', _linkWhatsAppNumber),
             for (final identity in identities)
               ListTile(
                 contentPadding: EdgeInsets.zero, leading: const Icon(Icons.verified_user_outlined, color: _accent),
                 title: Text((identity.provider ?? 'Sign-in provider').toUpperCase(), style: const TextStyle(color: Color(0xFF30264A))),
                 subtitle: Text('Connected sign-in identity', style: const TextStyle(color: _muted, fontSize: 12)),
-                trailing: TextButton(onPressed: identities.length < 2 ? null : () => _unlink(identity), child: const Text('Unlink')),
+                trailing: identity.provider == 'phone' ? null : TextButton(onPressed: identities.length < 2 ? null : () => _unlink(identity), child: const Text('Unlink')),
               ),
+          ]),
+          _section('Official access', [
+            _tile(
+              Icons.admin_panel_settings_outlined,
+              'Official Control Portal',
+              'Owner and Owner-authorized Admin access',
+              () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const RolePortalGateScreen(),
+                ),
+              ),
+            ),
+          ]),
+          _section('Room management', [
+            _tile(Icons.admin_panel_settings_outlined, 'Room Management Center', 'My blacklist, users who blacklisted me, room Admins and kicked users', () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RoomManagementCenterScreen()))),
           ]),
           _section('Security', [
             _tile(Icons.password, 'Change password', 'Update the password for this account', _changePassword),
@@ -252,26 +331,40 @@ class _SettingsCenterScreenState extends State<SettingsCenterScreen> {
             _tile(Icons.flag_outlined, 'Report a problem', 'Send a report to the ZOONL safety team', _reportProblem),
           ]),
           const SizedBox(height: 6),
-          OutlinedButton(
-            onPressed: _logout,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFFF8A9C),
-              side: const BorderSide(color: Color(0xFFFF8A9C)),
-              padding: const EdgeInsets.symmetric(vertical: 8),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Image.network(
-                  'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
-                  width: 48,
-                  height: 38,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.logout),
+          Center(
+            child: SizedBox(
+              width: 218,
+              height: 58,
+              child: OutlinedButton(
+                onPressed: _logout,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: const Color(0xFF70558E),
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0xFFFFD98A), width: 1.4),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  elevation: 5,
+                  shadowColor: const Color(0x887B55A8),
                 ),
-                const SizedBox(width: 8),
-                const Text('LOG OUT', style: TextStyle(fontWeight: FontWeight.w900)),
-              ],
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Image.network(
+                      'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890846545.png',
+                      width: 198,
+                      height: 50,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.logout, color: Colors.white, size: 30),
+                    ),
+                    const Text('LOG OUT', style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .7,
+                      shadows: [Shadow(color: Color(0xAA321044), blurRadius: 6)],
+                    )),
+                  ],
+                ),
+              ),
             ),
           ),
         ]),

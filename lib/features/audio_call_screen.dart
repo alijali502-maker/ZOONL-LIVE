@@ -1,3 +1,4 @@
+import '../core/zoonl_brand_loader.dart';
 
 import 'dart:async';
 
@@ -179,7 +180,7 @@ class _AudioCallScreenState extends State<AudioCallScreen> {
                     ? const Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          CircularProgressIndicator(
+                          ZoonlBrandLoader(
                             color: Color(0xFFE5BD70),
                           ),
                           SizedBox(height: 18),
