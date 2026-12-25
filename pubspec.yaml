@@ -12,6 +12,8 @@ dependencies:
 
   cupertino_icons: ^1.0.8
   flutter_svg: ^2.0.10+1
+  flutter_svga: 0.0.13
+  archive: 4.4.0
   supabase_flutter: ^2.9.0
   url_launcher: ^6.3.2
   share_plus: ^10.1.4
