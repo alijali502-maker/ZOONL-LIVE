@@ -398,7 +398,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             .eq('project_name', 'ZOONL LIVE')
             .maybeSingle();
         final frameCode = (activeStyle?['active_frame_code'] ?? '').toString();
-        final backgroundCode = (activeStyle?['active_profile_bg_code'] ?? '').toString();        if (frameCode.isNotEmpty) {
+        final backgroundCode = (activeStyle?['active_profile_bg_code'] ?? '').toString();
+        if (frameCode.isNotEmpty) {
           final frameItem = await db.from('zoonl_live_cosmetics')
               .select('media_url,item_type').eq('zoonl_item_code', frameCode)
               .eq('item_type', 'AVATAR_FRAME').maybeSingle();
@@ -797,7 +798,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   ),
                   Card(
                     color: Colors.white.withOpacity(.97),
-                    child: ListTile(                      leading: const Icon(Icons.receipt_long_rounded, color: Color(0xFF3D8D9A), size: 27),
+                    child: ListTile(
+                      leading: const Icon(Icons.receipt_long_rounded, color: Color(0xFF3D8D9A), size: 27),
                       title: const Text('TOP-UP HISTORY & RECEIPTS',
                         style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
                       subtitle: const Text('View submitted payments and verification status.',
@@ -1196,7 +1198,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     required String imageUrl,
     required VoidCallback onTap,
   }) {
-    return Material(      color: Colors.transparent,
+    return Material(
+      color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
@@ -1595,7 +1598,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             const Icon(Icons.chevron_right_rounded, color: Color(0xFF7652A4), size: 18),
           ]),
         ),
-      )),      Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
+      )),
+      Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
         color: profileBackground.startsWith('http') ? const Color(0xFF49395F) : null,
         gradient: profileBackground.startsWith('http') ? null : const LinearGradient(
           begin: Alignment.topLeft,
@@ -2021,7 +2025,8 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   }
 
   void _openShortCollection(String collection) {
-    Navigator.of(context).push(MaterialPageRoute<void>(      builder: (_) => short_video.ShortVideoScreen(profileCollection: collection),
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => short_video.ShortVideoScreen(profileCollection: collection),
     ));
   }
 
@@ -2420,7 +2425,8 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
       ),
     );
     controller.dispose();
-    if (value == null) return;    setState(() => busy = true);
+    if (value == null) return;
+    setState(() => busy = true);
     try {
       final result = await db.rpc(
         'owner_set_zoonl_cosmetic_price',
