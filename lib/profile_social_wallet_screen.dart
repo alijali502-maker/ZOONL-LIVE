@@ -35,6 +35,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   final SupabaseClient db = Supabase.instance.client;
   bool loading = true;
   bool isOwner = false;
+  bool _foldersExpanded = true;
   String? error;
   Map<String, dynamic> profile = {};
   Map<String, dynamic> publicProfile = {};
@@ -397,8 +398,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             .eq('project_name', 'ZOONL LIVE')
             .maybeSingle();
         final frameCode = (activeStyle?['active_frame_code'] ?? '').toString();
-        final backgroundCode = (activeStyle?['active_profile_bg_code'] ?? '').toString();
-        if (frameCode.isNotEmpty) {
+        final backgroundCode = (activeStyle?['active_profile_bg_code'] ?? '').toString();        if (frameCode.isNotEmpty) {
           final frameItem = await db.from('zoonl_live_cosmetics')
               .select('media_url,item_type').eq('zoonl_item_code', frameCode)
               .eq('item_type', 'AVATAR_FRAME').maybeSingle();
@@ -797,8 +797,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
                   ),
                   Card(
                     color: Colors.white.withOpacity(.97),
-                    child: ListTile(
-                      leading: const Icon(Icons.receipt_long_rounded, color: Color(0xFF3D8D9A), size: 27),
+                    child: ListTile(                      leading: const Icon(Icons.receipt_long_rounded, color: Color(0xFF3D8D9A), size: 27),
                       title: const Text('TOP-UP HISTORY & RECEIPTS',
                         style: TextStyle(color: ZoonlTheme.textPrimary, fontWeight: FontWeight.w900)),
                       subtitle: const Text('View submitted payments and verification status.',
@@ -1197,8 +1196,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
     required String imageUrl,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.transparent,
+    return Material(      color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
         onTap: onTap,
@@ -1597,8 +1595,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             const Icon(Icons.chevron_right_rounded, color: Color(0xFF7652A4), size: 18),
           ]),
         ),
-      )),
-      Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
+      )),      Container(padding: const EdgeInsets.all(22), decoration: BoxDecoration(
         color: profileBackground.startsWith('http') ? const Color(0xFF49395F) : null,
         gradient: profileBackground.startsWith('http') ? null : const LinearGradient(
           begin: Alignment.topLeft,
@@ -1919,7 +1916,30 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
         ),
       ),
       const SizedBox(height: 12),
-      GridView.count(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _foldersExpanded = !_foldersExpanded),
+              icon: Icon(_foldersExpanded
+                  ? Icons.expand_less_rounded
+                  : Icons.expand_more_rounded),
+              label: Text(_foldersExpanded ? 'Close Folders' : 'Open Folders'),
+              style: TextButton.styleFrom(
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                visualDensity: VisualDensity.compact,
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            alignment: Alignment.topCenter,
+            child: _foldersExpanded
+                ? GridView.count(
         crossAxisCount: 3,
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
@@ -1989,6 +2009,10 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
             ))),
         ],
       ),
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
       const SizedBox(height: 16),
       const Text('MY VIDEOS', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, letterSpacing: 1)),
       short_video.ShortVideoProfileGrid(creatorUserId: uid),
@@ -1997,8 +2021,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
   }
 
   void _openShortCollection(String collection) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => short_video.ShortVideoScreen(profileCollection: collection),
+    Navigator.of(context).push(MaterialPageRoute<void>(      builder: (_) => short_video.ShortVideoScreen(profileCollection: collection),
     ));
   }
 
@@ -2397,8 +2420,7 @@ class _ZoonlCosmeticCatalogScreenState extends State<ZoonlCosmeticCatalogScreen>
       ),
     );
     controller.dispose();
-    if (value == null) return;
-    setState(() => busy = true);
+    if (value == null) return;    setState(() => busy = true);
     try {
       final result = await db.rpc(
         'owner_set_zoonl_cosmetic_price',
