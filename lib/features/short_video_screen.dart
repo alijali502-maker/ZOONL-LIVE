@@ -497,7 +497,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       teethWhitening: _teethWhitening,
       faceSlim: _faceSlim,
     );
-    _message(_beautyProcessor?.hasActiveProcessedTrack == true        ? 'ZOONL camera effects updated live.'
+    _message(_beautyProcessor?.hasActiveProcessedTrack == true
+        ? 'ZOONL camera effects updated live.'
         : 'Camera is running. Live effects are unavailable until the beauty processor attaches.');
   }
 
@@ -996,7 +997,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   Future<void> _previewEpidemicTrack(Map<String, dynamic> track) async {
     final id = track['id']?.toString() ?? '';
-    if (id.isEmpty) return;    try {
+    if (id.isEmpty) return;
+    try {
       final data = await _epidemicMusicRequest('preview', query: <String, String>{'id': id});
       final streamUrl = (data['url'] ?? data['streamUrl'])?.toString();
       if (streamUrl == null || !streamUrl.startsWith('http')) throw StateError('Preview URL was not returned');
@@ -1495,7 +1497,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
         await storage.uploadBinary(storagePath, normalized,
           fileOptions: FileOptions(contentType: contentType, cacheControl: '3600', upsert: false));
       } else {
-        final file = File(uploadPath);        if (!await file.exists() || await file.length() < 1024) {
+        final file = File(uploadPath);
+        if (!await file.exists() || await file.length() < 1024) {
           throw StateError('The exported video file is missing or incomplete.');
         }
         if (await file.length() > 100 * 1024 * 1024) {
@@ -1994,7 +1997,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
       if (sourceId.isNotEmpty) {
         final rows = await _db.from('short_videos')
             .select('id,user_id,caption,created_at,views_count,sound_track_title,sound_source_video_id,sound_source_user_id')
-            .eq('sound_source_video_id', sourceId)            .eq('visibility', 'public')
+            .eq('sound_source_video_id', sourceId)
+            .eq('visibility', 'public')
             .order('created_at', ascending: false)
             .limit(1000);
         history = List<Map<String, dynamic>>.from(rows);
@@ -2493,7 +2497,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
 
   Future<void> _openCreatorLive(Map<String, dynamic> video) async {
     final userId = video['user_id']?.toString() ?? '';
-    if (userId.isEmpty) return;    try {
+    if (userId.isEmpty) return;
+    try {
       var roomId = video['author_live_room_id']?.toString() ?? '';
       var roomType = video['author_live_room_type']?.toString() ?? 'video';
       if (roomId.isEmpty) {
@@ -2992,7 +2997,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
                       style: const TextStyle(color: Color(0xFFFFB8C5), fontSize: 10),
                     ),
                   ),
-                const SizedBox(height: 10),                Row(
+                const SizedBox(height: 10),
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(child: _buildQuickFilterRail()),
@@ -3491,7 +3497,8 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
               const Text(
                 'Create a Short',
                 style: TextStyle(
-                  color: Colors.white,                  fontSize: 17,
+                  color: Colors.white,
+                  fontSize: 17,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -3990,7 +3997,8 @@ class _ShortFeedTileState extends State<_ShortFeedTile> {
       _controller = controller;
       await controller.initialize();
       if (!mounted || !widget.preload || !identical(_controller, controller)) {
-        // Dispose only if this tile still owns the controller. didUpdateWidget        // may already have released it while network initialization was pending.
+        // Dispose only if this tile still owns the controller. didUpdateWidget
+        // may already have released it while network initialization was pending.
         if (identical(_controller, controller)) {
           _controller = null;
           await controller.dispose();
@@ -4489,7 +4497,8 @@ class _ShortCollectionGridCardState extends State<_ShortCollectionGridCard> {
   void initState() {
     super.initState();
     final url = (widget.video['video_url'] ?? '').toString();
-    if (url.startsWith('http')) {      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
+    if (url.startsWith('http')) {
+      final controller = VideoPlayerController.networkUrl(Uri.parse(url));
       _controller = controller;
       controller.initialize().then((_) async {
         if (!mounted) return;
