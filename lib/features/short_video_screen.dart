@@ -60,6 +60,10 @@ class _ShortVideoProfileGridState extends State<ShortVideoProfileGrid> {
 
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
+    if (Backend.currentUserId == null) {
+      if (mounted) setState(() { _videos = <Map<String, dynamic>>[]; _loading = false; _error = null; });
+      return;
+    }
     try {
       final db = Backend.client;
       var query = db.from('short_videos').select(
@@ -1643,6 +1647,11 @@ class _ShortVideoScreenState extends State<ShortVideoScreen> {
   Future<void> _loadFeed() async {
     if (!mounted) return;
     setState(() { _feedLoading = true; _feedError = null; });
+    // The unauthenticated local Test Mode must never request the Supabase feed.
+    if (Backend.currentUserId == null) {
+      if (mounted) setState(() { _feed = <Map<String, dynamic>>[]; _feedLoading = false; _feedError = null; });
+      return;
+    }
     try {
       final current = _userId;
       List<String> followedIds = <String>[];
