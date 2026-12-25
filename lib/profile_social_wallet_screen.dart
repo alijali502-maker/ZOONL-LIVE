@@ -2012,7 +2012,7 @@ class _ProfileSocialWalletScreenState extends State<ProfileSocialWalletScreen> {
               builder: (_) => const CreatorMonetizationScreen(),
             ))),
         ],
-      ),
+      )
                 : const SizedBox.shrink(),
           ),
         ],
