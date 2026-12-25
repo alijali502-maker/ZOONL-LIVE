@@ -10,6 +10,7 @@ import 'widgets/zoonl_official_role_badge.dart';
 import 'role_portals_screen.dart';
 import 'profile_social_wallet_screen.dart' show ProfileSocialWalletScreen;
 import 'widgets/zoonl_topup_offer_banner.dart';
+import 'svga_effects_test_lab_screen.dart';
 
 class FeatureHubScreen extends StatefulWidget {
   const FeatureHubScreen({super.key});
@@ -445,6 +446,16 @@ Widget _panelCard({required Widget child, EdgeInsets padding = const EdgeInsets.
                 )),
               ),
               const SizedBox(height: 6),
+              _portalButton(
+                icon: Icons.auto_awesome_rounded,
+                title: 'SVGA Animation Test Lab',
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ZoonlSvgaTestLabScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
               if (_canSeeAdminPortal) ...[
                 _portalButton(
                   icon: Icons.admin_panel_settings_rounded,
