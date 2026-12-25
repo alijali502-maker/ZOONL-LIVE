@@ -1567,6 +1567,30 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
   }
 
   void _openCenterLiveStartSheet() {
+    if (store.isTestMode) {
+      showModalBottomSheet<void>(
+        context: context,
+        backgroundColor: const Color(0xFF21162F),
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+        builder: (sheetContext) => SafeArea(child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(padding: EdgeInsets.all(16), child: Text('LOCAL LIVE PREVIEW', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900))),
+            ListTile(
+              leading: const Icon(Icons.videocam_rounded, color: Color(0xFFFFD98B)),
+              title: const Text('Video Live Preview', style: TextStyle(color: Colors.white)),
+              onTap: () { Navigator.pop(sheetContext); setState(() { bottomIndex = 0; topTabIndex = 2; }); },
+            ),
+            ListTile(
+              leading: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF55D7C7)),
+              title: const Text('Audio Room Preview', style: TextStyle(color: Colors.white)),
+              onTap: () { Navigator.pop(sheetContext); setState(() { bottomIndex = 0; topTabIndex = 4; }); },
+            ),
+          ],
+        )),
+      );
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF302044),
