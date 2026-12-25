@@ -870,6 +870,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     final completeBody = ZoonlCompleteBody(
       topTabIndex: topTabIndex,
       bottomIndex: bottomIndex,
+      localTestPage: _localTestPage,
+      onLocalTestPageChanged: (page) => setState(() => _localTestPage = page),
       onSwitchToLive: () {
         setState(() {
           bottomIndex = 0;
@@ -1661,6 +1663,8 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 class ZoonlCompleteBody extends StatefulWidget {
   final int topTabIndex;
   final int bottomIndex;
+  final String localTestPage;
+  final ValueChanged<String> onLocalTestPageChanged;
   final VoidCallback onSwitchToLive;
   final VoidCallback onExitShortVideo;
 
@@ -1668,6 +1672,8 @@ class ZoonlCompleteBody extends StatefulWidget {
     super.key,
     required this.topTabIndex,
     required this.bottomIndex,
+    required this.localTestPage,
+    required this.onLocalTestPageChanged,
     required this.onSwitchToLive,
     required this.onExitShortVideo,
   });
@@ -1788,7 +1794,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
                                     ? 'pk'
                                     : widget.topTabIndex == 1
                                         ? 'shorts'
-                                        : _localTestPage;
+                                        : widget.localTestPage;
     final title = switch (page) {
       'profile' => 'MY PROFILE PREVIEW',
       'prime' => 'PRIME & VIP MEMBERSHIPS',
@@ -1811,7 +1817,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
           title: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF39264C))),
           subtitle: subtitle == null ? null : Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF82758D))),
           trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF80669A)),
-          onTap: () => setState(() => _localTestPage = destination),
+          onTap: () => widget.onLocalTestPageChanged(destination),
         ),
       );
     }
@@ -1834,7 +1840,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
         padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
         children: [
           Row(children: [
-            if (page != 'home') IconButton(onPressed: () => setState(() => _localTestPage = 'home'), icon: const Icon(Icons.arrow_back_rounded)),
+            if (page != 'home') IconButton(onPressed: () => widget.onLocalTestPageChanged('home'), icon: const Icon(Icons.arrow_back_rounded)),
             const Expanded(child: Text('ZOONL LIVE • LOCAL TEST MODE', style: TextStyle(color: Color(0xFF7955A0), fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: .6))),
             const Icon(Icons.science_outlined, color: Color(0xFF7955A0)),
           ]),
@@ -1887,7 +1893,7 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
             action('Back to Profile', Icons.person_rounded, 'profile'),
           ],
           const SizedBox(height: 12),
-          if (page != 'home') OutlinedButton.icon(onPressed: () => setState(() => _localTestPage = 'home'), icon: const Icon(Icons.home_rounded), label: const Text('BACK TO TEST HOME')),
+          if (page != 'home') OutlinedButton.icon(onPressed: () => widget.onLocalTestPageChanged('home'), icon: const Icon(Icons.home_rounded), label: const Text('BACK TO TEST HOME')),
         ],
       )),
     );
