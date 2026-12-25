@@ -20,6 +20,7 @@ import 'svip_store_screen.dart';
 import 'features/live_screen.dart';
 import 'private_inbox_screen.dart';
 import 'features/short_video_screen.dart';
+import 'svga_effects_test_lab_screen.dart';
 import 'support_ai_screen.dart';
 
 Future<void> main() async {
@@ -1468,6 +1469,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     onTap: () => setState(() {
                       bottomIndex = 0;
                       topTabIndex = 0;
+                      _localTestPage = 'home';
                     }),
                   ),
                   _bottomDesignItem(
@@ -1479,6 +1481,7 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     onTap: () => setState(() {
                       bottomIndex = 0;
                       topTabIndex = 1;
+                      _localTestPage = 'shorts';
                     }),
                   ),
                   _centerLiveItem(),
@@ -1743,7 +1746,25 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
 
   Widget _buildLocalTestScreen() {
-    final page = _localTestPage;
+    final page = widget.bottomIndex == 4
+        ? 'profile'
+        : widget.bottomIndex == 1
+            ? 'messages'
+            : widget.bottomIndex == 2
+                ? 'wallet'
+                : widget.bottomIndex == 3
+                    ? 'support'
+                    : widget.topTabIndex == 5
+                        ? 'prime'
+                        : widget.topTabIndex == 2
+                            ? 'live'
+                            : widget.topTabIndex == 4
+                                ? 'audio'
+                                : widget.topTabIndex == 3
+                                    ? 'pk'
+                                    : widget.topTabIndex == 1
+                                        ? 'shorts'
+                                        : _localTestPage;
     final title = switch (page) {
       'profile' => 'MY PROFILE PREVIEW',
       'prime' => 'PRIME & VIP MEMBERSHIPS',
@@ -1822,6 +1843,8 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
             info('Host seat', 'ZOONL TEST USER • Seat 1', Icons.person_pin_circle_rounded),
             info('Room controls preview', 'Mute • Camera • Invite • Gifts • Close room', Icons.tune_rounded),
             if (page == 'audio') info('Room seats', 'Seat 1: Host\nSeat 2–5: Available preview seats', Icons.event_seat_rounded),
+          ] else if (page == 'pk') ...[
+            info('PK BATTLE PREVIEW', 'PK layout preview only. Matchmaking, opponent discovery, scoring sync and rewards are not connected in local Test Mode.', Icons.sports_kabaddi_rounded),
           ] else if (page == 'shorts') ...[
             info('SHORT VIDEO', 'Feed and recording screens currently require authenticated storage and publishing services. This local panel confirms navigation only; it does not publish or upload.', Icons.video_library_rounded),
             action('Open Short Video Studio', Icons.movie_creation_rounded, 'studio'),
