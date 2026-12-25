@@ -8,10 +8,16 @@ import 'package:url_launcher/url_launcher.dart' show LaunchMode;
 
 class LoginScreen extends StatefulWidget {
   final VoidCallback? onAuthenticated;
+  final VoidCallback? onTestMode;
+  final bool enableCountryDetection;
+  final bool enableRemoteLoginAssets;
 
   const LoginScreen({
     super.key,
     this.onAuthenticated,
+    this.onTestMode,
+    this.enableCountryDetection = true,
+    this.enableRemoteLoginAssets = true,
   });
 
   @override
@@ -30,7 +36,7 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _detectCountryForPhone();
+    if (widget.enableCountryDetection) _detectCountryForPhone();
   }
 
   Future<void> _detectCountryForPhone() async {
@@ -878,14 +884,15 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                 : Stack(
                     alignment: Alignment.center,
                     children: [
-                      Image.network(
-                        'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
-                        width: 214,
-                        height: 48,
-                        fit: BoxFit.contain,
-                        filterQuality: FilterQuality.high,
-                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                      ),
+                      if (widget.enableRemoteLoginAssets)
+                        Image.network(
+                          'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/3D%20home%20design%20all%20folder/1796890852518.png',
+                          width: 214,
+                          height: 48,
+                          fit: BoxFit.contain,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                        ),
                       Text(label, style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.w900,
@@ -924,12 +931,23 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
       body: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Login%20profile/1797339966720.jpg',
-            fit: BoxFit.cover,
-            alignment: Alignment.center,
-            errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF171022)),
-          ),
+          if (widget.enableRemoteLoginAssets)
+            Image.network(
+              'https://ewzdhminqdldilydrpmk.supabase.co/storage/v1/object/public/zoonl-live-cosmetics/Login%20profile/1797339966720.jpg',
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              errorBuilder: (_, __, ___) => const ColoredBox(color: Color(0xFF171022)),
+            )
+          else
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF21162F), Color(0xFF3C2856), Color(0xFF172D3B)],
+                ),
+              ),
+            ),
           const Positioned.fill(
             child: IgnorePointer(
               child: DecoratedBox(
@@ -987,6 +1005,32 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.35),
                         ),
+                        if (widget.onTestMode != null) ...[
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            height: 50,
+                            child: OutlinedButton.icon(
+                              onPressed: _loading ? null : widget.onTestMode,
+                              icon: const Icon(Icons.science_outlined),
+                              label: const Text(
+                                'OPEN TEST MODE',
+                                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.0),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFFFE3A3),
+                                backgroundColor: const Color(0x662D1C45),
+                                side: const BorderSide(color: Color(0xFFFFD98A), width: 1.4),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Local preview only • no Supabase login • no real payments or broadcasts',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.3),
+                          ),
+                        ],
                       ],
                     ),
                   ),
