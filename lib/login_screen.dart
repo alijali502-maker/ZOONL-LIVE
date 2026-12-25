@@ -974,6 +974,32 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        if (widget.onTestMode != null) ...[
+                          const SizedBox(height: 14),
+                          SizedBox(
+                            height: 50,
+                            child: OutlinedButton.icon(
+                              onPressed: _loading ? null : widget.onTestMode,
+                              icon: const Icon(Icons.science_outlined),
+                              label: const Text(
+                                'OPEN TEST MODE',
+                                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.0),
+                              ),
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: const Color(0xFFFFE3A3),
+                                backgroundColor: const Color(0x662D1C45),
+                                side: const BorderSide(color: Color(0xFFFFD98A), width: 1.4),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Local preview only • no Supabase login • no real payments or broadcasts',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.3),
+                          ),
+                        ],
                         _authProviderRow(),
                         const SizedBox(height: 10),
                         _methodSelector(),
@@ -1005,32 +1031,6 @@ class _LoginScreenState extends State<LoginScreen> with WidgetsBindingObserver {
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.35),
                         ),
-                        if (widget.onTestMode != null) ...[
-                          const SizedBox(height: 14),
-                          SizedBox(
-                            height: 50,
-                            child: OutlinedButton.icon(
-                              onPressed: _loading ? null : widget.onTestMode,
-                              icon: const Icon(Icons.science_outlined),
-                              label: const Text(
-                                'OPEN TEST MODE',
-                                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.0),
-                              ),
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: const Color(0xFFFFE3A3),
-                                backgroundColor: const Color(0x662D1C45),
-                                side: const BorderSide(color: Color(0xFFFFD98A), width: 1.4),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(15)),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'Local preview only • no Supabase login • no real payments or broadcasts',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(color: Colors.white70, fontSize: 10, height: 1.3),
-                          ),
-                        ],
                       ],
                     ),
                   ),
