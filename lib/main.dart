@@ -20,7 +20,6 @@ import 'svip_store_screen.dart';
 import 'features/live_screen.dart';
 import 'private_inbox_screen.dart';
 import 'features/short_video_screen.dart';
-import 'svga_effects_test_lab_screen.dart';
 import 'support_ai_screen.dart';
 
 Future<void> main() async {
@@ -714,7 +713,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 
   int topTabIndex = 0;
   int bottomIndex = 0;
-  String _localTestPage = 'home';
 
   @override
   void initState() {
@@ -870,8 +868,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
     final completeBody = ZoonlCompleteBody(
       topTabIndex: topTabIndex,
       bottomIndex: bottomIndex,
-      localTestPage: _localTestPage,
-      onLocalTestPageChanged: (page) => setState(() => _localTestPage = page),
       onSwitchToLive: () {
         setState(() {
           bottomIndex = 0;
@@ -1471,7 +1467,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     onTap: () => setState(() {
                       bottomIndex = 0;
                       topTabIndex = 0;
-                      _localTestPage = 'home';
                     }),
                   ),
                   _bottomDesignItem(
@@ -1483,7 +1478,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
                     onTap: () => setState(() {
                       bottomIndex = 0;
                       topTabIndex = 1;
-                      _localTestPage = 'shorts';
                     }),
                   ),
                   _centerLiveItem(),
@@ -1569,30 +1563,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
   }
 
   void _openCenterLiveStartSheet() {
-    if (store.isTestMode) {
-      showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: const Color(0xFF21162F),
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
-        builder: (sheetContext) => SafeArea(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(padding: EdgeInsets.all(16), child: Text('LOCAL LIVE PREVIEW', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900))),
-            ListTile(
-              leading: const Icon(Icons.videocam_rounded, color: Color(0xFFFFD98B)),
-              title: const Text('Video Live Preview', style: TextStyle(color: Colors.white)),
-              onTap: () { Navigator.pop(sheetContext); setState(() { bottomIndex = 0; topTabIndex = 2; }); },
-            ),
-            ListTile(
-              leading: const Icon(Icons.graphic_eq_rounded, color: Color(0xFF55D7C7)),
-              title: const Text('Audio Room Preview', style: TextStyle(color: Colors.white)),
-              onTap: () { Navigator.pop(sheetContext); setState(() { bottomIndex = 0; topTabIndex = 4; }); },
-            ),
-          ],
-        )),
-      );
-      return;
-    }
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: const Color(0xFF302044),
@@ -1663,8 +1633,6 @@ class _ZoonlMainShellState extends State<ZoonlMainShell> with WidgetsBindingObse
 class ZoonlCompleteBody extends StatefulWidget {
   final int topTabIndex;
   final int bottomIndex;
-  final String localTestPage;
-  final ValueChanged<String> onLocalTestPageChanged;
   final VoidCallback onSwitchToLive;
   final VoidCallback onExitShortVideo;
 
@@ -1672,8 +1640,6 @@ class ZoonlCompleteBody extends StatefulWidget {
     super.key,
     required this.topTabIndex,
     required this.bottomIndex,
-    required this.localTestPage,
-    required this.onLocalTestPageChanged,
     required this.onSwitchToLive,
     required this.onExitShortVideo,
   });
@@ -1748,7 +1714,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
 
   @override
   Widget build(BuildContext context) {
-    if (store.isTestMode) return _buildLocalTestScreen();
     if (widget.bottomIndex == 1) return _buildInboxScreen();
     if (widget.bottomIndex == 2) {
       return _buildWalletAndEarningScreen();
@@ -1772,131 +1737,6 @@ class _ZoonlCompleteBodyState extends State<ZoonlCompleteBody> {
       default:
         return _buildVipHubSection();
     }
-  }
-
-
-  Widget _buildLocalTestScreen() {
-    final page = widget.bottomIndex == 4
-        ? 'profile'
-        : widget.bottomIndex == 1
-            ? 'messages'
-            : widget.bottomIndex == 2
-                ? 'wallet'
-                : widget.bottomIndex == 3
-                    ? 'support'
-                    : widget.topTabIndex == 5
-                        ? 'prime'
-                        : widget.topTabIndex == 2
-                            ? 'live'
-                            : widget.topTabIndex == 4
-                                ? 'audio'
-                                : widget.topTabIndex == 3
-                                    ? 'pk'
-                                    : widget.topTabIndex == 1
-                                        ? 'shorts'
-                                        : widget.localTestPage;
-    final title = switch (page) {
-      'profile' => 'MY PROFILE PREVIEW',
-      'prime' => 'PRIME & VIP MEMBERSHIPS',
-      'live' => 'VIDEO LIVE TEST PREVIEW',
-      'audio' => 'AUDIO ROOM TEST PREVIEW',
-      'shorts' => 'SHORT VIDEO TEST PREVIEW',
-      'gifts' => 'GIFTS & ANIMATIONS',
-      'wallet' => 'WALLET TEST PREVIEW',
-      'messages' => 'MESSAGES TEST PREVIEW',
-      'support' => 'ZOONL SUPPORT PREVIEW',
-      _ => 'ZOONL TEST HOME',
-    };
-    Widget action(String label, IconData icon, String destination, {String? subtitle}) {
-      return Card(
-        elevation: 1,
-        color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: const BorderSide(color: Color(0xFFE5D9F0))),
-        child: ListTile(
-          leading: CircleAvatar(backgroundColor: const Color(0xFFEDE3F8), child: Icon(icon, color: const Color(0xFF70469A))),
-          title: Text(label, style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF39264C))),
-          subtitle: subtitle == null ? null : Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF82758D))),
-          trailing: const Icon(Icons.chevron_right_rounded, color: Color(0xFF80669A)),
-          onTap: () => widget.onLocalTestPageChanged(destination),
-        ),
-      );
-    }
-    Widget info(String heading, String detail, IconData icon) => Container(
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: const Color(0xFFE5D9F0))),
-      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: const Color(0xFF70469A), size: 27),
-        const SizedBox(width: 12),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(heading, style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF39264C))),
-          const SizedBox(height: 5),
-          Text(detail, style: const TextStyle(fontSize: 12, height: 1.4, color: Color(0xFF71647D))),
-        ])),
-      ]),
-    );
-    return Scaffold(
-      backgroundColor: const Color(0xFFFFF7FC),
-      body: SafeArea(child: ListView(
-        padding: const EdgeInsets.fromLTRB(14, 16, 14, 28),
-        children: [
-          Row(children: [
-            if (page != 'home') IconButton(onPressed: () => widget.onLocalTestPageChanged('home'), icon: const Icon(Icons.arrow_back_rounded)),
-            const Expanded(child: Text('ZOONL LIVE • LOCAL TEST MODE', style: TextStyle(color: Color(0xFF7955A0), fontWeight: FontWeight.w900, fontSize: 11, letterSpacing: .6))),
-            const Icon(Icons.science_outlined, color: Color(0xFF7955A0)),
-          ]),
-          const SizedBox(height: 8),
-          Text(title, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900, color: Color(0xFF38254C))),
-          const SizedBox(height: 12),
-          if (page == 'home') ...[
-            info('Test account: ZOONL TEST USER', 'Local demo profile only. No real account, server balance, purchases or broadcasts.', Icons.account_circle_rounded),
-            const SizedBox(height: 12),
-            action('My Profile', Icons.person_rounded, 'profile', subtitle: 'Profile card, public identity and profile controls'),
-            action('Prime / VIP / SVIP / VVIP', Icons.workspace_premium_rounded, 'prime', subtitle: 'Membership tiers and preview cards'),
-            action('Video Live', Icons.videocam_rounded, 'live', subtitle: 'Open local host-room preview'),
-            action('Audio Room', Icons.graphic_eq_rounded, 'audio', subtitle: 'Open local audio-seat preview'),
-            action('Short Video', Icons.video_library_rounded, 'shorts', subtitle: 'Recording and feed UI preview'),
-            action('Gifts & SVGA Animations', Icons.card_giftcard_rounded, 'gifts', subtitle: 'Open the supplied SVGA test lab'),
-            action('Wallet & Top-up', Icons.account_balance_wallet_rounded, 'wallet', subtitle: 'Demo balances only, no payment flow'),
-            action('Messages', Icons.chat_rounded, 'messages'),
-            action('Support', Icons.support_agent_rounded, 'support'),
-          ] else if (page == 'profile') ...[
-            info('ZOONL TEST USER', 'Test ID: TEST-USER-001\nCountry: United Arab Emirates\nAccount type: Local Preview\nVerification: Demo only', Icons.account_circle_rounded),
-            const SizedBox(height: 12),
-            info('Profile levels', 'Wealth Level: 4\nTalent Level: Preview\nProfile frame: Preview only', Icons.stars_rounded),
-            action('Prime / VIP Memberships', Icons.workspace_premium_rounded, 'prime'),
-            action('Edit Profile Preview', Icons.edit_rounded, 'profile-edit'),
-          ] else if (page == 'prime') ...[
-            info('PRIME', 'Membership landing page preview. No purchase or activation is performed in Test Mode.', Icons.workspace_premium_rounded),
-            for (final tier in ['VIP', 'SVIP', 'VVIP']) info(tier, 'Preview membership card • status is not activated • no payment available', Icons.diamond_rounded),
-          ] else if (page == 'live' || page == 'audio') ...[
-            info(page == 'live' ? 'VIDEO LIVE ROOM' : 'AUDIO ROOM', 'Local UI preview only. Camera, microphone publishing, room creation and other viewers are not connected in this mode.', page == 'live' ? Icons.videocam_rounded : Icons.graphic_eq_rounded),
-            info('Host seat', 'ZOONL TEST USER • Seat 1', Icons.person_pin_circle_rounded),
-            info('Room controls preview', 'Mute • Camera • Invite • Gifts • Close room', Icons.tune_rounded),
-            if (page == 'audio') info('Room seats', 'Seat 1: Host\nSeat 2–5: Available preview seats', Icons.event_seat_rounded),
-          ] else if (page == 'pk') ...[
-            info('PK BATTLE PREVIEW', 'PK layout preview only. Matchmaking, opponent discovery, scoring sync and rewards are not connected in local Test Mode.', Icons.sports_kabaddi_rounded),
-          ] else if (page == 'shorts') ...[
-            info('SHORT VIDEO', 'Feed and recording screens currently require authenticated storage and publishing services. This local panel confirms navigation only; it does not publish or upload.', Icons.video_library_rounded),
-            action('Open Short Video Studio', Icons.movie_creation_rounded, 'studio'),
-          ] else if (page == 'gifts') ...[
-            info('SVGA TEST LAB', 'Choose the ZIP supplied for the three animation assets. This is a local preview.', Icons.animation_rounded),
-            FilledButton.icon(onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ZoonlSvgaTestLabScreen())), icon: const Icon(Icons.play_circle_outline), label: const Text('OPEN SVGA ANIMATION TEST LAB')),
-          ] else if (page == 'wallet') ...[
-            info('DEMO WALLET', 'Coins: 50,000 (demo)\nDiamonds: 1,000 (demo)\nReal balance: Not connected', Icons.account_balance_wallet_rounded),
-            info('Payments disabled', 'Top-up, withdrawal and transaction records need the live backend and are intentionally disabled in this preview.', Icons.lock_outline_rounded),
-          ] else if (page == 'messages') ...[
-            info('MESSAGES', 'Inbox needs a real account and messaging backend. The local preview does not create or send messages.', Icons.chat_rounded),
-          ] else if (page == 'support') ...[
-            info('ZOONL SUPPORT', 'Support screen navigation preview. AI support and connected account history are not available offline.', Icons.support_agent_rounded),
-          ] else ...[
-            info('PROFILE EDIT PREVIEW', 'Local-only preview. Changes are not saved to a real account.', Icons.edit_rounded),
-            action('Back to Profile', Icons.person_rounded, 'profile'),
-          ],
-          const SizedBox(height: 12),
-          if (page != 'home') OutlinedButton.icon(onPressed: () => widget.onLocalTestPageChanged('home'), icon: const Icon(Icons.home_rounded), label: const Text('BACK TO TEST HOME')),
-        ],
-      )),
-    );
   }
 
   Widget _buildShortVideoSection() => const ShortVideoScreen();
