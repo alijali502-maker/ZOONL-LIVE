@@ -54,8 +54,41 @@ class ZoonlAuthGate extends StatefulWidget {
 }
 
 class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
+  bool _testMode = false;
   late final StreamSubscription<AuthState> _singleDeviceAuthSubscription;
   final Map<String, Future<Map<String, dynamic>?>> _profileLoads = {};
+
+  void _enterLocalTestMode() {
+    final store = zoonl.ZoonlStore.instance;
+    store.currentUser = <String, dynamic>{
+      'id': 'TEST-USER-001',
+      'name': 'ZOONL TEST USER',
+      'isOwner': false,
+      'trustedRole': 'TEST USER',
+      'isVerifiedStreamer': false,
+      'level': 4,
+      'coins': 50000,
+      'diamonds': 1000,
+      'sentCoins': 0,
+      'walletBalance': 0.0,
+      'vipTier': 'NONE',
+      'isNewId': false,
+      'friendListPublic': true,
+      'linkedAccounts': <String>[],
+      'payoutLocked': true,
+      'registrationType': 'TEST',
+      'approved': false,
+      'isLive': false,
+      'avatarUrl': null,
+      'country': 'United Arab Emirates',
+      'language': 'English',
+      'bio': 'Local preview account. Not connected to Supabase.',
+    };
+    store.streamers.clear();
+    store.shortVideos.clear();
+    store.setAppMode(zoonl.ZoonlAppMode.test);
+    if (mounted) setState(() => _testMode = true);
+  }
 
   @override
   void initState() {
@@ -99,6 +132,8 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
 
   @override
   Widget build(BuildContext context) {
+    if (_testMode) return const zoonl.ZoonlMainShell();
+
     return StreamBuilder<AuthState>(
       stream: Backend.authChanges,
       builder: (context, snapshot) {
@@ -107,6 +142,9 @@ class _ZoonlAuthGateState extends State<ZoonlAuthGate> {
         if (user == null) {
           return LoginScreen(
             onAuthenticated: () {},
+            onTestMode: _enterLocalTestMode,
+            enableCountryDetection: false,
+            enableRemoteLoginAssets: false,
           );
         }
 
