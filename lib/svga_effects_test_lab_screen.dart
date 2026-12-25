@@ -23,14 +23,12 @@ class _ZoonlSvgaTestLabScreenState extends State<ZoonlSvgaTestLabScreen>
 
   String selected = 'gift';
   String status = 'Select the ZIP supplied for this test.';
-  double volume = 0.85;
-  bool muted = false;
   bool loading = false;
 
   @override
   void initState() {
     super.initState();
-    controller = SVGAAnimationController(vsync: this, volume: volume);
+    controller = SVGAAnimationController(vsync: this);
   }
 
   @override
@@ -102,10 +100,7 @@ class _ZoonlSvgaTestLabScreenState extends State<ZoonlSvgaTestLabScreen>
         movie.dispose();
         return;
       }
-      controller
-        ..volume = volume
-        ..muted = muted
-        ..videoItem = movie;
+      controller.videoItem = movie;
       if (selected == 'frame') {
         controller.repeat();
       } else {
@@ -342,31 +337,27 @@ class _ZoonlSvgaTestLabScreenState extends State<ZoonlSvgaTestLabScreen>
               const SizedBox(height: 10),
             ],
             if (selected == 'gift') ...[
-              Row(children: [
-                const Icon(Icons.volume_up_rounded, color: purple, size: 18),
-                const SizedBox(width: 6),
-                const Text('Audio', style: TextStyle(
-                  color: Color(0xFF59456F), fontSize: 12, fontWeight: FontWeight.w800)),
-                Expanded(child: Slider(
-                  value: volume,
-                  onChanged: (value) {
-                    setState(() => volume = value);
-                    controller.volume = value;
-                  },
-                )),
-                Text((volume * 100).round().toString() + '%',
-                  style: const TextStyle(color: Color(0xFF59456F), fontSize: 11)),
-              ]),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Mute test audio', style: TextStyle(
-                  color: Color(0xFF59456F), fontSize: 12, fontWeight: FontWeight.w800)),
-                value: muted,
-                onChanged: (value) {
-                  setState(() => muted = value);
-                  controller.muted = value;
-                },
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: const Color(0xFFE8DFF2)),
+                ),
+                child: const Row(children: [
+                  Icon(Icons.volume_up_rounded, color: purple, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(child: Text(
+                    'Embedded gift audio uses the device media volume in this test.',
+                    style: TextStyle(
+                      color: Color(0xFF59456F),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  )),
+                ]),
               ),
+              const SizedBox(height: 10),
             ],
             SizedBox(
               height: 46,
